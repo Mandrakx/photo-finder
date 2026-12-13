@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. Le dernier jalon d’implémentation est `6f1a431`. À cette date, **6 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **7 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -16,10 +16,11 @@ Repartir du dernier `origin/main`. Le dernier jalon d’implémentation est `6f1
 | ARCH-003 · `6e8ce29` | Le worker Python 3.12 démarre dans un environnement recréé avec le verrou uv. [Démarrage du worker](../../worker/README.md) |
 | ARCH-004 et ARCH-005 · `1364e50`, `6f1a431` | Le graphe des modules est acyclique. Le schéma des entités et son exemple synthétique sont validés. [Modules](../architecture/modules.md) · [Contrats](../../contracts/README.md) |
 | SEC-001 · `670a403` | Le contrat de lecture seule est validé. Les protections exécutables et leurs essais restent à réaliser dans les tâches SEC suivantes. [Contrat fichiers](../requirements/12-interfaces/filesystem-access-contract.md) |
+| SEC-002 | `SourceRef` et `WritableRoot` sont opaques et incompatibles. [Preuve SEC-002](#sec-002) |
 
 ### Ordre proposé pour la reprise
 
-1. Réserver [SEC-002](#sec-002) pour séparer les types source et destination dans `crates/source-access/`. [ARCH-010](#arch-010) est également disponible. Ces deux tâches débloquent ensemble [SEC-004](#sec-004).
+1. Réserver [ARCH-010](#arch-010) pour établir les chemins applicatifs, puis [SEC-004](#sec-004) pour valider les destinations. [SEC-003](#sec-003) est disponible depuis la validation de SEC-002.
 2. Définir [ARCH-009](#arch-009) avant de travailler sur les commandes et le protocole, afin de réutiliser les mêmes codes et messages. Poursuivre avec [ARCH-006](#arch-006), [ARCH-007](#arch-007) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
 3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
 
@@ -30,7 +31,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 5 / 12 | 42 % |
-| [Protection des originaux](#lot-sec) | A12 | 1 / 15 | 7 % |
+| [Protection des originaux](#lot-sec) | A12 | 2 / 15 | 13 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
 | [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
@@ -44,7 +45,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **6 / 153** | **4 %** |
+| **V1 uniquement** | A0 | **7 / 153** | **5 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -167,11 +168,11 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-002
 
-- [ ] **Séparer les types source et destination** · A12 · P0 · M · TODO
+- [x] **Séparer les types source et destination** · A12 · P0 · M · DONE
   - Prérequis — [SEC-001](#sec-001), [ARCH-004](#arch-004)
   - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Une fonction d’écriture ne peut recevoir un chemin source ou une chaîne brute.
-  - Preuve — À renseigner.
+  - Preuve — [Crate `source-access`](../../crates/source-access/src/lib.rs). Sous Windows, `cargo test --locked --offline --manifest-path crates/source-access/Cargo.toml` a validé cinq rejets à la compilation (construction externe des deux types, `SourceRef`, `&str` et `&Path` comme destination) et le refus d’écriture à l’exécution sur une autorisation fabriquée pour l’essai. Aucun fichier photo n’a servi au test. SEC-003 et SEC-004 fourniront les opérations de lecture et de validation des destinations.
 
 ### SEC-003
 

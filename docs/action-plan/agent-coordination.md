@@ -16,6 +16,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | ARCH-004 | A0 | `6e8ce29` | `docs/architecture/`, `docs/README.md`, plan et registre | 2026-12-13 17:14 | 6 000 | DONE · libérée |
 | SEC-001 | A0 (rôle A12) | `1364e50` | `filesystem-access-contract.md`, plan et registre | 2026-12-13 17:16 | 6 000 | DONE · libérée |
 | ARCH-005 | A0 | `670a403` | `contracts/`, plan et registre | 2026-12-13 17:24 | 6 000 | DONE · libérée |
+| SEC-002 | A0 (rôle A12) | `7172c8a` | `crates/source-access/`, plan et registre | 2026-12-13 17:30 | 6 000 | DONE · libérée |
 
 
 | Rôle | Mission | Périmètre de référence |
