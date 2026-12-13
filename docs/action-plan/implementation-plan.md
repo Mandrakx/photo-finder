@@ -11,7 +11,7 @@
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 4 / 12 | 33 % |
-| [Protection des originaux](#lot-sec) | A12 | 0 / 15 | 0 % |
+| [Protection des originaux](#lot-sec) | A12 | 1 / 15 | 7 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
 | [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
@@ -25,7 +25,7 @@
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **4 / 153** | **3 %** |
+| **V1 uniquement** | A0 | **5 / 153** | **3 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -140,11 +140,11 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-001
 
-- [ ] **Formaliser le contrat de lecture seule** · A12 · P0 · M · TODO
+- [x] **Formaliser le contrat de lecture seule** · A12 · P0 · M · DONE
   - Prérequis — Aucun
   - Références — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Le contrat interdit toute mutation des originaux, y compris via sous-processus, et prévoit un refus si le chemin est incertain.
-  - Preuve — À renseigner.
+  - Preuve — Revue du [contrat fichiers](../requirements/12-interfaces/filesystem-access-contract.md) avec REQ-SEC-001, REQ-API-005 et ADR-0020. Le texte définit les opérations permises, le confinement des sous-processus et `UNSAFE_DESTINATION` avant toute création si l’identité ou l’isolation reste incertaine. L’implémentation et les essais d’intégrité relèvent des tâches SEC suivantes.
 
 ### SEC-002
 

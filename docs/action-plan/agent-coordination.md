@@ -14,6 +14,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | ARCH-002 | A0 | `6cb9e72` | `src/`, manifestes npm et frontend, `src-tauri/`, `.gitignore`, plan et registre | 2026-12-13 16:55 | 6 000 | DONE · libérée |
 | ARCH-003 | A0 | `fb315d8` | `worker/`, plan et registre | 2026-12-13 17:06 | 6 000 | DONE · libérée |
 | ARCH-004 | A0 | `6e8ce29` | `docs/architecture/`, `docs/README.md`, plan et registre | 2026-12-13 17:14 | 6 000 | DONE · libérée |
+| SEC-001 | A0 (rôle A12) | `1364e50` | `filesystem-access-contract.md`, plan et registre | 2026-12-13 17:16 | 6 000 | DONE · libérée |
 
 
 | Rôle | Mission | Périmètre de référence |
