@@ -1,0 +1,49 @@
+# Coordination des agents
+
+[Plan à cocher](implementation-plan.md) · [Ordre des tâches](dependencies.md) · [Règles permanentes](../../AGENTS.md)
+
+## Réservation
+
+A0 est le coordinateur. Au maximum trois sous-agents simultanés en plus de lui. Les rôles A1 à A12 désignent des responsabilités réutilisables. Le premier groupe peut répartir ARCH-001, ARCH-003 et SEC-001 entre trois personnes, sous la responsabilité de A0 pour ARCH et A12 pour SEC. Réserver séparément le squelette Tauri et le répertoire Python.
+
+A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le registre ci-dessous, passe le statut à IN_PROGRESS dans le plan et communique le commit de départ. Le registre est vide au départ. Utiliser une branche `task/<id-minuscule>` et un worktree distinct pour chaque agent actif. Ne jamais placer ces espaces dans une source photo.
+
+| Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
+|---|---|---|---|---|---:|---|
+
+| Rôle | Mission | Périmètre de référence |
+|---|---|---|
+| A0 | Fondations et contrats | `racine, contracts/ et CI` |
+| A12 | Protection des originaux | `crates/source-access/` |
+| A1 | Catalogue | `crates/catalog/` |
+| A2 | Indexation | `crates/indexer/` |
+| A3 | Infrastructure IA | `worker/core/` |
+| A8 | Interface | `src/` |
+| A4 | Recherche | `crates/search/ et worker/semantic/` |
+| A5 | Visages | `crates/faces/ et worker/faces/` |
+| A6 | Objets et scènes | `crates/objects/ et worker/objects/` |
+| A7 | Géographie | `crates/geo/` |
+| A9 | Annotations | `crates/annotations/` |
+| A0 | Intégration | `src-tauri/ et raccordements dans src/` |
+| A10 | Validation | `qa/` |
+| A11 | Sauvegarde et distribution | `crates/admin/ et packaging/` |
+
+A0 réserve aussi les fichiers partagés tels que manifestes, verrous, contrats, migrations communes et fichiers de navigation. Un seul auteur par fichier. Si deux tâches touchent la même zone, les séquencer ou fournir une interface fictive. A1 reste responsable des migrations. A7 reprend la géographie en V2 uniquement sur demande.
+
+## Limites d’exécution
+
+- Avant chaque lancement, fournir une heure de fin absolue UTC et un nombre maximal de tokens. Par défaut pour une tâche M, demander 6 000 tokens et 6 minutes. Pour une tâche L, 10 000 tokens et 10 minutes. Pour une revue, 5 000 tokens et 4 minutes.
+- Fixer les plafonds via l’outil quand il le permet. Sans compteur ou limite native de tokens, ces budgets sont indicatifs. Réduire les lectures au périmètre utile et restituer tôt. A0 vérifie les échéances au plus toutes les 60 secondes et interrompt les agents encore actifs à la limite.
+- Pas de sous-délégation, de relance automatique ou de passage spontané à une autre tâche. Après deux tentatives infructueuses sur un obstacle, rendre un bilan BLOCKED. Une expiration ne vaut jamais validation.
+- Une revue de cohérence ne modifie aucun fichier. Les corrections reviennent au propriétaire de la tâche.
+
+## Modèle de mission
+
+> Tu prends uniquement {ID} en tant que {rôle}. Pars de {commit} dans {worktree}. Tes fichiers sont {chemins}. Consulte AGENTS.md, le résultat attendu, les critères et les ADR liés. Les originaux sont intouchables. Utilise des données fictives ou copies dédiées. Respecte {budget} tokens maximum et termine avant {heure UTC}. Deux essais par obstacle, aucune délégation. Retourne le statut, les changements, les vérifications disponibles, les risques et les blocages. Ne coche pas le plan partagé.
+
+## Revue et intégration
+
+1. L’agent soumet son travail avec l’ID dans les commits et transmet les preuves. A0 passe la tâche à REVIEW ou inscrit BLOCKED avec le motif et la condition de reprise.
+2. A0 contrôle le résultat attendu, les critères pertinents, les effets sur les sources, les liens et les contrats. Une tâche expérimentale doit aussi consigner la conclusion dans l’ADR concerné. Si la solution est écartée, documenter son remplacement avant de débloquer les consommateurs.
+3. Intégrer dans l’ordre des dépendances. A0 seul inscrit DONE, coche la case et renseigne le commit ou rapport dans le plan. Reporter les critères satisfaits dans les fiches et actualiser les compteurs. Une tâche rouverte est décochée, ses dépendants sont réexaminés.
+4. Libérer la réservation et signaler les tâches désormais disponibles. Pour toute modification des prérequis, mettre à jour le graphe, les niveaux et la matrice. Une livraison est bloquée si la sécurité des originaux ou une exigence impérative reste sans preuve.

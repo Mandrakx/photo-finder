@@ -1,0 +1,1391 @@
+# Photo Finder • Plan d’implémentation
+
+[Coordination](agent-coordination.md) · [Dépendances](dependencies.md) · [Matrice](../requirements/traceability-matrix.md) · [ADR](../adr/README.md)
+
+**Règle permanente** — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) et [ADR-0020](../adr/0020-original-files-immutability.md) s’appliquent à chaque tâche. Les originaux et leurs dossiers restent strictement en lecture seule. Tout doute bloque l’écriture.
+
+## Tableau de bord
+
+| Lot | Responsable | Fait / total | Progression |
+|---|---|---:|---:|
+| [Fondations et contrats](#lot-arch) | A0 | 0 / 12 | 0 % |
+| [Protection des originaux](#lot-sec) | A12 | 0 / 15 | 0 % |
+| [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
+| [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
+| [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
+| [Interface](#lot-ui) | A8 | 0 / 10 | 0 % |
+| [Recherche](#lot-src) | A4 | 0 / 12 | 0 % |
+| [Visages](#lot-fac) | A5 | 0 / 10 | 0 % |
+| [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
+| [Géographie](#lot-geo) | A7 | 0 / 10 | 0 % |
+| [Annotations](#lot-ann) | A9 | 0 / 8 | 0 % |
+| [Intégration](#lot-int) | A0 | 0 / 12 | 0 % |
+| [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
+| [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
+| [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
+| **V1 uniquement** | A0 | **0 / 153** | **0 %** |
+| **V2 différée** | A7 | **0 / 6** | **0 %** |
+
+Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
+
+<a id="lot-arch"></a>
+
+## Fondations et contrats
+
+A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
+
+### ARCH-001
+
+- [ ] **Initialiser Rust et Tauri 2** · A0 · P0 · M · TODO
+  - Prérequis — Aucun
+  - Références — [REQ-PRD-001](../requirements/00-product/product-vision.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
+  - Résultat attendu — La fenêtre Windows démarre et invoque une commande Rust locale.
+  - Preuve — À renseigner.
+
+### ARCH-002
+
+- [ ] **Configurer React, TypeScript et Tailwind CSS** · A0 · P0 · M · TODO
+  - Prérequis — [ARCH-001](#arch-001)
+  - Références — [REQ-UI-001](../requirements/08-user-interface/application-layout.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
+  - Résultat attendu — Le premier écran typé s’affiche dans Tauri sans ressource distante.
+  - Preuve — À renseigner.
+
+### ARCH-003
+
+- [ ] **Initialiser Python avec uv** · A0 · P0 · M · TODO
+  - Prérequis — Aucun
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Résultat attendu — Le verrou de dépendances permet de recréer le processus IA dans un environnement vierge.
+  - Preuve — À renseigner.
+
+### ARCH-004
+
+- [ ] **Délimiter les modules et leurs responsabilités** · A0 · P0 · M · TODO
+  - Prérequis — [ARCH-001](#arch-001), [ARCH-003](#arch-003)
+  - Références — [REQ-PRD-002](../requirements/00-product/scope-v1.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Résultat attendu — Le graphe des modules est acyclique et chaque interface a un propriétaire.
+  - Preuve — À renseigner.
+
+### ARCH-005
+
+- [ ] **Définir les entités partagées** · A0 · P0 · M · TODO
+  - Prérequis — [ARCH-004](#arch-004)
+  - Références — [REQ-CAT-001](../requirements/02-catalog/data-model.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0016](../adr/0016-model-versioning.md)
+  - Résultat attendu — Photo, fichier, analyse et correction ont des identifiants distincts et des exemples sérialisés.
+  - Preuve — À renseigner.
+
+### ARCH-006
+
+- [ ] **Spécifier les commandes de l’interface** · A0 · P0 · M · TODO
+  - Prérequis — [ARCH-005](#arch-005)
+  - Références — [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md), [REQ-API-004](../requirements/12-interfaces/search-contract.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0018](../adr/0018-natural-language-search.md)
+  - Résultat attendu — Le client TypeScript et Rust acceptent les mêmes exemples paginés et rejettent une version inconnue.
+  - Preuve — À renseigner.
+
+### ARCH-007
+
+- [ ] **Spécifier le dialogue Rust et Python** · A0 · P0 · M · TODO
+  - Prérequis — [ARCH-005](#arch-005)
+  - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0004](../adr/0004-interprocess-communication.md)
+  - Résultat attendu — Une demande, sa réponse et une erreur sont corrélées par identifiant sur les flux standard.
+  - Preuve — À renseigner.
+
+### ARCH-008
+
+- [ ] **Définir les événements de progression** · A0 · P0 · M · TODO
+  - Prérequis — [ARCH-005](#arch-005)
+  - Références — [REQ-API-003](../requirements/12-interfaces/indexing-events.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md) · [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Un consommateur distingue progression, pause, reprise et fin de deux travaux simultanés.
+  - Preuve — À renseigner.
+
+### ARCH-009
+
+- [ ] **Unifier les erreurs** · A0 · P0 · M · TODO
+  - Prérequis — [ARCH-005](#arch-005)
+  - Références — [REQ-API-005](../requirements/12-interfaces/error-handling.md), [REQ-ADM-003](../requirements/10-administration/logging.md) · [ADR-0004](../adr/0004-interprocess-communication.md), [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Chaque code indique si la reprise est possible et dispose d’un message français sans chemin privé.
+  - Preuve — À renseigner.
+
+### ARCH-010
+
+- [ ] **Définir la configuration et les chemins** · A0 · P0 · M · TODO
+  - Prérequis — [ARCH-004](#arch-004), [SEC-001](#sec-001)
+  - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0001](../adr/0001-local-first.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Le catalogue, les modèles, les journaux et les caches disposent de racines locales distinctes des sources.
+  - Preuve — À renseigner.
+
+### ARCH-011
+
+- [ ] **Fournir des données fictives aux agents** · A0 · P0 · L · TODO
+  - Prérequis — [ARCH-006](#arch-006), [ARCH-007](#arch-007), [ARCH-008](#arch-008), [ARCH-009](#arch-009)
+  - Références — [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0004](../adr/0004-interprocess-communication.md)
+  - Résultat attendu — Les exemples couvrent une personne ambiguë, une photo sans GPS et un NAS absent, sans dépendance au GPU.
+  - Preuve — À renseigner.
+
+### ARCH-012
+
+- [ ] **Configurer l’intégration continue** · A0 · P0 · M · TODO
+  - Prérequis — [ARCH-002](#arch-002), [ARCH-003](#arch-003)
+  - Références — [REQ-NFR-005](../requirements/11-non-functional/reliability.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0019](../adr/0019-windows-distribution.md)
+  - Résultat attendu — Une branche Windows défectueuse est signalée par les contrôles de typage, compilation et format.
+  - Preuve — À renseigner.
+
+<a id="lot-sec"></a>
+
+## Protection des originaux
+
+A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
+
+### SEC-001
+
+- [ ] **Formaliser le contrat de lecture seule** · A12 · P0 · M · TODO
+  - Prérequis — Aucun
+  - Références — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Le contrat interdit toute mutation des originaux, y compris via sous-processus, et prévoit un refus si le chemin est incertain.
+  - Preuve — À renseigner.
+
+### SEC-002
+
+- [ ] **Séparer les types source et destination** · A12 · P0 · M · TODO
+  - Prérequis — [SEC-001](#sec-001), [ARCH-004](#arch-004)
+  - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Une fonction d’écriture ne peut recevoir un chemin source ou une chaîne brute.
+  - Preuve — À renseigner.
+
+### SEC-003
+
+- [ ] **Ouvrir les originaux en lecture seule** · A12 · P0 · M · TODO
+  - Prérequis — [SEC-002](#sec-002)
+  - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Le module n’expose que lecture et inspection, sans accès d’écriture, suppression ni modification d’attributs.
+  - Preuve — À renseigner.
+
+### SEC-004
+
+- [ ] **Valider les destinations d’écriture** · A12 · P0 · M · TODO
+  - Prérequis — [SEC-002](#sec-002), [ARCH-010](#arch-010)
+  - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-008](../requirements/01-indexing/thumbnail-generation.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md), [REQ-ADM-001](../requirements/10-administration/backup.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Les racines imbriquées, sorties relatives, répertoires sources et destinations non résolues sont refusés avant création.
+  - Preuve — À renseigner.
+
+### SEC-005
+
+- [ ] **Bloquer liens, jonctions et alias réseau** · A12 · P0 · L · TODO
+  - Prérequis — [SEC-003](#sec-003), [SEC-004](#sec-004)
+  - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — La validation par identité et handles couvre liens physiques, UNC, lecteurs mappés et substitution entre contrôle et écriture. En cas de doute, l’opération échoue.
+  - Preuve — À renseigner.
+
+### SEC-006
+
+- [ ] **Isoler les outils externes et l’IA** · A12 · P0 · M · TODO
+  - Prérequis — [SEC-005](#sec-005), [ARCH-007](#arch-007)
+  - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Les processus reçoivent des flux ou copies temporaires confinés au cache, jamais un droit de mutation des sources.
+  - Preuve — À renseigner.
+
+### SEC-007
+
+- [ ] **Confiner les annotations au catalogue** · A12 · P0 · L · TODO
+  - Prérequis — [ANN-001](#ann-001), [ANN-002](#ann-002), [ANN-006](#ann-006)
+  - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md), [REQ-GEO-005](../requirements/06-geolocation/manual-geolocation.md), [REQ-ANN-002](../requirements/07-annotations/tags.md), [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md), [REQ-ANN-005](../requirements/07-annotations/batch-editing.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Toute correction persiste en base, aucun fichier annexe n’apparaît dans les sources.
+  - Preuve — À renseigner.
+
+### SEC-008
+
+- [ ] **Protéger les exports** · A12 · P0 · M · TODO
+  - Prérequis — [ANN-008](#ann-008)
+  - Références — [REQ-ANN-006](../requirements/07-annotations/annotation-export.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Un export échoue avant écriture vers un alias source ou un fichier existant et réussit dans une destination distincte.
+  - Preuve — À renseigner.
+
+### SEC-009
+
+- [ ] **Empêcher toute suppression des doublons** · A12 · P0 · M · TODO
+  - Prérequis — [IDX-010](#idx-010), [ARCH-006](#arch-006)
+  - Références — [REQ-IDX-006](../requirements/01-indexing/duplicate-detection.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Ni commande Tauri ni action de galerie ne peut effacer ou déplacer une copie physique.
+  - Preuve — À renseigner.
+
+### SEC-010
+
+- [ ] **Séparer retrait du catalogue et suppression** · A12 · P0 · L · TODO
+  - Prérequis — [CAT-005](#cat-005), [CAT-004](#cat-004), [SEC-005](#sec-005)
+  - Références — [REQ-CAT-002](../requirements/02-catalog/photo-lifecycle.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md), [REQ-ANN-004](../requirements/07-annotations/albums.md), [REQ-ADM-002](../requirements/10-administration/restore.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Retirer un élément masque sa référence sans toucher au fichier ni aux copies restantes.
+  - Preuve — À renseigner.
+
+### SEC-011
+
+- [ ] **Comparer les empreintes des originaux** · A12 · P0 · L · TODO
+  - Prérequis — [INT-003](#int-003), [INT-008](#int-008), [QA-001](#qa-001)
+  - Références — [REQ-CAT-004](../requirements/02-catalog/data-integrity.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Le manifeste BLAKE3 des fichiers témoins est identique avant et après indexation, analyse et correction.
+  - Preuve — À renseigner.
+
+### SEC-012
+
+- [ ] **Contrôler les noms, dates et métadonnées** · A12 · P0 · M · TODO
+  - Prérequis — [SEC-011](#sec-011), [INT-010](#int-010)
+  - Références — [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — L’inventaire des noms, dates de modification, attributs et EXIF reste identique, sans fichier supplémentaire.
+  - Preuve — À renseigner.
+
+### SEC-013
+
+- [ ] **Valider une source SMB en lecture seule** · A12 · P0 · M · TODO
+  - Prérequis — [INT-001](#int-001), [QA-009](#qa-009)
+  - Références — [REQ-IDX-007](../requirements/01-indexing/network-storage.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0012](../adr/0012-network-storage.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — L’import et la consultation réussissent sur un partage témoin qui refuse toute écriture.
+  - Preuve — À renseigner.
+
+### SEC-014
+
+- [ ] **Éprouver les contournements et pannes** · A12 · P0 · L · TODO
+  - Prérequis — [SEC-006](#sec-006), [SEC-007](#sec-007), [SEC-008](#sec-008), [SEC-009](#sec-009), [SEC-010](#sec-010), [DIST-002](#dist-002)
+  - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0017](../adr/0017-backup-and-recovery.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Liens, jonctions, fichiers existants, chemins UNC ambigus, restauration mal ciblée et panne à mi-export sont bloqués sans mutation.
+  - Preuve — À renseigner.
+
+### SEC-015
+
+- [ ] **Bloquer les régressions dans la CI** · A12 · P0 · L · TODO
+  - Prérequis — [ARCH-012](#arch-012), [SEC-012](#sec-012), [SEC-013](#sec-013), [SEC-014](#sec-014)
+  - Références — [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — La livraison est bloquée si la suite d’intégrité échoue ou si une preuve obligatoire manque.
+  - Preuve — À renseigner.
+
+<a id="lot-cat"></a>
+
+## Catalogue
+
+A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
+
+### CAT-001
+
+- [ ] **Concevoir le schéma SQLite** · A1 · P0 · M · TODO
+  - Prérequis — [ARCH-005](#arch-005)
+  - Références — [REQ-CAT-001](../requirements/02-catalog/data-model.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
+  - Résultat attendu — Le schéma représente plusieurs emplacements pour un contenu, avec personnes, lieux et annotations reliés.
+  - Preuve — À renseigner.
+
+### CAT-002
+
+- [ ] **Versionner les migrations** · A1 · P0 · M · TODO
+  - Prérequis — [CAT-001](#cat-001), [ARCH-010](#arch-010), [SEC-005](#sec-005)
+  - Références — [REQ-CAT-003](../requirements/02-catalog/database-migrations.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0017](../adr/0017-backup-and-recovery.md)
+  - Résultat attendu — Une base neuve et une version antérieure migrent sans perte, un échec annule la transaction.
+  - Preuve — À renseigner.
+
+### CAT-003
+
+- [ ] **Configurer WAL, index et transactions** · A1 · P0 · M · TODO
+  - Prérequis — [CAT-002](#cat-002)
+  - Références — [REQ-CAT-004](../requirements/02-catalog/data-integrity.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
+  - Résultat attendu — Une recherche concurrente voit un état cohérent pendant un import.
+  - Preuve — À renseigner.
+
+### CAT-004
+
+- [ ] **Implémenter les dépôts de données** · A1 · P0 · L · TODO
+  - Prérequis — [CAT-003](#cat-003), [ARCH-009](#arch-009)
+  - Références — [REQ-CAT-001](../requirements/02-catalog/data-model.md), [REQ-CAT-004](../requirements/02-catalog/data-integrity.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
+  - Résultat attendu — Les écritures groupées sont atomiques et les lectures paginées ont un ordre stable.
+  - Preuve — À renseigner.
+
+### CAT-005
+
+- [ ] **Conserver les identifiants des photos** · A1 · P0 · M · TODO
+  - Prérequis — [CAT-004](#cat-004)
+  - Références — [REQ-CAT-002](../requirements/02-catalog/photo-lifecycle.md), [REQ-CAT-001](../requirements/02-catalog/data-model.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0011](../adr/0011-incremental-indexing.md)
+  - Résultat attendu — Une source déplacée puis reconnue retrouve ses annotations sans fusionner deux copies distinctes.
+  - Preuve — À renseigner.
+
+### CAT-006
+
+- [ ] **Créer l’index FTS5** · A1 · P0 · M · TODO
+  - Prérequis — [CAT-004](#cat-004)
+  - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
+  - Résultat attendu — Créer, renommer puis retirer un mot-clé met à jour immédiatement les résultats.
+  - Preuve — À renseigner.
+
+### CAT-007
+
+- [ ] **Versionner les analyses** · A1 · P0 · M · TODO
+  - Prérequis — [CAT-004](#cat-004)
+  - Références — [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md), [REQ-CAT-001](../requirements/02-catalog/data-model.md) · [ADR-0016](../adr/0016-model-versioning.md)
+  - Résultat attendu — Une analyse périmée peut être recalculée sans écraser une validation manuelle.
+  - Preuve — À renseigner.
+
+### CAT-008
+
+- [ ] **Persister les traitements** · A1 · P0 · M · TODO
+  - Prérequis — [CAT-004](#cat-004), [ARCH-008](#arch-008)
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-NFR-005](../requirements/11-non-functional/reliability.md), [REQ-CAT-004](../requirements/02-catalog/data-integrity.md) · [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Un redémarrage récupère les travaux interrompus sans doubler les résultats.
+  - Preuve — À renseigner.
+
+<a id="lot-idx"></a>
+
+## Indexation
+
+A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
+
+### IDX-001
+
+- [ ] **Enregistrer les sources locales** · A2 · P1 · M · TODO
+  - Prérequis — [SEC-005](#sec-005), [CAT-004](#cat-004)
+  - Références — [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Un dossier autorisé est enregistré une seule fois, sans créer de fichier dans ce dossier.
+  - Preuve — À renseigner.
+
+### IDX-002
+
+- [ ] **Accepter SMB et UNC** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-001](#idx-001)
+  - Références — [REQ-IDX-007](../requirements/01-indexing/network-storage.md), [REQ-UI-008](../requirements/08-user-interface/settings.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md) · [ADR-0012](../adr/0012-network-storage.md)
+  - Résultat attendu — Un chemin UNC et son lecteur mappé ne produisent pas deux imports.
+  - Preuve — À renseigner.
+
+### IDX-003
+
+- [ ] **Parcourir les dossiers récursivement** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-001](#idx-001)
+  - Références — [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md) · [ADR-0011](../adr/0011-incremental-indexing.md)
+  - Résultat attendu — Un cycle de jonctions ne boucle pas et un accès refusé n’interrompt pas le reste du parcours.
+  - Preuve — À renseigner.
+
+### IDX-004
+
+- [ ] **Sélectionner les formats compatibles** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-003](#idx-003)
+  - Références — [REQ-IDX-002](../requirements/01-indexing/supported-formats.md), [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md) · [ADR-0011](../adr/0011-incremental-indexing.md)
+  - Résultat attendu — Les extensions en majuscules sont reconnues et les contenus incompatibles sont signalés.
+  - Preuve — À renseigner.
+
+### IDX-005
+
+- [ ] **Extraire EXIF, IPTC et XMP** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-004](#idx-004), [SEC-006](#sec-006)
+  - Références — [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-GEO-001](../requirements/06-geolocation/gps-extraction.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — ExifTool fournit dates, orientation, appareil et GPS normalisés, même si certains champs manquent.
+  - Preuve — À renseigner.
+
+### IDX-006
+
+- [ ] **Décoder JPEG, PNG, WebP et TIFF** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-004](#idx-004), [SEC-006](#sec-006)
+  - Références — [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0013](../adr/0013-thumbnail-cache.md)
+  - Résultat attendu — Les quatre formats donnent un aperçu orienté et un fichier tronqué produit une erreur isolée.
+  - Preuve — À renseigner.
+
+### IDX-007
+
+- [ ] **Décoder HEIC** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-006](#idx-006)
+  - Références — [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0013](../adr/0013-thumbnail-cache.md)
+  - Résultat attendu — libheif extrait l’image principale et signale un codec absent.
+  - Preuve — À renseigner.
+
+### IDX-008
+
+- [ ] **Lire les aperçus RAW et intégrer LibRaw** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-006](#idx-006)
+  - Références — [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0013](../adr/0013-thumbnail-cache.md)
+  - Résultat attendu — Une miniature intégrée exploitable est privilégiée, sinon le décodage est tenté et le modèle non pris en charge est signalé.
+  - Preuve — À renseigner.
+
+### IDX-009
+
+- [ ] **Mettre en cache les miniatures** · A2 · P1 · L · TODO
+  - Prérequis — [IDX-005](#idx-005), [IDX-006](#idx-006), [IDX-007](#idx-007), [IDX-008](#idx-008)
+  - Références — [REQ-IDX-008](../requirements/01-indexing/thumbnail-generation.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md) · [ADR-0013](../adr/0013-thumbnail-cache.md)
+  - Résultat attendu — Un aperçu est réutilisé hors ligne, invalidé si le contenu change et évincé selon le quota.
+  - Preuve — À renseigner.
+
+### IDX-010
+
+- [ ] **Détecter les doublons exacts** · A2 · P1 · L · TODO
+  - Prérequis — [IDX-004](#idx-004), [CAT-005](#cat-005)
+  - Références — [REQ-IDX-006](../requirements/01-indexing/duplicate-detection.md) · [ADR-0011](../adr/0011-incremental-indexing.md)
+  - Résultat attendu — Deux fichiers de même taille mais de contenus distincts restent séparés après calcul BLAKE3.
+  - Preuve — À renseigner.
+
+### IDX-011
+
+- [ ] **Indexer les changements** · A2 · P1 · L · TODO
+  - Prérequis — [IDX-005](#idx-005), [IDX-010](#idx-010), [CAT-008](#cat-008)
+  - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-CAT-002](../requirements/02-catalog/photo-lifecycle.md) · [ADR-0011](../adr/0011-incremental-indexing.md)
+  - Résultat attendu — Un second parcours inchangé ne relance aucune analyse, les déplacements conservent les références.
+  - Preuve — À renseigner.
+
+### IDX-012
+
+- [ ] **Gérer les interruptions réseau** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-002](#idx-002), [IDX-011](#idx-011)
+  - Références — [REQ-IDX-007](../requirements/01-indexing/network-storage.md), [REQ-CAT-002](../requirements/02-catalog/photo-lifecycle.md), [REQ-API-005](../requirements/12-interfaces/error-handling.md), [REQ-NFR-005](../requirements/11-non-functional/reliability.md) · [ADR-0012](../adr/0012-network-storage.md)
+  - Résultat attendu — Une coupure suspend les lectures, conserve les entrées et autorise une reprise bornée.
+  - Preuve — À renseigner.
+
+### IDX-013
+
+- [ ] **Ajouter pause et reprise** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-011](#idx-011)
+  - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-API-003](../requirements/12-interfaces/indexing-events.md), [REQ-NFR-005](../requirements/11-non-functional/reliability.md), [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md) · [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Le dernier lot validé est conservé après arrêt et un redémarrage ne le rejoue pas.
+  - Preuve — À renseigner.
+
+### IDX-014
+
+- [ ] **Surveiller les sources** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-012](#idx-012), [IDX-013](#idx-013)
+  - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-IDX-007](../requirements/01-indexing/network-storage.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0012](../adr/0012-network-storage.md)
+  - Résultat attendu — Les événements locaux sont regroupés et le NAS est réconcilié périodiquement avec concurrence limitée.
+  - Preuve — À renseigner.
+
+<a id="lot-ai"></a>
+
+## Infrastructure IA
+
+A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
+
+### AI-001
+
+- [ ] **Préparer l’environnement d’inférence** · A3 · P1 · M · TODO
+  - Prérequis — [ARCH-003](#arch-003)
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Résultat attendu — Les bibliothèques nécessaires se chargent dans l’environnement verrouillé.
+  - Preuve — À renseigner.
+
+### AI-002
+
+- [ ] **Détecter CUDA et la RTX 3090** · A3 · P1 · L · TODO
+  - Prérequis — [AI-001](#ai-001)
+  - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Résultat attendu — Le diagnostic indique périphérique et mémoire disponibles ou permet de poursuivre la consultation sans GPU.
+  - Preuve — À renseigner.
+
+### AI-003
+
+- [ ] **Créer le processus d’inférence** · A3 · P1 · M · TODO
+  - Prérequis — [AI-001](#ai-001), [ARCH-007](#arch-007)
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Résultat attendu — Le processus démarre, annonce ses capacités et s’arrête proprement sur demande.
+  - Preuve — À renseigner.
+
+### AI-004
+
+- [ ] **Relier le processus à Rust** · A3 · P1 · L · TODO
+  - Prérequis — [AI-003](#ai-003), [ARCH-009](#arch-009), [SEC-006](#sec-006)
+  - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0004](../adr/0004-interprocess-communication.md)
+  - Résultat attendu — Réponses concurrentes, annulation et rupture du flux sont attribuées au bon travail.
+  - Preuve — À renseigner.
+
+### AI-005
+
+- [ ] **Télécharger les modèles versionnés** · A3 · P1 · M · TODO
+  - Prérequis — [ARCH-010](#arch-010), [SEC-005](#sec-005)
+  - Références — [REQ-AI-003](../requirements/09-ai-engine/model-management.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0016](../adr/0016-model-versioning.md)
+  - Résultat attendu — Un modèle déjà disponible est réutilisé hors ligne et un téléchargement partiel reste inactif.
+  - Preuve — À renseigner.
+
+### AI-006
+
+- [ ] **Contrôler licences et intégrité des modèles** · A3 · P1 · M · TODO
+  - Prérequis — [AI-005](#ai-005)
+  - Références — [REQ-AI-003](../requirements/09-ai-engine/model-management.md) · [ADR-0016](../adr/0016-model-versioning.md), [ADR-0019](../adr/0019-windows-distribution.md)
+  - Résultat attendu — Le manifeste associe source, licence, version et empreinte. Un poids altéré est refusé.
+  - Preuve — À renseigner.
+
+### AI-007
+
+- [ ] **Réguler la mémoire vidéo** · A3 · P1 · M · TODO
+  - Prérequis — [AI-002](#ai-002), [AI-003](#ai-003)
+  - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Résultat attendu — Le budget configurable entraîne le déchargement des modèles inactifs avant saturation.
+  - Preuve — À renseigner.
+
+### AI-008
+
+- [ ] **Regrouper les inférences par lots** · A3 · P1 · L · TODO
+  - Prérequis — [AI-004](#ai-004), [AI-007](#ai-007), [AI-006](#ai-006)
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Les sorties gardent leur association aux photos même dans un dernier lot incomplet.
+  - Preuve — À renseigner.
+
+### AI-009
+
+- [ ] **Prioriser les requêtes interactives** · A3 · P1 · M · TODO
+  - Prérequis — [AI-008](#ai-008)
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-NFR-001](../requirements/11-non-functional/performance.md) · [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Une recherche est servie entre deux lots et l’indexation reprend ensuite.
+  - Preuve — À renseigner.
+
+### AI-010
+
+- [ ] **Reprendre après une erreur GPU** · A3 · P1 · M · TODO
+  - Prérequis — [AI-008](#ai-008), [CAT-008](#cat-008)
+  - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-005](../requirements/11-non-functional/reliability.md), [REQ-API-005](../requirements/12-interfaces/error-handling.md) · [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Une saturation réduit le lot, puis suspend le travail après échecs bornés sans boucle.
+  - Preuve — À renseigner.
+
+<a id="lot-ui"></a>
+
+## Interface
+
+A8 · `src/` · [Tableau de bord](#tableau-de-bord)
+
+### UI-001
+
+- [ ] **Créer les composants graphiques** · A8 · P1 · M · TODO
+  - Prérequis — [ARCH-002](#arch-002)
+  - Références — [REQ-UI-001](../requirements/08-user-interface/application-layout.md), [REQ-NFR-006](../requirements/11-non-functional/accessibility.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
+  - Résultat attendu — Les contrôles communs ont des états de focus, erreur et indisponibilité visibles.
+  - Preuve — À renseigner.
+
+### UI-002
+
+- [ ] **Appliquer le thème sombre** · A8 · P1 · M · TODO
+  - Prérequis — [UI-001](#ui-001)
+  - Références — [REQ-UI-001](../requirements/08-user-interface/application-layout.md), [REQ-NFR-006](../requirements/11-non-functional/accessibility.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
+  - Résultat attendu — Le contraste et les états de sélection restent lisibles au clavier et à fort grossissement.
+  - Preuve — À renseigner.
+
+### UI-003
+
+- [ ] **Construire la navigation** · A8 · P1 · M · TODO
+  - Prérequis — [UI-002](#ui-002), [ARCH-011](#arch-011)
+  - Références — [REQ-UI-001](../requirements/08-user-interface/application-layout.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
+  - Résultat attendu — Chaque rubrique est accessible au clavier et le retour conserve le contexte.
+  - Preuve — À renseigner.
+
+### UI-004
+
+- [ ] **Virtualiser la galerie** · A8 · P1 · L · TODO
+  - Prérequis — [UI-003](#ui-003)
+  - Références — [REQ-UI-002](../requirements/08-user-interface/photo-gallery.md), [REQ-IDX-008](../requirements/01-indexing/thumbnail-generation.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0013](../adr/0013-thumbnail-cache.md)
+  - Résultat attendu — Le nombre de cellules montées dépend de la fenêtre et les images absentes utilisent un état de remplacement.
+  - Preuve — À renseigner.
+
+### UI-005
+
+- [ ] **Développer la visionneuse** · A8 · P1 · M · TODO
+  - Prérequis — [UI-004](#ui-004)
+  - Références — [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
+  - Résultat attendu — Zoom, plein écran et navigation fonctionnent avec repli sur la miniature hors ligne.
+  - Preuve — À renseigner.
+
+### UI-006
+
+- [ ] **Présenter les métadonnées** · A8 · P1 · M · TODO
+  - Prérequis — [UI-005](#ui-005)
+  - Références — [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Le panneau distingue valeurs extraites, suggérées, corrigées et absentes.
+  - Preuve — À renseigner.
+
+### UI-007
+
+- [ ] **Créer la recherche unifiée** · A8 · P1 · M · TODO
+  - Prérequis — [UI-003](#ui-003)
+  - Références — [REQ-UI-004](../requirements/08-user-interface/search-interface.md) · [ADR-0018](../adr/0018-natural-language-search.md)
+  - Résultat attendu — Une phrase française lance une requête et une réponse tardive ne remplace jamais la plus récente.
+  - Preuve — À renseigner.
+
+### UI-008
+
+- [ ] **Rendre les filtres modifiables** · A8 · P1 · M · TODO
+  - Prérequis — [UI-007](#ui-007)
+  - Références — [REQ-UI-004](../requirements/08-user-interface/search-interface.md), [REQ-SRC-004](../requirements/03-search/combined-filters.md) · [ADR-0018](../adr/0018-natural-language-search.md)
+  - Résultat attendu — Chaque filtre détecté peut être corrigé ou retiré sans perdre les autres.
+  - Preuve — À renseigner.
+
+### UI-009
+
+- [ ] **Afficher le suivi de l’indexation** · A8 · P1 · M · TODO
+  - Prérequis — [UI-003](#ui-003)
+  - Références — [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md), [REQ-API-003](../requirements/12-interfaces/indexing-events.md) · [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Progression, erreurs, pause et reprise sont lisibles par source.
+  - Preuve — À renseigner.
+
+### UI-010
+
+- [ ] **Créer les paramètres** · A8 · P1 · M · TODO
+  - Prérequis — [UI-003](#ui-003)
+  - Références — [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Sources, cache et GPU sont configurables, sans option de désactivation des protections.
+  - Preuve — À renseigner.
+
+<a id="lot-src"></a>
+
+## Recherche
+
+A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord)
+
+### SRC-001
+
+- [ ] **Évaluer puis intégrer SigLIP 2** · A4 · P1 · L · TODO
+  - Prérequis — [AI-008](#ai-008), [QA-001](#qa-001)
+  - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0007](../adr/0007-semantic-search.md)
+  - Résultat attendu — Le rapport compare des requêtes françaises à des images témoins et consigne la décision sur le modèle.
+  - Preuve — À renseigner.
+
+### SRC-002
+
+- [ ] **Encoder les images** · A4 · P1 · M · TODO
+  - Prérequis — [SRC-001](#src-001), [CAT-007](#cat-007)
+  - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0007](../adr/0007-semantic-search.md), [ADR-0016](../adr/0016-model-versioning.md)
+  - Résultat attendu — Une image inchangée conserve son vecteur normalisé avec l’identifiant du modèle.
+  - Preuve — À renseigner.
+
+### SRC-003
+
+- [ ] **Encoder les phrases françaises** · A4 · P1 · M · TODO
+  - Prérequis — [SRC-001](#src-001)
+  - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0007](../adr/0007-semantic-search.md)
+  - Résultat attendu — Le texte et les images partagent la même version et la même dimension.
+  - Preuve — À renseigner.
+
+### SRC-004
+
+- [ ] **Évaluer et construire l’index USearch** · A4 · P1 · L · TODO
+  - Prérequis — [SRC-002](#src-002)
+  - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0006](../adr/0006-vector-search.md)
+  - Résultat attendu — Rappel et latence sont comparés à une recherche exhaustive et l’index peut être reconstruit après perte.
+  - Preuve — À renseigner.
+
+### SRC-005
+
+- [ ] **Rechercher par sens** · A4 · P1 · M · TODO
+  - Prérequis — [SRC-003](#src-003), [SRC-004](#src-004)
+  - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0006](../adr/0006-vector-search.md), [ADR-0007](../adr/0007-semantic-search.md)
+  - Résultat attendu — Le classement par proximité retrouve un concept absent des annotations.
+  - Preuve — À renseigner.
+
+### SRC-006
+
+- [ ] **Rechercher dans les textes** · A4 · P1 · M · TODO
+  - Prérequis — [CAT-006](#cat-006)
+  - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
+  - Résultat attendu — Les noms, titres et annotations accentués sont retrouvés par une saisie française sans accent.
+  - Preuve — À renseigner.
+
+### SRC-007
+
+- [ ] **Interpréter les dates et périodes** · A4 · P1 · M · TODO
+  - Prérequis — [ARCH-011](#arch-011)
+  - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-UI-006](../requirements/08-user-interface/timeline.md) · [ADR-0018](../adr/0018-natural-language-search.md)
+  - Résultat attendu — Une année, un intervalle et « été 2022 » produisent des filtres éditables avec bornes explicites.
+  - Preuve — À renseigner.
+
+### SRC-008
+
+- [ ] **Reconnaître les personnes citées** · A4 · P1 · M · TODO
+  - Prérequis — [ARCH-011](#arch-011), [CAT-004](#cat-004)
+  - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md) · [ADR-0018](../adr/0018-natural-language-search.md)
+  - Résultat attendu — Deux noms distincts sont conservés et un homonyme déclenche un choix.
+  - Preuve — À renseigner.
+
+### SRC-009
+
+- [ ] **Reconnaître les lieux cités** · A4 · P1 · M · TODO
+  - Prérequis — [ARCH-011](#arch-011), [CAT-004](#cat-004)
+  - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-GEO-003](../requirements/06-geolocation/geographic-search.md) · [ADR-0018](../adr/0018-natural-language-search.md)
+  - Résultat attendu — Une localité ambiguë propose plusieurs candidats et le texte résiduel reste disponible.
+  - Preuve — À renseigner.
+
+### SRC-010
+
+- [ ] **Combiner filtres et proximité** · A4 · P1 · L · TODO
+  - Prérequis — [SRC-005](#src-005), [SRC-006](#src-006), [SRC-007](#src-007), [SRC-008](#src-008), [SRC-009](#src-009)
+  - Références — [REQ-SRC-004](../requirements/03-search/combined-filters.md), [REQ-API-004](../requirements/12-interfaces/search-contract.md), [REQ-SRC-001](../requirements/03-search/natural-language-search.md) · [ADR-0018](../adr/0018-natural-language-search.md)
+  - Résultat attendu — Une phrase mixte respecte chaque filtre confirmé, même sur une sélection très étroite.
+  - Preuve — À renseigner.
+
+### SRC-011
+
+- [ ] **Ordonner et paginer les résultats** · A4 · P1 · M · TODO
+  - Prérequis — [SRC-010](#src-010)
+  - Références — [REQ-SRC-006](../requirements/03-search/result-ranking.md), [REQ-API-004](../requirements/12-interfaces/search-contract.md) · [ADR-0018](../adr/0018-natural-language-search.md)
+  - Résultat attendu — Deux pages successives sans modification ne contiennent ni doublon ni saut, même à score égal.
+  - Preuve — À renseigner.
+
+### SRC-012
+
+- [ ] **Rechercher depuis une image** · A4 · P1 · M · TODO
+  - Prérequis — [SRC-004](#src-004)
+  - Références — [REQ-SRC-005](../requirements/03-search/similarity-search.md) · [ADR-0006](../adr/0006-vector-search.md)
+  - Résultat attendu — La photo de départ est exclue et les images proches restent accessibles hors ligne.
+  - Preuve — À renseigner.
+
+<a id="lot-fac"></a>
+
+## Visages
+
+A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
+
+### FAC-001
+
+- [ ] **Évaluer et intégrer YuNet** · A5 · P1 · L · TODO
+  - Prérequis — [AI-008](#ai-008), [QA-001](#qa-001)
+  - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — La détection est mesurée sur portraits et groupes avec différentes orientations.
+  - Preuve — À renseigner.
+
+### FAC-002
+
+- [ ] **Aligner les visages détectés** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-001](#fac-001)
+  - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — Chaque zone correspond aux coordonnées de l’image affichée après orientation.
+  - Preuve — À renseigner.
+
+### FAC-003
+
+- [ ] **Évaluer et intégrer SFace** · A5 · P1 · L · TODO
+  - Prérequis — [FAC-002](#fac-002)
+  - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — Le seuil proposé est justifié par les erreurs sur paires identiques et distinctes.
+  - Preuve — À renseigner.
+
+### FAC-004
+
+- [ ] **Encoder chaque visage** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-003](#fac-003), [CAT-007](#cat-007)
+  - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
+  - Résultat attendu — Chaque empreinte est reliée au visage et au modèle qui l’a produite.
+  - Preuve — À renseigner.
+
+### FAC-005
+
+- [ ] **Indexer les empreintes faciales** · A5 · P1 · L · TODO
+  - Prérequis — [FAC-004](#fac-004), [SRC-004](#src-004)
+  - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0006](../adr/0006-vector-search.md), [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — L’index des visages est séparé des photos et rechargeable depuis le catalogue.
+  - Preuve — À renseigner.
+
+### FAC-006
+
+- [ ] **Regrouper les visages proches** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-005](#fac-005)
+  - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — Les cas douteux restent à valider et les visages isolés demeurent consultables.
+  - Preuve — À renseigner.
+
+### FAC-007
+
+- [ ] **Nommer un groupe** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-006](#fac-006)
+  - Références — [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — Une personne nommée devient recherchable et son identifiant résiste au renommage.
+  - Preuve — À renseigner.
+
+### FAC-008
+
+- [ ] **Fusionner et scinder les groupes** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-007](#fac-007)
+  - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — Déplacer un sous-ensemble ne réaffecte pas les visages non sélectionnés.
+  - Preuve — À renseigner.
+
+### FAC-009
+
+- [ ] **Préserver les corrections** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-008](#fac-008)
+  - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
+  - Résultat attendu — Un nouveau calcul respecte les séparations, rejets et identifications confirmés.
+  - Preuve — À renseigner.
+
+### FAC-010
+
+- [ ] **Ajouter un visage manquant** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-009](#fac-009)
+  - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Une zone tracée à la main peut être liée à une personne sans modifier le fichier.
+  - Preuve — À renseigner.
+
+<a id="lot-obj"></a>
+
+## Objets et scènes
+
+A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord)
+
+### OBJ-001
+
+- [ ] **Évaluer et intégrer RT-DETR** · A6 · P1 · L · TODO
+  - Prérequis — [AI-008](#ai-008), [QA-001](#qa-001)
+  - Références — [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md) · [ADR-0009](../adr/0009-object-detection.md)
+  - Résultat attendu — Le rapport mesure erreurs, latence et mémoire sur le corpus avant adoption.
+  - Preuve — À renseigner.
+
+### OBJ-002
+
+- [ ] **Détecter plusieurs objets** · A6 · P1 · L · TODO
+  - Prérequis — [OBJ-001](#obj-001)
+  - Références — [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md) · [ADR-0009](../adr/0009-object-detection.md)
+  - Résultat attendu — Un cliché peut renvoyer plusieurs occurrences ou aucune.
+  - Preuve — À renseigner.
+
+### OBJ-003
+
+- [ ] **Enregistrer zones et scores** · A6 · P1 · M · TODO
+  - Prérequis — [OBJ-002](#obj-002), [CAT-007](#cat-007)
+  - Références — [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md) · [ADR-0009](../adr/0009-object-detection.md)
+  - Résultat attendu — Chaque zone se superpose à l’aperçu orienté avec score et provenance.
+  - Preuve — À renseigner.
+
+### OBJ-004
+
+- [ ] **Traduire les catégories** · A6 · P1 · M · TODO
+  - Prérequis — [OBJ-001](#obj-001)
+  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md)
+  - Résultat attendu — Les libellés français sont associés à des identifiants stables, y compris après traduction.
+  - Preuve — À renseigner.
+
+### OBJ-005
+
+- [ ] **Classifier les scènes** · A6 · P1 · M · TODO
+  - Prérequis — [SRC-002](#src-002)
+  - Références — [REQ-OBJ-002](../requirements/05-object-recognition/scene-classification.md) · [ADR-0007](../adr/0007-semantic-search.md), [ADR-0009](../adr/0009-object-detection.md)
+  - Résultat attendu — Les scènes sont proposées à partir du vocabulaire versionné et les scores faibles ne sont pas imposés.
+  - Preuve — À renseigner.
+
+### OBJ-006
+
+- [ ] **Générer des mots-clés** · A6 · P1 · L · TODO
+  - Prérequis — [OBJ-003](#obj-003), [OBJ-004](#obj-004), [OBJ-005](#obj-005)
+  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md)
+  - Résultat attendu — Les suggestions sont dédupliquées et distinguées des saisies humaines.
+  - Preuve — À renseigner.
+
+### OBJ-007
+
+- [ ] **Corriger une classification** · A6 · P1 · M · TODO
+  - Prérequis — [OBJ-006](#obj-006)
+  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Un rejet persiste après nouvelle analyse et un mot-clé manuel identique reste intact.
+  - Preuve — À renseigner.
+
+<a id="lot-geo"></a>
+
+## Géographie
+
+A7 · `crates/geo/` · [Tableau de bord](#tableau-de-bord)
+
+### GEO-001
+
+- [ ] **Normaliser les coordonnées GPS** · A7 · P1 · M · TODO
+  - Prérequis — [IDX-005](#idx-005)
+  - Références — [REQ-GEO-001](../requirements/06-geolocation/gps-extraction.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Les hémisphères et bornes sont respectés, une absence ne devient jamais une position fictive.
+  - Preuve — À renseigner.
+
+### GEO-002
+
+- [ ] **Importer GeoNames localement** · A7 · P1 · M · TODO
+  - Prérequis — [ARCH-010](#arch-010), [SEC-005](#sec-005)
+  - Références — [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Une base versionnée avec attribution est consultable sans réseau.
+  - Preuve — À renseigner.
+
+### GEO-003
+
+- [ ] **Importer les limites administratives** · A7 · P1 · M · TODO
+  - Prérequis — [GEO-002](#geo-002)
+  - Références — [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — La provenance et la licence des polygones de pays et régions sont enregistrées.
+  - Preuve — À renseigner.
+
+### GEO-004
+
+- [ ] **Construire l’index spatial** · A7 · P1 · M · TODO
+  - Prérequis — [GEO-003](#geo-003), [CAT-004](#cat-004)
+  - Références — [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — L’index permet les requêtes de proximité et d’inclusion sans parcourir toute la base.
+  - Preuve — À renseigner.
+
+### GEO-005
+
+- [ ] **Géocoder hors connexion** · A7 · P1 · L · TODO
+  - Prérequis — [GEO-001](#geo-001), [GEO-004](#geo-004)
+  - Références — [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — La localité proche est distinguée de la région administrative et les cas indéterminés restent explicites.
+  - Preuve — À renseigner.
+
+### GEO-006
+
+- [ ] **Filtrer par pays, région et ville** · A7 · P1 · M · TODO
+  - Prérequis — [GEO-005](#geo-005)
+  - Références — [REQ-GEO-003](../requirements/06-geolocation/geographic-search.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Un lieu résolu filtre les photos sans dépendre de l’orthographe de son libellé.
+  - Preuve — À renseigner.
+
+### GEO-007
+
+- [ ] **Rechercher dans un rayon** · A7 · P1 · M · TODO
+  - Prérequis — [GEO-004](#geo-004), [GEO-001](#geo-001)
+  - Références — [REQ-GEO-003](../requirements/06-geolocation/geographic-search.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Un cas à 20 km de Bordeaux est vérifié de part et d’autre du rayon.
+  - Preuve — À renseigner.
+
+### GEO-008
+
+- [ ] **Corriger un lieu à la main** · A7 · P1 · M · TODO
+  - Prérequis — [GEO-005](#geo-005)
+  - Références — [REQ-GEO-005](../requirements/06-geolocation/manual-geolocation.md) · [ADR-0010](../adr/0010-local-geocoding.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Une correction est prioritaire et révocable, les coordonnées EXIF restent disponibles.
+  - Preuve — À renseigner.
+
+### GEO-009
+
+- [ ] **Fournir le fond de carte et les groupes locaux** · A7 · P1 · L · TODO
+  - Prérequis — [GEO-006](#geo-006), [GEO-007](#geo-007), [GEO-008](#geo-008)
+  - Références — [REQ-GEO-004](../requirements/06-geolocation/map-navigation.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Une fenêtre géographique renvoie les groupes visibles et reste exploitable hors connexion.
+  - Preuve — À renseigner.
+
+### GEO-010
+
+- [ ] **Vérifier le coût du géocodage** · A7 · P1 · M · TODO
+  - Prérequis — [GEO-009](#geo-009), [QA-001](#qa-001)
+  - Références — [REQ-NFR-008](../requirements/11-non-functional/operating-costs.md), [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md), [REQ-NFR-003](../requirements/11-non-functional/privacy.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Un lot de 60 000 positions est traité sans API ni frais de service, avec relevé des appels sortants.
+  - Preuve — À renseigner.
+
+<a id="lot-ann"></a>
+
+## Annotations
+
+A9 · `crates/annotations/` · [Tableau de bord](#tableau-de-bord)
+
+### ANN-001
+
+- [ ] **Enregistrer titres et descriptions** · A9 · P1 · M · TODO
+  - Prérequis — [CAT-004](#cat-004)
+  - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Une modification survit au redémarrage et n’écrase pas la valeur importée.
+  - Preuve — À renseigner.
+
+### ANN-002
+
+- [ ] **Gérer les mots-clés** · A9 · P1 · M · TODO
+  - Prérequis — [ANN-001](#ann-001), [CAT-006](#cat-006)
+  - Références — [REQ-ANN-002](../requirements/07-annotations/tags.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Ajouter puis retirer un mot-clé modifie la recherche sans doublon.
+  - Preuve — À renseigner.
+
+### ANN-003
+
+- [ ] **Gérer les notes et favoris** · A9 · P1 · M · TODO
+  - Prérequis — [CAT-004](#cat-004)
+  - Références — [REQ-ANN-003](../requirements/07-annotations/ratings-and-favorites.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Les notes de 0 à 5 et les favoris sont indépendants et filtrables.
+  - Preuve — À renseigner.
+
+### ANN-004
+
+- [ ] **Composer les albums** · A9 · P1 · M · TODO
+  - Prérequis — [CAT-004](#cat-004)
+  - Références — [REQ-ANN-004](../requirements/07-annotations/albums.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Retirer un élément d’un album ne le retire ni de la photothèque ni des autres albums.
+  - Preuve — À renseigner.
+
+### ANN-005
+
+- [ ] **Éditer une sélection** · A9 · P1 · L · TODO
+  - Prérequis — [ANN-002](#ann-002), [ANN-003](#ann-003), [ANN-004](#ann-004)
+  - Références — [REQ-ANN-005](../requirements/07-annotations/batch-editing.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Seuls les champs choisis sont appliqués et une erreur annule le lot.
+  - Preuve — À renseigner.
+
+### ANN-006
+
+- [ ] **Annoter une zone et corriger une date** · A9 · P1 · M · TODO
+  - Prérequis — [ANN-001](#ann-001)
+  - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Les zones restent alignées au zoom et une date corrigée est réversible.
+  - Preuve — À renseigner.
+
+### ANN-007
+
+- [ ] **Conserver les annotations au réimport** · A9 · P1 · L · TODO
+  - Prérequis — [ANN-005](#ann-005), [ANN-006](#ann-006), [CAT-005](#cat-005)
+  - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md), [REQ-CAT-002](../requirements/02-catalog/photo-lifecycle.md), [REQ-ANN-002](../requirements/07-annotations/tags.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Un déplacement reconnu ou une nouvelle analyse conserve toutes les valeurs manuelles.
+  - Preuve — À renseigner.
+
+### ANN-008
+
+- [ ] **Exporter JSON, CSV et XMP** · A9 · P1 · M · TODO
+  - Prérequis — [ANN-007](#ann-007), [SEC-005](#sec-005)
+  - Références — [REQ-ANN-006](../requirements/07-annotations/annotation-export.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Les trois formats préservent les caractères accentués et sont créés uniquement hors sources.
+  - Preuve — À renseigner.
+
+<a id="lot-int"></a>
+
+## Intégration
+
+A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-bord)
+
+### INT-001
+
+- [ ] **Relier le catalogue à l’import** · A0 · P1 · L · TODO
+  - Prérequis — [IDX-009](#idx-009), [IDX-013](#idx-013), [IDX-014](#idx-014), [UI-009](#ui-009), [UI-010](#ui-010)
+  - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0012](../adr/0012-network-storage.md)
+  - Résultat attendu — Ajouter un dossier affiche les premiers éléments avant la fin et permet la reprise.
+  - Preuve — À renseigner.
+
+### INT-002
+
+- [ ] **Alimenter la galerie et la visionneuse** · A0 · P1 · M · TODO
+  - Prérequis — [INT-001](#int-001), [UI-006](#ui-006)
+  - Références — [REQ-UI-002](../requirements/08-user-interface/photo-gallery.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0013](../adr/0013-thumbnail-cache.md)
+  - Résultat attendu — Les miniatures consultables hors ligne se distinguent des originaux disponibles.
+  - Preuve — À renseigner.
+
+### INT-003
+
+- [ ] **Raccorder les traitements IA** · A0 · P1 · L · TODO
+  - Prérequis — [INT-001](#int-001), [AI-009](#ai-009), [AI-010](#ai-010), [SRC-002](#src-002), [FAC-004](#fac-004), [OBJ-003](#obj-003)
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Les travaux persistants alimentent les trois analyses sans recalcul des résultats valides.
+  - Preuve — À renseigner.
+
+### INT-004
+
+- [ ] **Brancher la recherche unifiée** · A0 · P1 · L · TODO
+  - Prérequis — [INT-003](#int-003), [UI-008](#ui-008), [SRC-011](#src-011), [SRC-012](#src-012), [FAC-007](#fac-007), [GEO-008](#geo-008), [OBJ-006](#obj-006), [ANN-002](#ann-002), [GEO-006](#geo-006), [GEO-007](#geo-007)
+  - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-API-004](../requirements/12-interfaces/search-contract.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-UI-004](../requirements/08-user-interface/search-interface.md), [REQ-SRC-004](../requirements/03-search/combined-filters.md) · [ADR-0018](../adr/0018-natural-language-search.md)
+  - Résultat attendu — Une phrase personne, objet, lieu et date donne des filtres éditables et des résultats cohérents.
+  - Preuve — À renseigner.
+
+### INT-005
+
+- [ ] **Finaliser la vue Personnes** · A0 · P1 · M · TODO
+  - Prérequis — [INT-004](#int-004), [FAC-010](#fac-010), [INT-002](#int-002)
+  - Références — [REQ-UI-005](../requirements/08-user-interface/people-browser.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-PRD-004](../requirements/00-product/user-stories.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — Nommer, fusionner et corriger depuis la galerie actualise la recherche.
+  - Preuve — À renseigner.
+
+### INT-006
+
+- [ ] **Finaliser la vue Objets** · A0 · P1 · M · TODO
+  - Prérequis — [INT-004](#int-004), [OBJ-007](#obj-007), [INT-002](#int-002)
+  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md), [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md) · [ADR-0009](../adr/0009-object-detection.md)
+  - Résultat attendu — Une catégorie ouvre ses photos et permet de corriger les suggestions.
+  - Preuve — À renseigner.
+
+### INT-007
+
+- [ ] **Finaliser la carte** · A0 · P1 · M · TODO
+  - Prérequis — [INT-004](#int-004), [GEO-009](#geo-009), [INT-002](#int-002)
+  - Références — [REQ-GEO-004](../requirements/06-geolocation/map-navigation.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Zoomer, sélectionner un groupe et corriger un lieu actualise les résultats.
+  - Preuve — À renseigner.
+
+### INT-008
+
+- [ ] **Raccorder les annotations et albums** · A0 · P1 · L · TODO
+  - Prérequis — [INT-002](#int-002), [ANN-008](#ann-008), [SEC-007](#sec-007), [SEC-008](#sec-008)
+  - Références — [REQ-ANN-005](../requirements/07-annotations/batch-editing.md), [REQ-ANN-006](../requirements/07-annotations/annotation-export.md), [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md), [REQ-PRD-004](../requirements/00-product/user-stories.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Les éditions multiples et exports fonctionnent depuis une sélection de galerie.
+  - Preuve — À renseigner.
+
+### INT-009
+
+- [ ] **Finaliser la chronologie** · A0 · P1 · M · TODO
+  - Prérequis — [INT-008](#int-008)
+  - Références — [REQ-UI-006](../requirements/08-user-interface/timeline.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md), [ADR-0018](../adr/0018-natural-language-search.md)
+  - Résultat attendu — Le parcours année, mois, jour respecte les dates corrigées et isole les dates inconnues.
+  - Preuve — À renseigner.
+
+### INT-010
+
+- [ ] **Afficher les doublons en lecture seule** · A0 · P1 · L · TODO
+  - Prérequis — [INT-002](#int-002), [SEC-009](#sec-009), [SEC-010](#sec-010)
+  - Références — [REQ-IDX-006](../requirements/01-indexing/duplicate-detection.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Chaque occurrence affiche son emplacement sans commande de suppression physique.
+  - Preuve — À renseigner.
+
+### INT-011
+
+- [ ] **Finaliser les raccourcis et le focus** · A0 · P1 · L · TODO
+  - Prérequis — [INT-005](#int-005), [INT-006](#int-006), [INT-007](#int-007), [INT-008](#int-008), [INT-009](#int-009), [INT-010](#int-010)
+  - Références — [REQ-NFR-006](../requirements/11-non-functional/accessibility.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md), [REQ-UI-001](../requirements/08-user-interface/application-layout.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
+  - Résultat attendu — La navigation clavier restitue le focus et ne détourne pas les saisies de texte.
+  - Preuve — À renseigner.
+
+### INT-012
+
+- [ ] **Contrôler la cohérence intermodules** · A0 · P1 · M · TODO
+  - Prérequis — [INT-011](#int-011)
+  - Références — [REQ-CAT-004](../requirements/02-catalog/data-integrity.md), [REQ-PRD-002](../requirements/00-product/scope-v1.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0016](../adr/0016-model-versioning.md)
+  - Résultat attendu — Après réouverture, galerie, filtres, profils et compteur d’analyses concordent.
+  - Preuve — À renseigner.
+
+<a id="lot-qa"></a>
+
+## Validation
+
+A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
+
+### QA-001
+
+- [ ] **Constituer le corpus de référence** · A10 · P0 · M · TODO
+  - Prérequis — [ARCH-011](#arch-011), [SEC-005](#sec-005)
+  - Références — [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-NFR-004](../requirements/11-non-functional/security.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Le corpus isolé de fichiers synthétiques ou copies autorisées contient des réponses attendues, sans originaux de production.
+  - Preuve — À renseigner.
+
+### QA-002
+
+- [ ] **Couvrir les formats** · A10 · P0 · M · TODO
+  - Prérequis — [QA-001](#qa-001), [IDX-009](#idx-009)
+  - Références — [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0013](../adr/0013-thumbnail-cache.md)
+  - Résultat attendu — Un tableau par format indique orientation, aperçu et traitement des entrées corrompues.
+  - Preuve — À renseigner.
+
+### QA-003
+
+- [ ] **Mesurer sur 1 000 photos** · A10 · P0 · L · TODO
+  - Prérequis — [QA-002](#qa-002), [INT-012](#int-012)
+  - Références — [REQ-NFR-001](../requirements/11-non-functional/performance.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md) · [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Le rapport sépare temps de lecture, décodage, analyse et recherche à chaud et à froid.
+  - Preuve — À renseigner.
+
+### QA-004
+
+- [ ] **Mesurer sur 60 000 photos** · A10 · P0 · L · TODO
+  - Prérequis — [QA-003](#qa-003), [SEC-013](#sec-013), [SEC-014](#sec-014)
+  - Références — [REQ-NFR-001](../requirements/11-non-functional/performance.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0012](../adr/0012-network-storage.md), [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Sur copies isolées, documenter débit, latence, cache et différence entre SSD et NAS.
+  - Preuve — À renseigner.
+
+### QA-005
+
+- [ ] **Simuler 500 000 entrées** · A10 · P0 · L · TODO
+  - Prérequis — [QA-004](#qa-004)
+  - Références — [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-UI-002](../requirements/08-user-interface/photo-gallery.md), [REQ-NFR-001](../requirements/11-non-functional/performance.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0006](../adr/0006-vector-search.md)
+  - Résultat attendu — Les mesures de pagination, mémoire et latence distinguent données simulées et photos décodées.
+  - Preuve — À renseigner.
+
+### QA-006
+
+- [ ] **Évaluer les recherches en français** · A10 · P0 · L · TODO
+  - Prérequis — [QA-001](#qa-001), [INT-004](#int-004)
+  - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-SRC-006](../requirements/03-search/result-ranking.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0007](../adr/0007-semantic-search.md), [ADR-0018](../adr/0018-natural-language-search.md)
+  - Résultat attendu — Le rapport sépare précision des filtres et pertinence des dix premiers résultats sur des phrases annotées.
+  - Preuve — À renseigner.
+
+### QA-007
+
+- [ ] **Mesurer les erreurs faciales** · A10 · P0 · L · TODO
+  - Prérequis — [QA-001](#qa-001), [INT-005](#int-005)
+  - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md), [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — Fusions erronées et séparations abusives sont comptées avant et après correction.
+  - Preuve — À renseigner.
+
+### QA-008
+
+- [ ] **Valider la géographie** · A10 · P0 · L · TODO
+  - Prérequis — [QA-001](#qa-001), [INT-007](#int-007), [GEO-010](#geo-010)
+  - Références — [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md), [REQ-GEO-003](../requirements/06-geolocation/geographic-search.md), [REQ-NFR-008](../requirements/11-non-functional/operating-costs.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Villes proches, frontières, mer, GPS invalide et correction manuelle donnent les résultats documentés.
+  - Preuve — À renseigner.
+
+### QA-009
+
+- [ ] **Simuler une coupure SMB** · A10 · P0 · L · TODO
+  - Prérequis — [QA-001](#qa-001), [INT-001](#int-001)
+  - Références — [REQ-IDX-007](../requirements/01-indexing/network-storage.md), [REQ-NFR-005](../requirements/11-non-functional/reliability.md), [REQ-PRD-004](../requirements/00-product/user-stories.md) · [ADR-0012](../adr/0012-network-storage.md)
+  - Résultat attendu — L’indisponibilité conserve toutes les références et la reconnexion ne crée pas de doublon.
+  - Preuve — À renseigner.
+
+### QA-010
+
+- [ ] **Interrompre brutalement un traitement** · A10 · P0 · M · TODO
+  - Prérequis — [QA-001](#qa-001), [INT-003](#int-003)
+  - Références — [REQ-NFR-005](../requirements/11-non-functional/reliability.md), [REQ-CAT-004](../requirements/02-catalog/data-integrity.md), [REQ-ADM-002](../requirements/10-administration/restore.md) · [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Après redémarrage, la base reste cohérente et les lots terminés sont préservés.
+  - Preuve — À renseigner.
+
+### QA-011
+
+- [ ] **Mesurer RAM et VRAM** · A10 · P0 · L · TODO
+  - Prérequis — [QA-004](#qa-004)
+  - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-NFR-001](../requirements/11-non-functional/performance.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Résultat attendu — Relever pics et retour au repos lors d’une recherche en cours d’indexation.
+  - Preuve — À renseigner.
+
+### QA-012
+
+- [ ] **Auditer l’intégrité des originaux** · A10 · P0 · M · TODO
+  - Prérequis — [SEC-015](#sec-015)
+  - Références — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Les preuves couvrent copies locales et SMB, échecs compris, sans changement de contenu ou de structure.
+  - Preuve — À renseigner.
+
+### QA-013
+
+- [ ] **Valider l’autonomie hors ligne** · A10 · P0 · M · TODO
+  - Prérequis — [INT-012](#int-012), [DIST-006](#dist-006)
+  - Références — [REQ-NFR-003](../requirements/11-non-functional/privacy.md), [REQ-PRD-001](../requirements/00-product/product-vision.md), [REQ-PRD-002](../requirements/00-product/scope-v1.md) · [ADR-0001](../adr/0001-local-first.md)
+  - Résultat attendu — Après préparation des modèles et cartes, toutes les fonctions locales restent utilisables sans Internet.
+  - Preuve — À renseigner.
+
+### QA-014
+
+- [ ] **Auditer les flux réseau** · A10 · P0 · M · TODO
+  - Prérequis — [QA-013](#qa-013)
+  - Références — [REQ-NFR-003](../requirements/11-non-functional/privacy.md), [REQ-NFR-008](../requirements/11-non-functional/operating-costs.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-ADM-003](../requirements/10-administration/logging.md) · [ADR-0001](../adr/0001-local-first.md), [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Séparer SMB et installation des ressources et confirmer l’absence d’envoi de contenus, vecteurs ou GPS en V1.
+  - Preuve — À renseigner.
+
+### QA-015
+
+- [ ] **Vérifier la couverture de la V1** · A10 · P0 · L · TODO
+  - Prérequis — [QA-005](#qa-005), [QA-006](#qa-006), [QA-007](#qa-007), [QA-008](#qa-008), [QA-009](#qa-009), [QA-010](#qa-010), [QA-011](#qa-011), [QA-012](#qa-012), [QA-014](#qa-014), [DIST-008](#dist-008), [DIST-009](#dist-009)
+  - Références — [REQ-PRD-002](../requirements/00-product/scope-v1.md) · [ADR-0019](../adr/0019-windows-distribution.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Le rapport associe à chaque exigence V1 son résultat, ses preuves et les éventuels écarts bloquants.
+  - Preuve — À renseigner.
+
+<a id="lot-dist"></a>
+
+## Sauvegarde et distribution
+
+A11 · `crates/admin/ et packaging/` · [Tableau de bord](#tableau-de-bord)
+
+### DIST-001
+
+- [ ] **Sauvegarder le catalogue quotidiennement** · A11 · P0 · M · TODO
+  - Prérequis — [CAT-008](#cat-008), [SEC-005](#sec-005)
+  - Références — [REQ-ADM-001](../requirements/10-administration/backup.md), [REQ-CAT-003](../requirements/02-catalog/database-migrations.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0017](../adr/0017-backup-and-recovery.md)
+  - Résultat attendu — Une sauvegarde cohérente inclut les corrections pendant une écriture et ne copie pas les originaux.
+  - Preuve — À renseigner.
+
+### DIST-002
+
+- [ ] **Restaurer le catalogue** · A11 · P0 · M · TODO
+  - Prérequis — [DIST-001](#dist-001)
+  - Références — [REQ-ADM-002](../requirements/10-administration/restore.md), [REQ-CAT-003](../requirements/02-catalog/database-migrations.md) · [ADR-0017](../adr/0017-backup-and-recovery.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Une archive invalide laisse l’état courant intact et une restauration saine permet de reconstruire les index.
+  - Preuve — À renseigner.
+
+### DIST-003
+
+- [ ] **Fournir journaux et diagnostics** · A11 · P0 · L · TODO
+  - Prérequis — [ARCH-009](#arch-009), [ARCH-010](#arch-010), [SEC-005](#sec-005)
+  - Références — [REQ-ADM-003](../requirements/10-administration/logging.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md), [REQ-API-005](../requirements/12-interfaces/error-handling.md) · [ADR-0001](../adr/0001-local-first.md), [ADR-0019](../adr/0019-windows-distribution.md)
+  - Résultat attendu — Le bilan expose versions, état du GPU et erreurs utiles sans contenu privé ni chemin source brut.
+  - Preuve — À renseigner.
+
+### DIST-004
+
+- [ ] **Embarquer Python** · A11 · P0 · M · TODO
+  - Prérequis — [AI-004](#ai-004), [AI-006](#ai-006)
+  - Références — [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0019](../adr/0019-windows-distribution.md)
+  - Résultat attendu — Le processus démarre sans installation système de Python.
+  - Preuve — À renseigner.
+
+### DIST-005
+
+- [ ] **Préparer l’installateur Windows** · A11 · P0 · L · TODO
+  - Prérequis — [DIST-004](#dist-004), [DIST-003](#dist-003), [DIST-002](#dist-002), [INT-012](#int-012)
+  - Références — [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0019](../adr/0019-windows-distribution.md)
+  - Résultat attendu — Installation, mise à niveau et désinstallation préservent les sources et les données utilisateur.
+  - Preuve — À renseigner.
+
+### DIST-006
+
+- [ ] **Préparer les modèles au premier lancement** · A11 · P0 · L · TODO
+  - Prérequis — [DIST-004](#dist-004), [AI-005](#ai-005), [GEO-003](#geo-003), [AI-006](#ai-006)
+  - Références — [REQ-AI-003](../requirements/09-ai-engine/model-management.md), [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0016](../adr/0016-model-versioning.md), [ADR-0019](../adr/0019-windows-distribution.md)
+  - Résultat attendu — Une interruption peut être reprise et les ressources validées ne sont pas téléchargées à nouveau.
+  - Preuve — À renseigner.
+
+### DIST-007
+
+- [ ] **Documenter licences et attributions** · A11 · P0 · M · TODO
+  - Prérequis — [AI-006](#ai-006), [GEO-009](#geo-009)
+  - Références — [REQ-ADM-005](../requirements/10-administration/installation.md), [REQ-AI-003](../requirements/09-ai-engine/model-management.md), [REQ-NFR-008](../requirements/11-non-functional/operating-costs.md) · [ADR-0010](../adr/0010-local-geocoding.md), [ADR-0019](../adr/0019-windows-distribution.md)
+  - Résultat attendu — Le paquet liste les bibliothèques, poids et données géographiques avec leurs conditions de redistribution.
+  - Preuve — À renseigner.
+
+### DIST-008
+
+- [ ] **Valider une installation vierge** · A11 · P0 · L · TODO
+  - Prérequis — [DIST-005](#dist-005), [DIST-006](#dist-006), [DIST-007](#dist-007), [QA-012](#qa-012)
+  - Références — [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0019](../adr/0019-windows-distribution.md)
+  - Résultat attendu — Sur une machine Windows sans outils de développement, démarrage, import témoin et recherche aboutissent.
+  - Preuve — À renseigner.
+
+### DIST-009
+
+- [ ] **Rédiger le guide utilisateur** · A11 · P0 · L · TODO
+  - Prérequis — [INT-012](#int-012), [DIST-002](#dist-002), [DIST-006](#dist-006)
+  - Références — [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-ADM-002](../requirements/10-administration/restore.md), [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0017](../adr/0017-backup-and-recovery.md), [ADR-0019](../adr/0019-windows-distribution.md)
+  - Résultat attendu — Le guide couvre l’import NAS, la recherche, la correction, l’export et la récupération.
+  - Preuve — À renseigner.
+
+### DIST-010
+
+- [ ] **Préparer la première version** · A11 · P0 · M · TODO
+  - Prérequis — [QA-015](#qa-015)
+  - Références — [REQ-PRD-002](../requirements/00-product/scope-v1.md), [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0019](../adr/0019-windows-distribution.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Les écarts bloquants sont résolus et le paquet versionné comporte empreinte, notes et preuves d’intégrité.
+  - Preuve — À renseigner.
+
+<a id="lot-v2-geo"></a>
+
+## Localisation visuelle différée
+
+A7 · `crates/geo/experimental/ et worker/geolocation/` · [Tableau de bord](#tableau-de-bord)
+
+### V2-GEO-001
+
+- [ ] **Étudier la proximité temporelle** · A7 · P2 · M · TODO
+  - Prérequis — [DIST-010](#dist-010)
+  - Références — [REQ-GEO-006](../requirements/06-geolocation/visual-geolocation-v2.md), [REQ-PRD-003](../requirements/00-product/scope-v2.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Une suggestion temporelle ne remplace ni GPS ni saisie humaine.
+  - Preuve — À renseigner.
+
+### V2-GEO-002
+
+- [ ] **Comparer aux images déjà localisées** · A7 · P2 · M · TODO
+  - Prérequis — [DIST-010](#dist-010)
+  - Références — [REQ-GEO-006](../requirements/06-geolocation/visual-geolocation-v2.md), [REQ-PRD-003](../requirements/00-product/scope-v2.md) · [ADR-0006](../adr/0006-vector-search.md), [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Les propositions de voisinage visuel indiquent leur provenance.
+  - Preuve — À renseigner.
+
+### V2-GEO-003
+
+- [ ] **Évaluer GeoCLIP hors ligne** · A7 · P2 · L · TODO
+  - Prérequis — [DIST-010](#dist-010)
+  - Références — [REQ-GEO-006](../requirements/06-geolocation/visual-geolocation-v2.md), [REQ-PRD-003](../requirements/00-product/scope-v2.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — La précision est mesurée sur positions masquées avec coût et conditions de licence.
+  - Preuve — À renseigner.
+
+### V2-GEO-004
+
+- [ ] **Étudier les monuments** · A7 · P2 · M · TODO
+  - Prérequis — [DIST-010](#dist-010)
+  - Références — [REQ-GEO-006](../requirements/06-geolocation/visual-geolocation-v2.md), [REQ-PRD-003](../requirements/00-product/scope-v2.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Le corpus distingue les lieux reconnus des cas sans repère caractéristique.
+  - Preuve — À renseigner.
+
+### V2-GEO-005
+
+- [ ] **Combiner les indices et estimer la confiance** · A7 · P2 · L · TODO
+  - Prérequis — [V2-GEO-001](#v2-geo-001), [V2-GEO-002](#v2-geo-002), [V2-GEO-003](#v2-geo-003), [V2-GEO-004](#v2-geo-004)
+  - Références — [REQ-GEO-006](../requirements/06-geolocation/visual-geolocation-v2.md), [REQ-PRD-003](../requirements/00-product/scope-v2.md) · [ADR-0010](../adr/0010-local-geocoding.md)
+  - Résultat attendu — Les indices contradictoires permettent l’abstention et aucune estimation ne devient un fait.
+  - Preuve — À renseigner.
+
+### V2-GEO-006
+
+- [ ] **Faire valider les lieux estimés** · A7 · P2 · M · TODO
+  - Prérequis — [V2-GEO-005](#v2-geo-005)
+  - Références — [REQ-GEO-006](../requirements/06-geolocation/visual-geolocation-v2.md), [REQ-PRD-003](../requirements/00-product/scope-v2.md) · [ADR-0010](../adr/0010-local-geocoding.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Accepter ou rejeter une proposition modifie seulement le catalogue et reste réversible.
+  - Preuve — À renseigner.
