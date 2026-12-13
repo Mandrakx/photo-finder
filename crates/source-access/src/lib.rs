@@ -2,8 +2,11 @@
 
 use std::fs::File;
 
+mod destination;
 mod original;
+mod windows_names;
 
+pub use destination::{check_output_destination, check_source_registration};
 pub use original::{open_original, OriginalReader, SourceRef};
 
 /// Autorisation opaque réservée à une racine d’écriture validée.
@@ -30,9 +33,8 @@ impl std::error::Error for UnsafeDestination {}
 
 /// Point d’entrée pour créer une sortie dans une racine validée.
 ///
-/// Toute création est refusée tant que la validation des racines et des noms
-/// n’est pas disponible. Aucun constructeur public ne délivre d’autorisation
-/// d’écriture.
+/// Toute création reste bloquée jusqu’au contrôle de l’identité de la racine
+/// par handle et au maintien de cette identité pendant la création (SEC-005).
 ///
 /// ```compile_fail,E0308
 /// use source_access::{create_output, SourceRef};
@@ -60,7 +62,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn output_is_denied_until_root_validation_exists() {
+    fn output_is_denied_until_root_identity_can_be_held() {
         let root = WritableRoot { _private: () };
         let error = create_output(&root, "export.json").unwrap_err();
         assert_eq!(

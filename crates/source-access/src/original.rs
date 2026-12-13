@@ -35,6 +35,7 @@ impl SourceRef {
 
 #[cfg(windows)]
 fn is_supported_path(path: &Path) -> bool {
+    use crate::windows_names::is_simple_name;
     use std::path::Prefix;
 
     let mut parts = path.components();
@@ -44,34 +45,8 @@ fn is_supported_path(path: &Path) -> bool {
     // Les préfixes UNC et verbatim attendent la validation par identité.
     matches!(prefix.kind(), Prefix::Disk(_))
         && parts.all(|part| match part {
-            Component::Normal(name) => name.to_str().is_some_and(is_supported_windows_name),
+            Component::Normal(name) => name.to_str().is_some_and(is_simple_name),
             _ => true,
-        })
-}
-
-#[cfg(windows)]
-fn is_supported_windows_name(name: &str) -> bool {
-    if name.contains(':') || name.ends_with([' ', '.']) {
-        return false;
-    }
-
-    let stem = name
-        .split('.')
-        .next()
-        .unwrap_or_default()
-        .trim_end_matches(' ');
-    let stem = stem.to_ascii_uppercase();
-    !matches!(
-        stem.as_str(),
-        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
-    ) && !stem
-        .strip_prefix("COM")
-        .or_else(|| stem.strip_prefix("LPT"))
-        .is_some_and(|suffix| {
-            matches!(
-                suffix,
-                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
-            )
         })
 }
 
