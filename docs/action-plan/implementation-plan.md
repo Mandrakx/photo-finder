@@ -10,7 +10,7 @@
 
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
-| [Fondations et contrats](#lot-arch) | A0 | 3 / 12 | 25 % |
+| [Fondations et contrats](#lot-arch) | A0 | 4 / 12 | 33 % |
 | [Protection des originaux](#lot-sec) | A12 | 0 / 15 | 0 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
@@ -25,7 +25,7 @@
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **3 / 153** | **2 %** |
+| **V1 uniquement** | A0 | **4 / 153** | **3 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -62,11 +62,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-004
 
-- [ ] **Délimiter les modules et leurs responsabilités** · A0 · P0 · M · TODO
+- [x] **Délimiter les modules et leurs responsabilités** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-001](#arch-001), [ARCH-003](#arch-003)
   - Références — [REQ-PRD-002](../requirements/00-product/scope-v1.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0003](../adr/0003-python-cuda-worker.md)
   - Résultat attendu — Le graphe des modules est acyclique et chaque interface a un propriétaire.
-  - Preuve — À renseigner.
+  - Preuve — [Modules et interfaces de la V1](../architecture/modules.md). Le tri topologique a vérifié les 16 modules et 29 dépendances, avec un propriétaire unique par nœud. Les liens relatifs ont été vérifiés. La revue a confirmé que les interfaces React et Python ne transportent aucun chemin original et que les écritures passent par des destinations validées.
 
 ### ARCH-005
 
