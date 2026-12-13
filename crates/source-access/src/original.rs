@@ -1,9 +1,6 @@
-use std::fs::{File, Metadata, OpenOptions};
+use std::fs::{File, Metadata};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
-
-#[cfg(windows)]
-use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 
 /// Référence opaque à un original, destinée aux opérations de lecture.
 ///
@@ -82,36 +79,31 @@ impl Seek for OriginalReader {
 
 /// Ouvre un fichier existant en lecture seule et inspecte le même handle.
 pub fn open_original(source: &SourceRef) -> io::Result<(OriginalReader, Metadata)> {
-    let mut options = OpenOptions::new();
-    options.read(true);
     #[cfg(windows)]
-    {
-        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
-    }
-
-    if !is_regular_file(&source.path.symlink_metadata()?) {
-        return Err(io::Error::from(io::ErrorKind::InvalidInput));
-    }
-
-    let file = options.open(&source.path)?;
+    let file = open_windows_original(&source.path)?;
+    #[cfg(not(windows))]
+    let file = {
+        if !source.path.symlink_metadata()?.is_file() {
+            return Err(io::Error::from(io::ErrorKind::InvalidInput));
+        }
+        File::open(&source.path)?
+    };
     let metadata = file.metadata()?;
-    if !is_regular_file(&metadata) {
+    if !metadata.is_file() {
         return Err(io::Error::from(io::ErrorKind::InvalidInput));
     }
 
     Ok((OriginalReader { file }, metadata))
 }
 
-fn is_regular_file(metadata: &Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
-        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return false;
-        }
-    }
-    metadata.is_file()
+#[cfg(windows)]
+fn open_windows_original(path: &Path) -> io::Result<File> {
+    use crate::windows_access::DirectoryChain;
+
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        return Err(io::Error::from(io::ErrorKind::InvalidInput));
+    };
+    DirectoryChain::open(parent)?.open_original(name)
 }
 
 #[cfg(test)]

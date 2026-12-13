@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **11 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **12 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -21,11 +21,12 @@ Repartir du dernier `origin/main`. **11 tâches V1 sur 153** sont validées et t
 | SEC-003 | Le flux d’un original est ouvert en lecture seule et ses métadonnées proviennent du même handle. [Preuve SEC-003](#sec-003) |
 | SEC-004 | Les destinations et inscriptions de sources passent par un contrôle préalable sans écriture. [Preuve SEC-004](#sec-004) |
 | ARCH-009 | Le registre des erreurs fixe les messages français et les conditions de reprise. `health_check` l’utilise. [Preuve ARCH-009](#arch-009) |
+| SEC-005 | La création exclusive utilise un handle de répertoire validé sur un volume fixe local. Les identités réseau non démontrées sont refusées. [Preuve SEC-005](#sec-005) |
 
 ### Ordre proposé pour la reprise
 
-1. Réserver [SEC-005](#sec-005) pour contrôler les identités réelles, les jonctions et les alias réseau et conserver la preuve d’isolation jusqu’à la création.
-2. Réutiliser le registre d’erreurs d’[ARCH-009](#arch-009) dans [ARCH-006](#arch-006), [ARCH-007](#arch-007) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
+1. Réserver [ARCH-007](#arch-007) pour définir le protocole Rust/Python et débloquer [SEC-006](#sec-006), qui confinera les accès du worker.
+2. Réutiliser le registre d’erreurs d’[ARCH-009](#arch-009) dans [ARCH-006](#arch-006) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
 3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
@@ -35,7 +36,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 7 / 12 | 58 % |
-| [Protection des originaux](#lot-sec) | A12 | 4 / 15 | 27 % |
+| [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
 | [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
@@ -49,7 +50,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **11 / 153** | **7 %** |
+| **V1 uniquement** | A0 | **12 / 153** | **8 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -196,11 +197,11 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-005
 
-- [ ] **Bloquer liens, jonctions et alias réseau** · A12 · P0 · L · TODO
+- [x] **Bloquer liens, jonctions et alias réseau** · A12 · P0 · L · DONE
   - Prérequis — [SEC-003](#sec-003), [SEC-004](#sec-004)
   - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — La validation par identité et handles couvre liens physiques, UNC, lecteurs mappés et substitution entre contrôle et écriture. En cas de doute, l’opération échoue.
-  - Preuve — À renseigner.
+  - Preuve — [Registre des racines](../../crates/source-access/src/root_registry.rs) et [ouverture Windows relative à un handle](../../crates/source-access/src/windows_access.rs). Le registre compare les identifiants de volume et de répertoire, conserve les handles des sources et de la destination durant l’écriture et exige un nom libre. Sur un volume NTFS synthétique, `cargo test --locked --offline --manifest-path crates/source-access/Cargo.toml` a validé 14 tests d’exécution et 7 tests de compilation négatifs. Les essais couvrent un lien physique, une jonction, le remplacement d’une source inscrite, les tentatives de renommage pendant la création et le refus d’une cible UNC fictive. Les lettres réseau sont exclues par le contrôle du type de volume. L’accès SMB réel et les essais sur partage restent suivis par IDX-002 et SEC-013. Le registre n’est pas encore raccordé à l’application Tauri.
 
 ### SEC-006
 

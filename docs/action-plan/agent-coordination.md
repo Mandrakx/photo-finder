@@ -21,6 +21,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | SEC-003 | A0 (rôle A12) | `57772ae` | `crates/source-access/`, plan et registre | 2026-12-13 17:35 | 6 000 | DONE · libérée |
 | SEC-004 | A0 (rôle A12) | `3e181ba` | `crates/source-access/`, plan et registre | 2026-12-13 17:45 | 6 000 | DONE · libérée |
 | ARCH-009 | A0 | `c76bbd6` | `contracts/`, `src-tauri/`, contrat d’erreurs, plan et registre | 2026-12-13 17:49 | 6 000 | DONE · libérée |
+| SEC-005 | A0 (rôle A12) | `a1b9821` | `crates/source-access/`, plan et registre | 2026-12-13 18:03 | 10 000 | DONE · libérée |
 
 
 | Rôle | Mission | Périmètre de référence |
