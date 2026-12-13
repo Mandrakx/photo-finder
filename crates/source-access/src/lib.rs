@@ -2,15 +2,9 @@
 
 use std::fs::File;
 
-/// Référence opaque à un original, destinée aux opérations de lecture.
-///
-/// ```compile_fail,E0451
-/// use source_access::SourceRef;
-/// let _ = SourceRef { _private: () };
-/// ```
-pub struct SourceRef {
-    _private: (),
-}
+mod original;
+
+pub use original::{open_original, OriginalReader, SourceRef};
 
 /// Autorisation opaque réservée à une racine d’écriture validée.
 ///
@@ -37,7 +31,8 @@ impl std::error::Error for UnsafeDestination {}
 /// Point d’entrée pour créer une sortie dans une racine validée.
 ///
 /// Toute création est refusée tant que la validation des racines et des noms
-/// n’est pas disponible. Aucun constructeur public ne délivre ces autorisations.
+/// n’est pas disponible. Aucun constructeur public ne délivre d’autorisation
+/// d’écriture.
 ///
 /// ```compile_fail,E0308
 /// use source_access::{create_output, SourceRef};

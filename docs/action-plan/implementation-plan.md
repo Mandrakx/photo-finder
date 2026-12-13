@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **8 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **9 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -18,10 +18,11 @@ Repartir du dernier `origin/main`. **8 tâches V1 sur 153** sont validées et to
 | SEC-001 · `670a403` | Le contrat de lecture seule est validé. Les protections exécutables et leurs essais restent à réaliser dans les tâches SEC suivantes. [Contrat fichiers](../requirements/12-interfaces/filesystem-access-contract.md) |
 | SEC-002 | `SourceRef` et `WritableRoot` sont opaques et incompatibles. [Preuve SEC-002](#sec-002) |
 | ARCH-010 | Les données applicatives ont des emplacements locaux réservés et chaque écriture exige une preuve d’isolation. [Stockage local](../architecture/local-storage.md) |
+| SEC-003 | Le flux d’un original est ouvert en lecture seule et ses métadonnées proviennent du même handle. [Preuve SEC-003](#sec-003) |
 
 ### Ordre proposé pour la reprise
 
-1. Réserver [SEC-003](#sec-003) pour réaliser les ouvertures en lecture seule ou [SEC-004](#sec-004) pour valider les destinations. Leurs prérequis sont validés.
+1. Réserver [SEC-004](#sec-004) pour valider les destinations d’écriture. Sa validation débloquera [SEC-005](#sec-005), qui couvrira les identités réelles, les jonctions et les alias réseau.
 2. Définir [ARCH-009](#arch-009) avant de travailler sur les commandes et le protocole, afin de réutiliser les mêmes codes et messages. Poursuivre avec [ARCH-006](#arch-006), [ARCH-007](#arch-007) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
 3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
 
@@ -32,7 +33,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 6 / 12 | 50 % |
-| [Protection des originaux](#lot-sec) | A12 | 2 / 15 | 13 % |
+| [Protection des originaux](#lot-sec) | A12 | 3 / 15 | 20 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
 | [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
@@ -46,7 +47,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **8 / 153** | **5 %** |
+| **V1 uniquement** | A0 | **9 / 153** | **6 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -177,11 +178,11 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-003
 
-- [ ] **Ouvrir les originaux en lecture seule** · A12 · P0 · M · TODO
+- [x] **Ouvrir les originaux en lecture seule** · A12 · P0 · M · DONE
   - Prérequis — [SEC-002](#sec-002)
   - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Le module n’expose que lecture et inspection, sans accès d’écriture, suppression ni modification d’attributs.
-  - Preuve — À renseigner.
+  - Preuve — [Module d’ouverture](../../crates/source-access/src/original.rs). Sous Windows, `cargo test --locked --offline --manifest-path crates/source-access/Cargo.toml` a validé 5 tests unitaires et 6 tests de compilation négatifs. Le test de lecture vérifie les octets, la date de modification et les permissions d’une image synthétique avant et après ouverture. L’ouverture refuse les dossiers et les points de réanalyse en bout de chemin. Les préfixes UNC et verbatim restent réservés au contrôle d’identité de SEC-005. La validation des parents, des lecteurs mappés et des alias relève également de SEC-005.
 
 ### SEC-004
 
