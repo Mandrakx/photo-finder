@@ -10,7 +10,7 @@
 
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
-| [Fondations et contrats](#lot-arch) | A0 | 0 / 12 | 0 % |
+| [Fondations et contrats](#lot-arch) | A0 | 1 / 12 | 8 % |
 | [Protection des originaux](#lot-sec) | A12 | 0 / 15 | 0 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
@@ -25,7 +25,7 @@
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **0 / 153** | **0 %** |
+| **V1 uniquement** | A0 | **1 / 153** | **1 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -38,11 +38,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-001
 
-- [ ] **Initialiser Rust et Tauri 2** · A0 · P0 · M · TODO
+- [x] **Initialiser Rust et Tauri 2** · A0 · P0 · M · DONE
   - Prérequis — Aucun
   - Références — [REQ-PRD-001](../requirements/00-product/product-vision.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
   - Résultat attendu — La fenêtre Windows démarre et invoque une commande Rust locale.
-  - Preuve — À renseigner.
+  - Preuve — Commit `920ff7d`. Compilation Windows hors ligne avec `cargo build --offline --locked --manifest-path src-tauri/Cargo.toml` (Rust 1.90, Tauri 2.12.4). Windows UI Automation a observé « Le moteur local répond. » dans la fenêtre WebView2 après l’appel `health_check`. La commande n’accède à aucune source photo.
 
 ### ARCH-002
 
