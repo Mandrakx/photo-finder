@@ -10,7 +10,7 @@
 
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
-| [Fondations et contrats](#lot-arch) | A0 | 1 / 12 | 8 % |
+| [Fondations et contrats](#lot-arch) | A0 | 2 / 12 | 17 % |
 | [Protection des originaux](#lot-sec) | A12 | 0 / 15 | 0 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
@@ -25,7 +25,7 @@
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **1 / 153** | **1 %** |
+| **V1 uniquement** | A0 | **2 / 153** | **1 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -46,11 +46,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-002
 
-- [ ] **Configurer React, TypeScript et Tailwind CSS** · A0 · P0 · M · TODO
+- [x] **Configurer React, TypeScript et Tailwind CSS** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-001](#arch-001)
   - Références — [REQ-UI-001](../requirements/08-user-interface/application-layout.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
   - Résultat attendu — Le premier écran typé s’affiche dans Tauri sans ressource distante.
-  - Preuve — À renseigner.
+  - Preuve — Commit `153e352`. `npm run build` valide TypeScript et produit le JavaScript et le CSS locaux dans `dist/`. Compilation Rust hors ligne avec le verrou Cargo. Windows UI Automation a observé « Le moteur local répond. » sur l’écran React embarqué dans WebView2.
 
 ### ARCH-003
 
