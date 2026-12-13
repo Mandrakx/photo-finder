@@ -10,7 +10,7 @@
 
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
-| [Fondations et contrats](#lot-arch) | A0 | 2 / 12 | 17 % |
+| [Fondations et contrats](#lot-arch) | A0 | 3 / 12 | 25 % |
 | [Protection des originaux](#lot-sec) | A12 | 0 / 15 | 0 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
@@ -25,7 +25,7 @@
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **2 / 153** | **1 %** |
+| **V1 uniquement** | A0 | **3 / 153** | **2 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -54,11 +54,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-003
 
-- [ ] **Initialiser Python avec uv** · A0 · P0 · M · TODO
+- [x] **Initialiser Python avec uv** · A0 · P0 · M · DONE
   - Prérequis — Aucun
   - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
   - Résultat attendu — Le verrou de dépendances permet de recréer le processus IA dans un environnement vierge.
-  - Preuve — À renseigner.
+  - Preuve — Sous Windows, `uv --offline sync --locked` dans `worker/` a créé un environnement vierge avec CPython 3.12.9. Le démarrage par `uv --offline run --locked python -m core --check` a renvoyé le code 0. Un test par sous-processus a vérifié que la sortie standard restait vide et que le diagnostic arrivait sur le flux d’erreur. Le démarrage ne reçoit aucun chemin de source.
 
 ### ARCH-004
 

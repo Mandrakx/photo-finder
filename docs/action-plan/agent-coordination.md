@@ -12,6 +12,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 |---|---|---|---|---|---:|---|
 | ARCH-001 | A0 | `d46669f` | `src-tauri/`, `.gitignore`, plan et registre | 2026-12-13 16:46 | 6 000 | DONE · libérée |
 | ARCH-002 | A0 | `6cb9e72` | `src/`, manifestes npm et frontend, `src-tauri/`, `.gitignore`, plan et registre | 2026-12-13 16:55 | 6 000 | DONE · libérée |
+| ARCH-003 | A0 | `fb315d8` | `worker/`, plan et registre | 2026-12-13 17:06 | 6 000 | DONE · libérée |
 
 
 | Rôle | Mission | Périmètre de référence |
