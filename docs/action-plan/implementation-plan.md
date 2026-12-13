@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **13 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **14 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -23,10 +23,11 @@ Repartir du dernier `origin/main`. **13 tâches V1 sur 153** sont validées et i
 | ARCH-009 | Le registre des erreurs fixe les messages français et les conditions de reprise. `health_check` l’utilise. [Preuve ARCH-009](#arch-009) |
 | ARCH-007 | Un test Rust échange avec le worker Python sur les flux standard et corrèle les réponses et erreurs. [Preuve ARCH-007](#arch-007) |
 | SEC-005 | La sécurité des ouvertures et de la création exclusive est vérifiée sous Windows sur un volume NTFS synthétique. [Preuve SEC-005](#sec-005) |
+| CAT-001 | Le schéma SQLite sépare les emplacements et les fiches logiques, et mutualise les analyses par contenu. [Preuve CAT-001](#cat-001) |
 
 ### Ordre proposé pour la reprise
 
-1. Réserver [SEC-006](#sec-006) pour confiner les outils externes et le worker Python. Réutiliser les racines validées de SEC-005 et le protocole d’ARCH-007.
+1. Réserver [SEC-006](#sec-006) pour vérifier le confinement des outils externes et du worker Python. Les prérequis sont validés et le lancement d’inférence dépend encore d’une preuve d’isolation sur Windows. [CAT-002](#cat-002) est disponible indépendamment pour versionner les migrations du catalogue.
 2. Réutiliser le registre d’erreurs d’[ARCH-009](#arch-009) dans [ARCH-006](#arch-006) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
 3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
 
@@ -38,7 +39,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 8 / 12 | 67 % |
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
-| [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
+| [Catalogue](#lot-cat) | A1 | 1 / 8 | 13 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
 | [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
 | [Interface](#lot-ui) | A8 | 0 / 10 | 0 % |
@@ -51,7 +52,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **13 / 153** | **8 %** |
+| **V1 uniquement** | A0 | **14 / 153** | **9 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -292,11 +293,11 @@ A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
 
 ### CAT-001
 
-- [ ] **Concevoir le schéma SQLite** · A1 · P0 · M · TODO
+- [x] **Concevoir le schéma SQLite** · A1 · P0 · M · DONE
   - Prérequis — [ARCH-005](#arch-005)
   - Références — [REQ-CAT-001](../requirements/02-catalog/data-model.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
   - Résultat attendu — Le schéma représente plusieurs emplacements pour un contenu, avec personnes, lieux et annotations reliés.
-  - Preuve — À renseigner.
+  - Preuve — [Schéma SQLite](../../crates/catalog/schema.sql) et [description des relations](../../crates/catalog/README.md). Cinq essais SQLite en mémoire ont chargé l’exemple synthétique d’ARCH-005 et vérifié la mutualisation d’une analyse, la conservation de corrections indépendantes, la provenance des métadonnées, les relations de personnes et de lieux, les clés étrangères et le changement de révision. Aucun fichier photo n’a servi aux essais. Le versionnement et l’ouverture de la base applicative relèvent des tâches CAT suivantes.
 
 ### CAT-002
 
