@@ -2,7 +2,7 @@
 
 **V1 · MUST** · Spécifié
 
-Regrouper les emplacements de même contenu par taille et empreinte BLAKE3 complète. Ne pas assimiler une similarité visuelle à une égalité de contenu.
+Regrouper les emplacements de même contenu par taille et empreinte BLAKE3 complète. Ne pas assimiler une similarité visuelle à une égalité de contenu. Les quasi-doublons relèvent de [REQ-IDX-009](near-duplicate-detection.md).
 
 ## Critères d’acceptation
 

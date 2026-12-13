@@ -1,6 +1,6 @@
 # Passation de session · Photo Finder V1
 
-Reprendre sur le dernier `origin/main` depuis `F:\MesDevs\photo-finder`. Le [plan d’implémentation](implementation-plan.md) comptabilise **47 tâches V1 validées sur 153**, soit **31 %**. Les tâches restantes sont ordonnées par leurs prérequis dans le [graphe de dépendances](dependencies.md). La V2 reste différée.
+Reprendre sur le dernier `origin/main` depuis `F:\MesDevs\photo-finder`. Le [plan d’implémentation](implementation-plan.md) comptabilise **47 tâches V1 validées sur 161**, soit **29 %**. Les tâches restantes sont ordonnées par leurs prérequis dans le [graphe de dépendances](dependencies.md). La V2 reste différée.
 
 ## Derniers résultats
 
@@ -26,6 +26,7 @@ Les contrôles locaux couvrent le build Tauri côté interface, le parcours Chro
 
 ## Prochaines tâches
 
+- **Priorité produit.** Commencer [UI-010](implementation-plan.md#ui-010) par le volet « Sources et formats ». Le sélecteur de dossiers locaux s’appuie sur IDX-001 et la sélection de formats sur IDX-004. Enchaîner avec [INT-001](implementation-plan.md#int-001) dès que ses prérequis sont validés pour tester l’import sur un périmètre synthétique choisi, en lecture seule.
 - **Chemin critique.** Reprendre [SEC-006](implementation-plan.md#sec-006) avec une preuve que le worker reçoit uniquement un flux ou un dérivé autorisé et ne peut pas accéder aux originaux. Hyper-V a refusé les droits du compte de validation et le moteur Docker Desktop n’était pas disponible. WSL2 a accepté un test élémentaire de namespaces, mais `bwrap` était absent et le confinement du lanceur de production reste à démontrer. Ce blocage retient **AI-004**, **IDX-005** et **IDX-006**.
 - **Chantiers indépendants.** [IDX-002](implementation-plan.md#idx-002) pour SMB/UNC avec un partage synthétique de recette en lecture seule. [AI-006](implementation-plan.md#ai-006) pour le registre des modèles, [UI-007](implementation-plan.md#ui-007) pour la recherche unifiée et [ANN-005](implementation-plan.md#ann-005) pour l’édition des sélections.
 - **Mesure de débit.** Le lanceur de [QA-003](implementation-plan.md#qa-003) est prêt à recevoir l’adaptateur local. Le benchmark sur 1 000 photos attend la publication effective des résultats du pipeline dans le catalogue. Utiliser uniquement des données synthétiques ou copies isolées.

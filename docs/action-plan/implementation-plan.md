@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **47 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **47 tâches V1 sur 161** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -59,11 +59,17 @@ Repartir du dernier `origin/main`. **47 tâches V1 sur 153** sont validées et i
 
 ### Ordre proposé pour la reprise
 
-1. Reprendre [SEC-006](#sec-006) pour permettre le raccordement IA [AI-004](#ai-004), l’extraction des métadonnées [IDX-005](#idx-005) et le décodage [IDX-006](#idx-006).
-2. Vérifier les partages Windows [IDX-002](#idx-002) et poursuivre les diagnostics locaux [DIST-003](#dist-003).
-3. Poursuivre le registre officiel des modèles [AI-006](#ai-006), la recherche unifiée [UI-007](#ui-007) et l’édition des sélections [ANN-005](#ann-005) selon leurs prérequis et chemins réservés. [Passation](passation.md)
+1. **Priorité produit V1 — Choisir les dossiers et les formats à indexer.** Commencer par le volet « Sources et formats » de [UI-010](#ui-010). Utiliser [IDX-001](#idx-001) pour la validation des sources locales et [IDX-004](#idx-004) pour la détection des formats. [INT-001](#int-001) applique la sélection au lancement de l’import dès que ses prérequis sont validés.
+2. En parallèle, reprendre [SEC-006](#sec-006) pour débloquer le raccordement IA [AI-004](#ai-004), l’extraction des métadonnées [IDX-005](#idx-005) et le décodage [IDX-006](#idx-006). Vérifier les partages Windows avec [IDX-002](#idx-002), puis proposer leur inscription dès que la validation SMB est disponible.
+3. Selon les chemins libres, poursuivre les diagnostics locaux [DIST-003](#dist-003), le registre des modèles [AI-006](#ai-006), la recherche unifiée [UI-007](#ui-007) et l’édition des sélections [ANN-005](#ann-005). [Passation](passation.md)
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
+
+### Repères pour l’interface
+
+Garder les dossiers et collections accessibles à gauche, la grille au centre et les détails de la sélection à droite. Placer les filtres de consultation au-dessus de la grille, près de la recherche. Les mots-clés, notes et dates servent à retrouver les fiches dans le catalogue. Le volet « Sources et formats » définit, lui, le périmètre des prochains imports. Cette direction reprend la navigation de photothèque de Picasa et les filtres locaux de LiveGallery. [LiveGallery](https://livegalleryapp.com/features/)
+
+Depuis la photo sélectionnée dans la galerie, le panneau de détails propose « Analyser la photo ». La visionneuse donne accès à la même action. L’analyse locale compare les visages détectés aux références nommées manuellement et marque les associations automatiques comme « À vérifier ». Dans la vue Personnes, on peut sélectionner les photos associées pour valider ou corriger les visages concernés. La fiche affiche les mots-clés des objets et scènes principaux et permet d’ajouter des mots-clés personnels. [Personnes](#int-005) · [Objets et mots-clés](#int-006)
 
 ## Tableau de bord
 
@@ -71,20 +77,20 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
-| [Catalogue](#lot-cat) | A1 | 8 / 8 | 100 % |
-| [Indexation](#lot-idx) | A2 | 3 / 14 | 21 % |
+| [Catalogue](#lot-cat) | A1 | 8 / 10 | 80 % |
+| [Indexation](#lot-idx) | A2 | 3 / 16 | 19 % |
 | [Infrastructure IA](#lot-ai) | A3 | 5 / 10 | 50 % |
 | [Interface](#lot-ui) | A8 | 6 / 10 | 60 % |
 | [Recherche](#lot-src) | A4 | 3 / 12 | 25 % |
-| [Visages](#lot-fac) | A5 | 0 / 10 | 0 % |
+| [Visages](#lot-fac) | A5 | 0 / 13 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
 | [Géographie](#lot-geo) | A7 | 0 / 10 | 0 % |
 | [Annotations](#lot-ann) | A9 | 4 / 8 | 50 % |
-| [Intégration](#lot-int) | A0 | 0 / 12 | 0 % |
+| [Intégration](#lot-int) | A0 | 0 / 13 | 0 % |
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **47 / 153** | **31 %** |
+| **V1 uniquement** | A0 | **47 / 161** | **29 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -387,6 +393,22 @@ A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
   - Résultat attendu — Un redémarrage récupère les travaux interrompus sans doubler les résultats.
   - Preuve — La [migration SQLite v4](../../crates/catalog/migrations/0004_background_jobs.sql) persiste les travaux. Après réouverture d’un fichier SQLite synthétique, les tests retrouvent le dernier lot validé, sans doublon. Résultats, avancement et suivi sont atomiques. Les pauses et attentes de source sont préservées.
 
+### CAT-009
+
+- [ ] **Isoler les bases dérivées du catalogue** · A1 · P1 · M · TODO
+  - Prérequis — [CAT-002](#cat-002)
+  - Références — [REQ-CAT-005](../requirements/02-catalog/derived-databases.md) · [ADR-0022](../adr/0022-derived-databases.md), [ADR-0005](../adr/0005-sqlite-catalog.md)
+  - Résultat attendu — Un fichier par fonction (empreintes perceptuelles, index sérialisés) vit dans le stockage applicatif, séparé du catalogue de référence. Aucune décision humaine n’y est stockée seule. Les liens passent par des identifiants stables.
+  - Preuve — À renseigner.
+
+### CAT-010
+
+- [ ] **Versionner, refuser et reconstruire une base dérivée** · A1 · P1 · M · TODO
+  - Prérequis — [CAT-009](#cat-009)
+  - Références — [REQ-CAT-005](../requirements/02-catalog/derived-databases.md), [REQ-CAT-003](../requirements/02-catalog/database-migrations.md) · [ADR-0022](../adr/0022-derived-databases.md), [ADR-0015](../adr/0015-background-jobs.md), [ADR-0017](../adr/0017-backup-and-recovery.md)
+  - Résultat attendu — Chaque base dérivée porte version de schéma et version minimale requise. Un schéma plus récent est refusé sans écriture avec un message explicite. Une base absente ou illisible se reconstruit en tâche de fond sans toucher au catalogue. La sauvegarde exclut ces bases.
+  - Preuve — À renseigner.
+
 <a id="lot-idx"></a>
 
 ## Indexation
@@ -503,6 +525,22 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [IDX-012](#idx-012), [IDX-013](#idx-013)
   - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-IDX-007](../requirements/01-indexing/network-storage.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0012](../adr/0012-network-storage.md)
   - Résultat attendu — Les événements locaux sont regroupés et le NAS est réconcilié périodiquement avec concurrence limitée.
+  - Preuve — À renseigner.
+
+### IDX-015
+
+- [ ] **Calculer l’empreinte perceptuelle** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-006](#idx-006), [CAT-009](#cat-009)
+  - Références — [REQ-IDX-009](../requirements/01-indexing/near-duplicate-detection.md) · [ADR-0021](../adr/0021-near-duplicates.md)
+  - Résultat attendu — Chaque contenu décodé et orienté reçoit une empreinte compacte stockée dans la base dérivée. Une copie redimensionnée ou recompressée donne une distance faible. Un échec de décodage se distingue d’une empreinte absente.
+  - Preuve — À renseigner.
+
+### IDX-016
+
+- [ ] **Regrouper les quasi-doublons** · A2 · P1 · L · TODO
+  - Prérequis — [IDX-015](#idx-015), [IDX-010](#idx-010)
+  - Références — [REQ-IDX-009](../requirements/01-indexing/near-duplicate-detection.md) · [ADR-0021](../adr/0021-near-duplicates.md), [ADR-0006](../adr/0006-vector-search.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Les candidats par distance de Hamming sont confirmés par la similarité des vecteurs d’image. Les groupes distincts des doublons exacts portent score, raison et photo conseillée. « Pas des doublons » et la photo de référence choisis par l’utilisateur survivent au recalcul. Rappel et fausses fusions mesurés sur le corpus.
   - Preuve — À renseigner.
 
 <a id="lot-ai"></a>
@@ -671,10 +709,11 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-010
 
-- [ ] **Créer les paramètres** · A8 · P1 · M · TODO
+- [ ] **Créer les paramètres et le volet Sources et formats** · A8 · P0 · M · IN_PROGRESS
   - Prérequis — [UI-003](#ui-003)
-  - Références — [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0020](../adr/0020-original-files-immutability.md)
-  - Résultat attendu — Sources, cache et GPU sont configurables, sans option de désactivation des protections.
+  - Références — [REQ-UI-008](../requirements/08-user-interface/settings.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — L’utilisateur ajoute ou retire des dossiers, choisit les formats photo à indexer parmi ceux pris en charge et retrouve ses choix après redémarrage. Le cache et le GPU restent configurables. Les sources sont en lecture seule.
+  - Premier parcours — Sélecteur de dossier, liste des sources et cases à cocher pour JPEG, PNG, WebP, TIFF, HEIC et RAW. Signaler les formats dont le décodage est indisponible sur le poste. Utiliser des exemples synthétiques pour la recette du volet.
   - Preuve — À renseigner.
 
 <a id="lot-src"></a>
@@ -827,10 +866,10 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-006
 
-- [ ] **Regrouper les visages proches** · A5 · P1 · M · TODO
+- [ ] **Regrouper les visages proches et proposer les personnes connues** · A5 · P1 · M · TODO
   - Prérequis — [FAC-005](#fac-005)
   - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Les cas douteux restent à valider et les visages isolés demeurent consultables.
+  - Résultat attendu — Comparer chaque visage détecté aux empreintes compatibles des visages nommés manuellement. Une correspondance suffisamment fiable et non ambiguë produit une association automatique « À vérifier ». Les cas incertains restent sans identité et les visages isolés demeurent consultables. Seules les références nommées manuellement alimentent ces rapprochements.
   - Preuve — À renseigner.
 
 ### FAC-007
@@ -838,15 +877,16 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Nommer un groupe** · A5 · P1 · M · TODO
   - Prérequis — [FAC-006](#fac-006)
   - Références — [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Une personne nommée devient recherchable et son identifiant résiste au renommage.
+  - Résultat attendu — Une personne nommée devient recherchable et son identifiant résiste au renommage. Les zones de visage que l’utilisateur nomme dans le logiciel peuvent servir de références pour les analyses suivantes si leur empreinte est exploitable.
   - Preuve — À renseigner.
 
 ### FAC-008
 
-- [ ] **Fusionner et scinder les groupes** · A5 · P1 · M · TODO
+- [ ] **Fusionner deux identités et scinder les groupes** · A5 · P1 · M · TODO
   - Prérequis — [FAC-007](#fac-007)
   - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Déplacer un sous-ensemble ne réaffecte pas les visages non sélectionnés.
+  - Résultat attendu — Deux fiches correspondant à la même personne peuvent être réunies sous l’identité choisie. La fusion conserve les zones, les références nommées manuellement et le statut des associations à vérifier. La galerie résultante affiche chaque photo une fois. La scission continue de porter sur les seuls visages sélectionnés.
+  - Recette — Fusionner deux identités dont les galeries se recoupent, puis vérifier les photos distinctes, les zones et la conservation des annotations. Vérifier aussi qu’une annulation conserve les deux identités d’origine.
   - Preuve — À renseigner.
 
 ### FAC-009
@@ -863,6 +903,30 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [FAC-009](#fac-009)
   - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Une zone tracée à la main peut être liée à une personne sans modifier le fichier.
+  - Preuve — À renseigner.
+
+### FAC-011
+
+- [ ] **Isoler le moteur de visages derrière une interface interchangeable** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-002](#fac-002)
+  - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
+  - Résultat attendu — `detect` et `embed` sont appelés via une interface unique. Les moteurs `opencv` (YuNet et SFace, défaut) et `insightface` (usage non commercial) se choisissent par configuration. Chaque empreinte porte son moteur et sa version. Un changement de moteur relance le calcul sans perdre noms, séparations, exclusions ni zones manuelles. Le moteur `insightface` est exclu des distributions commerciales.
+  - Preuve — À renseigner.
+
+### FAC-012
+
+- [ ] **Modéliser le visage et filtrer la qualité** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-002](#fac-002)
+  - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md), [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Une ligne par visage conserve zone normalisée, origine (auto ou manuel), score, qualité, empreinte optionnelle, statut et clé de personne. Un visage sous les seuils de flou, de taille ou de confiance reste visible et nommable sans empreinte. Deux visages d’une même photo ne fusionnent jamais automatiquement. Seuils mesurés sur le corpus QA-007.
+  - Preuve — À renseigner.
+
+### FAC-013
+
+- [ ] **Proposer les modes d’analyse des visages** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-006](#fac-006), [FAC-011](#fac-011)
+  - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — Trois modes : nouvelles photos, rescanner le périmètre choisi, rapprocher sans redétecter. Une action reconstruit les références depuis les visages confirmés. Aucun mode n’efface une identité confirmée, un rejet ni une zone manuelle.
   - Preuve — À renseigner.
 
 <a id="lot-obj"></a>
@@ -916,7 +980,8 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 - [ ] **Générer des mots-clés** · A6 · P1 · L · TODO
   - Prérequis — [OBJ-003](#obj-003), [OBJ-004](#obj-004), [OBJ-005](#obj-005)
   - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md)
-  - Résultat attendu — Les suggestions sont dédupliquées et distinguées des saisies humaines.
+  - Résultat attendu — Les principaux objets et scènes reconnus avec un score suffisant reçoivent automatiquement des mots-clés français. Les libellés sont dédupliqués par photo, restent reliés à leur provenance et sont distingués des saisies humaines.
+  - Approche — Le détecteur d’objets et le classificateur de scènes fournissent les libellés. Un modèle de segmentation de type SAM peut être évalué pour affiner les régions à étiqueter.
   - Preuve — À renseigner.
 
 ### OBJ-007
@@ -1091,10 +1156,11 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 
 ### INT-001
 
-- [ ] **Relier le catalogue à l’import** · A0 · P1 · L · TODO
+- [ ] **Relier le catalogue à l’import** · A0 · P0 · L · TODO
   - Prérequis — [IDX-009](#idx-009), [IDX-013](#idx-013), [IDX-014](#idx-014), [UI-009](#ui-009), [UI-010](#ui-010)
-  - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0012](../adr/0012-network-storage.md)
-  - Résultat attendu — Ajouter un dossier affiche les premiers éléments avant la fin et permet la reprise.
+  - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md), [REQ-UI-008](../requirements/08-user-interface/settings.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0012](../adr/0012-network-storage.md)
+  - Résultat attendu — L’import applique les dossiers et formats sélectionnés. Les premières fiches apparaissent avant la fin et le travail peut être repris. Les originaux et leurs dossiers restent en lecture seule.
+  - Recette prioritaire — Sur deux dossiers synthétiques contenant plusieurs formats, sélectionner un dossier et un format. Vérifier que seules les fiches du périmètre choisi sont créées, que les réglages persistent après redémarrage et que les noms, contenus, dates et permissions des fichiers sources sont préservés.
   - Preuve — À renseigner.
 
 ### INT-002
@@ -1125,16 +1191,18 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 
 - [ ] **Finaliser la vue Personnes** · A0 · P1 · M · TODO
   - Prérequis — [INT-004](#int-004), [FAC-010](#fac-010), [INT-002](#int-002)
-  - Références — [REQ-UI-005](../requirements/08-user-interface/people-browser.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-PRD-004](../requirements/00-product/user-stories.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Nommer, fusionner et corriger depuis la galerie actualise la recherche.
+  - Références — [REQ-UI-005](../requirements/08-user-interface/people-browser.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-PRD-004](../requirements/00-product/user-stories.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — « Analyser la photo » détecte les visages de la fiche active et les rapproche des personnes connues. Dans « Personnes », l’utilisateur ouvre une personne, filtre les associations automatiques et sélectionne une ou plusieurs photos. Il voit les zones concernées et peut confirmer, rejeter ou réattribuer les visages sélectionnés. Si deux fiches désignent la même personne, il peut les sélectionner, prévisualiser leur fusion et choisir l’identité à conserver.
+  - Recette — Nommer un visage de référence, puis analyser des photos de recette avec cette personne, un sosie et un inconnu. Sélectionner des photos dans les associations automatiques et vérifier que la correction porte sur les seuls visages concernés. Rejouer l’analyse et vérifier la persistance des décisions et la conservation des originaux.
   - Preuve — À renseigner.
 
 ### INT-006
 
 - [ ] **Finaliser la vue Objets** · A0 · P1 · M · TODO
   - Prérequis — [INT-004](#int-004), [OBJ-007](#obj-007), [INT-002](#int-002)
-  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md), [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md) · [ADR-0009](../adr/0009-object-detection.md)
-  - Résultat attendu — Une catégorie ouvre ses photos et permet de corriger les suggestions.
+  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md), [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md), [REQ-ANN-002](../requirements/07-annotations/tags.md) · [ADR-0009](../adr/0009-object-detection.md)
+  - Résultat attendu — Le volet de la photo analysée affiche les mots-clés ajoutés automatiquement pour ses objets et scènes principaux. L’utilisateur peut corriger ou rejeter une suggestion et ajouter ses propres mots-clés à la même fiche. Une catégorie ouvre les photos associées.
+  - Recette — Analyser une photo de test avec plusieurs catégories, ajouter un mot-clé manuel puis relancer l’analyse. Vérifier la déduplication et la conservation des mots-clés manuels, des rejets et du fichier source.
   - Preuve — À renseigner.
 
 ### INT-007
@@ -1183,6 +1251,14 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
   - Prérequis — [INT-011](#int-011)
   - Références — [REQ-CAT-004](../requirements/02-catalog/data-integrity.md), [REQ-PRD-002](../requirements/00-product/scope-v1.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Après réouverture, galerie, filtres, profils et compteur d’analyses concordent.
+  - Preuve — À renseigner.
+
+### INT-013
+
+- [ ] **Comparer les quasi-doublons en lecture seule** · A0 · P1 · L · TODO
+  - Prérequis — [IDX-016](#idx-016), [SEC-009](#sec-009), [INT-010](#int-010)
+  - Références — [REQ-IDX-009](../requirements/01-indexing/near-duplicate-detection.md) · [ADR-0021](../adr/0021-near-duplicates.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Une vue affiche les groupes, compare deux photos côte à côte et enregistre « pas des doublons » ou la référence. Aucune commande de suppression, de déplacement ni de corbeille n’existe.
   - Preuve — À renseigner.
 
 <a id="lot-qa"></a>
