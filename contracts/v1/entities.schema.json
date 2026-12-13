@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Entités partagées de Photo Finder V1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "sources", "photos", "files", "contents", "analyses", "corrections"],
+  "properties": {
+    "version": { "const": 1 },
+    "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } },
+    "photos": { "type": "array", "items": { "$ref": "#/$defs/photo" } },
+    "files": { "type": "array", "items": { "$ref": "#/$defs/file" } },
+    "contents": { "type": "array", "items": { "$ref": "#/$defs/content" } },
+    "analyses": { "type": "array", "items": { "$ref": "#/$defs/analysis" } },
+    "corrections": { "type": "array", "items": { "$ref": "#/$defs/correction" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id"],
+      "properties": {
+        "source_id": { "$ref": "#/$defs/id" }
+      }
+    },
+    "photo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["photo_id", "annotation_revision"],
+      "properties": {
+        "photo_id": { "$ref": "#/$defs/id" },
+        "annotation_revision": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file_id", "photo_id", "source_id", "content_id", "file_revision"],
+      "properties": {
+        "file_id": { "$ref": "#/$defs/id" },
+        "photo_id": { "$ref": "#/$defs/id" },
+        "source_id": { "$ref": "#/$defs/id" },
+        "content_id": { "$ref": "#/$defs/id" },
+        "file_revision": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content_id"],
+      "properties": {
+        "content_id": { "$ref": "#/$defs/id" }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["analysis_id", "content_id", "kind", "model_id", "model_version"],
+      "properties": {
+        "analysis_id": { "$ref": "#/$defs/id" },
+        "content_id": { "$ref": "#/$defs/id" },
+        "kind": { "type": "string", "minLength": 1 },
+        "model_id": { "$ref": "#/$defs/id" },
+        "model_version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "correction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["correction_id", "photo_id", "field", "value"],
+      "properties": {
+        "correction_id": { "$ref": "#/$defs/id" },
+        "photo_id": { "$ref": "#/$defs/id" },
+        "field": { "type": "string", "minLength": 1 },
+        "value": true
+      }
+    }
+  }
+}

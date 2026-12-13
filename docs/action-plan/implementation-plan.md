@@ -10,7 +10,7 @@
 
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
-| [Fondations et contrats](#lot-arch) | A0 | 4 / 12 | 33 % |
+| [Fondations et contrats](#lot-arch) | A0 | 5 / 12 | 42 % |
 | [Protection des originaux](#lot-sec) | A12 | 1 / 15 | 7 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
@@ -25,7 +25,7 @@
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **5 / 153** | **3 %** |
+| **V1 uniquement** | A0 | **6 / 153** | **4 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -70,11 +70,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-005
 
-- [ ] **Définir les entités partagées** · A0 · P0 · M · TODO
+- [x] **Définir les entités partagées** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-004](#arch-004)
   - Références — [REQ-CAT-001](../requirements/02-catalog/data-model.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Photo, fichier, analyse et correction ont des identifiants distincts et des exemples sérialisés.
-  - Preuve — À renseigner.
+  - Preuve — [Schéma et exemple V1](../../contracts/README.md) validés avec JSON Schema 2020-12. Contrôle des références de deux fichiers et deux photos partageant un contenu et une analyse, avec des corrections distinctes. Les cas d’identifiant absent, de version inconnue et de chemin dans un fichier ont été rejetés. Toutes les données d’exemple sont synthétiques.
 
 ### ARCH-006
 
