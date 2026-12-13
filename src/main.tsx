@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ActionButton } from './components/ActionButton';
 import { LibraryNavigation } from './components/LibraryNavigation';
+import { indexFormats, SourceSettings, type IndexFormat } from './components/SourceSettings';
 import { StatusMessage } from './components/StatusMessage';
 import './index.css';
 
@@ -44,6 +45,7 @@ async function checkEngine(): Promise<EngineState> {
 
 function App() {
   const [state, setState] = useState<EngineState>('starting');
+  const [formats, setFormats] = useState<readonly IndexFormat[]>(indexFormats);
 
   useEffect(() => {
     void checkEngine().then(setState);
@@ -54,17 +56,26 @@ function App() {
     setState(await checkEngine());
   }
 
+  function toggleFormat(format: IndexFormat) {
+    setFormats((current) => current.includes(format)
+      ? current.filter((entry) => entry !== format)
+      : [...current, format]);
+  }
+
   return (
     <LibraryNavigation settings={(
-      <div className="grid max-w-xl gap-3 justify-items-start">
-        <StatusMessage id="engine-status" tone={statusTones[state]}>{messages[state]}</StatusMessage>
-        <ActionButton
-          aria-describedby="engine-status"
-          busy={state === 'starting'}
-          onClick={refreshEngine}
-        >
-          {state === 'unavailable' ? 'Réessayer' : 'Vérifier le moteur'}
-        </ActionButton>
+      <div className="grid gap-8">
+        <SourceSettings engineReady={state === 'ready'} selectedFormats={formats} onToggleFormat={toggleFormat} />
+        <div className="grid max-w-xl gap-3 justify-items-start">
+          <StatusMessage id="engine-status" tone={statusTones[state]}>{messages[state]}</StatusMessage>
+          <ActionButton
+            aria-describedby="engine-status"
+            busy={state === 'starting'}
+            onClick={refreshEngine}
+          >
+            {state === 'unavailable' ? 'Réessayer' : 'Vérifier le moteur'}
+          </ActionButton>
+        </div>
       </div>
     )} />
   );

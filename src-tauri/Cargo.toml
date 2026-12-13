@@ -11,5 +11,9 @@ tauri-build = "2"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+source-access = { path = "../crates/source-access" }
 tauri = { version = "2", features = ["custom-protocol"] }
 uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
