@@ -13,6 +13,7 @@ export type PhotoSummary = Readonly<{
   title: string;
   availability: keyof typeof availabilityLabels;
   thumbnailUrl?: string | null;
+  previewUrl?: string | null;
 }>;
 
 type Measurements = { width: number; height: number; top: number };
@@ -40,15 +41,20 @@ export function VirtualPhotoGrid({
   photos,
   selectedIds,
   onSelect,
+  onOpen,
+  focusRequest,
   viewportRef,
 }: {
   photos: readonly PhotoSummary[];
   selectedIds: ReadonlySet<string>;
   onSelect: (id: string, additive: boolean) => void;
+  onOpen: (index: number) => void;
+  focusRequest: { index: number } | null;
   viewportRef: RefObject<HTMLElement | null>;
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<number | null>(null);
+  const processedFocus = useRef(focusRequest);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const previousMetrics = useRef<Measurements | null>(null);
   const [metrics, setMetrics] = useState<Measurements>({ width: 0, height: 0, top: 0 });
@@ -126,7 +132,49 @@ export function VirtualPhotoGrid({
     }
   });
 
+  function focusPhoto(next: number) {
+    const viewport = viewportRef.current;
+    const grid = gridRef.current;
+    if (!grid || !viewport) return;
+
+    const targetTop = Math.floor(next / layout.columns) * ROW_STRIDE;
+    const currentTop = visible.logical + Math.min(metrics.top, 0);
+    let desiredTop: number | null = null;
+    if (targetTop < currentTop) {
+      desiredTop = targetTop;
+    } else if (targetTop + ROW_STRIDE > currentTop + metrics.height) {
+      desiredTop = targetTop + ROW_STRIDE - metrics.height;
+    }
+    if (desiredTop !== null) {
+      const topOfGrid = viewport.scrollTop - readMeasurements(grid, viewport).top;
+      viewport.scrollTop = topOfGrid + physicalOffset(layout, desiredTop, metrics.height);
+      const nextMetrics = readMeasurements(grid, viewport);
+      previousMetrics.current = nextMetrics;
+      setMetrics(nextMetrics);
+    }
+    const mounted = grid.querySelector<HTMLButtonElement>(`[data-photo-index="${next}"]`);
+    if (mounted) {
+      pendingFocus.current = null;
+      mounted.focus({ preventScroll: true });
+    } else {
+      pendingFocus.current = next;
+    }
+    setFocusedIndex(next);
+  }
+
+  useLayoutEffect(() => {
+    if (focusRequest && focusRequest !== processedFocus.current) {
+      processedFocus.current = focusRequest;
+      focusPhoto(focusRequest.index);
+    }
+  });
+
   function moveFocus(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'o') {
+      event.preventDefault();
+      onOpen(index);
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       onSelect(photos[index].id, true);
@@ -143,36 +191,14 @@ export function VirtualPhotoGrid({
       case 'End': next = event.ctrlKey ? photos.length - 1 : index - index % layout.columns + layout.columns - 1; break;
       default: return;
     }
-
     event.preventDefault();
-    const viewport = viewportRef.current;
-    const grid = gridRef.current;
-    if (!grid || !viewport) return;
-
     next = Math.max(0, Math.min(next, photos.length - 1));
-    if (next === index) return;
-    const targetTop = Math.floor(next / layout.columns) * ROW_STRIDE;
-    const currentTop = visible.logical + Math.min(metrics.top, 0);
-    let desiredTop: number | null = null;
-    if (targetTop < currentTop) {
-      desiredTop = targetTop;
-    } else if (targetTop + ROW_STRIDE > currentTop + metrics.height) {
-      desiredTop = targetTop + ROW_STRIDE - metrics.height;
-    }
-    if (desiredTop !== null) {
-      const topOfGrid = viewport.scrollTop - readMeasurements(grid, viewport).top;
-      viewport.scrollTop = topOfGrid + physicalOffset(layout, desiredTop, metrics.height);
-      const nextMetrics = readMeasurements(grid, viewport);
-      previousMetrics.current = nextMetrics;
-      setMetrics(nextMetrics);
-    }
-    pendingFocus.current = next;
-    setFocusedIndex(next);
+    if (next !== index) focusPhoto(next);
   }
 
   return (
     <>
-      <p className="sr-only" id="photo-grid-help">Utilisez les flèches pour naviguer, puis Entrée pour sélectionner. Appuyez sur Ctrl et Entrée pour ajouter ou retirer une photo.</p>
+      <p className="sr-only" id="photo-grid-help">Utilisez les flèches pour naviguer, Entrée pour sélectionner et O pour ouvrir la visionneuse. Appuyez sur Ctrl et Entrée pour ajouter ou retirer une photo.</p>
       <div
         ref={gridRef}
         role="grid"
@@ -212,6 +238,7 @@ export function VirtualPhotoGrid({
                       className="photo-grid-tile"
                       data-photo-index={index}
                       aria-pressed={selected}
+                      aria-keyshortcuts="O"
                       tabIndex={index === tabStop ? 0 : -1}
                       onFocus={() => setFocusedIndex(index)}
                       onKeyDown={(event) => moveFocus(event, index)}

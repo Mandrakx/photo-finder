@@ -33,7 +33,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: TypeScript contract tests
-        run: node --experimental-strip-types --test contracts/v1/frontend.test.mjs tests/indexing-progress.test.mjs contracts/v1/agent-corpus.test.mjs tests/gallery-layout.test.mjs
+        run: node --experimental-strip-types --test contracts/v1/frontend.test.mjs tests/indexing-progress.test.mjs contracts/v1/agent-corpus.test.mjs tests/gallery-layout.test.mjs tests/viewer-image.test.mjs
       - run: uv sync --locked --project worker
       - name: Format, lint and test Tauri
         working-directory: src-tauri

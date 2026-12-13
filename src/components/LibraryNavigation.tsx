@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActionButton } from './ActionButton';
+import { PhotoViewer } from './PhotoViewer';
 import { availabilityLabels, VirtualPhotoGrid, type PhotoSummary } from './VirtualPhotoGrid';
 
 const sections = [
@@ -41,6 +42,8 @@ export function LibraryNavigation({
   const [query, setQuery] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [galleries, setGalleries] = useState<Partial<Record<GallerySection, GalleryContext>>>({});
+  const [viewer, setViewer] = useState<{ id: string; index: number } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ index: number } | null>(null);
   const activeSection = useRef(section);
   const scrollPositions = useRef(new Map<Section, number>());
   const viewport = useRef<HTMLElement>(null);
@@ -52,6 +55,8 @@ export function LibraryNavigation({
         scrollPositions.current.set(activeSection.current, viewport.current.scrollTop);
       }
       setSection(currentSection());
+      setViewer(null);
+      setFocusRequest(null);
     }
 
     window.addEventListener('hashchange', readLocation);
@@ -86,6 +91,13 @@ export function LibraryNavigation({
     [context.selection, visible],
   );
   const showDetails = gallery !== null && detailsOpen;
+  const viewedIndex = viewer && visible[viewer.index]?.id === viewer.id
+    ? viewer.index : viewer ? visible.findIndex(({ id }) => id === viewer.id) : -1;
+
+  function openViewer(index: number) {
+    const photo = visible[index];
+    if (photo) setViewer({ id: photo.id, index });
+  }
 
   function updateGallery(change: Partial<GalleryContext>) {
     if (!gallery) return;
@@ -178,6 +190,8 @@ export function LibraryNavigation({
                     photos={visible}
                     selectedIds={context.selection}
                     onSelect={selectPhoto}
+                    onOpen={openViewer}
+                    focusRequest={focusRequest}
                     viewportRef={viewport}
                   />
                 ) : (
@@ -197,11 +211,26 @@ export function LibraryNavigation({
               <>
                 <p className="break-words font-medium">{selected.title}</p>
                 <p className="library-muted">{availabilityLabels[selected.availability]}</p>
+                <ActionButton className="mt-3" onClick={() => openViewer(visible.indexOf(selected))}>
+                  Ouvrir la visionneuse
+                </ActionButton>
               </>
             ) : <p className="library-muted">Sélectionnez une photo pour voir ses détails.</p>}
           </aside>
         </div>
       </main>
+      {viewedIndex >= 0 && (
+        <PhotoViewer
+          photo={visible[viewedIndex]}
+          index={viewedIndex}
+          count={visible.length}
+          onStep={(step) => openViewer(viewedIndex + step)}
+          onClose={() => {
+            setViewer(null);
+            setFocusRequest({ index: viewedIndex });
+          }}
+        />
+      )}
     </div>
   );
 }
