@@ -122,10 +122,177 @@ fn require_wal(mode: &str) -> Result<(), CatalogConnectionError> {
 mod tests {
     use super::*;
     use crate::{migrate_snapshot, test_support::test_directory};
+    use crate::{Analysis, CatalogChange, Correction, FileLocation, FileMetadata, SourceKind};
     use rusqlite::OpenFlags;
     use source_access::{create_output, RootRegistry, WritableRoot};
     use std::io::Write;
+    use std::num::NonZeroU16;
     use std::path::Path;
+
+    #[test]
+    fn repository_pages_and_keeps_each_provenance_distinct() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        let first = FileLocation {
+            file_id: "f1".into(),
+            photo_id: "p1".into(),
+            source_id: "s2".into(),
+            content_id: "c2".into(),
+            relative_path: "un.jpg".into(),
+            location_key: "UN.JPG".into(),
+            revision: 1,
+        };
+        let mut second = FileLocation {
+            file_id: "f2".into(),
+            photo_id: "p3".into(),
+            source_id: "s2".into(),
+            content_id: "c2".into(),
+            relative_path: "deux.jpg".into(),
+            location_key: "DEUX.JPG".into(),
+            revision: 1,
+        };
+        let analysis = Analysis {
+            analysis_id: "a1".into(),
+            content_id: "c2".into(),
+            kind: "scene".into(),
+            model_id: "synthetique".into(),
+            model_version: "v1".into(),
+            payload_json: "{}".into(),
+        };
+        let correction = Correction {
+            correction_id: "u1".into(),
+            photo_id: "p1".into(),
+            field: "title".into(),
+            value_json: r#""Titre fictif""#.into(),
+        };
+        let metadata = FileMetadata {
+            file_id: "f1".into(),
+            file_revision: 1,
+            captured_at: None,
+            latitude: None,
+            longitude: None,
+            extracted_json: "{}".into(),
+        };
+        writer
+            .apply_changes(&[
+                CatalogChange::AddSource {
+                    source_id: "s2",
+                    root_path: "D:/Sources-synthetiques",
+                    kind: SourceKind::Local,
+                },
+                CatalogChange::AddContent {
+                    content_id: "c2",
+                    byte_size: 17,
+                    blake3: Some(&[7; 32]),
+                },
+                CatalogChange::AddPhoto { photo_id: "p3" },
+                CatalogChange::AddPhoto { photo_id: "p1" },
+                CatalogChange::AddPhoto { photo_id: "p2" },
+                CatalogChange::AddFile(&first),
+                CatalogChange::AddFile(&second),
+                CatalogChange::AddAnalysis(&analysis),
+                CatalogChange::AddCorrection(&correction),
+                CatalogChange::AddMetadata(&metadata),
+            ])
+            .unwrap();
+        second.file_id = "f3".into();
+        second.relative_path = "trois.jpg".into();
+        second.location_key = "TROIS.JPG".into();
+        writer
+            .apply_changes(&[CatalogChange::AddFile(&second)])
+            .unwrap();
+
+        let size = NonZeroU16::new(2).unwrap();
+        let page = reader.photo_page(None, size).unwrap();
+        let ids: Vec<_> = page
+            .entries
+            .iter()
+            .map(|photo| photo.photo_id.as_str())
+            .collect();
+        assert_eq!(ids, ["p1", "p2"]);
+        let page = reader.photo_page(page.next_after.as_deref(), size).unwrap();
+        assert_eq!(page.entries[0].photo_id, "p3");
+        assert_eq!(page.entries.len(), 1);
+        assert!(page.next_after.is_none());
+        assert!(reader
+            .photo_page(Some("p3"), size)
+            .unwrap()
+            .entries
+            .is_empty());
+
+        let one = reader.photo_details("p1").unwrap().unwrap();
+        let three = reader.photo_details("p3").unwrap().unwrap();
+        assert_eq!(one.files, [first]);
+        assert_eq!(one.metadata, [metadata]);
+        assert_eq!(one.corrections, [correction]);
+        assert_eq!(one.photo.annotation_revision, 1);
+        assert_eq!(one.analyses, [analysis]);
+        assert_eq!(three.analyses, one.analyses);
+        assert_eq!(three.files.len(), 2);
+        assert!(three.metadata.is_empty());
+        assert!(three.corrections.is_empty());
+        assert!(reader.photo_details("absente").unwrap().is_none());
+    }
+
+    #[test]
+    fn repository_rolls_back_a_failed_batch_and_preserves_a_file_revision() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer
+            .write(|transaction| add_photo(transaction, "p1"))
+            .unwrap();
+        let metadata = FileMetadata {
+            file_id: "p1".into(),
+            file_revision: 1,
+            captured_at: None,
+            latitude: None,
+            longitude: None,
+            extracted_json: "{}".into(),
+        };
+        writer
+            .apply_changes(&[CatalogChange::AddMetadata(&metadata)])
+            .unwrap();
+        let before = reader.photo_details("p1").unwrap().unwrap();
+        let failure = writer.apply_changes(&[
+            CatalogChange::AddPhoto {
+                photo_id: "annulee",
+            },
+            CatalogChange::ReviseFile {
+                file_id: "p1",
+                expected_revision: 1,
+                new_revision: 2,
+                content_id: "contenu-absent",
+            },
+        ]);
+        assert!(failure.is_err());
+        assert!(reader.photo_details("annulee").unwrap().is_none());
+        assert_eq!(reader.photo_details("p1").unwrap().unwrap(), before);
+
+        writer
+            .apply_changes(&[CatalogChange::ReviseFile {
+                file_id: "p1",
+                expected_revision: 1,
+                new_revision: 2,
+                content_id: "c1",
+            }])
+            .unwrap();
+        let after = reader.photo_details("p1").unwrap().unwrap();
+        assert_eq!(after.files[0].revision, 2);
+        assert!(after.metadata.is_empty());
+        assert!(writer
+            .apply_changes(&[CatalogChange::ReviseFile {
+                file_id: "p1",
+                expected_revision: 1,
+                new_revision: 3,
+                content_id: "c1",
+            }])
+            .is_err());
+        assert_eq!(reader.photo_details("p1").unwrap().unwrap(), after);
+    }
 
     fn open_test_catalog(
         directory: &Path,

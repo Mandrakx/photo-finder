@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **16 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **17 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -26,10 +26,11 @@ Repartir du dernier `origin/main`. **16 tâches V1 sur 153** sont validées et i
 | CAT-001 | Le schéma SQLite sépare les emplacements et les fiches logiques, et mutualise les analyses par contenu. [Preuve CAT-001](#cat-001) |
 | CAT-002 | Les migrations SQLite sont versionnées et transactionnelles. Un catalogue existant est sauvegardé avant sa migration. [Preuve CAT-002](#cat-002) |
 | CAT-003 | Deux connexions WAL sur un catalogue synthétique vérifient l’isolation des lectures pendant un import et la reprise après annulation. [Preuve CAT-003](#cat-003) |
+| CAT-004 | Les dépôts SQLite publient les lots atomiquement et paginent les fiches par identifiant. [Preuve CAT-004](#cat-004) |
 
 ### Ordre proposé pour la reprise
 
-1. Réserver [SEC-006](#sec-006) pour vérifier le confinement des outils externes et du worker Python. Les prérequis sont validés et le lancement d’inférence dépend encore d’une preuve d’isolation sur Windows. [CAT-004](#cat-004) peut avancer indépendamment sur les dépôts de données du catalogue.
+1. Reprendre [SEC-006](#sec-006) dès qu’un environnement d’essai Windows permet de prouver le confinement des outils externes et du worker Python. [CAT-005](#cat-005), [CAT-006](#cat-006), [CAT-007](#cat-007) et [CAT-008](#cat-008) peuvent avancer selon leurs prérequis.
 2. Réutiliser le registre d’erreurs d’[ARCH-009](#arch-009) dans [ARCH-006](#arch-006) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
 3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
 
@@ -41,7 +42,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 8 / 12 | 67 % |
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
-| [Catalogue](#lot-cat) | A1 | 3 / 8 | 38 % |
+| [Catalogue](#lot-cat) | A1 | 4 / 8 | 50 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
 | [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
 | [Interface](#lot-ui) | A8 | 0 / 10 | 0 % |
@@ -54,7 +55,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **16 / 153** | **10 %** |
+| **V1 uniquement** | A0 | **17 / 153** | **11 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -319,11 +320,11 @@ A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
 
 ### CAT-004
 
-- [ ] **Implémenter les dépôts de données** · A1 · P0 · L · TODO
+- [x] **Implémenter les dépôts de données** · A1 · P0 · L · DONE
   - Prérequis — [CAT-003](#cat-003), [ARCH-009](#arch-009)
   - Références — [REQ-CAT-001](../requirements/02-catalog/data-model.md), [REQ-CAT-004](../requirements/02-catalog/data-integrity.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
   - Résultat attendu — Les écritures groupées sont atomiques et les lectures paginées ont un ordre stable.
-  - Preuve — À renseigner.
+  - Preuve — Tests Rust `repository_pages_and_keeps_each_provenance_distinct` et `repository_rolls_back_a_failed_batch_and_preserves_a_file_revision` sur catalogues synthétiques Windows. Ils vérifient le curseur stable, le partage des analyses, la séparation des corrections et l’annulation du lot après une violation de clé étrangère. [Dépôts SQLite](../../crates/catalog/README.md#dépôts-de-données)
 
 ### CAT-005
 

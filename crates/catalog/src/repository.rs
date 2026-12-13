@@ -1,0 +1,351 @@
+use std::num::NonZeroU16;
+
+use rusqlite::{params, Connection, OptionalExtension, Result};
+
+use crate::{CatalogReader, CatalogWriter};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SourceKind {
+    Local,
+    Unc,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct FileLocation {
+    pub file_id: String,
+    pub photo_id: String,
+    pub source_id: String,
+    pub content_id: String,
+    pub relative_path: String,
+    pub location_key: String,
+    pub revision: i64,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct FileMetadata {
+    pub file_id: String,
+    pub file_revision: i64,
+    pub captured_at: Option<String>,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+    pub extracted_json: String,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Analysis {
+    pub analysis_id: String,
+    pub content_id: String,
+    pub kind: String,
+    pub model_id: String,
+    pub model_version: String,
+    pub payload_json: String,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Correction {
+    pub correction_id: String,
+    pub photo_id: String,
+    pub field: String,
+    pub value_json: String,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct PhotoEntry {
+    pub photo_id: String,
+    pub annotation_revision: i64,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct PhotoPage {
+    pub entries: Vec<PhotoEntry>,
+    pub next_after: Option<String>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct PhotoDetails {
+    pub photo: PhotoEntry,
+    pub files: Vec<FileLocation>,
+    pub metadata: Vec<FileMetadata>,
+    pub analyses: Vec<Analysis>,
+    pub corrections: Vec<Correction>,
+}
+
+/// Une mutation du catalogue. Les chemins enregistrés sont des données SQLite.
+pub enum CatalogChange<'a> {
+    AddSource {
+        source_id: &'a str,
+        root_path: &'a str,
+        kind: SourceKind,
+    },
+    AddPhoto {
+        photo_id: &'a str,
+    },
+    AddContent {
+        content_id: &'a str,
+        byte_size: i64,
+        blake3: Option<&'a [u8; 32]>,
+    },
+    AddFile(&'a FileLocation),
+    ReviseFile {
+        file_id: &'a str,
+        expected_revision: i64,
+        new_revision: i64,
+        content_id: &'a str,
+    },
+    AddMetadata(&'a FileMetadata),
+    AddAnalysis(&'a Analysis),
+    AddCorrection(&'a Correction),
+}
+
+impl CatalogWriter {
+    /// Applique les changements dans l’ordre fourni. Une erreur annule tout le lot.
+    pub fn apply_changes(&mut self, changes: &[CatalogChange<'_>]) -> Result<()> {
+        self.write(|transaction| {
+            for change in changes {
+                apply(transaction, change)?;
+            }
+            Ok(())
+        })
+    }
+}
+
+fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Result<()> {
+    match change {
+        CatalogChange::AddSource {
+            source_id,
+            root_path,
+            kind,
+        } => {
+            let kind = match kind {
+                SourceKind::Local => "local",
+                SourceKind::Unc => "unc",
+            };
+            connection.execute(
+                "INSERT INTO main.sources (source_id, root_path, kind) VALUES (?1, ?2, ?3)",
+                params![source_id, root_path, kind],
+            )?;
+        }
+        CatalogChange::AddPhoto { photo_id } => {
+            connection.execute("INSERT INTO main.photos (photo_id) VALUES (?1)", [photo_id])?;
+        }
+        CatalogChange::AddContent {
+            content_id,
+            byte_size,
+            blake3,
+        } => {
+            connection.execute(
+                "INSERT INTO main.contents (content_id, byte_size, blake3) VALUES (?1, ?2, ?3)",
+                params![content_id, byte_size, blake3],
+            )?;
+        }
+        CatalogChange::AddFile(file) => {
+            connection.execute(
+                "INSERT INTO main.files (file_id, photo_id, source_id, content_id, relative_path,
+                    location_key, file_revision) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    file.file_id,
+                    file.photo_id,
+                    file.source_id,
+                    file.content_id,
+                    file.relative_path,
+                    file.location_key,
+                    file.revision
+                ],
+            )?;
+        }
+        CatalogChange::ReviseFile {
+            file_id,
+            expected_revision,
+            new_revision,
+            content_id,
+        } => {
+            connection.execute(
+                "DELETE FROM main.file_metadata WHERE file_id = ?1 AND file_revision = ?2",
+                params![file_id, expected_revision],
+            )?;
+            let updated = connection.execute(
+                "UPDATE main.files SET content_id = ?3, file_revision = ?4
+                 WHERE file_id = ?1 AND file_revision = ?2 AND ?4 > file_revision",
+                params![file_id, expected_revision, content_id, new_revision],
+            )?;
+            if updated != 1 {
+                return Err(rusqlite::Error::QueryReturnedNoRows);
+            }
+        }
+        CatalogChange::AddMetadata(metadata) => {
+            connection.execute(
+                "INSERT INTO main.file_metadata (file_id, file_revision, captured_at, latitude,
+                    longitude, extracted_json) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    metadata.file_id,
+                    metadata.file_revision,
+                    metadata.captured_at,
+                    metadata.latitude,
+                    metadata.longitude,
+                    metadata.extracted_json
+                ],
+            )?;
+        }
+        CatalogChange::AddAnalysis(analysis) => {
+            connection.execute(
+                "INSERT INTO main.analyses (analysis_id, content_id, kind, model_id,
+                    model_version, payload_json) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    analysis.analysis_id,
+                    analysis.content_id,
+                    analysis.kind,
+                    analysis.model_id,
+                    analysis.model_version,
+                    analysis.payload_json
+                ],
+            )?;
+        }
+        CatalogChange::AddCorrection(correction) => {
+            connection.execute(
+                "INSERT INTO main.corrections (correction_id, photo_id, field, value_json)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![
+                    correction.correction_id,
+                    correction.photo_id,
+                    correction.field,
+                    correction.value_json
+                ],
+            )?;
+            connection.execute(
+                "UPDATE main.photos SET annotation_revision = annotation_revision + 1
+                 WHERE photo_id = ?1",
+                [&correction.photo_id],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+impl CatalogReader {
+    /// Page dans l’ordre binaire de l’identifiant, avec une borne inférieure exclusive.
+    /// Chaque appel voit l’état validé à son ouverture. Conserver `next_after` pour poursuivre.
+    pub fn photo_page(&mut self, after: Option<&str>, size: NonZeroU16) -> Result<PhotoPage> {
+        let size = usize::from(size.get());
+        self.snapshot(|connection| {
+            let mut statement = connection.prepare(
+                "SELECT photo_id, annotation_revision FROM main.photos
+                 WHERE photo_id > ?1 ORDER BY photo_id LIMIT ?2",
+            )?;
+            let mut entries = statement
+                .query_map(params![after.unwrap_or(""), size + 1], read_photo)?
+                .collect::<Result<Vec<_>>>()?;
+            let next_after = if entries.len() > size {
+                entries.pop();
+                entries.last().map(|photo| photo.photo_id.clone())
+            } else {
+                None
+            };
+            Ok(PhotoPage {
+                entries,
+                next_after,
+            })
+        })
+    }
+
+    /// Charge les différentes provenances depuis un même instantané SQLite.
+    pub fn photo_details(&mut self, photo_id: &str) -> Result<Option<PhotoDetails>> {
+        self.snapshot(|connection| {
+            let photo = connection
+                .query_row(
+                    "SELECT photo_id, annotation_revision FROM main.photos WHERE photo_id = ?1",
+                    [photo_id],
+                    read_photo,
+                )
+                .optional()?;
+            let Some(photo) = photo else {
+                return Ok(None);
+            };
+
+            let mut files = connection.prepare(
+                "SELECT file_id, photo_id, source_id, content_id, relative_path, location_key,
+                    file_revision FROM main.files WHERE photo_id = ?1 ORDER BY file_id",
+            )?;
+            let files = files
+                .query_map([photo_id], |row| {
+                    Ok(FileLocation {
+                        file_id: row.get(0)?,
+                        photo_id: row.get(1)?,
+                        source_id: row.get(2)?,
+                        content_id: row.get(3)?,
+                        relative_path: row.get(4)?,
+                        location_key: row.get(5)?,
+                        revision: row.get(6)?,
+                    })
+                })?
+                .collect::<Result<_>>()?;
+
+            let mut metadata = connection.prepare(
+                "SELECT m.file_id, m.file_revision, m.captured_at, m.latitude, m.longitude,
+                    m.extracted_json FROM main.files AS f JOIN main.file_metadata AS m
+                    ON m.file_id = f.file_id AND m.file_revision = f.file_revision
+                 WHERE f.photo_id = ?1 ORDER BY m.file_id",
+            )?;
+            let metadata = metadata
+                .query_map([photo_id], |row| {
+                    Ok(FileMetadata {
+                        file_id: row.get(0)?,
+                        file_revision: row.get(1)?,
+                        captured_at: row.get(2)?,
+                        latitude: row.get(3)?,
+                        longitude: row.get(4)?,
+                        extracted_json: row.get(5)?,
+                    })
+                })?
+                .collect::<Result<_>>()?;
+
+            let mut analyses = connection.prepare(
+                "SELECT analysis_id, content_id, kind, model_id, model_version, payload_json
+                 FROM main.analyses WHERE content_id IN (
+                    SELECT content_id FROM main.files WHERE photo_id = ?1
+                 ) ORDER BY content_id, kind, model_id, model_version",
+            )?;
+            let analyses = analyses
+                .query_map([photo_id], |row| {
+                    Ok(Analysis {
+                        analysis_id: row.get(0)?,
+                        content_id: row.get(1)?,
+                        kind: row.get(2)?,
+                        model_id: row.get(3)?,
+                        model_version: row.get(4)?,
+                        payload_json: row.get(5)?,
+                    })
+                })?
+                .collect::<Result<_>>()?;
+
+            let mut corrections = connection.prepare(
+                "SELECT correction_id, photo_id, field, value_json FROM main.corrections
+                 WHERE photo_id = ?1 ORDER BY field",
+            )?;
+            let corrections = corrections
+                .query_map([photo_id], |row| {
+                    Ok(Correction {
+                        correction_id: row.get(0)?,
+                        photo_id: row.get(1)?,
+                        field: row.get(2)?,
+                        value_json: row.get(3)?,
+                    })
+                })?
+                .collect::<Result<_>>()?;
+
+            Ok(Some(PhotoDetails {
+                photo,
+                files,
+                metadata,
+                analyses,
+                corrections,
+            }))
+        })
+    }
+}
+
+fn read_photo(row: &rusqlite::Row<'_>) -> Result<PhotoEntry> {
+    Ok(PhotoEntry {
+        photo_id: row.get(0)?,
+        annotation_revision: row.get(1)?,
+    })
+}

@@ -25,6 +25,12 @@ Si l’écriture de la sauvegarde échoue, l’appel renvoie une erreur et la mi
 
 `CatalogWriter` et `CatalogReader` configurent des connexions déjà ouvertes sur un catalogue local validé. Le premier vérifie le mode WAL, active les clés étrangères et utilise une transaction `IMMEDIATE` pour les écritures. Le second exige une connexion ouverte en lecture seule et garde un instantané cohérent pendant toute la lecture. Chaque nouvelle lecture voit les changements déjà validés. Les connexions attendent au plus cinq secondes la disponibilité d’un verrou SQLite. Le mode `synchronous = FULL` rend durables les validations du journal. Les scripts et opérations groupées s’exécutent sous le contrôle du moteur, qui conserve la maîtrise des transactions et du catalogue ouvert. [Plan du catalogue](../../docs/action-plan/implementation-plan.md#lot-cat)
 
+## Dépôts de données
+
+`CatalogWriter::apply_changes` applique les changements dans l’ordre fourni au sein d’une transaction. Une référence invalide, une contrainte SQLite violée ou une révision de fichier périmée annule tout le lot. Un changement de révision retire les métadonnées de la précédente et permet de publier les nouvelles dans le même lot.
+
+`CatalogReader::photo_page` parcourt les fiches par identifiant avec une borne exclusive. Le curseur `next_after` est présent lorsque l’instantané contient une page suivante. Entre les appels, une nouvelle fiche triée avant le curseur sera visible lors d’un nouveau parcours. `photo_details` charge dans un même instantané les emplacements, les métadonnées extraites, les analyses mutualisées par contenu et les corrections propres à la fiche.
+
 ```powershell
 cargo test --locked --manifest-path crates/catalog/Cargo.toml
 python -B -m unittest discover -s crates/catalog/tests
