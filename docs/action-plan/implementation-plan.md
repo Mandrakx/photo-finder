@@ -709,12 +709,13 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-010
 
-- [ ] **Créer les paramètres et le volet Sources et formats** · A8 · P0 · M · IN_PROGRESS
+- [ ] **Créer les paramètres et le volet Sources et formats** · A8 · P0 · M · TODO
   - Prérequis — [UI-003](#ui-003)
   - Références — [REQ-UI-008](../requirements/08-user-interface/settings.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — L’utilisateur ajoute ou retire des dossiers, choisit les formats photo à indexer parmi ceux pris en charge et retrouve ses choix après redémarrage. Le cache et le GPU restent configurables. Les sources sont en lecture seule.
   - Premier parcours — Sélecteur de dossier, liste des sources et cases à cocher pour JPEG, PNG, WebP, TIFF, HEIC et RAW. Signaler les formats dont le décodage est indisponible sur le poste. Utiliser des exemples synthétiques pour la recette du volet.
-  - Preuve — À renseigner.
+  - Preuve partielle — Commit `d652918` sur `task/ui-010`. Le sélecteur Windows alimente une liste de dossiers de session. Rust vérifie leur identité locale, leur séparation avec le profil applicatif et élimine les inscriptions en double. Les formats restent sélectionnés pendant la navigation. Les tests Rust sur le corpus synthétique, TypeScript, Node et le parcours Chromium avec IPC simulé passent.
+  - Reste à valider — Le sélecteur dans WebView2, la persistance sécurisée des sources et préférences, la disponibilité des décodeurs et les réglages de cache et de GPU. L’application du périmètre à l’import relève d’INT-001.
 
 <a id="lot-src"></a>
 
