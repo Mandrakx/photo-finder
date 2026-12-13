@@ -2,7 +2,6 @@ use std::fs::{File, Metadata, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 
-#[cfg(windows)]
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 
 /// Référence opaque à un original, destinée aux opérations de lecture.
@@ -33,7 +32,6 @@ impl SourceRef {
     }
 }
 
-#[cfg(windows)]
 fn is_supported_path(path: &Path) -> bool {
     use crate::windows_names::is_simple_name;
     use std::path::Prefix;
@@ -48,11 +46,6 @@ fn is_supported_path(path: &Path) -> bool {
             Component::Normal(name) => name.to_str().is_some_and(is_simple_name),
             _ => true,
         })
-}
-
-#[cfg(not(windows))]
-fn is_supported_path(_path: &Path) -> bool {
-    true
 }
 
 /// Flux d’origine limité à la lecture et au déplacement du curseur.
@@ -84,15 +77,10 @@ impl Seek for OriginalReader {
 pub fn open_original(source: &SourceRef) -> io::Result<(OriginalReader, Metadata)> {
     let mut options = OpenOptions::new();
     options.read(true);
-    #[cfg(windows)]
-    {
-        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
-    }
-
-    if !is_regular_file(&source.path.symlink_metadata()?) {
-        return Err(io::Error::from(io::ErrorKind::InvalidInput));
-    }
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    // Permet d’ouvrir un répertoire en lecture pour le rejeter via le handle.
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS);
 
     let file = options.open(&source.path)?;
     let metadata = file.metadata()?;
@@ -104,14 +92,8 @@ pub fn open_original(source: &SourceRef) -> io::Result<(OriginalReader, Metadata
 }
 
 fn is_regular_file(metadata: &Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
-        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return false;
-        }
-    }
-    metadata.is_file()
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+    metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 && metadata.is_file()
 }
 
 #[cfg(test)]
@@ -165,7 +147,6 @@ mod tests {
         assert!(SourceRef::from_path(Path::new(FIXTURES).join("../pixel.ppm")).is_err());
     }
 
-    #[cfg(windows)]
     #[test]
     fn rejects_alternate_streams_and_device_names() {
         for name in ["pixel.ppm:stream", "NUL.ppm", "LPT².ppm", "pixel.ppm."] {

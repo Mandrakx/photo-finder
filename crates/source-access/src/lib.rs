@@ -1,5 +1,8 @@
 //! Types d’accès aux fichiers de Photo Finder.
 
+#[cfg(not(windows))]
+compile_error!("Photo Finder cible Windows uniquement.");
+
 use std::fs::File;
 
 mod destination;
