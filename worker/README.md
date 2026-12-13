@@ -47,9 +47,17 @@ try {
 }
 ~~~
 
-`--diagnose-cuda` émet un objet JSON sur la sortie standard et termine avec le code 0 lorsqu’un rapport est produit. Le rapport donne l’état CUDA, la version du runtime et, pour chaque périphérique, le nom, l’indice, la capacité de calcul et la mémoire totale, occupée et disponible en octets. Les précisions `float32`, `float16` et `bfloat16` apparaissent uniquement si un petit produit matriciel synthétique réussit pour chacune. La mesure de mémoire est ponctuelle. L’adaptation des lots utilise une mesure au moment de leur lancement et relève de [AI-007](../docs/action-plan/implementation-plan.md#ai-007).
+`--diagnose-cuda` émet un objet JSON sur la sortie standard et termine avec le code 0 lorsqu’un rapport est produit. Le rapport donne l’état CUDA, la version du runtime et, pour chaque périphérique, le nom, l’indice, la capacité de calcul et la mémoire totale, occupée et disponible en octets. Les précisions `float32`, `float16` et `bfloat16` apparaissent uniquement si un petit produit matriciel synthétique réussit pour chacune. La mesure de mémoire est ponctuelle.
 
 Avec le worker minimal ou une variante CPU, la commande fournit le même format avec `status: "unavailable"` et un motif. Les motifs distinguent PyTorch absent (`pytorch_missing`), son chargement en échec (`pytorch_load_failed`), une variante CPU (`pytorch_without_cuda`), CUDA indisponible (`cuda_unavailable`), une interrogation en échec (`cuda_probe_failed`) et l’absence de précision utilisable (`cuda_no_usable_precision`). L’inventaire et le catalogue peuvent continuer. Le diagnostic utilise uniquement des tenseurs créés en mémoire. `--check` et la négociation `hello` gardent leur fonctionnement habituel.
+
+## Budget de mémoire GPU
+
+Un backend instancie un [`VramPool`](core/vram.py) par périphérique avec le plafond du worker et la réserve de mémoire libre, exprimés en octets. Il fournit la mesure et une fonction de déchargement. L’adaptateur `measure_torch_cuda` consulte la mémoire disponible et la mémoire réservée par l’allocateur PyTorch sans relancer les calculs du diagnostic.
+
+Le backend obtient un modèle et réserve la mémoire de travail avec `with pool.use((model, version), model_bytes=…, workspace_bytes=…, load=…)`. Il conserve le modèle uniquement pendant le bloc. L’admission utilise des estimations conservatrices, renouvelle la mesure après chaque déchargement et vérifie aussi l’occupation réelle après chargement. Les modèles inactifs les moins récemment utilisés sont déchargés en premier. Les modèles prêtés et les réservations de travail restent protégés jusqu’à la sortie du bloc, y compris si l’inférence échoue.
+
+Le déchargement doit libérer les ressources GPU du modèle fourni par le backend. Les fonctions de mesure, de chargement et de déchargement s’exécutent pendant l’admission et doivent rester indépendantes du pool. Un dépassement renvoie `VramBudgetExceeded`. Une mesure en échec ou un déchargement incertain renvoie `VramStateError`. Après un déchargement en échec, le pool exige une réinitialisation du backend. Le dimensionnement des lots et la reprise après saturation sont suivis par [AI-008](../docs/action-plan/implementation-plan.md#ai-008) et [AI-010](../docs/action-plan/implementation-plan.md#ai-010).
 
 ## Protocole Rust/Python
 
