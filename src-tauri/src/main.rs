@@ -3,6 +3,10 @@
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
+mod error;
+
+use error::PublicError;
+
 #[derive(Deserialize)]
 struct HealthRequest {
     version: u32,
@@ -12,16 +16,10 @@ struct HealthRequest {
 
 #[tauri::command]
 async fn health_check(request: HealthRequest) -> Value {
-    let (code, message) = if request.version != 1 {
-        (
-            "VERSION_MISMATCH",
-            "Version de commande non prise en charge.",
-        )
+    let code = if request.version != 1 {
+        "VERSION_MISMATCH"
     } else if request.id.is_empty() || !request.params.is_empty() {
-        (
-            "INVALID_REQUEST",
-            "La commande attend un identifiant et des paramètres vides.",
-        )
+        "INVALID_REQUEST"
     } else {
         return json!({
             "version": 1,
@@ -33,12 +31,7 @@ async fn health_check(request: HealthRequest) -> Value {
     json!({
         "version": 1,
         "id": request.id,
-        "error": {
-            "code": code,
-            "message": message,
-            "retryable": false,
-            "correlation_id": request.id
-        }
+        "error": PublicError::from_code(code)
     })
 }
 
@@ -46,4 +39,25 @@ fn main() -> tauri::Result<()> {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![health_check])
         .run(tauri::generate_context!())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn health_check_preserves_the_request_id_and_uses_the_error_registry() {
+        let response = tauri::async_runtime::block_on(health_check(HealthRequest {
+            version: 2,
+            id: "health-test".into(),
+            params: Map::new(),
+        }));
+        assert_eq!(response["version"], 1);
+        assert_eq!(response["id"], "health-test");
+        assert!(response.get("result").is_none());
+        assert_eq!(response["error"]["code"], "VERSION_MISMATCH");
+        assert_eq!(response["error"]["retryable"], false);
+        let id = response["error"]["correlation_id"].as_str().unwrap();
+        assert!(uuid::Uuid::parse_str(id).is_ok());
+    }
 }

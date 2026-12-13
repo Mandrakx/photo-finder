@@ -1,0 +1,34 @@
+{
+  "INVALID_REQUEST": {
+    "message": "Les paramètres de la demande sont invalides.",
+    "retryable": false
+  },
+  "VERSION_MISMATCH": {
+    "message": "La version du protocole est incompatible.",
+    "retryable": false
+  },
+  "UNSAFE_DESTINATION": {
+    "message": "Impossible de confirmer la sûreté de la destination.",
+    "retryable": false
+  },
+  "REVISION_CONFLICT": {
+    "message": "Les données ont changé. Rechargez-les avant de valider la modification.",
+    "retryable": false
+  },
+  "SOURCE_OFFLINE": {
+    "message": "La source est indisponible. Le traitement peut reprendre à son retour.",
+    "retryable": true
+  },
+  "GPU_MEMORY": {
+    "message": "La mémoire du GPU est insuffisante. Le traitement peut reprendre avec un lot plus petit.",
+    "retryable": true
+  },
+  "DISK_FULL": {
+    "message": "L’espace de stockage est insuffisant. Libérez de l’espace pour reprendre le traitement.",
+    "retryable": true
+  },
+  "INTERNAL_ERROR": {
+    "message": "Une erreur interne a interrompu l’opération.",
+    "retryable": false
+  }
+}

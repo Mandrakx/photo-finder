@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **10 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **11 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -20,11 +20,12 @@ Repartir du dernier `origin/main`. **10 tâches V1 sur 153** sont validées et t
 | ARCH-010 | Les données applicatives ont des emplacements locaux réservés et chaque écriture exige une preuve d’isolation. [Stockage local](../architecture/local-storage.md) |
 | SEC-003 | Le flux d’un original est ouvert en lecture seule et ses métadonnées proviennent du même handle. [Preuve SEC-003](#sec-003) |
 | SEC-004 | Les destinations et inscriptions de sources passent par un contrôle préalable sans écriture. [Preuve SEC-004](#sec-004) |
+| ARCH-009 | Le registre des erreurs fixe les messages français et les conditions de reprise. `health_check` l’utilise. [Preuve ARCH-009](#arch-009) |
 
 ### Ordre proposé pour la reprise
 
 1. Réserver [SEC-005](#sec-005) pour contrôler les identités réelles, les jonctions et les alias réseau et conserver la preuve d’isolation jusqu’à la création.
-2. Définir [ARCH-009](#arch-009) avant de travailler sur les commandes et le protocole, afin de réutiliser les mêmes codes et messages. Poursuivre avec [ARCH-006](#arch-006), [ARCH-007](#arch-007) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
+2. Réutiliser le registre d’erreurs d’[ARCH-009](#arch-009) dans [ARCH-006](#arch-006), [ARCH-007](#arch-007) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
 3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
@@ -33,7 +34,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
-| [Fondations et contrats](#lot-arch) | A0 | 6 / 12 | 50 % |
+| [Fondations et contrats](#lot-arch) | A0 | 7 / 12 | 58 % |
 | [Protection des originaux](#lot-sec) | A12 | 4 / 15 | 27 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
@@ -48,7 +49,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **10 / 153** | **7 %** |
+| **V1 uniquement** | A0 | **11 / 153** | **7 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -125,11 +126,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-009
 
-- [ ] **Unifier les erreurs** · A0 · P0 · M · TODO
+- [x] **Unifier les erreurs** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-005](#arch-005)
   - Références — [REQ-API-005](../requirements/12-interfaces/error-handling.md), [REQ-ADM-003](../requirements/10-administration/logging.md) · [ADR-0004](../adr/0004-interprocess-communication.md), [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Chaque code indique si la reprise est possible et dispose d’un message français sans chemin privé.
-  - Preuve — À renseigner.
+  - Preuve — [Registre des erreurs V1](../../contracts/v1/error-codes.json) et [schéma](../../contracts/v1/error.schema.json). Les huit codes ont passé la validation JSON Schema 2020-12. `cargo test --offline --locked --manifest-path src-tauri/Cargo.toml` a validé trois tests sous Windows, dont l’erreur de version de `health_check` et l’expurgation d’un diagnostic synthétique avec un chemin UNC, un nom et des coordonnées. Les identifiants de corrélation sont générés par Rust. La journalisation reste suivie dans DIST-003.
 
 ### ARCH-010
 

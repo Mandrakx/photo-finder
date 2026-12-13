@@ -7,6 +7,8 @@
 
 Une erreur contient `code` stable, `message` affichable en français, `retryable` booléen et `correlation_id` opaque. Rust traduit les erreurs techniques et retire les chemins, requêtes, données personnelles et sorties brutes.
 
+Le [schéma d’erreur V1](../../../contracts/v1/error.schema.json) décrit le champ `error`. Rust choisit le couple `message` et `retryable` dans le [registre des codes](../../../contracts/v1/error-codes.json) et attribue l’identifiant de corrélation local indépendamment de l’identifiant de la requête.
+
 | Code | Comportement |
 |---|---|
 | `INVALID_REQUEST`, `VERSION_MISMATCH` | Corriger la requête ou la version |
@@ -15,8 +17,9 @@ Une erreur contient `code` stable, `message` affichable en français, `retryable
 | `SOURCE_OFFLINE` | Attendre le retour de la source |
 | `GPU_MEMORY` | Réduire le lot puis suspendre à une image |
 | `DISK_FULL` | Suspendre jusqu’à libération d’espace |
+| `INTERNAL_ERROR` | Afficher un message générique et arrêter la tentative |
 
-Une reprise suppose une opération idempotente et un changement de condition ou une action de l’utilisateur. Le code de corrélation relie l’erreur au journal local.
+`retryable: true` indique qu’une reprise est possible si l’opération est idempotente et qu’une condition change. Par exemple, attendre le retour d’une source ou libérer de l’espace. Un conflit de révision exige une nouvelle demande sur les valeurs rechargées. Le code de corrélation relie l’erreur au journal local.
 
 ## Critères d’acceptation
 

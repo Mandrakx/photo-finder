@@ -16,3 +16,7 @@ Chaque type d’entité possède son propre espace d’identifiants. Le catalogu
 Avant d’associer un résultat à un fichier, Rust vérifie que la révision analysée correspond toujours au contenu attendu. La révision d’annotation suit les modifications d’une photo et sert au contrôle des éditions concurrentes. Elle évolue indépendamment des révisions de fichier et de modèle.
 
 Les objets du schéma correspondent aux relations partagées. L’enveloppe de l’exemple sert à valider un ensemble cohérent d’entités. Les commandes Tauri et le protocole du worker définissent leurs propres enveloppes. [Identité des données](../docs/requirements/02-catalog/data-model.md) · [Commandes de l’interface](../docs/requirements/12-interfaces/frontend-backend-contract.md) · [Protocole du worker](../docs/requirements/12-interfaces/rust-python-contract.md)
+
+## Erreurs
+
+Le [schéma d’erreur V1](v1/error.schema.json) décrit le champ `error` des enveloppes. Le [registre des codes](v1/error-codes.json) fixe le message français et la possibilité de reprise pour chaque code public. Rust reconstruit l’erreur à partir de ce registre et remplace les codes inconnus par `INTERNAL_ERROR`. [Contrat d’erreur](../docs/requirements/12-interfaces/error-handling.md)
