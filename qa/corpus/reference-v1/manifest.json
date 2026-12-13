@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "provenance": "Images géométriques déterministes et annotations fictives créées pour QA-001.",
+  "sources": [
+    { "source_id": "s-local", "directory": "sources/local", "role": "local" },
+    { "source_id": "s-nas", "directory": "sources/nas", "role": "smb_test" }
+  ],
+  "people": [
+    { "person_id": "marie-a", "label": "Marie A." },
+    { "person_id": "marie-b", "label": "Marie B." },
+    { "person_id": "paul", "label": "Paul" }
+  ],
+  "photos": [
+    {
+      "photo_id": "p-sans-gps",
+      "source_id": "s-local",
+      "path": "sources/local/sans-gps.png",
+      "image": { "format": "PNG", "width": 48, "height": 32, "orientation": 1 },
+      "exif": { "date_time_original": "2022:05:04 12:00:00", "gps": null },
+      "fixture_labels": { "person_ids": ["marie-b", "paul"], "objects": ["chien"], "place_id": "bretagne" }
+    },
+    {
+      "photo_id": "p-hors-periode",
+      "source_id": "s-local",
+      "path": "sources/local/hors-periode.png",
+      "image": { "format": "PNG", "width": 48, "height": 32, "orientation": 1 },
+      "exif": { "date_time_original": "2021:06:07 12:00:00", "gps": null },
+      "fixture_labels": { "person_ids": ["marie-a", "paul"], "objects": ["chien"], "place_id": "bretagne" }
+    },
+    {
+      "photo_id": "p-nas",
+      "source_id": "s-nas",
+      "path": "sources/nas/saint-malo.png",
+      "image": { "format": "PNG", "width": 48, "height": 32, "orientation": 1 },
+      "exif": { "date_time_original": "2022:08:03 12:00:00", "gps": { "latitude": 48.65, "longitude": -2.025 } },
+      "fixture_labels": { "person_ids": ["marie-a", "paul"], "objects": ["chien"], "place_id": "bretagne" }
+    }
+  ],
+  "scenarios": {
+    "search": {
+      "query": "Marie et Paul en Bretagne en 2022 avec un chien",
+      "ambiguous_person_ids": ["marie-a", "marie-b"],
+      "unambiguous_person_ids": ["paul"],
+      "confirmed_person_ids": ["marie-a", "paul"],
+      "place_id": "bretagne",
+      "objects": ["chien"],
+      "dates": { "start": "2022-01-01", "end": "2023-01-01" },
+      "expected_before_confirmation": ["p-sans-gps", "p-nas"],
+      "expected_after_confirmation": ["p-nas"],
+      "expected_after_removing_dates": ["p-hors-periode", "p-nas"]
+    },
+    "missing_gps": {
+      "photo_id": "p-sans-gps",
+      "expected_extracted_gps": null,
+      "expected_inferred_place": null
+    },
+    "network": {
+      "source_id": "s-nas",
+      "early_thumbnail_expected_before_analysis_complete": true,
+      "correct_place": { "photo_id": "p-nas", "place_id": "saint-malo" },
+      "expected_after_disconnect": {
+        "photo_id": "p-nas",
+        "place_id": "saint-malo",
+        "availability": "source_offline",
+        "cached_thumbnail_visible": true
+      }
+    }
+  }
+}

@@ -28,7 +28,28 @@ try {
 }
 ~~~
 
-Sous Windows x64, sélectionner `--group inference-cuda` dans un environnement distinct pour la variante CUDA. [AI-002](../docs/action-plan/implementation-plan.md#ai-002) vérifie le pilote et le périphérique RTX 3090, la mémoire disponible et les précisions utilisables. Les groupes d’inférence installent les bibliothèques et leurs dépendances. Les poids des modèles relèvent de [AI-005](../docs/action-plan/implementation-plan.md#ai-005).
+Sous Windows x64, sélectionner `--group inference-cuda` dans un environnement distinct pour la variante CUDA. Les groupes d’inférence installent les bibliothèques et leurs dépendances. Les poids des modèles relèvent de [AI-005](../docs/action-plan/implementation-plan.md#ai-005).
+
+## Diagnostic CUDA
+
+Depuis la racine du dépôt, ces commandes installent le groupe CUDA et interrogent le périphérique avec PyTorch.
+
+~~~powershell
+$previousUvProjectEnvironment = $env:UV_PROJECT_ENVIRONMENT
+$env:UV_PROJECT_ENVIRONMENT = Join-Path (Resolve-Path worker).Path 'target/inference-cuda'
+try {
+    uv --directory worker sync --locked --group inference-cuda
+    if ($LASTEXITCODE -eq 0) {
+        uv --directory worker run --locked --offline --group inference-cuda python -B -m core --diagnose-cuda
+    }
+} finally {
+    $env:UV_PROJECT_ENVIRONMENT = $previousUvProjectEnvironment
+}
+~~~
+
+`--diagnose-cuda` émet un objet JSON sur la sortie standard et termine avec le code 0 lorsqu’un rapport est produit. Le rapport donne l’état CUDA, la version du runtime et, pour chaque périphérique, le nom, l’indice, la capacité de calcul et la mémoire totale, occupée et disponible en octets. Les précisions `float32`, `float16` et `bfloat16` apparaissent uniquement si un petit produit matriciel synthétique réussit pour chacune. La mesure de mémoire est ponctuelle. L’adaptation des lots utilise une mesure au moment de leur lancement et relève de [AI-007](../docs/action-plan/implementation-plan.md#ai-007).
+
+Avec le worker minimal ou une variante CPU, la commande fournit le même format avec `status: "unavailable"` et un motif. Les motifs distinguent PyTorch absent (`pytorch_missing`), son chargement en échec (`pytorch_load_failed`), une variante CPU (`pytorch_without_cuda`), CUDA indisponible (`cuda_unavailable`), une interrogation en échec (`cuda_probe_failed`) et l’absence de précision utilisable (`cuda_no_usable_precision`). L’inventaire et le catalogue peuvent continuer. Le diagnostic utilise uniquement des tenseurs créés en mémoire. `--check` et la négociation `hello` gardent leur fonctionnement habituel.
 
 ## Protocole Rust/Python
 

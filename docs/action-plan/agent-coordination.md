@@ -36,6 +36,10 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | ARCH-011 | A0 | `f0c5a66` | contrats, jeux de données fictifs et tests associés | 2026-12-13 20:43:34 | 10 000 | DONE · libérée |
 | CAT-007 | A0 | `f0c5a66` | crates/catalog et contrat de versionnement | 2026-12-13 20:39:34 | 6 000 | DONE · libérée |
 | AI-001 | A0 | `f0c5a66` | worker, verrou et documentation IA | 2026-12-13 20:39:34 | 6 000 | DONE · libérée |
+| CAT-008 | A0 | `2c58bfa` | crates/catalog et contrats de traitements | 2026-12-13 20:45:24 | 6 000 | DONE · libérée |
+| QA-001 | A0 | `2c58bfa` | qa, corpus et tests de référence | 2026-12-13 20:45:24 | 6 000 | DONE · libérée |
+| AI-002 | A0 | `2c58bfa` | worker/core, tests du diagnostic et documentation worker | 2026-12-13 20:49:24 | 10 000 | DONE · libérée |
+| UI-001 | A0 (A8) | `2c58bfa` | `src/components/`, `src/main.tsx` | 2026-12-13 20:54:22 | 6 000 | DONE · libérée |
 
 
 | Rôle | Mission | Périmètre de référence |

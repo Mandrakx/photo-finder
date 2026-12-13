@@ -2,7 +2,7 @@ use std::num::NonZeroU16;
 
 use rusqlite::{params, Connection, OptionalExtension, Result};
 
-use crate::{CatalogReader, CatalogWriter};
+use crate::{jobs, CatalogReader, CatalogWriter, JobSpec};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SourceKind {
@@ -115,6 +115,8 @@ pub enum CatalogChange<'a> {
         photo_id: &'a str,
         field: &'a str,
     },
+    /// Enregistre un traitement à effectuer après validation du lot.
+    EnqueueJob(&'a JobSpec),
 }
 
 impl CatalogWriter {
@@ -129,7 +131,7 @@ impl CatalogWriter {
     }
 }
 
-fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Result<()> {
+pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Result<()> {
     match change {
         CatalogChange::AddSource {
             source_id,
@@ -287,6 +289,7 @@ fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Result<()> {
             }
             advance_annotation_revision(connection, photo_id)?;
         }
+        CatalogChange::EnqueueJob(job) => jobs::insert_job(connection, job)?,
     }
     Ok(())
 }

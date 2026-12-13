@@ -1,6 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ActionButton } from './components/ActionButton';
+import { StatusMessage } from './components/StatusMessage';
 import './index.css';
 
 type EngineState = 'starting' | 'ready' | 'unavailable';
@@ -15,6 +17,12 @@ const messages: Record<EngineState, string> = {
   ready: 'Le moteur local répond.',
   unavailable: 'Le moteur local est indisponible.',
 };
+
+const statusTones = {
+  starting: 'pending',
+  ready: 'ready',
+  unavailable: 'error',
+} as const;
 
 async function checkEngine(): Promise<EngineState> {
   const request = { version: 1, id: 'startup', params: {} };
@@ -46,18 +54,17 @@ function App() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-8 py-12">
+    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-5 px-4 py-12 sm:px-8">
       <h1 className="text-4xl font-semibold tracking-tight text-slate-50">Photo Finder</h1>
-      <p role="status" className="mt-4 text-base text-slate-300">{messages[state]}</p>
-      {state === 'unavailable' && (
-        <button
-          className="mt-6 self-start rounded-md border border-slate-500 px-4 py-2 text-sm font-medium hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400"
-          type="button"
-          onClick={refreshEngine}
-        >
-          Réessayer
-        </button>
-      )}
+      <StatusMessage id="engine-status" tone={statusTones[state]}>{messages[state]}</StatusMessage>
+      <ActionButton
+        className="self-start"
+        aria-describedby="engine-status"
+        busy={state === 'starting'}
+        onClick={refreshEngine}
+      >
+        {state === 'unavailable' ? 'Réessayer' : 'Vérifier le moteur'}
+      </ActionButton>
     </main>
   );
 }

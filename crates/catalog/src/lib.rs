@@ -1,6 +1,7 @@
 //! Catalogue SQLite local de Photo Finder.
 
 mod connections;
+mod jobs;
 mod migrations;
 mod repository;
 mod statements;
@@ -8,6 +9,7 @@ mod statements;
 mod test_support;
 
 pub use connections::{CatalogConnectionError, CatalogReader, CatalogWriter};
+pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};
 pub use migrations::{migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION};
 pub use repository::{
     Analysis, CatalogChange, Correction, FileLocation, FileMetadata, PhotoDetails, PhotoEntry,

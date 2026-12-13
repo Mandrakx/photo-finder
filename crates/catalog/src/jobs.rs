@@ -1,0 +1,260 @@
+use std::num::NonZeroU16;
+
+use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
+use rusqlite::{params, Connection, OptionalExtension, Result, Row};
+
+use crate::{repository, CatalogChange, CatalogReader, CatalogWriter};
+
+macro_rules! sqlite_enum {
+    ($name:ident { $($variant:ident => $stored:literal),+ $(,)? }) => {
+        #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+        pub enum $name { $($variant),+ }
+
+        impl $name {
+            fn as_str(self) -> &'static str {
+                match self { $(Self::$variant => $stored),+ }
+            }
+        }
+
+        impl FromSql for $name {
+            fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+                match value.as_str()? {
+                    $($stored => Ok(Self::$variant),)+
+                    _ => Err(FromSqlError::InvalidType),
+                }
+            }
+        }
+    };
+}
+
+sqlite_enum!(JobState {
+    Queued => "queued",
+    Running => "running",
+    Paused => "paused",
+    WaitingSource => "waiting_source",
+    Completed => "completed",
+    Failed => "failed",
+});
+
+sqlite_enum!(JobStage {
+    Discovery => "discovery",
+    Reading => "reading",
+    Thumbnails => "thumbnails",
+    Analysis => "analysis",
+});
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct JobSpec {
+    pub job_id: String,
+    pub source_id: String,
+    pub operation: String,
+    pub target_id: String,
+    pub target_revision: i64,
+    /// Identifiant stable de la configuration de l’opération, fourni par le moteur.
+    pub configuration: String,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct JobCheckpoint {
+    pub state: JobState,
+    pub stage: JobStage,
+    pub completed: i64,
+    pub failed: i64,
+    pub total: Option<i64>,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub struct StoredJob {
+    pub spec: JobSpec,
+    pub sequence: i64,
+    pub attempts: i64,
+    pub checkpoint: JobCheckpoint,
+}
+
+const JOB_SELECT: &str = "SELECT job_id, source_id, operation, target_id, target_revision,
+    configuration, sequence, attempts, state, stage, completed, failed, total
+    FROM main.background_jobs";
+
+impl CatalogWriter {
+    /// Inscrit une opération ou renvoie celle qui possède déjà la même clé.
+    pub fn enqueue_job(&mut self, job: &JobSpec) -> Result<StoredJob> {
+        self.write(|transaction| {
+            insert_job(transaction, job)?;
+            transaction.query_row(
+                &format!(
+                    "{JOB_SELECT} WHERE source_id = ?1 AND operation = ?2 AND target_id = ?3
+                     AND target_revision = ?4 AND configuration = ?5"
+                ),
+                params![
+                    job.source_id,
+                    job.operation,
+                    job.target_id,
+                    job.target_revision,
+                    job.configuration
+                ],
+                read_job,
+            )
+        })
+    }
+
+    /// Enregistre l’avancement et les résultats du lot dans une même transaction.
+    /// Toute réponse portant une séquence ancienne est refusée avant publication.
+    pub fn checkpoint_job(
+        &mut self,
+        job_id: &str,
+        sequence: i64,
+        checkpoint: JobCheckpoint,
+        changes: &[CatalogChange<'_>],
+    ) -> Result<StoredJob> {
+        self.write(|transaction| {
+            let current = load_job(transaction, job_id)?;
+            if current.sequence != sequence
+                || !valid_transition(current.checkpoint, checkpoint)
+                || (!changes.is_empty() && current.checkpoint.state != JobState::Running)
+            {
+                return Err(rusqlite::Error::QueryReturnedNoRows);
+            }
+
+            transaction.execute(
+                "UPDATE main.background_jobs SET state = ?2, stage = ?3, completed = ?4,
+                     failed = ?5, total = ?6, sequence = sequence + 1,
+                     attempts = attempts + (?2 = 'running' AND state = 'queued')
+                 WHERE job_id = ?1",
+                params![
+                    job_id,
+                    checkpoint.state.as_str(),
+                    checkpoint.stage.as_str(),
+                    checkpoint.completed,
+                    checkpoint.failed,
+                    checkpoint.total
+                ],
+            )?;
+            for change in changes {
+                repository::apply(transaction, change)?;
+            }
+            load_job(transaction, job_id)
+        })
+    }
+
+    /// À appeler au démarrage avant de reprendre les travaux. Invalide les anciennes séquences.
+    pub fn recover_interrupted_jobs(&mut self) -> Result<usize> {
+        self.write(|transaction| {
+            transaction.execute(
+                "UPDATE main.background_jobs SET state = 'queued', sequence = sequence + 1
+                 WHERE state = 'running'",
+                [],
+            )
+        })
+    }
+}
+
+impl CatalogReader {
+    pub fn job(&mut self, job_id: &str) -> Result<Option<StoredJob>> {
+        self.snapshot(|connection| load_job(connection, job_id).optional())
+    }
+
+    /// Parcourt les travaux d’un état par identifiant, après une borne exclusive.
+    pub fn jobs_by_state(
+        &mut self,
+        state: JobState,
+        after: Option<&str>,
+        limit: NonZeroU16,
+    ) -> Result<Vec<StoredJob>> {
+        self.snapshot(|connection| {
+            let mut query = connection.prepare(&format!(
+                "{JOB_SELECT} WHERE state = ?1 AND job_id > ?2 ORDER BY job_id LIMIT ?3"
+            ))?;
+            let jobs = query
+                .query_map(
+                    params![state.as_str(), after.unwrap_or(""), limit.get()],
+                    read_job,
+                )?
+                .collect::<Result<_>>()?;
+            Ok(jobs)
+        })
+    }
+}
+
+pub(crate) fn insert_job(connection: &Connection, job: &JobSpec) -> Result<()> {
+    connection.execute(
+        "INSERT INTO main.background_jobs
+         (source_id, operation, target_id, target_revision, configuration, job_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT (source_id, operation, target_id, target_revision, configuration)
+         DO NOTHING",
+        params![
+            job.source_id,
+            job.operation,
+            job.target_id,
+            job.target_revision,
+            job.configuration,
+            job.job_id
+        ],
+    )?;
+    Ok(())
+}
+
+fn valid_transition(from: JobCheckpoint, to: JobCheckpoint) -> bool {
+    use JobState::*;
+
+    let allowed = matches!(
+        (from.state, to.state),
+        (Queued, Running | Paused | WaitingSource | Failed)
+            | (
+                Running,
+                Running | Paused | WaitingSource | Completed | Failed
+            )
+            | (Paused, Queued)
+            | (WaitingSource, Queued | Paused | Failed)
+    );
+    if !allowed {
+        return false;
+    }
+    if from.stage == to.stage {
+        return if from.state == Running {
+            to.completed >= from.completed && to.failed >= from.failed
+        } else {
+            to.completed == from.completed && to.failed == from.failed && to.total == from.total
+        };
+    }
+    from.state == Running
+        && to.state == Running
+        && to.completed == 0
+        && to.failed == 0
+        && matches!(
+            (from.stage, to.stage),
+            (JobStage::Discovery, JobStage::Reading)
+                | (JobStage::Reading, JobStage::Thumbnails)
+                | (JobStage::Thumbnails, JobStage::Analysis)
+        )
+}
+
+fn load_job(connection: &Connection, job_id: &str) -> Result<StoredJob> {
+    connection.query_row(
+        &format!("{JOB_SELECT} WHERE job_id = ?1"),
+        [job_id],
+        read_job,
+    )
+}
+
+fn read_job(row: &Row<'_>) -> Result<StoredJob> {
+    Ok(StoredJob {
+        spec: JobSpec {
+            job_id: row.get(0)?,
+            source_id: row.get(1)?,
+            operation: row.get(2)?,
+            target_id: row.get(3)?,
+            target_revision: row.get(4)?,
+            configuration: row.get(5)?,
+        },
+        sequence: row.get(6)?,
+        attempts: row.get(7)?,
+        checkpoint: JobCheckpoint {
+            state: row.get(8)?,
+            stage: row.get(9)?,
+            completed: row.get(10)?,
+            failed: row.get(11)?,
+            total: row.get(12)?,
+        },
+    })
+}

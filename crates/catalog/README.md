@@ -15,7 +15,7 @@ Les chemins restent dans le moteur local. Pour changer la révision d’un fichi
 
 ## Migrations
 
-Le moteur Rust utilise `application_id` pour reconnaître le catalogue et `user_version` pour appliquer les scripts SQL dans l’ordre. La version 2 ajoute les [index d’accès](migrations/0002_catalog_indexes.sql) pour les fichiers par photo et contenu, les dates de prise de vue, les personnes et les lieux. La version courante, `3`, crée et remplit l’[index textuel des annotations](migrations/0003_annotation_fts.sql). Un instantané non versionné est accepté si sa structure correspond au schéma initial de CAT-001 ou si sa base est vide.
+Le moteur Rust utilise `application_id` pour reconnaître le catalogue et `user_version` pour appliquer les scripts SQL dans l’ordre. La version 2 ajoute les [index d’accès](migrations/0002_catalog_indexes.sql) pour les fichiers par photo et contenu, les dates de prise de vue, les personnes et les lieux. La version 3 crée et remplit l’[index textuel des annotations](migrations/0003_annotation_fts.sql). La version courante, `4`, introduit les [travaux persistants](migrations/0004_background_jobs.sql). Un instantané non versionné est accepté si sa structure correspond au schéma initial de CAT-001 ou si sa base est vide.
 
 `migrate_snapshot` travaille en mémoire à partir d’un instantané SQLite autonome, produit sans dépendance à un journal WAL externe. Pour un catalogue existant à migrer, le moteur produit une copie cohérente via l’API de sauvegarde SQLite, l’écrit sous un nom libre dans une racine d’application validée et la synchronise avant la migration. Les scripts s’exécutent dans une transaction qui publie la version cible après le contrôle d’intégrité. L’appel renvoie les octets du catalogue migré. Le raccordement au stockage applicatif doit vérifier l’identité du catalogue et de ses fichiers auxiliaires avant d’ouvrir les connexions. [Évolution du schéma](../../docs/requirements/02-catalog/database-migrations.md) · [Contrat de fichiers](../../docs/requirements/12-interfaces/filesystem-access-contract.md)
 
@@ -36,6 +36,12 @@ Si l’écriture de la sauvegarde échoue, l’appel renvoie une erreur et la mi
 `CatalogReader::search_annotations` recherche les titres et descriptions textuels et les mots-clés saisis dans les corrections (`title`, `description`, `keywords`). Le champ `keywords` prend un tableau JSON de chaînes. Le tokenizer rapproche « été » et « ete ». L’index suit les corrections dans la même transaction, y compris les ajouts, changements et retraits de mots-clés. Le moteur de recherche raccordera les autres champs et la galerie filtrée. [Recherche dans les champs écrits](../../docs/requirements/03-search/full-text-search.md)
 
 Le moteur demande à `CatalogReader::analysis_for_content` la version exacte du modèle choisi. Si cette version manque, il lance le calcul pour la révision du fichier observée. `CatalogChange::PublishAnalysis` vérifie la révision et le contenu du fichier dans la transaction avant d’enregistrer le résultat. Une répétition pour la même clé conserve le résultat déjà enregistré. Les versions antérieures et les corrections manuelles restent consultables. [Versions de modèles](../../docs/adr/0016-model-versioning.md)
+
+## Travaux persistants
+
+`CatalogWriter::enqueue_job` déduplique la même source, opération, cible, révision et configuration. La configuration est un identifiant stable fourni par le moteur. `CatalogChange::EnqueueJob` permet d’enregistrer dans le même lot une opération de suivi, comme la synchronisation d’un index secondaire.
+
+`checkpoint_job` vérifie la séquence courante puis valide ensemble le changement d’état, les compteurs d’étape et les résultats du lot. Au démarrage, `recover_interrupted_jobs` remet les travaux interrompus en attente à leur dernière étape validée et conserve les pauses et l’attente d’une source. L’ordonnanceur appelle cette reprise avant de distribuer les travaux et émet les instantanés à partir de leur état validé. [Travaux de fond](../../docs/adr/0015-background-jobs.md) · [Événements de progression](../../docs/requirements/12-interfaces/indexing-events.md)
 
 ```powershell
 cargo test --locked --manifest-path crates/catalog/Cargo.toml

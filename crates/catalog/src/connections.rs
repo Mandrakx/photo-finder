@@ -471,6 +471,189 @@ mod tests {
     }
 
     #[test]
+    fn interrupted_jobs_resume_from_the_last_committed_results_without_duplicates() {
+        use crate::{JobCheckpoint, JobSpec, JobStage, JobState};
+
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        let mut specification = JobSpec {
+            job_id: "job1".into(),
+            source_id: "s1".into(),
+            operation: "indexation".into(),
+            target_id: "source".into(),
+            target_revision: 1,
+            configuration: "configuration-1".into(),
+        };
+        let queued = writer.enqueue_job(&specification).unwrap();
+        specification.job_id = "duplicate".into();
+        assert_eq!(writer.enqueue_job(&specification).unwrap(), queued);
+        specification.target_revision = 2;
+        specification.job_id = "job2".into();
+        let second = writer.enqueue_job(&specification).unwrap();
+        let paused = writer
+            .checkpoint_job(
+                "job2",
+                second.sequence,
+                JobCheckpoint {
+                    state: JobState::Paused,
+                    ..second.checkpoint
+                },
+                &[],
+            )
+            .unwrap();
+        specification.configuration = "configuration-2".into();
+        specification.job_id = "job3".into();
+        let third = writer.enqueue_job(&specification).unwrap();
+        let waiting = writer
+            .checkpoint_job(
+                "job3",
+                third.sequence,
+                JobCheckpoint {
+                    state: JobState::WaitingSource,
+                    ..third.checkpoint
+                },
+                &[],
+            )
+            .unwrap();
+
+        let started = writer
+            .checkpoint_job(
+                "job1",
+                queued.sequence,
+                JobCheckpoint {
+                    state: JobState::Running,
+                    ..queued.checkpoint
+                },
+                &[],
+            )
+            .unwrap();
+        let reading = writer
+            .checkpoint_job(
+                "job1",
+                started.sequence,
+                JobCheckpoint {
+                    stage: JobStage::Reading,
+                    total: Some(2),
+                    ..started.checkpoint
+                },
+                &[],
+            )
+            .unwrap();
+        let first = JobCheckpoint {
+            completed: 1,
+            ..reading.checkpoint
+        };
+        let progress = writer
+            .checkpoint_job(
+                "job1",
+                reading.sequence,
+                first,
+                &[CatalogChange::AddPhoto { photo_id: "p1" }],
+            )
+            .unwrap();
+        assert_eq!(progress.attempts, 1);
+        assert_eq!(reader.job("job1").unwrap(), Some(progress));
+        drop(reader);
+        drop(writer);
+
+        let path = directory.join("catalogue-synthetique.sqlite3");
+        let mut writer = CatalogWriter::configure(
+            Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap(),
+        )
+        .unwrap();
+        let mut reader = CatalogReader::configure(
+            Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(writer.recover_interrupted_jobs().unwrap(), 1);
+        assert_eq!(writer.recover_interrupted_jobs().unwrap(), 0);
+        assert_eq!(reader.job("job2").unwrap(), Some(paused));
+        assert_eq!(reader.job("job3").unwrap(), Some(waiting));
+        let ready = reader
+            .jobs_by_state(JobState::Queued, None, NonZeroU16::new(10).unwrap())
+            .unwrap();
+        assert_eq!(ready.len(), 1);
+        let resumed = &ready[0];
+        assert_eq!(resumed.checkpoint.completed, 1);
+        assert_eq!(resumed.checkpoint.stage, JobStage::Reading);
+        assert_eq!(resumed.sequence, reading.sequence + 2);
+        assert!(writer
+            .checkpoint_job(
+                "job1",
+                reading.sequence + 1,
+                first,
+                &[CatalogChange::AddPhoto { photo_id: "stale" }],
+            )
+            .is_err());
+        assert!(reader.photo_details("stale").unwrap().is_none());
+        let resumed = writer
+            .checkpoint_job(
+                "job1",
+                resumed.sequence,
+                JobCheckpoint {
+                    state: JobState::Running,
+                    ..resumed.checkpoint
+                },
+                &[],
+            )
+            .unwrap();
+        assert_eq!(resumed.attempts, 2);
+        let follow_up = JobSpec {
+            job_id: "job4".into(),
+            operation: "synchronisation".into(),
+            ..specification
+        };
+        let final_state = JobCheckpoint {
+            state: JobState::Completed,
+            completed: 2,
+            ..resumed.checkpoint
+        };
+        assert!(writer
+            .checkpoint_job(
+                "job1",
+                resumed.sequence,
+                final_state,
+                &[
+                    CatalogChange::AddPhoto {
+                        photo_id: "rollback"
+                    },
+                    CatalogChange::EnqueueJob(&follow_up),
+                    CatalogChange::AddPhoto { photo_id: "p1" }
+                ],
+            )
+            .is_err());
+        assert_eq!(reader.job("job1").unwrap().as_ref(), Some(&resumed));
+        assert!(reader.job("job4").unwrap().is_none());
+        assert!(reader.photo_details("rollback").unwrap().is_none());
+        let finished = writer
+            .checkpoint_job(
+                "job1",
+                resumed.sequence,
+                final_state,
+                &[
+                    CatalogChange::AddPhoto { photo_id: "p2" },
+                    CatalogChange::EnqueueJob(&follow_up),
+                ],
+            )
+            .unwrap();
+        assert_eq!(reader.job("job1").unwrap(), Some(finished));
+        assert_eq!(
+            reader.job("job4").unwrap().unwrap().checkpoint.state,
+            JobState::Queued
+        );
+        assert_eq!(
+            reader
+                .photo_page(None, NonZeroU16::new(10).unwrap())
+                .unwrap()
+                .entries
+                .len(),
+            2
+        );
+    }
+
+    #[test]
     fn publishes_a_new_model_version_without_overwriting_corrections_or_other_analyses() {
         let directory = test_directory();
         let registry = RootRegistry::new(&[&directory], &[]).unwrap();

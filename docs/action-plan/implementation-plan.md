@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **25 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **29 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -34,12 +34,16 @@ Repartir du dernier `origin/main`. **25 tâches V1 sur 153** sont validées et i
 | ARCH-011 | Le corpus de contrats couvre les homonymes, le GPS absent et le NAS indisponible. [Preuve ARCH-011](#arch-011) |
 | CAT-007 | Les résultats d’inférence sont publiés par version de modèle avec contrôle de la révision du fichier. [Preuve CAT-007](#cat-007) |
 | AI-001 | L’environnement d’inférence CPU est vérifié sous Windows et la variante CUDA dispose d’un verrou dédié. [Preuve AI-001](#ai-001) |
+| CAT-008 | Les travaux reprennent au dernier lot validé après réouverture du catalogue. [Preuve CAT-008](#cat-008) |
+| AI-002 | Le diagnostic PyTorch mesure la VRAM et les précisions utilisables sur la RTX 3090 réelle. [Preuve AI-002](#ai-002) |
+| QA-001 | Trois PNG synthétiques et un manifeste fournissent le corpus de référence. [Preuve QA-001](#qa-001) |
+| UI-001 | Les premiers contrôles partagés exposent le focus, les erreurs et l’indisponibilité. [Preuve UI-001](#ui-001) |
 
 ### Ordre proposé pour la reprise
 
-1. Reprendre [SEC-006](#sec-006) dès qu’un environnement Windows permet de prouver le confinement. Le catalogue peut poursuivre avec [CAT-008](#cat-008).
-2. Construire le [corpus de référence QA-001](#qa-001) à partir des cas synthétiques et vérifier CUDA avec [AI-002](#ai-002).
-3. Préparer l’enregistrement des sources locales [IDX-001](#idx-001) et les composants d’interface [UI-001](#ui-001).
+1. Reprendre [SEC-006](#sec-006) dès qu’un environnement Windows permet de prouver le confinement requis pour [AI-004](#ai-004).
+2. Enchaîner l’enregistrement des sources locales [IDX-001](#idx-001) et la création du processus d’inférence [AI-003](#ai-003).
+3. Appliquer le thème sombre [UI-002](#ui-002) et préparer les diagnostics locaux [DIST-003](#dist-003).
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
 
@@ -49,20 +53,20 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
-| [Catalogue](#lot-cat) | A1 | 7 / 8 | 88 % |
+| [Catalogue](#lot-cat) | A1 | 8 / 8 | 100 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
-| [Infrastructure IA](#lot-ai) | A3 | 1 / 10 | 10 % |
-| [Interface](#lot-ui) | A8 | 0 / 10 | 0 % |
+| [Infrastructure IA](#lot-ai) | A3 | 2 / 10 | 20 % |
+| [Interface](#lot-ui) | A8 | 1 / 10 | 10 % |
 | [Recherche](#lot-src) | A4 | 0 / 12 | 0 % |
 | [Visages](#lot-fac) | A5 | 0 / 10 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
 | [Géographie](#lot-geo) | A7 | 0 / 10 | 0 % |
 | [Annotations](#lot-ann) | A9 | 0 / 8 | 0 % |
 | [Intégration](#lot-int) | A0 | 0 / 12 | 0 % |
-| [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
+| [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **25 / 153** | **16 %** |
+| **V1 uniquement** | A0 | **29 / 153** | **19 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -359,11 +363,11 @@ A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
 
 ### CAT-008
 
-- [ ] **Persister les traitements** · A1 · P0 · M · TODO
+- [x] **Persister les traitements** · A1 · P0 · M · DONE
   - Prérequis — [CAT-004](#cat-004), [ARCH-008](#arch-008)
   - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-NFR-005](../requirements/11-non-functional/reliability.md), [REQ-CAT-004](../requirements/02-catalog/data-integrity.md) · [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Un redémarrage récupère les travaux interrompus sans doubler les résultats.
-  - Preuve — À renseigner.
+  - Preuve — La [migration SQLite v4](../../crates/catalog/migrations/0004_background_jobs.sql) persiste les travaux. Après réouverture d’un fichier SQLite synthétique, les tests retrouvent le dernier lot validé, sans doublon. Résultats, avancement et suivi sont atomiques. Les pauses et attentes de source sont préservées.
 
 <a id="lot-idx"></a>
 
@@ -499,11 +503,11 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 ### AI-002
 
-- [ ] **Détecter CUDA et la RTX 3090** · A3 · P1 · L · TODO
+- [x] **Détecter CUDA et la RTX 3090** · A3 · P1 · L · DONE
   - Prérequis — [AI-001](#ai-001)
   - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
   - Résultat attendu — Le diagnostic indique périphérique et mémoire disponibles ou permet de poursuivre la consultation sans GPU.
-  - Preuve — À renseigner.
+  - Preuve — Sous Windows, le diagnostic local détecte la RTX 3090 avec CUDA 12.8 et mesure la mémoire disponible. Des calculs synthétiques passent en float32, float16 et bfloat16. Les tests couvrent aussi l’absence de CUDA et le démarrage minimal. [Diagnostic](../../worker/README.md#diagnostic-cuda)
 
 ### AI-003
 
@@ -577,11 +581,11 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-001
 
-- [ ] **Créer les composants graphiques** · A8 · P1 · M · TODO
+- [x] **Créer les composants graphiques** · A8 · P1 · M · DONE
   - Prérequis — [ARCH-002](#arch-002)
   - Références — [REQ-UI-001](../requirements/08-user-interface/application-layout.md), [REQ-NFR-006](../requirements/11-non-functional/accessibility.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
   - Résultat attendu — Les contrôles communs ont des états de focus, erreur et indisponibilité visibles.
-  - Preuve — À renseigner.
+  - Preuve — Les [contrôles partagés](../../src/components/) sont utilisés par l’écran de démarrage. Le build TypeScript et un essai Chromium à 320 pixels vérifient le focus visible au clavier, le message d’erreur, l’état indisponible pendant le contrôle et le retour à l’état prêt.
 
 ### UI-002
 
@@ -1171,11 +1175,11 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
 
 ### QA-001
 
-- [ ] **Constituer le corpus de référence** · A10 · P0 · M · TODO
+- [x] **Constituer le corpus de référence** · A10 · P0 · M · DONE
   - Prérequis — [ARCH-011](#arch-011), [SEC-005](#sec-005)
   - Références — [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-NFR-004](../requirements/11-non-functional/security.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Le corpus isolé de fichiers synthétiques ou copies autorisées contient des réponses attendues, sans originaux de production.
-  - Preuve — À renseigner.
+  - Preuve — Le [corpus reproductible](../../qa/README.md) comprend trois PNG synthétiques, des données EXIF vérifiées et des réponses attendues pour les homonymes, le GPS et le NAS indisponible. Les sept tests QA passent sous Python 3.12.9.
 
 ### QA-002
 
