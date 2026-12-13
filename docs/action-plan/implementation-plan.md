@@ -4,6 +4,8 @@
 
 **Règle permanente** — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) et [ADR-0020](../adr/0020-original-files-immutability.md) s’appliquent à chaque tâche. Les originaux et leurs dossiers restent strictement en lecture seule. Tout doute bloque l’écriture.
 
+**Confidentialité et benchmark précoce** — [REQ-NFR-003](../requirements/11-non-functional/privacy.md) et [ADR-0001](../adr/0001-local-first.md) s’appliquent à chaque tâche. La photothèque réelle et tous ses dérivés restent sur le poste et le NAS. Exécuter le [benchmark sans interface](../../qa/README.md) dès que le pipeline d’indexation V1 publie ses résultats au catalogue, avant de développer la galerie complète. Le passage précoce de [QA-003](#qa-003) utilise l’adaptateur local sans attendre la recette de l’interface.
+
 ## Tableau de bord
 
 | Lot | Responsable | Fait / total | Progression |
@@ -1151,7 +1153,8 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Mesurer sur 1 000 photos** · A10 · P0 · L · TODO
   - Prérequis — [QA-002](#qa-002), [INT-012](#int-012)
   - Références — [REQ-NFR-001](../requirements/11-non-functional/performance.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md) · [ADR-0015](../adr/0015-background-jobs.md)
-  - Résultat attendu — Le rapport sépare temps de lecture, décodage, analyse et recherche à chaud et à froid.
+  - Résultat attendu — Le rapport contient les mesures SSD et NAS de trois passages avec catalogue neuf, depuis la lecture jusqu’aux résultats consultables. Il couvre décodage, miniatures, analyses d’images et de visages, détection d’objets et géocodage GPS local. Il retient la projection la plus lente pour la cible de 60 000 photos en 12 heures et demande un échantillon plus grand si des passages sont de part et d’autre du seuil. La recette intégrée mesure aussi la recherche à chaud et à froid.
+  - Repli — Optimiser le goulot mesuré. Si le GPU reste limitant, comparer le matériel sur un corpus de référence indépendant uniquement. Voir le [protocole](../../qa/README.md).
   - Preuve — À renseigner.
 
 ### QA-004
@@ -1239,7 +1242,7 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Auditer les flux réseau** · A10 · P0 · M · TODO
   - Prérequis — [QA-013](#qa-013)
   - Références — [REQ-NFR-003](../requirements/11-non-functional/privacy.md), [REQ-NFR-008](../requirements/11-non-functional/operating-costs.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-ADM-003](../requirements/10-administration/logging.md) · [ADR-0001](../adr/0001-local-first.md), [ADR-0010](../adr/0010-local-geocoding.md)
-  - Résultat attendu — Séparer SMB et installation des ressources et confirmer l’absence d’envoi de contenus, vecteurs ou GPS en V1.
+  - Résultat attendu — Vérifier les flux SMB et l’installation des ressources, puis confirmer l’absence d’envoi de la photothèque privée et de ses dérivés. Si un benchmark GPU externe a lieu, identifier le corpus public ou synthétique reçu et confirmer l’absence d’accès au NAS, au catalogue et aux identifiants locaux.
   - Preuve — À renseigner.
 
 ### QA-015
