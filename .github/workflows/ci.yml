@@ -1,0 +1,29 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: astral-sh/setup-uv@v5
+      - run: npm ci
+      - run: npm run build
+      - name: Rust source-access
+        working-directory: crates/source-access
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+      - name: Rust src-tauri
+        working-directory: src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+      - name: Python
+        run: |
+          uvx ruff check worker qa
+          uv run --project worker --with pytest python -m pytest worker/tests
+          python -m pytest qa
