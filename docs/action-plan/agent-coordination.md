@@ -32,7 +32,10 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | ARCH-006 | A0 | `f6155fe` | `contracts/v1/frontend*`, exemples frontend, `src/frontend-contract.ts`, `src-tauri/src/frontend_contract.rs`, `src-tauri/src/lib.rs`, tests et contrat frontend | 2026-12-13 20:08:46 | 6 000 | DONE · libérée |
 | ARCH-008 | A0 | `f6155fe` | `contracts/v1/indexing*`, exemples indexing, `src/indexing-progress.ts`, tests Rust progression autonomes et contrat progression | 2026-12-13 20:08:46 | 6 000 | DONE · libérée |
 | CAT-006 | A0 | `f6155fe` | `crates/catalog/`, exigence recherche textuelle | 2026-12-13 20:08:46 | 6 000 | DONE · libérée |
-| ARCH-012 | A0 | `f6155fe` | `.github/workflows/ci.yml`, plan et registre | 2026-12-13 20:08:46 | 6 000 | REVIEW |
+| ARCH-012 | A0 | `f6155fe` | `.github/workflows/ci.yml`, plan et registre | 2026-12-13 20:08:46 | 6 000 | DONE · libérée |
+| ARCH-011 | A0 | `f0c5a66` | contrats, jeux de données fictifs et tests associés | 2026-12-13 20:43:34 | 10 000 | IN_PROGRESS |
+| CAT-007 | A0 | `f0c5a66` | crates/catalog et contrat de versionnement | 2026-12-13 20:39:34 | 6 000 | IN_PROGRESS |
+| AI-001 | A0 | `f0c5a66` | worker, verrou et documentation IA | 2026-12-13 20:39:34 | 6 000 | IN_PROGRESS |
 
 
 | Rôle | Mission | Périmètre de référence |
