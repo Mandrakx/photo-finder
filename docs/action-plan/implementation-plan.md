@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **36 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **40 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -45,12 +45,16 @@ Repartir du dernier `origin/main`. **36 tâches V1 sur 153** sont validées et i
 | UI-003 | Les onze rubriques disposent d’une navigation clavier et conservent leur contexte. [Preuve UI-003](#ui-003) |
 | SRC-007 | Les dates et périodes françaises produisent des filtres éditables. [Preuve SRC-007](#src-007) |
 | ANN-001 | Les titres et descriptions manuels persistent indépendamment des données importées. [Preuve ANN-001](#ann-001) |
+| IDX-004 | L’indexeur présélectionne les formats compatibles en lecture seule. [Preuve IDX-004](#idx-004) |
+| UI-004 | La galerie virtualise même 500 000 entrées synthétiques. [Preuve UI-004](#ui-004) |
+| AI-005 | Les acquisitions de modèles partielles restent inactives et le cache fonctionne hors ligne. [Preuve AI-005](#ai-005) |
+| ANN-002 | Les mots-clés personnels sont dédupliqués et mis à jour dans FTS5. [Preuve ANN-002](#ann-002) |
 
 ### Ordre proposé pour la reprise
 
-1. Reprendre [SEC-006](#sec-006) dès qu’un environnement Windows permet de prouver le confinement requis pour [AI-004](#ai-004).
-2. Vérifier les partages Windows [IDX-002](#idx-002) et sélectionner les formats compatibles [IDX-004](#idx-004).
-3. Poursuivre la galerie [UI-004](#ui-004), les diagnostics locaux [DIST-003](#dist-003), les téléchargements de modèles [AI-005](#ai-005) et les mots-clés [ANN-002](#ann-002).
+1. Reprendre [SEC-006](#sec-006) pour permettre le raccordement IA [AI-004](#ai-004), l’extraction des métadonnées [IDX-005](#idx-005) et le décodage [IDX-006](#idx-006).
+2. Vérifier les partages Windows [IDX-002](#idx-002) et poursuivre les diagnostics locaux [DIST-003](#dist-003).
+3. Avancer sur la visionneuse [UI-005](#ui-005), le registre officiel des modèles [AI-006](#ai-006) et les notes et favoris [ANN-003](#ann-003).
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
 
@@ -61,19 +65,19 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
 | [Catalogue](#lot-cat) | A1 | 8 / 8 | 100 % |
-| [Indexation](#lot-idx) | A2 | 2 / 14 | 14 % |
-| [Infrastructure IA](#lot-ai) | A3 | 3 / 10 | 30 % |
-| [Interface](#lot-ui) | A8 | 3 / 10 | 30 % |
+| [Indexation](#lot-idx) | A2 | 3 / 14 | 21 % |
+| [Infrastructure IA](#lot-ai) | A3 | 4 / 10 | 40 % |
+| [Interface](#lot-ui) | A8 | 4 / 10 | 40 % |
 | [Recherche](#lot-src) | A4 | 1 / 12 | 8 % |
 | [Visages](#lot-fac) | A5 | 0 / 10 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
 | [Géographie](#lot-geo) | A7 | 0 / 10 | 0 % |
-| [Annotations](#lot-ann) | A9 | 1 / 8 | 13 % |
+| [Annotations](#lot-ann) | A9 | 2 / 8 | 25 % |
 | [Intégration](#lot-int) | A0 | 0 / 12 | 0 % |
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **36 / 153** | **24 %** |
+| **V1 uniquement** | A0 | **40 / 153** | **26 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -408,11 +412,11 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 ### IDX-004
 
-- [ ] **Sélectionner les formats compatibles** · A2 · P1 · M · TODO
+- [x] **Sélectionner les formats compatibles** · A2 · P1 · M · DONE
   - Prérequis — [IDX-003](#idx-003)
   - Références — [REQ-IDX-002](../requirements/01-indexing/supported-formats.md), [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md) · [ADR-0011](../adr/0011-incremental-indexing.md)
   - Résultat attendu — Les extensions en majuscules sont reconnues et les contenus incompatibles sont signalés.
-  - Preuve — À renseigner.
+  - Preuve — L’[indexeur](../../crates/indexer/README.md) vérifie les extensions sans distinction de casse et lit au plus 4 Kio par handle contrôlé. Les tests Windows couvrent les variantes de formats, les contenus incompatibles et les fichiers temporaires ou exclus. La validation complète des RAW et le décodage relèvent des décodeurs.
 
 ### IDX-005
 
@@ -534,11 +538,11 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 ### AI-005
 
-- [ ] **Télécharger les modèles versionnés** · A3 · P1 · M · TODO
+- [x] **Télécharger les modèles versionnés** · A3 · P1 · M · DONE
   - Prérequis — [ARCH-010](#arch-010), [SEC-005](#sec-005)
   - Références — [REQ-AI-003](../requirements/09-ai-engine/model-management.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Un modèle déjà disponible est réutilisé hors ligne et un téléchargement partiel reste inactif.
-  - Preuve — À renseigner.
+  - Preuve — Le [stockage des modèles](../../crates/models/src/lib.rs) contrôle les hôtes HTTPS et valide taille et SHA-256 avant publication. Les tests synthétiques vérifient la réutilisation hors ligne, l’inactivation des sessions partielles et la conservation des versions précédentes. Le registre de poids et licences relève d’AI-006.
 
 ### AI-006
 
@@ -612,11 +616,11 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-004
 
-- [ ] **Virtualiser la galerie** · A8 · P1 · L · TODO
+- [x] **Virtualiser la galerie** · A8 · P1 · L · DONE
   - Prérequis — [UI-003](#ui-003)
   - Références — [REQ-UI-002](../requirements/08-user-interface/photo-gallery.md), [REQ-IDX-008](../requirements/01-indexing/thumbnail-generation.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0013](../adr/0013-thumbnail-cache.md)
   - Résultat attendu — Le nombre de cellules montées dépend de la fenêtre et les images absentes utilisent un état de remplacement.
-  - Preuve — À renseigner.
+  - Preuve — La [grille virtualisée](../../src/components/VirtualPhotoGrid.tsx) monte uniquement les cellules de la fenêtre et de sa marge. Sur 500 000 entrées synthétiques dans Chromium, 30 cellules étaient montées au début et 24 à la fin à 1280 pixels. Les essais couvrent le clavier, la sélection et les miniatures absentes. Le canal local de miniatures relève d’INT-002.
 
 ### UI-005
 
@@ -1018,11 +1022,11 @@ A9 · `crates/annotations/` · [Tableau de bord](#tableau-de-bord)
 
 ### ANN-002
 
-- [ ] **Gérer les mots-clés** · A9 · P1 · M · TODO
+- [x] **Gérer les mots-clés** · A9 · P1 · M · DONE
   - Prérequis — [ANN-001](#ann-001), [CAT-006](#cat-006)
   - Références — [REQ-ANN-002](../requirements/07-annotations/tags.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Ajouter puis retirer un mot-clé modifie la recherche sans doublon.
-  - Preuve — À renseigner.
+  - Preuve — Le [dépôt de mots-clés](../../crates/catalog/src/keywords.rs) vérifie la révision, déduplique la casse et les espaces et met à jour FTS5 à chaque ajout ou retrait. Les tests couvrent le réimport, les suggestions et les exclusions sans modification des métadonnées. SRC-006 exploitera la vue effective des libellés importés.
 
 ### ANN-003
 

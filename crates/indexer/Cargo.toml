@@ -1,0 +1,9 @@
+[package]
+name = "photo-finder-indexer"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+publish = false
+
+[dependencies]
+source-access = { path = "../source-access" }

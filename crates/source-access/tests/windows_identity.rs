@@ -1,7 +1,7 @@
 #![cfg(windows)]
 
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -260,4 +260,26 @@ fn inventory_lists_each_file_once_across_native_pages() {
     }
     assert_eq!(files.len(), 800);
     assert!(inventory.next().is_none());
+}
+
+#[test]
+fn inventory_reads_current_file_through_the_pinned_parent() {
+    let fixture = Fixture::new();
+    let path = fixture.source.join("synthetic.bin");
+    fs::write(&path, b"inventoried test data").unwrap();
+    let registry = RootRegistry::new(&[&fixture.output], &[&fixture.source]).unwrap();
+    let mut inventory = registry.inventory(&fixture.source).unwrap();
+    assert!(inventory.open_current_file().is_err());
+    assert!(matches!(
+        inventory.next(),
+        Some(InventoryEntry::File { .. })
+    ));
+    assert!(fs::rename(&path, fixture.source.join("moved-synthetic.bin")).is_err());
+    let (mut original, metadata) = inventory.open_current_file().unwrap();
+    let mut bytes = Vec::new();
+    original.read_to_end(&mut bytes).unwrap();
+    assert_eq!(bytes, b"inventoried test data");
+    assert_eq!(metadata.len(), bytes.len() as u64);
+    assert!(inventory.next().is_none());
+    assert!(inventory.open_current_file().is_err());
 }

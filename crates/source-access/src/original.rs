@@ -58,7 +58,7 @@ fn is_supported_path(path: &Path) -> bool {
 /// }
 /// ```
 pub struct OriginalReader {
-    file: File,
+    pub(crate) file: File,
 }
 
 impl Read for OriginalReader {

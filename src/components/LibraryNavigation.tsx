@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActionButton } from './ActionButton';
+import { availabilityLabels, VirtualPhotoGrid, type PhotoSummary } from './VirtualPhotoGrid';
 
 const sections = [
   { id: 'phototheque', label: 'Photothèque' },
@@ -18,18 +19,11 @@ const sections = [
 type Section = typeof sections[number]['id'];
 type GallerySection = Exclude<Section, 'indexation' | 'parametres'>;
 
-const availabilityLabels = {
-  available: 'Disponible',
-  source_offline: 'Source indisponible',
-  missing: 'Fichier manquant',
-} as const;
+type AvailabilityFilter = PhotoSummary['availability'] | 'all';
+type GalleryContext = { availability: AvailabilityFilter; selection: ReadonlySet<string> };
 
-type Availability = keyof typeof availabilityLabels;
-type AvailabilityFilter = Availability | 'all';
-type PhotoSummary = Readonly<{ id: string; title: string; availability: Availability }>;
-type GalleryContext = { availability: AvailabilityFilter; selectedId: string | null };
-
-const emptyGallery: GalleryContext = { availability: 'all', selectedId: null };
+const emptyGallery: GalleryContext = { availability: 'all', selection: new Set() };
+const emptyPhotos: readonly PhotoSummary[] = [];
 
 function currentSection() {
   const hash = window.location.hash.slice(1);
@@ -79,12 +73,18 @@ export function LibraryNavigation({
   const gallery = section === 'indexation' || section === 'parametres' ? null : section;
   const context = (gallery && galleries[gallery]) || emptyGallery;
   const search = query.trim().toLocaleLowerCase('fr');
-  const photos = gallery ? collections[gallery] ?? [] : [];
-  const visible = photos.filter((photo) => (
-    (context.availability === 'all' || photo.availability === context.availability) &&
-    photo.title.toLocaleLowerCase('fr').includes(search)
-  ));
-  const selected = visible.find(({ id }) => id === context.selectedId);
+  const photos = (gallery && collections[gallery]) || emptyPhotos;
+  const visible = useMemo(() => {
+    if (!search && context.availability === 'all') return photos;
+    return photos.filter((photo) => (
+      (context.availability === 'all' || photo.availability === context.availability) &&
+      (!search || photo.title.toLocaleLowerCase('fr').includes(search))
+    ));
+  }, [context.availability, photos, search]);
+  const selected = useMemo(
+    () => context.selection.size > 0 ? visible.find(({ id }) => context.selection.has(id)) : undefined,
+    [context.selection, visible],
+  );
   const showDetails = gallery !== null && detailsOpen;
 
   function updateGallery(change: Partial<GalleryContext>) {
@@ -93,6 +93,21 @@ export function LibraryNavigation({
       ...previous,
       [gallery]: { ...(previous[gallery] ?? emptyGallery), ...change },
     }));
+  }
+
+  function selectPhoto(id: string, additive: boolean) {
+    if (!gallery) return;
+    setGalleries((previous) => {
+      const current = previous[gallery] ?? emptyGallery;
+      const selection = additive ? new Set(current.selection) : new Set<string>();
+      if (selection.has(id)) {
+        selection.delete(id);
+      } else {
+        selection.add(id);
+      }
+      return { ...previous, [gallery]: { ...current, selection } };
+    });
+    setDetailsOpen(true);
   }
 
   return (
@@ -158,22 +173,13 @@ export function LibraryNavigation({
                   </select>
                 </label>
                 {visible.length > 0 ? (
-                  <ul className="grid gap-2">
-                    {visible.map((photo) => (
-                      <li key={photo.id}>
-                        <ActionButton
-                          className="w-full break-words text-left"
-                          aria-pressed={photo.id === selected?.id}
-                          onClick={() => {
-                            updateGallery({ selectedId: photo.id });
-                            setDetailsOpen(true);
-                          }}
-                        >
-                          {photo.title}
-                        </ActionButton>
-                      </li>
-                    ))}
-                  </ul>
+                  <VirtualPhotoGrid
+                    key={gallery}
+                    photos={visible}
+                    selectedIds={context.selection}
+                    onSelect={selectPhoto}
+                    viewportRef={viewport}
+                  />
                 ) : (
                   <p className="library-muted">{photos.length === 0 ? 'Aucune photo chargée.' : 'Aucune photo ne correspond à ces critères.'}</p>
                 )}
@@ -185,7 +191,9 @@ export function LibraryNavigation({
 
           <aside id="photo-details" aria-label="Détails de la photo" hidden={!showDetails} className="library-details">
             <h2 className="mb-3 text-lg font-semibold">Détails</h2>
-            {selected ? (
+            {context.selection.size > 1 ? (
+              <p>{context.selection.size.toLocaleString('fr')} photos sélectionnées</p>
+            ) : selected ? (
               <>
                 <p className="break-words font-medium">{selected.title}</p>
                 <p className="library-muted">{availabilityLabels[selected.availability]}</p>

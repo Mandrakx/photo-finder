@@ -1,11 +1,11 @@
-use std::io;
 use std::path::PathBuf;
 use std::time::SystemTime;
 use std::vec::IntoIter;
+use std::{fs::Metadata, io};
 
 use crate::windows_access::{DirectoryChain, DirectoryEntry, DirectoryEnumeration};
 use crate::windows_names::is_simple_name;
-use crate::RootRegistry;
+use crate::{OriginalReader, RootRegistry};
 
 /// Résultat interne d’inventaire. Les chemins relatifs restent dans le moteur.
 #[derive(Debug)]
@@ -31,6 +31,7 @@ struct Frame {
 /// Parcours reprenable entre deux appels, limité à une racine inscrite et épinglée.
 pub struct SourceInventory<'a> {
     stack: Vec<Frame>,
+    current_file: Option<DirectoryEntry>,
     buffer: Box<[u64]>,
     _root: DirectoryChain,
     _registry: &'a RootRegistry,
@@ -44,10 +45,20 @@ impl<'a> SourceInventory<'a> {
                 directory: root.enumerate()?,
                 pending: Vec::new().into_iter(),
             }],
+            current_file: None,
             buffer: vec![0; 8192].into_boxed_slice(),
             _root: root,
             _registry: registry,
         })
+    }
+
+    /// Ouvre le dernier fichier émis avant de poursuivre le parcours.
+    /// Le parent reste épinglé et l’identité du fichier est contrôlée sur le handle de lecture.
+    pub fn open_current_file(&self) -> io::Result<(OriginalReader, Metadata)> {
+        let frame = self.stack.last().ok_or(io::ErrorKind::NotFound)?;
+        let entry = self.current_file.as_ref().ok_or(io::ErrorKind::NotFound)?;
+        let (file, metadata) = frame.directory.read_file(entry)?;
+        Ok((OriginalReader { file }, metadata))
     }
 }
 
@@ -55,6 +66,7 @@ impl Iterator for SourceInventory<'_> {
     type Item = InventoryEntry;
 
     fn next(&mut self) -> Option<Self::Item> {
+        self.current_file = None;
         loop {
             let frame = self.stack.last_mut()?;
             let Some(entry) = frame.pending.next() else {
@@ -111,11 +123,14 @@ impl Iterator for SourceInventory<'_> {
                     .inspect_file(&entry)
                     .and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
                 {
-                    Ok((byte_size, modified)) => InventoryEntry::File {
-                        relative_path,
-                        byte_size,
-                        modified,
-                    },
+                    Ok((byte_size, modified)) => {
+                        self.current_file = Some(entry);
+                        InventoryEntry::File {
+                            relative_path,
+                            byte_size,
+                            modified,
+                        }
+                    }
                     Err(error) => incomplete(relative_path, error),
                 },
             );

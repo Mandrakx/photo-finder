@@ -23,6 +23,7 @@ pub struct TextEdits<'a> {
 #[derive(Debug)]
 pub enum AnnotationEditError {
     UnknownPhoto,
+    InvalidKeyword,
     RevisionConflict { current: i64 },
     Sqlite(rusqlite::Error),
 }
@@ -31,6 +32,7 @@ impl fmt::Display for AnnotationEditError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
             Self::UnknownPhoto => "La fiche est introuvable.",
+            Self::InvalidKeyword => "Le mot-clé est vide ou contient un caractère interdit.",
             Self::RevisionConflict { .. } => {
                 "Rechargez la fiche avant de modifier ses annotations."
             }
@@ -58,31 +60,43 @@ impl CatalogWriter {
         edits: TextEdits<'_>,
     ) -> Result<i64, AnnotationEditError> {
         self.write_checked(|catalog| {
-            let current = catalog
-                .query_row(
-                    "SELECT annotation_revision FROM main.photos WHERE photo_id = ?1",
-                    [photo_id],
-                    |row| row.get::<_, i64>(0),
-                )
-                .optional()?
-                .ok_or(AnnotationEditError::UnknownPhoto)?;
-            if current != expected_revision {
-                return Err(AnnotationEditError::RevisionConflict { current });
-            }
-
+            check_revision(catalog, photo_id, expected_revision)?;
             let changed = edit_field(catalog, photo_id, "title", edits.title)?
                 + edit_field(catalog, photo_id, "description", edits.description)?;
             if changed == 0 {
-                return Ok(current);
+                return Ok(expected_revision);
             }
-            Ok(catalog.query_row(
-                "UPDATE main.photos SET annotation_revision = annotation_revision + 1
-                 WHERE photo_id = ?1 RETURNING annotation_revision",
-                [photo_id],
-                |row| row.get(0),
-            )?)
+            Ok(advance_revision(catalog, photo_id)?)
         })
     }
+}
+
+pub(crate) fn check_revision(
+    catalog: &Connection,
+    photo_id: &str,
+    expected: i64,
+) -> Result<(), AnnotationEditError> {
+    let current = catalog
+        .query_row(
+            "SELECT annotation_revision FROM main.photos WHERE photo_id = ?1",
+            [photo_id],
+            |row| row.get::<_, i64>(0),
+        )
+        .optional()?
+        .ok_or(AnnotationEditError::UnknownPhoto)?;
+    if current != expected {
+        return Err(AnnotationEditError::RevisionConflict { current });
+    }
+    Ok(())
+}
+
+pub(crate) fn advance_revision(catalog: &Connection, photo_id: &str) -> rusqlite::Result<i64> {
+    catalog.query_row(
+        "UPDATE main.photos SET annotation_revision = annotation_revision + 1
+         WHERE photo_id = ?1 RETURNING annotation_revision",
+        [photo_id],
+        |row| row.get(0),
+    )
 }
 
 fn edit_field(

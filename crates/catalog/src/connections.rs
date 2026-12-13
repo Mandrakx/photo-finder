@@ -478,6 +478,89 @@ mod tests {
     }
 
     #[test]
+    fn personal_keywords_survive_reimport_and_keep_search_in_sync() {
+        use crate::{AnnotationEditError, KeywordEdit};
+
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer
+            .write(|catalog| {
+                add_photo(catalog, "p1")?;
+                catalog.execute_batch(
+                    "INSERT INTO file_metadata (file_id, file_revision, extracted_json)
+                 VALUES ('p1', 1, '{\"keywords\":[\"Archives\",\"Montagne\",\" montagne \"]}');
+                 INSERT INTO analyses VALUES ('a1', 'c1', 'objects', 'synthetic', 'v1',
+                    '{\"keywords\":[\"Chien\",\" archives \"]}');",
+                )
+            })
+            .unwrap();
+
+        let size = NonZeroU16::new(1).unwrap();
+        assert_eq!(
+            writer
+                .edit_photo_keyword("p1", 1, KeywordEdit::Add("  Été   breton "))
+                .unwrap(),
+            2
+        );
+        assert_eq!(
+            writer
+                .edit_photo_keyword("p1", 2, KeywordEdit::Add("ÉTÉ BRETON"))
+                .unwrap(),
+            2
+        );
+        assert!(matches!(
+            writer.edit_photo_keyword("p1", 1, KeywordEdit::Remove("été breton")),
+            Err(AnnotationEditError::RevisionConflict { current: 2 })
+        ));
+        assert_eq!(
+            reader.search_annotations("ete breton", size).unwrap().len(),
+            1
+        );
+        assert_eq!(
+            writer
+                .edit_photo_keyword("p1", 2, KeywordEdit::ExcludeImported(" ARCHIVES "))
+                .unwrap(),
+            3
+        );
+
+        writer.write(|catalog| {
+            catalog.execute_batch(
+                "UPDATE file_metadata SET extracted_json = '{\"keywords\":[\"Archives\",\"Montagne\",\"Rivière\"]}';
+                 INSERT INTO analyses VALUES ('a2', 'c1', 'objects', 'synthetic', 'v2',
+                    '{\"keywords\":[\"Bateau\"]}');",
+            )
+        }).unwrap();
+        let keywords = reader.photo_keywords("p1").unwrap().unwrap();
+        assert_eq!(keywords.manual, ["Été breton"]);
+        assert_eq!(keywords.imported, ["Archives", "Montagne", "Rivière"]);
+        assert_eq!(keywords.suggestions, ["Chien", "archives", "Bateau"]);
+        assert_eq!(keywords.effective(), ["Été breton", "Montagne", "Rivière"]);
+        assert!(reader.photo_keywords("absente").unwrap().is_none());
+        assert_eq!(
+            writer
+                .edit_photo_keyword("p1", 3, KeywordEdit::Remove("été   breton"))
+                .unwrap(),
+            4
+        );
+        assert!(reader
+            .search_annotations("ete breton", size)
+            .unwrap()
+            .is_empty());
+        assert_eq!(
+            writer
+                .edit_photo_keyword("p1", 4, KeywordEdit::RestoreImported("archives"))
+                .unwrap(),
+            5
+        );
+        assert_eq!(
+            reader.photo_keywords("p1").unwrap().unwrap().effective(),
+            ["Archives", "Montagne", "Rivière"]
+        );
+    }
+
+    #[test]
     fn interrupted_jobs_resume_from_the_last_committed_results_without_duplicates() {
         use crate::{JobCheckpoint, JobSpec, JobStage, JobState};
 

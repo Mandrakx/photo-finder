@@ -269,10 +269,23 @@ impl DirectoryEnumeration {
     }
 
     pub(crate) fn inspect_file(&self, entry: &DirectoryEntry) -> io::Result<Metadata> {
+        self.open_file(entry, FILE_READ_ATTRIBUTES)
+            .map(|(_, metadata)| metadata)
+    }
+
+    pub(crate) fn read_file(&self, entry: &DirectoryEntry) -> io::Result<(File, Metadata)> {
+        self.open_file(entry, GENERIC_READ)
+    }
+
+    fn open_file(
+        &self,
+        entry: &DirectoryEntry,
+        access: FILE_ACCESS_RIGHTS,
+    ) -> io::Result<(File, Metadata)> {
         let handle = open_relative(
             &self.directory.handle,
             &entry.name,
-            FILE_READ_ATTRIBUTES,
+            access,
             FILE_OPEN,
             FILE_NON_DIRECTORY_FILE,
         )?;
@@ -286,7 +299,7 @@ impl DirectoryEnumeration {
         {
             return Err(unproven());
         }
-        Ok(metadata)
+        Ok((handle, metadata))
     }
 }
 

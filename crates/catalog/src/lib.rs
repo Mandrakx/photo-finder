@@ -3,6 +3,7 @@
 mod annotations;
 mod connections;
 mod jobs;
+mod keywords;
 mod migrations;
 mod repository;
 mod sources;
@@ -13,6 +14,7 @@ mod test_support;
 pub use annotations::{AnnotationEditError, TextEdit, TextEdits};
 pub use connections::{CatalogConnectionError, CatalogReader, CatalogWriter};
 pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};
+pub use keywords::{KeywordEdit, PhotoKeywords};
 pub use migrations::{migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION};
 pub use repository::{
     Analysis, CatalogChange, Correction, FileLocation, FileMetadata, PhotoDetails, PhotoEntry,
