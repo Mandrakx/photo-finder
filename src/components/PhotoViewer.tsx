@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { viewerImage, viewerPan } from '../viewer-image';
 import { ActionButton } from './ActionButton';
+import { PhotoMetadata } from './PhotoMetadata';
 import { availabilityLabels, type PhotoSummary } from './VirtualPhotoGrid';
 
 const zoomLevels = [1, 1.5, 2, 3, 4];
 const centered = { x: 0, y: 0 };
+type MetadataControls = { metadataOpen: boolean; onToggleMetadata: () => void };
 
 type ViewerProps = {
   photo: PhotoSummary;
@@ -16,7 +18,8 @@ type ViewerProps = {
 
 function ViewerContents({
   photo, index, count, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
-}: ViewerProps & { fullscreen: boolean; onFullscreen: () => void; fullscreenError: boolean }) {
+  metadataOpen, onToggleMetadata,
+}: ViewerProps & MetadataControls & { fullscreen: boolean; onFullscreen: () => void; fullscreenError: boolean }) {
   const [zoomIndex, setZoomIndex] = useState(0);
   const [offset, setOffset] = useState(centered);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -45,6 +48,7 @@ function ViewerContents({
 
   function useShortcut(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target instanceof HTMLElement && event.target.closest('.viewer-metadata')) return;
     switch (event.key) {
       case 'ArrowLeft': event.shiftKey ? pan(64, 0) : onStep(-1); break;
       case 'ArrowRight': event.shiftKey ? pan(-64, 0) : onStep(1); break;
@@ -60,10 +64,17 @@ function ViewerContents({
   }
 
   return (
-    <div className="viewer-layout" onKeyDown={useShortcut}>
+    <div className="viewer-layout" data-metadata={metadataOpen} onKeyDown={useShortcut}>
       <header className="viewer-toolbar">
         <h2 id="viewer-title" className="min-w-0 break-words text-lg font-semibold">{photo.title}</h2>
-        <ActionButton autoFocus onClick={onClose}>Fermer</ActionButton>
+        <div className="viewer-toolbar-actions">
+          <ActionButton
+            aria-expanded={metadataOpen}
+            aria-controls={metadataOpen ? 'viewer-metadata' : undefined}
+            onClick={onToggleMetadata}
+          >Métadonnées</ActionButton>
+          <ActionButton autoFocus onClick={onClose}>Fermer</ActionButton>
+        </div>
       </header>
       <div
         ref={stage}
@@ -98,6 +109,7 @@ function ViewerContents({
           />
         ) : <p>Aperçu indisponible.</p>}
       </div>
+      {metadataOpen && <PhotoMetadata metadata={photo.metadata} />}
       <div className="viewer-controls">
         <div className="viewer-actions">
           <ActionButton disabled={index === 0} onClick={() => onStep(-1)}>Précédente</ActionButton>
@@ -126,6 +138,7 @@ export function PhotoViewer(props: ViewerProps) {
   const screen = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
+  const [metadataOpen, setMetadataOpen] = useState(false);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -180,6 +193,8 @@ export function PhotoViewer(props: ViewerProps) {
           fullscreen={fullscreen}
           onFullscreen={toggleFullscreen}
           fullscreenError={fullscreenError}
+          metadataOpen={metadataOpen}
+          onToggleMetadata={() => setMetadataOpen((open) => !open)}
         />
       </div>
     </dialog>

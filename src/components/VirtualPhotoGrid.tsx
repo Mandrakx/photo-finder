@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { galleryLayout, galleryWindow, physicalOffset, ROW_STRIDE, TILE_GAP } from '../gallery-layout';
 import { ActionButton } from './ActionButton';
+import type { ReaderMetadata } from './PhotoMetadata';
 
 export const availabilityLabels = {
   available: 'Disponible',
@@ -14,6 +15,7 @@ export type PhotoSummary = Readonly<{
   availability: keyof typeof availabilityLabels;
   thumbnailUrl?: string | null;
   previewUrl?: string | null;
+  metadata?: ReaderMetadata;
 }>;
 
 type Measurements = { width: number; height: number; top: number };
