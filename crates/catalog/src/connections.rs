@@ -294,6 +294,69 @@ mod tests {
         assert_eq!(reader.photo_details("p1").unwrap().unwrap(), after);
     }
 
+    #[test]
+    fn moved_file_keeps_its_photo_and_never_merges_copies() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer
+            .write(|transaction| {
+                add_photo(transaction, "p1")?;
+                add_photo(transaction, "p2")
+            })
+            .unwrap();
+        let candidates = reader.files_by_content("c1").unwrap();
+        assert_eq!(candidates.len(), 2);
+        assert_eq!(candidates[0].file_id, "p1");
+        assert_eq!(candidates[1].file_id, "p2");
+        let mut candidates = candidates.into_iter();
+        let mut observed = candidates.next().unwrap();
+        let untouched = candidates.next().unwrap();
+
+        fn move_file<'a>(from: &'a FileLocation, path: &'a str, key: &'a str) -> CatalogChange<'a> {
+            CatalogChange::MoveFile {
+                from,
+                source_id: "s1",
+                relative_path: path,
+                location_key: key,
+            }
+        }
+        observed.revision = 2;
+        assert!(writer
+            .apply_changes(&[move_file(&observed, "nouveau.jpg", "NOUVEAU.JPG")])
+            .is_err());
+        observed.revision = 1;
+        observed.content_id = "autre".into();
+        assert!(writer
+            .apply_changes(&[move_file(&observed, "nouveau.jpg", "NOUVEAU.JPG")])
+            .is_err());
+        observed.content_id = "c1".into();
+        assert!(writer
+            .apply_changes(&[move_file(&observed, "p2.jpg", "P2.JPG")])
+            .is_err());
+        writer
+            .apply_changes(&[move_file(&observed, "nouveau.jpg", "NOUVEAU.JPG")])
+            .unwrap();
+        assert!(writer
+            .apply_changes(&[move_file(&observed, "perime.jpg", "PERIME.JPG")])
+            .is_err());
+
+        let one = reader.photo_details("p1").unwrap().unwrap();
+        assert_eq!(one.files[0].file_id, observed.file_id);
+        assert_eq!(one.files[0].photo_id, observed.photo_id);
+        assert_eq!(one.files[0].revision, observed.revision);
+        assert_eq!(one.files[0].relative_path, "nouveau.jpg");
+        assert_eq!(one.corrections.len(), 1);
+        let two = reader.photo_details("p2").unwrap().unwrap();
+        assert_eq!(two.files, [untouched]);
+        assert_eq!(two.corrections.len(), 1);
+        assert_ne!(
+            one.corrections[0].correction_id,
+            two.corrections[0].correction_id
+        );
+    }
+
     fn open_test_catalog(
         directory: &Path,
         root: &WritableRoot<'_>,

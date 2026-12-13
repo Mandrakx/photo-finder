@@ -28,6 +28,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | CAT-003 | A0 (rôle A1) | `cb9c124` | `crates/catalog/`, plan et registre | 2026-12-13 19:20 | 6 000 | DONE · libérée |
 | SEC-006 | A0 (A12) | `ce5d728` | `crates/source-access/`, `docs/adr/`, plan et registre | 2026-12-13 19:44:59 | 6 000 | BLOCKED · libérée |
 | CAT-004 | A0 (A1) | `dbb0d40` | `crates/catalog/`, plan et registre | 2026-12-13 19:51:09 | 10 000 | DONE · libérée |
+| CAT-005 | A0 (A1) | `ac4bd91` | `crates/catalog/`, plan et registre | 2026-12-13 20:03:32 | 6 000 | DONE · libérée |
 
 
 | Rôle | Mission | Périmètre de référence |

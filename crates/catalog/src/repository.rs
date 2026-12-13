@@ -92,6 +92,14 @@ pub enum CatalogChange<'a> {
         new_revision: i64,
         content_id: &'a str,
     },
+    /// Conserve la fiche et ses annotations après un déplacement externe reconnu.
+    /// Vérifie que le fichier correspond toujours à l’état observé dans `from`.
+    MoveFile {
+        from: &'a FileLocation,
+        source_id: &'a str,
+        relative_path: &'a str,
+        location_key: &'a str,
+    },
     AddMetadata(&'a FileMetadata),
     AddAnalysis(&'a Analysis),
     AddCorrection(&'a Correction),
@@ -172,6 +180,33 @@ fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Result<()> {
                 return Err(rusqlite::Error::QueryReturnedNoRows);
             }
         }
+        CatalogChange::MoveFile {
+            from,
+            source_id,
+            relative_path,
+            location_key,
+        } => {
+            let updated = connection.execute(
+                "UPDATE main.files SET source_id = ?8, relative_path = ?9, location_key = ?10
+                 WHERE file_id = ?1 AND file_revision = ?2 AND content_id = ?3 AND photo_id = ?4
+                     AND source_id = ?5 AND relative_path = ?6 AND location_key = ?7",
+                params![
+                    from.file_id,
+                    from.revision,
+                    from.content_id,
+                    from.photo_id,
+                    from.source_id,
+                    from.relative_path,
+                    from.location_key,
+                    source_id,
+                    relative_path,
+                    location_key
+                ],
+            )?;
+            if updated != 1 {
+                return Err(rusqlite::Error::QueryReturnedNoRows);
+            }
+        }
         CatalogChange::AddMetadata(metadata) => {
             connection.execute(
                 "INSERT INTO main.file_metadata (file_id, file_revision, captured_at, latitude,
@@ -247,6 +282,21 @@ impl CatalogReader {
         })
     }
 
+    /// Emplacements partageant un contenu, candidats à la reconnaissance d’un déplacement.
+    /// Plusieurs résultats signifient des copies distinctes: ne rien réaffecter sans lever l’ambiguïté.
+    pub fn files_by_content(&mut self, content_id: &str) -> Result<Vec<FileLocation>> {
+        self.snapshot(|connection| {
+            let mut files = connection.prepare(
+                "SELECT file_id, photo_id, source_id, content_id, relative_path, location_key,
+                    file_revision FROM main.files WHERE content_id = ?1 ORDER BY file_id",
+            )?;
+            let files = files
+                .query_map([content_id], read_file)?
+                .collect::<Result<_>>()?;
+            Ok(files)
+        })
+    }
+
     /// Charge les différentes provenances depuis un même instantané SQLite.
     pub fn photo_details(&mut self, photo_id: &str) -> Result<Option<PhotoDetails>> {
         self.snapshot(|connection| {
@@ -266,17 +316,7 @@ impl CatalogReader {
                     file_revision FROM main.files WHERE photo_id = ?1 ORDER BY file_id",
             )?;
             let files = files
-                .query_map([photo_id], |row| {
-                    Ok(FileLocation {
-                        file_id: row.get(0)?,
-                        photo_id: row.get(1)?,
-                        source_id: row.get(2)?,
-                        content_id: row.get(3)?,
-                        relative_path: row.get(4)?,
-                        location_key: row.get(5)?,
-                        revision: row.get(6)?,
-                    })
-                })?
+                .query_map([photo_id], read_file)?
                 .collect::<Result<_>>()?;
 
             let mut metadata = connection.prepare(
@@ -347,5 +387,17 @@ fn read_photo(row: &rusqlite::Row<'_>) -> Result<PhotoEntry> {
     Ok(PhotoEntry {
         photo_id: row.get(0)?,
         annotation_revision: row.get(1)?,
+    })
+}
+
+fn read_file(row: &rusqlite::Row<'_>) -> Result<FileLocation> {
+    Ok(FileLocation {
+        file_id: row.get(0)?,
+        photo_id: row.get(1)?,
+        source_id: row.get(2)?,
+        content_id: row.get(3)?,
+        relative_path: row.get(4)?,
+        location_key: row.get(5)?,
+        revision: row.get(6)?,
     })
 }

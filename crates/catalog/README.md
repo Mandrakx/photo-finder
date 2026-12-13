@@ -29,6 +29,8 @@ Si l’écriture de la sauvegarde échoue, l’appel renvoie une erreur et la mi
 
 `CatalogWriter::apply_changes` applique les changements dans l’ordre fourni au sein d’une transaction. Une référence invalide, une contrainte SQLite violée ou une révision de fichier périmée annule tout le lot. Un changement de révision retire les métadonnées de la précédente et permet de publier les nouvelles dans le même lot.
 
+`CatalogChange::MoveFile` actualise l’emplacement dans SQLite en conservant l’identifiant du fichier, la fiche, ses corrections et les métadonnées de la révision. L’opération exige que le fichier corresponde encore à l’emplacement, à la révision et au contenu observés. `CatalogReader::files_by_content` fournit les candidats à l’indexeur, qui doit lever toute ambiguïté avant de confirmer un déplacement.
+
 `CatalogReader::photo_page` parcourt les fiches par identifiant avec une borne exclusive. Le curseur `next_after` est présent lorsque l’instantané contient une page suivante. Entre les appels, une nouvelle fiche triée avant le curseur sera visible lors d’un nouveau parcours. `photo_details` charge dans un même instantané les emplacements, les métadonnées extraites, les analyses mutualisées par contenu et les corrections propres à la fiche.
 
 ```powershell
