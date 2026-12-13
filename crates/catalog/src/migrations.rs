@@ -11,6 +11,7 @@ pub(crate) const APPLICATION_ID: i32 = 0x5046_4341;
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_initial.sql"),
     include_str!("../migrations/0002_catalog_indexes.sql"),
+    include_str!("../migrations/0003_annotation_fts.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
@@ -327,6 +328,28 @@ mod tests {
             migrate_snapshot(Some(b"not a catalog"), None),
             Err(MigrationError::InvalidCatalog)
         ));
+    }
+
+    #[test]
+    fn creates_the_search_index_for_a_populated_version_two_catalog() {
+        let mut previous = prototype();
+        migrate(&mut previous, &MIGRATIONS[..2], |_| Ok(())).unwrap();
+        migrate(&mut previous, MIGRATIONS, |backup| {
+            assert_eq!(version(backup), 2);
+            assert_eq!(correction(backup).1, "Titre à préserver");
+            Ok(())
+        })
+        .unwrap();
+        let photo_id: String = previous
+            .query_row(
+                "SELECT d.photo_id FROM photo_annotation_fts AS f
+                 JOIN photo_annotation_text AS d ON d.document_id = f.rowid
+                 WHERE f.text_value MATCH ?1",
+                ["preserver"],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(photo_id, "p1");
     }
 
     #[test]

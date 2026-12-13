@@ -15,7 +15,7 @@ Les chemins restent dans le moteur local. Pour changer la révision d’un fichi
 
 ## Migrations
 
-Le moteur Rust utilise `application_id` pour reconnaître le catalogue et `user_version` pour appliquer les scripts SQL dans l’ordre. La version courante est `2`. Elle ajoute les [index d’accès](migrations/0002_catalog_indexes.sql) pour les fichiers par photo et contenu, les dates de prise de vue, les personnes et les lieux. Un instantané non versionné est accepté si sa structure correspond au schéma initial de CAT-001 ou si sa base est vide.
+Le moteur Rust utilise `application_id` pour reconnaître le catalogue et `user_version` pour appliquer les scripts SQL dans l’ordre. La version 2 ajoute les [index d’accès](migrations/0002_catalog_indexes.sql) pour les fichiers par photo et contenu, les dates de prise de vue, les personnes et les lieux. La version courante, `3`, crée et remplit l’[index textuel des annotations](migrations/0003_annotation_fts.sql). Un instantané non versionné est accepté si sa structure correspond au schéma initial de CAT-001 ou si sa base est vide.
 
 `migrate_snapshot` travaille en mémoire à partir d’un instantané SQLite autonome, produit sans dépendance à un journal WAL externe. Pour un catalogue existant à migrer, le moteur produit une copie cohérente via l’API de sauvegarde SQLite, l’écrit sous un nom libre dans une racine d’application validée et la synchronise avant la migration. Les scripts s’exécutent dans une transaction qui publie la version cible après le contrôle d’intégrité. L’appel renvoie les octets du catalogue migré. Le raccordement au stockage applicatif doit vérifier l’identité du catalogue et de ses fichiers auxiliaires avant d’ouvrir les connexions. [Évolution du schéma](../../docs/requirements/02-catalog/database-migrations.md) · [Contrat de fichiers](../../docs/requirements/12-interfaces/filesystem-access-contract.md)
 
@@ -32,6 +32,8 @@ Si l’écriture de la sauvegarde échoue, l’appel renvoie une erreur et la mi
 `CatalogChange::MoveFile` actualise l’emplacement dans SQLite en conservant l’identifiant du fichier, la fiche, ses corrections et les métadonnées de la révision. L’opération exige que le fichier corresponde encore à l’emplacement, à la révision et au contenu observés. `CatalogReader::files_by_content` fournit les candidats à l’indexeur, qui doit lever toute ambiguïté avant de confirmer un déplacement.
 
 `CatalogReader::photo_page` parcourt les fiches par identifiant avec une borne exclusive. Le curseur `next_after` est présent lorsque l’instantané contient une page suivante. Entre les appels, une nouvelle fiche triée avant le curseur sera visible lors d’un nouveau parcours. `photo_details` charge dans un même instantané les emplacements, les métadonnées extraites, les analyses mutualisées par contenu et les corrections propres à la fiche.
+
+`CatalogReader::search_annotations` recherche les titres et descriptions textuels et les mots-clés saisis dans les corrections (`title`, `description`, `keywords`). Le champ `keywords` prend un tableau JSON de chaînes. Le tokenizer rapproche « été » et « ete ». L’index suit les corrections dans la même transaction, y compris les ajouts, changements et retraits de mots-clés. Le moteur de recherche raccordera les autres champs et la galerie filtrée. [Recherche dans les champs écrits](../../docs/requirements/03-search/full-text-search.md)
 
 ```powershell
 cargo test --locked --manifest-path crates/catalog/Cargo.toml

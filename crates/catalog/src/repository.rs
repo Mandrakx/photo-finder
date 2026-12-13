@@ -103,6 +103,11 @@ pub enum CatalogChange<'a> {
     AddMetadata(&'a FileMetadata),
     AddAnalysis(&'a Analysis),
     AddCorrection(&'a Correction),
+    UpdateCorrection(&'a Correction),
+    RemoveCorrection {
+        photo_id: &'a str,
+        field: &'a str,
+    },
 }
 
 impl CatalogWriter {
@@ -246,17 +251,76 @@ fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Result<()> {
                     correction.value_json
                 ],
             )?;
-            connection.execute(
-                "UPDATE main.photos SET annotation_revision = annotation_revision + 1
-                 WHERE photo_id = ?1",
-                [&correction.photo_id],
+            advance_annotation_revision(connection, &correction.photo_id)?;
+        }
+        CatalogChange::UpdateCorrection(correction) => {
+            let updated = connection.execute(
+                "UPDATE main.corrections SET value_json = ?4
+                 WHERE correction_id = ?1 AND photo_id = ?2 AND field = ?3",
+                params![
+                    correction.correction_id,
+                    correction.photo_id,
+                    correction.field,
+                    correction.value_json
+                ],
             )?;
+            if updated != 1 {
+                return Err(rusqlite::Error::QueryReturnedNoRows);
+            }
+            advance_annotation_revision(connection, &correction.photo_id)?;
+        }
+        CatalogChange::RemoveCorrection { photo_id, field } => {
+            let deleted = connection.execute(
+                "DELETE FROM main.corrections WHERE photo_id = ?1 AND field = ?2",
+                params![photo_id, field],
+            )?;
+            if deleted != 1 {
+                return Err(rusqlite::Error::QueryReturnedNoRows);
+            }
+            advance_annotation_revision(connection, photo_id)?;
         }
     }
     Ok(())
 }
 
+fn advance_annotation_revision(connection: &Connection, photo_id: &str) -> Result<()> {
+    connection.execute(
+        "UPDATE main.photos SET annotation_revision = annotation_revision + 1 WHERE photo_id = ?1",
+        [photo_id],
+    )?;
+    Ok(())
+}
+
 impl CatalogReader {
+    /// Recherche les titres, descriptions et mots-clés saisis dans le catalogue.
+    /// Une saisie vide ne produit aucun candidat textuel.
+    pub fn search_annotations(&mut self, text: &str, limit: NonZeroU16) -> Result<Vec<PhotoEntry>> {
+        let query = text
+            .split(|character: char| character.is_whitespace() || character == '\0')
+            .filter(|term| !term.is_empty())
+            .map(|term| format!("\"{}\"", term.replace('"', "\"\"")))
+            .collect::<Vec<_>>()
+            .join(" AND ");
+        if query.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.snapshot(|connection| {
+            let mut statement = connection.prepare(
+                "SELECT p.photo_id, p.annotation_revision
+                 FROM main.photo_annotation_fts AS f
+                 JOIN main.photo_annotation_text AS d ON d.document_id = f.rowid
+                 JOIN main.photos AS p ON p.photo_id = d.photo_id
+                 WHERE f.text_value MATCH ?1
+                 ORDER BY f.rank, p.photo_id
+                 LIMIT ?2",
+            )?;
+            let matches = statement
+                .query_map(params![query, limit.get()], read_photo)?
+                .collect::<Result<_>>()?;
+            Ok(matches)
+        })
+    }
+
     /// Page dans l’ordre binaire de l’identifiant, avec une borne inférieure exclusive.
     /// Chaque appel voit l’état validé à son ouverture. Conserver `next_after` pour poursuivre.
     pub fn photo_page(&mut self, after: Option<&str>, size: NonZeroU16) -> Result<PhotoPage> {

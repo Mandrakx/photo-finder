@@ -29,6 +29,10 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | SEC-006 | A0 (A12) | `ce5d728` | `crates/source-access/`, `docs/adr/`, plan et registre | 2026-12-13 19:44:59 | 6 000 | BLOCKED · libérée |
 | CAT-004 | A0 (A1) | `dbb0d40` | `crates/catalog/`, plan et registre | 2026-12-13 19:51:09 | 10 000 | DONE · libérée |
 | CAT-005 | A0 (A1) | `ac4bd91` | `crates/catalog/`, plan et registre | 2026-12-13 20:03:32 | 6 000 | DONE · libérée |
+| ARCH-006 | A0 | `f6155fe` | `contracts/v1/frontend*`, exemples frontend, `src/frontend-contract.ts`, `src-tauri/src/frontend_contract.rs`, `src-tauri/src/lib.rs`, tests et contrat frontend | 2026-12-13 20:08:46 | 6 000 | DONE · libérée |
+| ARCH-008 | A0 | `f6155fe` | `contracts/v1/indexing*`, exemples indexing, `src/indexing-progress.ts`, tests Rust progression autonomes et contrat progression | 2026-12-13 20:08:46 | 6 000 | DONE · libérée |
+| CAT-006 | A0 | `f6155fe` | `crates/catalog/`, exigence recherche textuelle | 2026-12-13 20:08:46 | 6 000 | DONE · libérée |
+| ARCH-012 | A0 | `f6155fe` | `.github/workflows/ci.yml`, plan et registre | 2026-12-13 20:08:46 | 6 000 | REVIEW |
 
 
 | Rôle | Mission | Périmètre de référence |

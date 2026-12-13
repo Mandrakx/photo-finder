@@ -409,6 +409,68 @@ mod tests {
     }
 
     #[test]
+    fn keyword_changes_refresh_results_atomically() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer
+            .apply_changes(&[CatalogChange::AddPhoto { photo_id: "p1" }])
+            .unwrap();
+        let mut keyword = Correction {
+            correction_id: "u1".into(),
+            photo_id: "p1".into(),
+            field: "keywords".into(),
+            value_json: r#"["Été", "Lac"]"#.into(),
+        };
+        let mut search = |text| {
+            reader
+                .search_annotations(text, NonZeroU16::new(10).unwrap())
+                .unwrap()
+        };
+        assert!(search("ete").is_empty());
+        writer
+            .apply_changes(&[CatalogChange::AddCorrection(&keyword)])
+            .unwrap();
+        assert_eq!(search("ete!")[0].photo_id, "p1");
+        assert_eq!(search("LAC ETE")[0].annotation_revision, 1);
+        assert!(search("\"*(??").is_empty());
+
+        keyword.value_json = r#"["Hiver", "Lac"]"#.into();
+        assert!(writer
+            .apply_changes(&[
+                CatalogChange::UpdateCorrection(&keyword),
+                CatalogChange::AddPhoto { photo_id: "p1" },
+            ])
+            .is_err());
+        assert!(search("hiver").is_empty());
+        assert_eq!(search("ete").len(), 1);
+        writer
+            .apply_changes(&[CatalogChange::UpdateCorrection(&keyword)])
+            .unwrap();
+        assert!(search("ete").is_empty());
+        assert_eq!(search("hiver lac")[0].annotation_revision, 2);
+
+        writer
+            .apply_changes(&[CatalogChange::RemoveCorrection {
+                photo_id: "p1",
+                field: "keywords",
+            }])
+            .unwrap();
+        assert!(search("lac").is_empty());
+
+        writer
+            .apply_changes(&[CatalogChange::AddCorrection(&keyword)])
+            .unwrap();
+        writer
+            .write(|transaction| {
+                transaction.execute("DELETE FROM photos WHERE photo_id = 'p1'", [])
+            })
+            .unwrap();
+        assert!(search("hiver").is_empty());
+    }
+
+    #[test]
     fn concurrent_reads_see_only_committed_imports_and_keep_the_same_snapshot() {
         let directory = test_directory();
         let registry = RootRegistry::new(&[&directory], &[]).unwrap();

@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **18 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **21 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -28,12 +28,14 @@ Repartir du dernier `origin/main`. **18 tâches V1 sur 153** sont validées et i
 | CAT-003 | Deux connexions WAL sur un catalogue synthétique vérifient l’isolation des lectures pendant un import et la reprise après annulation. [Preuve CAT-003](#cat-003) |
 | CAT-004 | Les dépôts SQLite publient les lots atomiquement et paginent les fiches par identifiant. [Preuve CAT-004](#cat-004) |
 | CAT-005 | Un déplacement reconnu conserve la fiche et ses annotations sans fusionner les copies. [Preuve CAT-005](#cat-005) |
+| ARCH-006 et ARCH-008 | Contrats V1 testés sur des exemples partagés. [Commandes](#arch-006) · [Progression](#arch-008) |
+| CAT-006 | L’index FTS5 du catalogue suit les éditions et les annulations de transaction. [Preuve CAT-006](#cat-006) |
 
 ### Ordre proposé pour la reprise
 
-1. Reprendre [SEC-006](#sec-006) dès qu’un environnement d’essai Windows permet de prouver le confinement des outils externes et du worker Python. [CAT-006](#cat-006), [CAT-007](#cat-007) et [CAT-008](#cat-008) peuvent avancer selon leurs prérequis.
-2. Réutiliser le registre d’erreurs d’[ARCH-009](#arch-009) dans [ARCH-006](#arch-006) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
-3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
+1. Reprendre [SEC-006](#sec-006) dès qu’un environnement Windows permet de prouver le confinement. [CAT-007](#cat-007) et [CAT-008](#cat-008) sont disponibles.
+2. Étendre les exemples de contrats avec le corpus partagé [ARCH-011](#arch-011).
+3. Vérifier la CI Windows [ARCH-012](#arch-012) sur GitHub Actions et préparer l’environnement d’inférence verrouillé [AI-001](#ai-001).
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
 
@@ -41,9 +43,9 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
-| [Fondations et contrats](#lot-arch) | A0 | 8 / 12 | 67 % |
+| [Fondations et contrats](#lot-arch) | A0 | 10 / 12 | 83 % |
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
-| [Catalogue](#lot-cat) | A1 | 5 / 8 | 63 % |
+| [Catalogue](#lot-cat) | A1 | 6 / 8 | 75 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
 | [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
 | [Interface](#lot-ui) | A8 | 0 / 10 | 0 % |
@@ -56,7 +58,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **18 / 153** | **12 %** |
+| **V1 uniquement** | A0 | **21 / 153** | **14 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -109,11 +111,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-006
 
-- [ ] **Spécifier les commandes de l’interface** · A0 · P0 · M · TODO
+- [x] **Spécifier les commandes de l’interface** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-005](#arch-005)
   - Références — [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md), [REQ-API-004](../requirements/12-interfaces/search-contract.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Le client TypeScript et Rust acceptent les mêmes exemples paginés et rejettent une version inconnue.
-  - Preuve — À renseigner.
+  - Preuve — Les mêmes [exemples paginés](../../contracts/v1/examples/frontend-search.json) passent dans les décodeurs Rust et TypeScript. Les tests refusent une version inconnue et les réponses mal corrélées. Le [contrat des commandes](../requirements/12-interfaces/frontend-backend-contract.md) décrit les huit appels.
 
 ### ARCH-007
 
@@ -125,11 +127,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-008
 
-- [ ] **Définir les événements de progression** · A0 · P0 · M · TODO
+- [x] **Définir les événements de progression** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-005](#arch-005)
   - Références — [REQ-API-003](../requirements/12-interfaces/indexing-events.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md) · [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Un consommateur distingue progression, pause, reprise et fin de deux travaux simultanés.
-  - Preuve — À renseigner.
+  - Preuve — Le [schéma V1](../../contracts/v1/indexing-progress.schema.json), les exemples et quatre tests Node vérifient deux travaux entrelacés, la pause, la reprise, la fin et la récupération après un saut de séquence.
 
 ### ARCH-009
 
@@ -157,11 +159,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-012
 
-- [ ] **Configurer l’intégration continue** · A0 · P0 · M · TODO
+- [ ] **Configurer l’intégration continue** · A0 · P0 · M · REVIEW
   - Prérequis — [ARCH-002](#arch-002), [ARCH-003](#arch-003)
   - Références — [REQ-NFR-005](../requirements/11-non-functional/reliability.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0019](../adr/0019-windows-distribution.md)
   - Résultat attendu — Une branche Windows défectueuse est signalée par les contrôles de typage, compilation et format.
-  - Preuve — À renseigner.
+  - Preuve — Les contrôles locaux Windows passent après correction du répertoire des tests Python. La [CI](../../.github/workflows/ci.yml) exécute les contrôles du catalogue, de Tauri et de Python. La revue attend le résultat GitHub Actions.
 
 <a id="lot-sec"></a>
 
@@ -337,11 +339,11 @@ A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
 
 ### CAT-006
 
-- [ ] **Créer l’index FTS5** · A1 · P0 · M · TODO
+- [x] **Créer l’index FTS5** · A1 · P0 · M · DONE
   - Prérequis — [CAT-004](#cat-004)
   - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
   - Résultat attendu — Créer, renommer puis retirer un mot-clé met à jour immédiatement les résultats.
-  - Preuve — À renseigner.
+  - Preuve — La [migration FTS5 v3](../../crates/catalog/migrations/0003_annotation_fts.sql) initialise l’index depuis un catalogue existant. Les tests couvrent la création, le renommage, le retrait, les accents et l’annulation de transaction. SRC-006 étend la recherche aux autres champs et à la galerie.
 
 ### CAT-007
 

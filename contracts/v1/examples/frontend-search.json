@@ -1,0 +1,52 @@
+[
+  {
+    "request": { "version": 1, "id": "r1", "params": { "query": "Marie à Rome en 2019 avec un vélo", "limit": 1 } },
+    "response": {
+      "version": 1,
+      "id": "r1",
+      "result": {
+        "visual_text": "avec un vélo",
+        "filters": { "person_ids": [], "place_id": "rome", "dates": { "start": "2019-01-01", "end": "2020-01-01" }, "objects": [] },
+        "suggestions": [
+          { "kind": "person", "label": "Marie", "candidates": [{ "id": "person_1", "label": "Marie A." }, { "id": "person_2", "label": "Marie B." }] }
+        ],
+        "items": [{ "photo_id": "photo_1", "thumbnail_ref": "thumb_1", "availability": "available", "score": 0.81 }],
+        "next_cursor": "page_2"
+      }
+    }
+  },
+  {
+    "request": { "version": 1, "id": "r2", "params": { "query": "Marie à Rome en 2019 avec un vélo", "limit": 1, "cursor": "page_2" } },
+    "response": {
+      "version": 1,
+      "id": "r2",
+      "result": {
+        "visual_text": "avec un vélo",
+        "filters": { "person_ids": [], "place_id": "rome", "dates": { "start": "2019-01-01", "end": "2020-01-01" }, "objects": [] },
+        "suggestions": [
+          { "kind": "person", "label": "Marie", "candidates": [{ "id": "person_1", "label": "Marie A." }, { "id": "person_2", "label": "Marie B." }] }
+        ],
+        "items": [{ "photo_id": "photo_2", "thumbnail_ref": "thumb_2", "availability": "source_offline", "score": 0.72 }],
+        "next_cursor": null
+      }
+    }
+  },
+  {
+    "request": {
+      "version": 1,
+      "id": "r3",
+      "params": { "filters": { "person_ids": ["person_1"], "place_id": null, "dates": { "start": "2019-01-01", "end": "2020-01-01" }, "objects": [] }, "visual_text": "avec un vélo", "limit": 3 }
+    },
+    "response": {
+      "version": 1,
+      "id": "r3",
+      "result": {
+        "visual_text": "avec un vélo",
+        "filters": { "person_ids": ["person_1"], "place_id": null, "dates": { "start": "2019-01-01", "end": "2020-01-01" }, "objects": [] },
+        "suggestions": [],
+        "items": [{ "photo_id": "photo_1", "thumbnail_ref": "thumb_1", "availability": "available", "score": 0.81 }],
+        "next_cursor": null
+      }
+    }
+  }
+]

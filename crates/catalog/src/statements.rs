@@ -21,6 +21,11 @@ pub(crate) fn catalog_statements<T>(
 
 fn authorize_statement(context: AuthContext<'_>) -> Authorization {
     match context.action {
+        // FTS5 vérifie la version des données lorsqu’il ouvre son index.
+        AuthAction::Pragma {
+            pragma_name: "data_version",
+            pragma_value: None,
+        } => Authorization::Allow,
         AuthAction::Attach { .. }
         | AuthAction::Detach { .. }
         | AuthAction::Pragma { .. }
