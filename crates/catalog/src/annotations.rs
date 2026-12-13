@@ -24,6 +24,7 @@ pub struct TextEdits<'a> {
 pub enum AnnotationEditError {
     UnknownPhoto,
     InvalidKeyword,
+    InvalidRating,
     RevisionConflict { current: i64 },
     Sqlite(rusqlite::Error),
 }
@@ -33,6 +34,7 @@ impl fmt::Display for AnnotationEditError {
         let message = match self {
             Self::UnknownPhoto => "La fiche est introuvable.",
             Self::InvalidKeyword => "Le mot-clé est vide ou contient un caractère interdit.",
+            Self::InvalidRating => "La note doit être comprise entre zéro et cinq.",
             Self::RevisionConflict { .. } => {
                 "Rechargez la fiche avant de modifier ses annotations."
             }

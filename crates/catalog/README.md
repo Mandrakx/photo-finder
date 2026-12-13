@@ -27,6 +27,8 @@ Si l’écriture de la sauvegarde échoue, l’appel renvoie une erreur et la mi
 
 ## Dépôts de données
 
+`edit_photo_preferences` applique les changements de note et de favori avec contrôle de révision. La note zéro est une valeur enregistrée. Réinitialiser une note la retire et retirer un favori conserve la note. `photo_page_by_preference` combine un seuil de note et les favoris sur le même instantané paginé.
+
 `edit_photo_keyword` ajoute ou retire un libellé personnel avec contrôle de révision et synchronise la recherche FTS5 dans la même transaction. Les différences de casse et les espaces superflus ne créent pas un second libellé. `photo_keywords` restitue les valeurs manuelles, importées et suggérées ainsi que les exclusions. Son résultat `effective()` applique les exclusions aux valeurs importées pour les futurs consommateurs de la recherche unifiée. Les valeurs d’origine restent dans leurs champs respectifs.
 
 `CatalogWriter::apply_changes` applique les changements dans l’ordre fourni au sein d’une transaction. Une référence invalide, une contrainte SQLite violée ou une révision de fichier périmée annule tout le lot. Un changement de révision retire les métadonnées de la précédente et permet de publier les nouvelles dans le même lot.

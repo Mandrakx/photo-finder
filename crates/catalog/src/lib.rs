@@ -5,6 +5,7 @@ mod connections;
 mod jobs;
 mod keywords;
 mod migrations;
+mod preferences;
 mod repository;
 mod sources;
 mod statements;
@@ -16,6 +17,7 @@ pub use connections::{CatalogConnectionError, CatalogReader, CatalogWriter};
 pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};
 pub use keywords::{KeywordEdit, PhotoKeywords};
 pub use migrations::{migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION};
+pub use preferences::{PhotoPreferences, PreferenceEdits, PreferenceFilter, RatingEdit};
 pub use repository::{
     Analysis, CatalogChange, Correction, FileLocation, FileMetadata, PhotoDetails, PhotoEntry,
     PhotoPage, SourceKind,

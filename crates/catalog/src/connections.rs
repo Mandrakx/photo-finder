@@ -561,6 +561,99 @@ mod tests {
     }
 
     #[test]
+    fn keeps_zero_distinct_and_combines_rating_and_favorite_filters() {
+        use crate::{AnnotationEditError, PreferenceEdits, PreferenceFilter, RatingEdit};
+
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer
+            .apply_changes(&[
+                CatalogChange::AddPhoto { photo_id: "p1" },
+                CatalogChange::AddPhoto { photo_id: "p2" },
+                CatalogChange::AddPhoto { photo_id: "p3" },
+            ])
+            .unwrap();
+        let edit = |rating, favorite| PreferenceEdits { rating, favorite };
+        assert!(matches!(
+            writer.edit_photo_preferences("p1", 0, edit(RatingEdit::Set(6), Some(true))),
+            Err(AnnotationEditError::InvalidRating)
+        ));
+        let empty = reader.photo_preferences("p1").unwrap().unwrap();
+        assert_eq!(empty.rating, None);
+        assert!(!empty.favorite);
+        assert_eq!(
+            writer
+                .edit_photo_preferences("p1", 0, edit(RatingEdit::Set(0), Some(true)))
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            writer
+                .edit_photo_preferences("p2", 0, edit(RatingEdit::Keep, Some(true)))
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            writer
+                .edit_photo_preferences("p3", 0, edit(RatingEdit::Set(5), None))
+                .unwrap(),
+            1
+        );
+        assert!(matches!(
+            writer.edit_photo_preferences("p1", 0, edit(RatingEdit::Reset, Some(false))),
+            Err(AnnotationEditError::RevisionConflict { current: 1 })
+        ));
+        let size = NonZeroU16::new(1).unwrap();
+        let filter = || PreferenceFilter {
+            minimum_rating: Some(0),
+            favorites_only: true,
+        };
+        let first = reader
+            .photo_page_by_preference(filter(), None, size)
+            .unwrap();
+        assert_eq!(first.entries[0].photo_id, "p1");
+        assert!(first.next_after.is_none());
+        assert!(reader
+            .photo_page_by_preference(filter(), Some("p1"), size)
+            .unwrap()
+            .entries
+            .is_empty());
+
+        assert_eq!(
+            writer
+                .edit_photo_preferences("p1", 1, edit(RatingEdit::Keep, Some(false)))
+                .unwrap(),
+            2
+        );
+        let unfavorited = reader.photo_preferences("p1").unwrap().unwrap();
+        assert_eq!(unfavorited.rating, Some(0));
+        assert!(!unfavorited.favorite);
+        assert!(reader
+            .photo_page_by_preference(filter(), None, size)
+            .unwrap()
+            .entries
+            .is_empty());
+        assert_eq!(
+            writer
+                .edit_photo_preferences("p1", 2, edit(RatingEdit::Keep, Some(false)))
+                .unwrap(),
+            2
+        );
+        assert_eq!(
+            writer
+                .edit_photo_preferences("p1", 2, edit(RatingEdit::Reset, None))
+                .unwrap(),
+            3
+        );
+        assert_eq!(
+            reader.photo_preferences("p1").unwrap().unwrap().rating,
+            None
+        );
+    }
+
+    #[test]
     fn interrupted_jobs_resume_from_the_last_committed_results_without_duplicates() {
         use crate::{JobCheckpoint, JobSpec, JobStage, JobState};
 

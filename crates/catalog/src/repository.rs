@@ -61,6 +61,21 @@ pub struct PhotoPage {
     pub next_after: Option<String>,
 }
 
+impl PhotoPage {
+    pub(crate) fn from_fetched(mut entries: Vec<PhotoEntry>, size: usize) -> Self {
+        let next_after = if entries.len() > size {
+            entries.pop();
+            entries.last().map(|photo| photo.photo_id.clone())
+        } else {
+            None
+        };
+        Self {
+            entries,
+            next_after,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq)]
 pub struct PhotoDetails {
     pub photo: PhotoEntry,
@@ -389,19 +404,10 @@ impl CatalogReader {
                 "SELECT photo_id, annotation_revision FROM main.photos
                  WHERE photo_id > ?1 ORDER BY photo_id LIMIT ?2",
             )?;
-            let mut entries = statement
+            let entries = statement
                 .query_map(params![after.unwrap_or(""), size + 1], read_photo)?
                 .collect::<Result<Vec<_>>>()?;
-            let next_after = if entries.len() > size {
-                entries.pop();
-                entries.last().map(|photo| photo.photo_id.clone())
-            } else {
-                None
-            };
-            Ok(PhotoPage {
-                entries,
-                next_after,
-            })
+            Ok(PhotoPage::from_fetched(entries, size))
         })
     }
 
@@ -508,7 +514,7 @@ fn read_analysis(row: &rusqlite::Row<'_>) -> Result<Analysis> {
     })
 }
 
-fn read_photo(row: &rusqlite::Row<'_>) -> Result<PhotoEntry> {
+pub(crate) fn read_photo(row: &rusqlite::Row<'_>) -> Result<PhotoEntry> {
     Ok(PhotoEntry {
         photo_id: row.get(0)?,
         annotation_revision: row.get(1)?,
