@@ -46,8 +46,8 @@ def benchmark(
     directory. The indexer must await successful catalogue publication before
     returning. Run directories remain in the workspace for local inspection.
     """
-    if medium not in {"ssd", "nas"}:
-        raise ValueError("medium must be ssd or nas")
+    if medium not in {"ssd", "hdd", "nas"}:
+        raise ValueError("medium must be ssd, hdd or nas")
     if type(sample_size) is not int or sample_size < 1:
         raise ValueError("sample_size must be a positive integer")
 
