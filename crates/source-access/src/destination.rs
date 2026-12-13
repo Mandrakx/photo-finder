@@ -64,7 +64,6 @@ fn resolve_directory(path: &Path) -> Result<PathBuf, UnsafeDestination> {
     }
 }
 
-#[cfg(windows)]
 fn has_supported_prefix(path: &Path) -> bool {
     use std::path::Prefix;
 
@@ -85,18 +84,9 @@ fn has_supported_prefix(path: &Path) -> bool {
     }
 }
 
-#[cfg(not(windows))]
-fn has_supported_prefix(_path: &Path) -> bool {
-    true
-}
-
 fn comparison_path(path: &Path) -> Result<PathBuf, UnsafeDestination> {
     let path = path.to_str().ok_or(UnsafeDestination)?;
-    if cfg!(windows) {
-        Ok(PathBuf::from(path.to_uppercase()))
-    } else {
-        Ok(PathBuf::from(path))
-    }
+    Ok(PathBuf::from(path.to_uppercase()))
 }
 
 #[cfg(test)]
@@ -158,6 +148,8 @@ mod tests {
             "result.json:stream",
             "NUL.txt",
             "LPT².log",
+            "COM0.txt",
+            "CLOCK$",
             "result.json.",
             "result.json ",
             "x\0.json",
@@ -169,7 +161,6 @@ mod tests {
         }
     }
 
-    #[cfg(windows)]
     #[test]
     fn windows_comparison_ignores_case_and_respects_component_boundaries() {
         let source = comparison_path(Path::new(r"\\?\F:\Photos")).unwrap();
