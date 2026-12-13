@@ -13,6 +13,8 @@ Le [parseur Rust de dates](../../../crates/search/src/dates.rs) transforme une p
 
 Une période invalide, plusieurs périodes candidates ou un nombre sans contexte qui pourrait désigner autre chose laissent le texte disponible pour la recherche libre. Après extraction, le texte résiduel conserve les autres termes pour les étapes suivantes de résolution des critères.
 
+Le [parseur Rust de personnes](../../../crates/search/src/people.rs) rapproche les noms et alias fournis par le catalogue, quels que soient la casse et les accents. Il privilégie le nom complet lorsqu’il recouvre un nom plus court. Les personnes identifiées deviennent des identifiants distincts dans `filters.person_ids`. Quand plusieurs identifiants partagent le même nom ou alias, le terme reste dans `visual_text` et les candidats sont proposés dans une suggestion `person`.
+
 ## Critères d’acceptation
 
 - [ ] Pour « Marie à Rome en 2019 avec un vélo », une personne ou une ville ambiguë reste à confirmer.
