@@ -1,6 +1,6 @@
 # Photo Finder • Plan d’implémentation
 
-[Coordination](agent-coordination.md) · [Dépendances](dependencies.md) · [Matrice](../requirements/traceability-matrix.md) · [ADR](../adr/README.md)
+[Coordination](agent-coordination.md) · [Dépendances](dependencies.md) · [Matrice](../requirements/traceability-matrix.md) · [ADR](../adr/README.md) · [Passation](passation.md)
 
 **Règle permanente** — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) et [ADR-0020](../adr/0020-original-files-immutability.md) s’appliquent à chaque tâche. Les originaux et leurs dossiers restent strictement en lecture seule. Tout doute bloque l’écriture.
 
@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **40 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **44 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -49,12 +49,16 @@ Repartir du dernier `origin/main`. **40 tâches V1 sur 153** sont validées et i
 | UI-004 | La galerie virtualise même 500 000 entrées synthétiques. [Preuve UI-004](#ui-004) |
 | AI-005 | Les acquisitions de modèles partielles restent inactives et le cache fonctionne hors ligne. [Preuve AI-005](#ai-005) |
 | ANN-002 | Les mots-clés personnels sont dédupliqués et mis à jour dans FTS5. [Preuve ANN-002](#ann-002) |
+| SRC-008 | Les personnes citées sont résolues localement avec confirmation des homonymes. [Preuve SRC-008](#src-008) |
+| UI-005 | La visionneuse propose le zoom, le plein écran et la miniature hors ligne. [Preuve UI-005](#ui-005) |
+| AI-007 | Le pool VRAM protège les modèles utilisés et décharge les modèles inactifs. [Preuve AI-007](#ai-007) |
+| ANN-003 | Les notes et favoris sont indépendants et filtrables. [Preuve ANN-003](#ann-003) |
 
 ### Ordre proposé pour la reprise
 
 1. Reprendre [SEC-006](#sec-006) pour permettre le raccordement IA [AI-004](#ai-004), l’extraction des métadonnées [IDX-005](#idx-005) et le décodage [IDX-006](#idx-006).
 2. Vérifier les partages Windows [IDX-002](#idx-002) et poursuivre les diagnostics locaux [DIST-003](#dist-003).
-3. Avancer sur la visionneuse [UI-005](#ui-005), le registre officiel des modèles [AI-006](#ai-006) et les notes et favoris [ANN-003](#ann-003).
+3. Poursuivre le registre officiel des modèles [AI-006](#ai-006), la recherche de lieux [SRC-009](#src-009) et les albums [ANN-004](#ann-004) selon leurs prérequis et chemins réservés. [Passation](passation.md)
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
 
@@ -66,18 +70,18 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
 | [Catalogue](#lot-cat) | A1 | 8 / 8 | 100 % |
 | [Indexation](#lot-idx) | A2 | 3 / 14 | 21 % |
-| [Infrastructure IA](#lot-ai) | A3 | 4 / 10 | 40 % |
-| [Interface](#lot-ui) | A8 | 4 / 10 | 40 % |
-| [Recherche](#lot-src) | A4 | 1 / 12 | 8 % |
+| [Infrastructure IA](#lot-ai) | A3 | 5 / 10 | 50 % |
+| [Interface](#lot-ui) | A8 | 5 / 10 | 50 % |
+| [Recherche](#lot-src) | A4 | 2 / 12 | 17 % |
 | [Visages](#lot-fac) | A5 | 0 / 10 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
 | [Géographie](#lot-geo) | A7 | 0 / 10 | 0 % |
-| [Annotations](#lot-ann) | A9 | 2 / 8 | 25 % |
+| [Annotations](#lot-ann) | A9 | 3 / 8 | 38 % |
 | [Intégration](#lot-int) | A0 | 0 / 12 | 0 % |
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **40 / 153** | **26 %** |
+| **V1 uniquement** | A0 | **44 / 153** | **29 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -554,11 +558,11 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 ### AI-007
 
-- [ ] **Réguler la mémoire vidéo** · A3 · P1 · M · TODO
+- [x] **Réguler la mémoire vidéo** · A3 · P1 · M · DONE
   - Prérequis — [AI-002](#ai-002), [AI-003](#ai-003)
   - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
   - Résultat attendu — Le budget configurable entraîne le déchargement des modèles inactifs avant saturation.
-  - Preuve — À renseigner.
+  - Preuve — Le [pool VRAM](../../worker/core/vram.py) tient compte du budget et de la réserve physique, décharge les modèles inactifs et protège les réservations en cours. Les neuf tests synthétiques du module et l’ensemble des 21 tests du worker passent sous Windows.
 
 ### AI-008
 
@@ -624,11 +628,11 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-005
 
-- [ ] **Développer la visionneuse** · A8 · P1 · M · TODO
+- [x] **Développer la visionneuse** · A8 · P1 · M · DONE
   - Prérequis — [UI-004](#ui-004)
   - Références — [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
   - Résultat attendu — Zoom, plein écran et navigation fonctionnent avec repli sur la miniature hors ligne.
-  - Preuve — À renseigner.
+  - Preuve — La [visionneuse](../../src/components/PhotoViewer.tsx) s’ouvre depuis la grille et suit l’ordre filtré. Chromium vérifie zoom, déplacement, plein écran, miniature hors ligne et retour du focus vers la photo courante même hors de la fenêtre initiale. Le branchement des aperçus locaux relève d’INT-002.
 
 ### UI-006
 
@@ -734,11 +738,11 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 
 ### SRC-008
 
-- [ ] **Reconnaître les personnes citées** · A4 · P1 · M · TODO
+- [x] **Reconnaître les personnes citées** · A4 · P1 · M · DONE
   - Prérequis — [ARCH-011](#arch-011), [CAT-004](#cat-004)
   - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md) · [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Deux noms distincts sont conservés et un homonyme déclenche un choix.
-  - Preuve — À renseigner.
+  - Preuve — Le [parseur local](../../crates/search/src/people.rs) reconnaît les noms et alias normalisés, conserve chaque personne distincte et propose les candidats lorsque le nom est ambigu. Les tests incluent accents, apostrophes, homonymes et noms de fichiers.
 
 ### SRC-009
 
@@ -1030,11 +1034,11 @@ A9 · `crates/annotations/` · [Tableau de bord](#tableau-de-bord)
 
 ### ANN-003
 
-- [ ] **Gérer les notes et favoris** · A9 · P1 · M · TODO
+- [x] **Gérer les notes et favoris** · A9 · P1 · M · DONE
   - Prérequis — [CAT-004](#cat-004)
   - Références — [REQ-ANN-003](../requirements/07-annotations/ratings-and-favorites.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Les notes de 0 à 5 et les favoris sont indépendants et filtrables.
-  - Preuve — À renseigner.
+  - Preuve — Le [dépôt de préférences](../../crates/catalog/src/preferences.rs) conserve le zéro comme note, refuse les valeurs hors plage et applique les favoris indépendamment. Les tests Windows vérifient le conflit de révision et le filtre combiné paginé.
 
 ### ANN-004
 
