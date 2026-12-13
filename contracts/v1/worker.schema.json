@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Messages du worker Photo Finder V1",
+  "oneOf": [{ "$ref": "#/$defs/request" }, { "$ref": "#/$defs/response" }],
+  "$defs": {
+    "token": { "type": "string", "minLength": 1, "maxLength": 64, "not": { "pattern": "[^A-Za-z0-9_-]" } },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "model_version"],
+      "properties": {
+        "model": { "$ref": "#/$defs/token" },
+        "model_version": { "$ref": "#/$defs/token" }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "item_id": { "$ref": "#/$defs/token" },
+        "input_ref": { "$ref": "#/$defs/token" },
+        "text": { "type": "string" }
+      },
+      "required": ["item_id"],
+      "oneOf": [{ "required": ["input_ref"] }, { "required": ["text"] }]
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "id", "method", "params"],
+      "properties": {
+        "version": { "const": 1 },
+        "id": { "$ref": "#/$defs/token" },
+        "method": { "enum": ["hello", "infer"] },
+        "params": { "type": "object" }
+      },
+      "if": { "properties": { "method": { "const": "hello" } } },
+      "then": { "properties": { "params": { "maxProperties": 0 } } },
+      "else": {
+        "properties": {
+          "params": {
+            "additionalProperties": false,
+            "required": ["model", "model_version", "items"],
+            "properties": {
+              "model": { "$ref": "#/$defs/token" },
+              "model_version": { "$ref": "#/$defs/token" },
+              "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/input" } }
+            }
+          }
+        }
+      }
+    },
+    "item_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["item_id"],
+      "properties": {
+        "item_id": { "$ref": "#/$defs/token" },
+        "output": { "type": "object" },
+        "error": { "$ref": "error.schema.json" }
+      },
+      "oneOf": [{ "required": ["output"] }, { "required": ["error"] }]
+    },
+    "hello_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["versions", "models", "devices"],
+      "properties": {
+        "versions": { "type": "array", "contains": { "const": 1 }, "items": { "type": "integer", "minimum": 1 }, "uniqueItems": true },
+        "models": { "type": "array", "items": { "$ref": "#/$defs/model" } },
+        "devices": { "type": "array", "items": { "$ref": "#/$defs/token" }, "uniqueItems": true }
+      }
+    },
+    "infer_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_version", "items"],
+      "properties": {
+        "model_version": { "$ref": "#/$defs/token" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/item_result" } }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "id"],
+      "properties": {
+        "version": { "const": 1 },
+        "id": { "$ref": "#/$defs/token" },
+        "result": { "oneOf": [{ "$ref": "#/$defs/hello_result" }, { "$ref": "#/$defs/infer_result" }] },
+        "error": { "$ref": "error.schema.json" }
+      },
+      "oneOf": [{ "required": ["result"] }, { "required": ["error"] }]
+    }
+  }
+}

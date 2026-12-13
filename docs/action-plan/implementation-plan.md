@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **11 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **12 tâches V1 sur 153** sont validées et intégrées. SEC-005 est validée séparément sur `task/sec-005` (`086b3de`), en attente d’intégration. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -21,11 +21,12 @@ Repartir du dernier `origin/main`. **11 tâches V1 sur 153** sont validées et t
 | SEC-003 | Le flux d’un original est ouvert en lecture seule et ses métadonnées proviennent du même handle. [Preuve SEC-003](#sec-003) |
 | SEC-004 | Les destinations et inscriptions de sources passent par un contrôle préalable sans écriture. [Preuve SEC-004](#sec-004) |
 | ARCH-009 | Le registre des erreurs fixe les messages français et les conditions de reprise. `health_check` l’utilise. [Preuve ARCH-009](#arch-009) |
+| ARCH-007 | Un test Rust échange avec le worker Python sur les flux standard et corrèle les réponses et erreurs. [Preuve ARCH-007](#arch-007) |
 
 ### Ordre proposé pour la reprise
 
-1. Réserver [SEC-005](#sec-005) pour contrôler les identités réelles, les jonctions et les alias réseau et conserver la preuve d’isolation jusqu’à la création.
-2. Réutiliser le registre d’erreurs d’[ARCH-009](#arch-009) dans [ARCH-006](#arch-006), [ARCH-007](#arch-007) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
+1. Intégrer [SEC-005](#sec-005) après résolution des modifications locales qui recouvrent le module d’accès aux fichiers. [SEC-006](#sec-006) pourra alors utiliser le contrat Rust/Python d’ARCH-007.
+2. Réutiliser le registre d’erreurs d’[ARCH-009](#arch-009) dans [ARCH-006](#arch-006) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
 3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
@@ -34,7 +35,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
-| [Fondations et contrats](#lot-arch) | A0 | 7 / 12 | 58 % |
+| [Fondations et contrats](#lot-arch) | A0 | 8 / 12 | 67 % |
 | [Protection des originaux](#lot-sec) | A12 | 4 / 15 | 27 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
@@ -49,7 +50,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **11 / 153** | **7 %** |
+| **V1 uniquement** | A0 | **12 / 153** | **8 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -110,11 +111,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-007
 
-- [ ] **Spécifier le dialogue Rust et Python** · A0 · P0 · M · TODO
+- [x] **Spécifier le dialogue Rust et Python** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-005](#arch-005)
   - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0004](../adr/0004-interprocess-communication.md)
   - Résultat attendu — Une demande, sa réponse et une erreur sont corrélées par identifiant sur les flux standard.
-  - Preuve — À renseigner.
+  - Preuve — [Schéma du worker V1](../../contracts/v1/worker.schema.json) et [test Rust/Python](../../src-tauri/tests/worker_protocol.rs). Sous Windows avec CPython 3.12.9, le test Rust reçoit sur le même flux une réponse `hello`, `VERSION_MISMATCH` et `INVALID_REQUEST` avec les identifiants attendus. Le schéma refuse les chemins transmis comme références, et les essais de cadrage confirment les refus UTF-8, les limites de taille et les diagnostics expurgés. Les tests utilisent des requêtes synthétiques. AI-003 et AI-004 réaliseront l’inférence et le raccordement au moteur.
 
 ### ARCH-008
 

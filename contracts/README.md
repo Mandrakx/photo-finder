@@ -20,3 +20,7 @@ Les objets du schéma correspondent aux relations partagées. L’enveloppe de l
 ## Erreurs
 
 Le [schéma d’erreur V1](v1/error.schema.json) décrit le champ `error` des enveloppes. Le [registre des codes](v1/error-codes.json) fixe le message français et la possibilité de reprise pour chaque code public. Rust reconstruit l’erreur à partir de ce registre et remplace les codes inconnus par `INTERNAL_ERROR`. [Contrat d’erreur](../docs/requirements/12-interfaces/error-handling.md)
+
+## Worker Python
+
+Le [schéma des messages V1](v1/worker.schema.json) décrit le dialogue `hello` et `infer` en JSON sur les flux standard. Le worker lit le même registre d’erreurs que Rust. Les jetons `input_ref` désignent des dérivés de travail. [Protocole du worker](../docs/requirements/12-interfaces/rust-python-contract.md)
