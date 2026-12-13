@@ -364,6 +364,88 @@ mod tests {
         );
     }
 
+    #[test]
+    fn virtual_albums_keep_photos_and_corrections_across_removal_and_moves() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer
+            .write(|transaction| {
+                add_photo(transaction, "p1")?;
+                add_photo(transaction, "p2")
+            })
+            .unwrap();
+
+        writer.create_album("a1", "Vacances").unwrap();
+        writer.create_album("a2", "Voyages").unwrap();
+        assert!(writer.create_album("a1", "Doublon").is_err());
+        assert!(writer.rename_album("a1", "   ").is_err());
+        assert!(writer.rename_album("a1", "  Alpes  ").unwrap());
+        let albums = reader.list_albums().unwrap();
+        assert_eq!(albums[0].name, "Alpes");
+        assert_eq!(albums[1].album_id, "a2");
+
+        assert!(writer.add_album_photo("a1", "p2").unwrap());
+        assert!(writer.add_album_photo("a1", "p1").unwrap());
+        assert!(!writer.add_album_photo("a1", "p1").unwrap());
+        assert!(writer.add_album_photo("a2", "p1").unwrap());
+        assert!(writer.add_album_photo("a2", "absente").is_err());
+        assert!(writer.add_album_photo("absent", "p1").is_err());
+
+        let size = std::num::NonZeroU16::new(1).unwrap();
+        let page = reader.album_photo_page("a1", None, size).unwrap();
+        assert_eq!(page.entries[0].photo_id, "p1");
+        assert_eq!(page.next_after.as_deref(), Some("p1"));
+        let page = reader
+            .album_photo_page("a1", page.next_after.as_deref(), size)
+            .unwrap();
+        assert_eq!(page.entries[0].photo_id, "p2");
+        assert_eq!(page.next_after, None);
+
+        let original = reader.photo_details("p1").unwrap().unwrap();
+        writer
+            .apply_changes(&[CatalogChange::MoveFile {
+                from: &original.files[0],
+                source_id: "s1",
+                relative_path: "nouveau.jpg",
+                location_key: "NOUVEAU.JPG",
+            }])
+            .unwrap();
+        assert_eq!(
+            reader.album_photo_page("a1", None, size).unwrap().entries,
+            [original.photo]
+        );
+
+        assert!(writer.remove_album_photo("a1", "p1").unwrap());
+        assert!(!writer.remove_album_photo("a1", "p1").unwrap());
+        let remaining = reader.album_photo_page("a1", None, size).unwrap();
+        assert_eq!(remaining.entries[0].photo_id, "p2");
+        assert!(writer.remove_album("a1").unwrap());
+        assert!(!writer.remove_album("a1").unwrap());
+        assert_eq!(reader.list_albums().unwrap().len(), 1);
+        assert!(reader
+            .album_photo_page("a1", None, size)
+            .unwrap()
+            .entries
+            .is_empty());
+        assert_eq!(
+            reader.album_photo_page("a2", None, size).unwrap().entries[0].photo_id,
+            "p1"
+        );
+        let photo = reader.photo_details("p1").unwrap().unwrap();
+        assert_eq!(photo.files[0].relative_path, "nouveau.jpg");
+        assert_eq!(photo.corrections, original.corrections);
+        assert!(reader.photo_details("p2").unwrap().is_some());
+
+        writer.create_album("a1", "Album recréé").unwrap();
+        assert!(reader
+            .album_photo_page("a1", None, size)
+            .unwrap()
+            .entries
+            .is_empty());
+    }
+
     fn open_test_catalog(
         directory: &Path,
         root: &WritableRoot<'_>,
