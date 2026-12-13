@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **7 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **8 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -17,10 +17,11 @@ Repartir du dernier `origin/main`. **7 tâches V1 sur 153** sont validées et to
 | ARCH-004 et ARCH-005 · `1364e50`, `6f1a431` | Le graphe des modules est acyclique. Le schéma des entités et son exemple synthétique sont validés. [Modules](../architecture/modules.md) · [Contrats](../../contracts/README.md) |
 | SEC-001 · `670a403` | Le contrat de lecture seule est validé. Les protections exécutables et leurs essais restent à réaliser dans les tâches SEC suivantes. [Contrat fichiers](../requirements/12-interfaces/filesystem-access-contract.md) |
 | SEC-002 | `SourceRef` et `WritableRoot` sont opaques et incompatibles. [Preuve SEC-002](#sec-002) |
+| ARCH-010 | Les données applicatives ont des emplacements locaux réservés et chaque écriture exige une preuve d’isolation. [Stockage local](../architecture/local-storage.md) |
 
 ### Ordre proposé pour la reprise
 
-1. Réserver [ARCH-010](#arch-010) pour établir les chemins applicatifs, puis [SEC-004](#sec-004) pour valider les destinations. [SEC-003](#sec-003) est disponible depuis la validation de SEC-002.
+1. Réserver [SEC-003](#sec-003) pour réaliser les ouvertures en lecture seule ou [SEC-004](#sec-004) pour valider les destinations. Leurs prérequis sont validés.
 2. Définir [ARCH-009](#arch-009) avant de travailler sur les commandes et le protocole, afin de réutiliser les mêmes codes et messages. Poursuivre avec [ARCH-006](#arch-006), [ARCH-007](#arch-007) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
 3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
 
@@ -30,7 +31,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
-| [Fondations et contrats](#lot-arch) | A0 | 5 / 12 | 42 % |
+| [Fondations et contrats](#lot-arch) | A0 | 6 / 12 | 50 % |
 | [Protection des originaux](#lot-sec) | A12 | 2 / 15 | 13 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
@@ -45,7 +46,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **7 / 153** | **5 %** |
+| **V1 uniquement** | A0 | **8 / 153** | **5 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -130,11 +131,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-010
 
-- [ ] **Définir la configuration et les chemins** · A0 · P0 · M · TODO
+- [x] **Définir la configuration et les chemins** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-004](#arch-004), [SEC-001](#sec-001)
   - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0001](../adr/0001-local-first.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Le catalogue, les modèles, les journaux et les caches disposent de racines locales distinctes des sources.
-  - Preuve — À renseigner.
+  - Preuve — [Configuration et stockage local](../architecture/local-storage.md). Revue de la résolution `app_local_data_dir()` dans Tauri 2.12.4 et de la configuration versionnée. Contrôle des sept emplacements et des liens relatifs sur des chemins locaux et UNC fictifs. La validation des identités réelles et le raccordement des opérations d’écriture relèvent de SEC-004 et SEC-005.
 
 ### ARCH-011
 
