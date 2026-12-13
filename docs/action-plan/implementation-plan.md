@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **15 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **16 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -25,10 +25,11 @@ Repartir du dernier `origin/main`. **15 tâches V1 sur 153** sont validées et i
 | SEC-005 | La sécurité des ouvertures et de la création exclusive est vérifiée sous Windows sur un volume NTFS synthétique. [Preuve SEC-005](#sec-005) |
 | CAT-001 | Le schéma SQLite sépare les emplacements et les fiches logiques, et mutualise les analyses par contenu. [Preuve CAT-001](#cat-001) |
 | CAT-002 | Les migrations SQLite sont versionnées et transactionnelles. Un catalogue existant est sauvegardé avant sa migration. [Preuve CAT-002](#cat-002) |
+| CAT-003 | Deux connexions WAL sur un catalogue synthétique vérifient l’isolation des lectures pendant un import et la reprise après annulation. [Preuve CAT-003](#cat-003) |
 
 ### Ordre proposé pour la reprise
 
-1. Réserver [SEC-006](#sec-006) pour vérifier le confinement des outils externes et du worker Python. Les prérequis sont validés et le lancement d’inférence dépend encore d’une preuve d’isolation sur Windows. [CAT-003](#cat-003) est disponible indépendamment pour raccorder le stockage local et configurer SQLite.
+1. Réserver [SEC-006](#sec-006) pour vérifier le confinement des outils externes et du worker Python. Les prérequis sont validés et le lancement d’inférence dépend encore d’une preuve d’isolation sur Windows. [CAT-004](#cat-004) peut avancer indépendamment sur les dépôts de données du catalogue.
 2. Réutiliser le registre d’erreurs d’[ARCH-009](#arch-009) dans [ARCH-006](#arch-006) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
 3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
 
@@ -40,7 +41,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 8 / 12 | 67 % |
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
-| [Catalogue](#lot-cat) | A1 | 2 / 8 | 25 % |
+| [Catalogue](#lot-cat) | A1 | 3 / 8 | 38 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
 | [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
 | [Interface](#lot-ui) | A8 | 0 / 10 | 0 % |
@@ -53,7 +54,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **15 / 153** | **10 %** |
+| **V1 uniquement** | A0 | **16 / 153** | **10 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -306,15 +307,15 @@ A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [CAT-001](#cat-001), [ARCH-010](#arch-010), [SEC-005](#sec-005)
   - Références — [REQ-CAT-003](../requirements/02-catalog/database-migrations.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0017](../adr/0017-backup-and-recovery.md)
   - Résultat attendu — Une base neuve et une version antérieure migrent sans perte, un échec annule la transaction.
-  - Preuve — [Moteur de migration](../../crates/catalog/src/migrations.rs). `cargo test --locked --offline --manifest-path crates/catalog/Cargo.toml` a validé quatre tests sous Windows, dont l’équivalence d’un catalogue neuf et de la base CAT-001 migrée, la réouverture de la sauvegarde v0 avec ses données, l’annulation après échec SQL et le refus d’une version plus récente ou d’un document étranger. La sauvegarde créée exclusivement passe par `WritableRoot` et est synchronisée avant la migration. La publication sur disque de l’instantané migré relève de CAT-003. Aucun original n’a été utilisé.
+  - Preuve — [Moteur de migration](../../crates/catalog/src/migrations.rs). `cargo test --locked --offline --manifest-path crates/catalog/Cargo.toml` a validé quatre tests sous Windows, dont l’équivalence d’un catalogue neuf et de la base CAT-001 migrée, la réouverture de la sauvegarde v0 avec ses données, l’annulation après échec SQL et le refus d’une version plus récente ou d’un document étranger. La sauvegarde créée exclusivement passe par `WritableRoot` et est synchronisée avant la migration. Aucun original n’a été utilisé.
 
 ### CAT-003
 
-- [ ] **Configurer WAL, index et transactions** · A1 · P0 · M · TODO
+- [x] **Configurer WAL, index et transactions** · A1 · P0 · M · DONE
   - Prérequis — [CAT-002](#cat-002)
   - Références — [REQ-CAT-004](../requirements/02-catalog/data-integrity.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
   - Résultat attendu — Une recherche concurrente voit un état cohérent pendant un import.
-  - Preuve — À renseigner.
+  - Preuve — [Connexions SQLite](../../crates/catalog/src/connections.rs) et [migration v2](../../crates/catalog/migrations/0002_catalog_indexes.sql). Sur un catalogue synthétique sous Windows, deux connexions WAL vérifient qu’un import en cours reste invisible, qu’un lecteur conserve son instantané pendant une validation concurrente et qu’une nouvelle lecture voit l’état validé. Les essais vérifient aussi l’annulation sur contrainte, le refus des écritures côté lecteur, la migration v1 → v2 avec sauvegarde et l’utilisation de l’index de recherche par contenu. L’ouverture du catalogue persistant par l’application exige encore la validation de la base et de ses fichiers auxiliaires. Aucun original n’a été utilisé.
 
 ### CAT-004
 

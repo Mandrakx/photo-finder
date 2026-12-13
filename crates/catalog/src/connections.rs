@@ -1,0 +1,252 @@
+use std::fmt;
+use std::time::Duration;
+
+use rusqlite::{Connection, Transaction, TransactionBehavior, MAIN_DB};
+
+use crate::migrations::{catalog_version, APPLICATION_ID, SCHEMA_VERSION};
+use crate::statements::catalog_statements;
+
+const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Debug)]
+pub enum CatalogConnectionError {
+    InvalidCatalog,
+    InvalidAccessMode,
+    WalUnavailable,
+    Sqlite(rusqlite::Error),
+}
+
+impl fmt::Display for CatalogConnectionError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let message = match self {
+            Self::InvalidCatalog => "La connexion ne correspond pas au catalogue courant.",
+            Self::InvalidAccessMode => "Le mode d’accès au catalogue est incorrect.",
+            Self::WalUnavailable => "Le journal WAL du catalogue est indisponible.",
+            Self::Sqlite(_) => "La configuration du catalogue SQLite a échoué.",
+        };
+        formatter.write_str(message)
+    }
+}
+
+impl std::error::Error for CatalogConnectionError {}
+
+impl From<rusqlite::Error> for CatalogConnectionError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Sqlite(error)
+    }
+}
+
+pub struct CatalogWriter(Connection);
+
+impl CatalogWriter {
+    /// Configure une connexion ouverte par le moteur sur son catalogue local validé.
+    /// Cette fonction ne choisit aucun chemin. Le moteur vérifie l’identité de la base
+    /// et de ses fichiers auxiliaires avant d’ouvrir la connexion.
+    pub fn configure(connection: Connection) -> Result<Self, CatalogConnectionError> {
+        configure_common(&connection, false)?;
+        let mode: String =
+            connection.query_row("PRAGMA main.journal_mode = WAL", [], |row| row.get(0))?;
+        require_wal(&mode)?;
+        connection.pragma_update(None, "synchronous", "FULL")?;
+        Ok(Self(connection))
+    }
+
+    /// Exécute une écriture courte dans une transaction qui réserve le verrou d’écriture.
+    pub fn write<T>(
+        &mut self,
+        change: impl FnOnce(&Transaction<'_>) -> rusqlite::Result<T>,
+    ) -> rusqlite::Result<T> {
+        let transaction = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let value = catalog_statements(&transaction, || change(&transaction))?;
+        transaction.commit()?;
+        Ok(value)
+    }
+}
+
+pub struct CatalogReader(Connection);
+
+impl CatalogReader {
+    /// Configure une connexion ouverte en lecture seule sur le catalogue local validé.
+    pub fn configure(connection: Connection) -> Result<Self, CatalogConnectionError> {
+        configure_common(&connection, true)?;
+        let mode: String = connection.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
+        require_wal(&mode)?;
+        connection.pragma_update(None, "query_only", true)?;
+        Ok(Self(connection))
+    }
+
+    /// Exécute plusieurs lectures sur le même état validé du catalogue.
+    pub fn snapshot<T>(
+        &mut self,
+        read: impl FnOnce(&Transaction<'_>) -> rusqlite::Result<T>,
+    ) -> rusqlite::Result<T> {
+        let transaction = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Deferred)?;
+        let value = catalog_statements(&transaction, || read(&transaction))?;
+        transaction.commit()?;
+        Ok(value)
+    }
+}
+
+fn configure_common(connection: &Connection, readonly: bool) -> Result<(), CatalogConnectionError> {
+    if !connection.is_autocommit() || connection.is_readonly(MAIN_DB)? != readonly {
+        return Err(CatalogConnectionError::InvalidAccessMode);
+    }
+    let external_databases: i64 = connection.query_row(
+        "SELECT count(*) FROM pragma_database_list WHERE name NOT IN ('main', 'temp')",
+        [],
+        |row| row.get(0),
+    )?;
+    if external_databases != 0 || catalog_version(connection)? != (APPLICATION_ID, SCHEMA_VERSION) {
+        return Err(CatalogConnectionError::InvalidCatalog);
+    }
+    connection.busy_timeout(BUSY_TIMEOUT)?;
+    connection.execute_batch(
+        "PRAGMA trusted_schema = OFF; PRAGMA temp_store = MEMORY; PRAGMA foreign_keys = ON; PRAGMA read_uncommitted = OFF;",
+    )?;
+    Ok(())
+}
+
+fn require_wal(mode: &str) -> Result<(), CatalogConnectionError> {
+    if mode.eq_ignore_ascii_case("wal") {
+        Ok(())
+    } else {
+        Err(CatalogConnectionError::WalUnavailable)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{migrate_snapshot, test_support::test_directory};
+    use rusqlite::OpenFlags;
+    use source_access::{create_output, RootRegistry, WritableRoot};
+    use std::io::Write;
+    use std::path::Path;
+
+    fn open_test_catalog(
+        directory: &Path,
+        root: &WritableRoot<'_>,
+    ) -> (CatalogWriter, CatalogReader) {
+        let path = directory.join("catalogue-synthetique.sqlite3");
+        let mut file = create_output(root, "catalogue-synthetique.sqlite3").unwrap();
+        file.write_all(&migrate_snapshot(None, None).unwrap())
+            .unwrap();
+        file.sync_all().unwrap();
+        drop(file);
+
+        let connection =
+            Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
+        let mut writer = CatalogWriter::configure(connection).unwrap();
+        writer
+            .write(|transaction| {
+                transaction.execute_batch(
+                    "
+                INSERT INTO sources VALUES ('s1', 'D:/Source-fictive', 'local');
+                INSERT INTO contents VALUES ('c1', 42, NULL);
+            ",
+                )
+            })
+            .unwrap();
+        let connection =
+            Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        let reader = CatalogReader::configure(connection).unwrap();
+        (writer, reader)
+    }
+
+    fn counts(connection: &Connection) -> rusqlite::Result<(i64, i64, i64)> {
+        connection.query_row(
+            "SELECT (SELECT count(*) FROM photos), (SELECT count(*) FROM files), (SELECT count(*) FROM corrections)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+    }
+
+    fn add_photo(transaction: &Transaction<'_>, id: &str) -> rusqlite::Result<()> {
+        transaction.execute("INSERT INTO photos VALUES (?1, 1)", [id])?;
+        transaction.execute(
+            "INSERT INTO files VALUES (?1, ?1, 's1', 'c1', ?1 || '.jpg', ?1 || '.jpg', 1)",
+            [id],
+        )?;
+        transaction.execute(
+            "INSERT INTO corrections VALUES (?1, ?1, 'title', json_quote('Titre'))",
+            [id],
+        )?;
+        Ok(())
+    }
+
+    #[test]
+    fn concurrent_reads_see_only_committed_imports_and_keep_the_same_snapshot() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+
+        writer
+            .write(|transaction| {
+                add_photo(transaction, "first")?;
+                assert_eq!(reader.snapshot(|snapshot| counts(snapshot))?, (0, 0, 0));
+                Ok(())
+            })
+            .unwrap();
+
+        reader
+            .snapshot(|snapshot| {
+                assert_eq!(counts(snapshot)?, (1, 1, 1));
+                writer.write(|transaction| add_photo(transaction, "second"))?;
+                assert_eq!(counts(snapshot)?, (1, 1, 1));
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(
+            reader.snapshot(|snapshot| counts(snapshot)).unwrap(),
+            (2, 2, 2)
+        );
+    }
+
+    #[test]
+    fn failed_import_rolls_back_and_reader_has_no_write_access() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+
+        let error = writer.write(|transaction| {
+            add_photo(transaction, "partial")?;
+            transaction.execute("UPDATE files SET content_id = 'missing'", [])
+        });
+        assert!(error.is_err());
+        assert_eq!(
+            reader.snapshot(|snapshot| counts(snapshot)).unwrap(),
+            (0, 0, 0)
+        );
+        assert!(reader
+            .snapshot(|snapshot| snapshot.execute("INSERT INTO photos VALUES ('other', 0)", []))
+            .is_err());
+
+        let error = writer.write(|transaction| {
+            add_photo(transaction, "another-partial")?;
+            transaction.execute_batch("COMMIT;")
+        });
+        assert!(error.is_err());
+        assert_eq!(
+            reader.snapshot(|snapshot| counts(snapshot)).unwrap(),
+            (0, 0, 0)
+        );
+
+        writer
+            .write(|transaction| add_photo(transaction, "retry"))
+            .unwrap();
+        let plan = reader.snapshot(|snapshot| {
+            snapshot.query_row(
+                "EXPLAIN QUERY PLAN SELECT file_id FROM files WHERE content_id = 'c1' ORDER BY file_id",
+                [],
+                |row| row.get::<_, String>(3),
+            )
+        }).unwrap();
+        assert!(plan.contains("files_by_content"), "{plan}");
+    }
+}

@@ -2,12 +2,16 @@ use std::fmt;
 use std::io::{self, Write};
 
 use rusqlite::backup::{Backup, StepResult};
-use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::{Connection, OptionalExtension, MAIN_DB};
 use source_access::{create_output, WritableRoot};
 
-const APPLICATION_ID: i32 = 0x5046_4341;
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_initial.sql")];
+use crate::statements::catalog_statements;
+
+pub(crate) const APPLICATION_ID: i32 = 0x5046_4341;
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/0001_initial.sql"),
+    include_str!("../migrations/0002_catalog_indexes.sql"),
+];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
 /// Emplacement applicatif validé et nom libre de la sauvegarde du catalogue.
@@ -79,9 +83,7 @@ fn migrate(
     migrations: &[&str],
     backup: impl FnOnce(&Connection) -> Result<(), MigrationError>,
 ) -> Result<(), MigrationError> {
-    let application_id: i32 =
-        connection.pragma_query_value(None, "application_id", |row| row.get(0))?;
-    let version: i32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let (application_id, version) = catalog_version(connection)?;
     let supported = migrations.len() as i32;
     if version < 0
         || (version == 0 && application_id != 0)
@@ -117,12 +119,11 @@ fn migrate(
     }
 
     let transaction = connection.transaction()?;
-    transaction.authorizer(Some(migration_statement));
-    let applied = migrations[start..]
-        .iter()
-        .try_for_each(|sql| transaction.execute_batch(sql));
-    transaction.authorizer(None::<fn(AuthContext<'_>) -> Authorization>);
-    applied?;
+    catalog_statements(&transaction, || {
+        migrations[start..]
+            .iter()
+            .try_for_each(|sql| transaction.execute_batch(sql))
+    })?;
     check_integrity(&transaction)?;
     transaction.pragma_update(None, "application_id", APPLICATION_ID)?;
     transaction.pragma_update(None, "user_version", supported)?;
@@ -130,15 +131,10 @@ fn migrate(
     Ok(())
 }
 
-fn migration_statement(context: AuthContext<'_>) -> Authorization {
-    match context.action {
-        AuthAction::Attach { .. }
-        | AuthAction::Detach { .. }
-        | AuthAction::Pragma { .. }
-        | AuthAction::Savepoint { .. }
-        | AuthAction::Transaction { .. } => Authorization::Deny,
-        _ => Authorization::Allow,
-    }
+pub(crate) fn catalog_version(connection: &Connection) -> rusqlite::Result<(i32, i32)> {
+    let application_id = connection.pragma_query_value(None, "application_id", |row| row.get(0))?;
+    let version = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    Ok((application_id, version))
 }
 
 fn schema_objects(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
@@ -187,10 +183,9 @@ fn save_backup(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::test_directory;
     use source_access::RootRegistry;
     use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     const CONTENTS: &str = "
         INSERT INTO sources VALUES ('s1', 'D:/Source-fictive', 'local');
@@ -230,26 +225,6 @@ mod tests {
             [],
             |row| Ok((row.get(0)?, row.get(1)?)),
         ).unwrap()
-    }
-
-    fn test_directory() -> PathBuf {
-        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let target = manifest.join("target");
-        let registry = RootRegistry::new(&[], &[]).unwrap();
-        let _manifest_root = registry.writable_root(manifest).unwrap();
-        match fs::create_dir(&target) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(error) => panic!("cannot prepare test workspace: {error}"),
-        }
-        let _target_root = registry.writable_root(&target).unwrap();
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let path = target.join(format!("cat-002-{}-{nonce}", std::process::id()));
-        fs::create_dir(&path).unwrap();
-        path
     }
 
     #[test]
@@ -295,6 +270,39 @@ mod tests {
         ));
         assert_eq!(fs::read(directory.join(name)).unwrap(), backup_bytes);
         assert_eq!(version(&old), 0);
+    }
+
+    #[test]
+    fn adds_indexes_to_a_version_one_catalog_without_losing_associations() {
+        let previous = prototype();
+        previous
+            .pragma_update(None, "application_id", APPLICATION_ID)
+            .unwrap();
+        previous.pragma_update(None, "user_version", 1).unwrap();
+        let bytes = previous.serialize(MAIN_DB).unwrap();
+
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let name = "catalog-v1.sqlite3";
+        let migrated =
+            migrate_snapshot(Some(&bytes), Some(BackupDestination { root: &root, name })).unwrap();
+        let current = reopen(&migrated);
+        let new = reopen(&migrate_snapshot(None, None).unwrap());
+        let backup = reopen(&fs::read(directory.join(name)).unwrap());
+
+        assert_eq!(version(&current), SCHEMA_VERSION);
+        assert_eq!(
+            schema_objects(&current).unwrap(),
+            schema_objects(&new).unwrap()
+        );
+        assert_eq!(version(&backup), 1);
+        assert_eq!(
+            schema_objects(&backup).unwrap(),
+            schema_objects(&previous).unwrap()
+        );
+        assert_eq!(correction(&current), correction(&previous));
+        assert_eq!(correction(&backup), correction(&previous));
     }
 
     #[test]
