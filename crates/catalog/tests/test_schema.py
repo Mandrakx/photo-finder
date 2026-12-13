@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 CATALOG = Path(__file__).resolve().parents[1]
-SCHEMA = (CATALOG / "schema.sql").read_text(encoding="utf-8")
+SCHEMA = (CATALOG / "migrations/0001_initial.sql").read_text(encoding="utf-8")
 EXAMPLE = json.loads(
     (CATALOG.parents[1] / "contracts/v1/examples/entities.json").read_text(encoding="utf-8")
 )

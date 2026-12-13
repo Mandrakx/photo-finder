@@ -24,6 +24,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | ARCH-007 | A0 | `a1b9821` | `contracts/`, `worker/core/`, `worker/README.md`, `src-tauri/tests/`, contrat Rust/Python, plan et registre | 2026-12-13 18:10 | 6 000 | DONE · libérée |
 | SEC-005 | A0 (rôle A12) | `5e09b23` | `crates/source-access/`, plan et registre | 2026-12-13 18:34 | 10 000 | DONE · libérée |
 | CAT-001 | A0 (rôle A1) | `eebcf18` | `crates/catalog/`, plan et registre | 2026-12-13 18:57 | 6 000 | DONE · libérée |
+| CAT-002 | A0 (rôle A1) | `c403cac` | `crates/catalog/`, `crates/source-access/src/root_registry.rs`, plan et registre | 2026-12-13 19:04 | 6 000 | DONE · libérée |
 
 
 | Rôle | Mission | Périmètre de référence |

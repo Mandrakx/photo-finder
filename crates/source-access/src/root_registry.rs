@@ -113,6 +113,13 @@ pub struct OutputFile<'a> {
     _root: &'a WritableRoot<'a>,
 }
 
+impl OutputFile<'_> {
+    /// Synchronise le contenu et les métadonnées du nouveau fichier.
+    pub fn sync_all(&self) -> io::Result<()> {
+        self.file.sync_all()
+    }
+}
+
 impl Write for OutputFile<'_> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         self.file.write(bytes)

@@ -1,6 +1,6 @@
 # Schéma SQLite du catalogue
 
-Le [schéma initial](schema.sql) utilise SQLite 3.38 ou plus récent pour les tables `STRICT` et les fonctions JSON. Le moteur active les clés étrangères à l’ouverture de chaque connexion. [Identité des données](../../docs/requirements/02-catalog/data-model.md) · [Stockage local](../../docs/architecture/local-storage.md)
+La [migration initiale](migrations/0001_initial.sql) utilise les tables `STRICT` et les fonctions JSON de SQLite 3.38 ou plus récent. Le moteur de migration active les clés étrangères à l’ouverture de sa connexion. [Identité des données](../../docs/requirements/02-catalog/data-model.md) · [Stockage local](../../docs/architecture/local-storage.md)
 
 | Tables | Responsabilité |
 |---|---|
@@ -13,6 +13,15 @@ Le [schéma initial](schema.sql) utilise SQLite 3.38 ou plus récent pour les ta
 
 Les chemins restent dans le moteur local. Pour changer la révision d’un fichier, le dépôt retire les métadonnées de la révision précédente et publie le nouvel état dans la même transaction. Les analyses de contenu et les annotations des photos gardent leur portée propre. Les cascades SQL retirent uniquement des lignes du catalogue. [Cycle de vie](../../docs/requirements/02-catalog/photo-lifecycle.md) · [Protection des originaux](../../docs/requirements/11-non-functional/original-files-immutability.md)
 
-CAT-002 versionnera le schéma et ses migrations. CAT-003 configurera les transactions, le WAL et les index d’accès. Les tables FTS5 relèvent de CAT-006. [Plan du catalogue](../../docs/action-plan/implementation-plan.md#lot-cat)
+## Migrations
 
-Depuis la racine du dépôt, `python -B -m unittest discover -s crates/catalog/tests` exécute les essais dans une base en mémoire.
+Le moteur Rust utilise `application_id` pour reconnaître le catalogue et `user_version` pour appliquer les scripts SQL dans l’ordre. Le premier catalogue versionné correspond à la migration `0001`. Un instantané non versionné est accepté si sa structure correspond au schéma initial de CAT-001 ou si sa base est vide.
+
+`migrate_snapshot` travaille en mémoire à partir d’un instantané SQLite autonome, produit sans dépendance à un journal WAL externe. Pour un catalogue existant à migrer, le moteur produit une copie cohérente via l’API de sauvegarde SQLite, l’écrit sous un nom libre dans une racine d’application validée et la synchronise avant la migration. Les scripts s’exécutent dans une transaction qui publie la version cible après le contrôle d’intégrité. L’appel renvoie les octets du catalogue migré. CAT-003 raccordera l’ouverture et l’installation de l’instantané dans l’espace applicatif et configurera le WAL et les index. [Évolution du schéma](../../docs/requirements/02-catalog/database-migrations.md) · [Plan du catalogue](../../docs/action-plan/implementation-plan.md#lot-cat)
+
+Si l’écriture de la sauvegarde échoue, l’appel renvoie une erreur et la migration s’arrête. Une éventuelle sortie partielle exige les contrôles d’intégrité de restauration. [Sauvegarde et restauration](../../docs/adr/0017-backup-and-recovery.md)
+
+```powershell
+cargo test --locked --manifest-path crates/catalog/Cargo.toml
+python -B -m unittest discover -s crates/catalog/tests
+```

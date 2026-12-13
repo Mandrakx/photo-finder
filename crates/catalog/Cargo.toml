@@ -1,0 +1,10 @@
+[package]
+name = "photo-finder-catalog"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+publish = false
+
+[dependencies]
+rusqlite = { version = "0.37", features = ["backup", "bundled", "hooks", "serialize"] }
+source-access = { path = "../source-access" }
