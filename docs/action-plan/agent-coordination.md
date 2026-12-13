@@ -55,6 +55,10 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | UI-005 | A0 | `86383e5` | src, visionneuse et tests dédiés | 2026-12-13 21:37:42 | 6 000 | DONE · libérée |
 | AI-007 | A0 | `86383e5` | worker/core, worker/tests et README worker | 2026-12-13 21:37:42 | 6 000 | DONE · libérée |
 | ANN-003 | A0 | `86383e5` | crates/catalog et API des préférences | 2026-12-13 21:37:42 | 6 000 | DONE · libérée |
+| AI-006 | A3 | `ad87714` | `crates/models/`, registre des modèles, tests et exigence IA | 2026-12-13 21:50:30 | 6 000 | TODO · libérée à échéance |
+| SRC-009 | A4 | `ad87714` | `crates/search/`, exigence recherche géographique | 2026-12-13 21:50:30 | 6 000 | DONE · libérée |
+| ANN-004 | A9 | `ad87714` | `crates/catalog/`, exigence albums | 2026-12-13 21:50:30 | 6 000 | DONE · libérée |
+| UI-006 | A0 (A8) | `ad87714` | `src/`, tests UI et exigence visionneuse | 2026-12-13 21:50:30 | 6 000 | DONE · libérée |
 
 
 | Rôle | Mission | Périmètre de référence |

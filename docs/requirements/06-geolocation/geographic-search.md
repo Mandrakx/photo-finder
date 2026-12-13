@@ -6,7 +6,7 @@ Rechercher par pays, région, localité ou rayon autour d’un point. Donner pri
 
 ## Critères d’acceptation
 
-- [ ] En cas de plusieurs localités homonymes, proposer leur région et leur pays pour lever l’ambiguïté.
+- [x] En cas de plusieurs localités homonymes, proposer leur région et leur pays pour lever l’ambiguïté.
 - [ ] Le rayon en kilomètres inclut la limite et tient compte du passage au méridien de changement de date.
 - [ ] Un lieu textuel saisi sans coordonnées reste trouvable par nom et ne sert pas au calcul d’une distance.
 

@@ -9,6 +9,7 @@ Ouvrir une photo en plein écran avec zoom, déplacement, navigation au clavier 
 - [ ] Les flèches suivent l’ordre de la galerie filtrée. Échap rétablit le focus sur la fiche courante.
 - [ ] Les zones de visages, d’objets et d’annotations sont masquables et suivent le zoom. Les transformations d’affichage restent virtuelles.
 - [ ] Hors ligne, la meilleure miniature disponible est identifiée comme aperçu. L’accès à l’original est indiqué indisponible.
+- [x] Le panneau distingue les valeurs extraites, suggérées, corrigées et absentes. Une date de fichier affichée en secours est identifiée comme telle.
 
 ## Traçabilité
 

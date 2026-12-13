@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **44 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **47 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -53,12 +53,15 @@ Repartir du dernier `origin/main`. **44 tâches V1 sur 153** sont validées et i
 | UI-005 | La visionneuse propose le zoom, le plein écran et la miniature hors ligne. [Preuve UI-005](#ui-005) |
 | AI-007 | Le pool VRAM protège les modèles utilisés et décharge les modèles inactifs. [Preuve AI-007](#ai-007) |
 | ANN-003 | Les notes et favoris sont indépendants et filtrables. [Preuve ANN-003](#ann-003) |
+| SRC-009 | Le parseur conserve le texte résiduel et propose région et pays pour les localités homonymes. [Preuve SRC-009](#src-009) |
+| ANN-004 | Les albums conservent les fiches et les annotations quand on retire une association ou un album. [Preuve ANN-004](#ann-004) |
+| UI-006 | Le panneau de la visionneuse indique la provenance des valeurs et les champs absents. [Preuve UI-006](#ui-006) |
 
 ### Ordre proposé pour la reprise
 
 1. Reprendre [SEC-006](#sec-006) pour permettre le raccordement IA [AI-004](#ai-004), l’extraction des métadonnées [IDX-005](#idx-005) et le décodage [IDX-006](#idx-006).
 2. Vérifier les partages Windows [IDX-002](#idx-002) et poursuivre les diagnostics locaux [DIST-003](#dist-003).
-3. Poursuivre le registre officiel des modèles [AI-006](#ai-006), la recherche de lieux [SRC-009](#src-009) et les albums [ANN-004](#ann-004) selon leurs prérequis et chemins réservés. [Passation](passation.md)
+3. Poursuivre le registre officiel des modèles [AI-006](#ai-006), la recherche unifiée [UI-007](#ui-007) et l’édition des sélections [ANN-005](#ann-005) selon leurs prérequis et chemins réservés. [Passation](passation.md)
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
 
@@ -71,17 +74,17 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Catalogue](#lot-cat) | A1 | 8 / 8 | 100 % |
 | [Indexation](#lot-idx) | A2 | 3 / 14 | 21 % |
 | [Infrastructure IA](#lot-ai) | A3 | 5 / 10 | 50 % |
-| [Interface](#lot-ui) | A8 | 5 / 10 | 50 % |
-| [Recherche](#lot-src) | A4 | 2 / 12 | 17 % |
+| [Interface](#lot-ui) | A8 | 6 / 10 | 60 % |
+| [Recherche](#lot-src) | A4 | 3 / 12 | 25 % |
 | [Visages](#lot-fac) | A5 | 0 / 10 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
 | [Géographie](#lot-geo) | A7 | 0 / 10 | 0 % |
-| [Annotations](#lot-ann) | A9 | 3 / 8 | 38 % |
+| [Annotations](#lot-ann) | A9 | 4 / 8 | 50 % |
 | [Intégration](#lot-int) | A0 | 0 / 12 | 0 % |
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **44 / 153** | **29 %** |
+| **V1 uniquement** | A0 | **47 / 153** | **31 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -554,7 +557,7 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [AI-005](#ai-005)
   - Références — [REQ-AI-003](../requirements/09-ai-engine/model-management.md) · [ADR-0016](../adr/0016-model-versioning.md), [ADR-0019](../adr/0019-windows-distribution.md)
   - Résultat attendu — Le manifeste associe source, licence, version et empreinte. Un poids altéré est refusé.
-  - Preuve — À renseigner.
+  - Reprise — Les références de deux modèles ont été vérifiées à la fin de la réservation. Le registre reste à intégrer dans `crates/models/`. [Données de reprise](passation.md#reprise-du-registre-de-modèles)
 
 ### AI-007
 
@@ -636,11 +639,11 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-006
 
-- [ ] **Présenter les métadonnées** · A8 · P1 · M · TODO
+- [x] **Présenter les métadonnées** · A8 · P1 · M · DONE
   - Prérequis — [UI-005](#ui-005)
   - Références — [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Le panneau distingue valeurs extraites, suggérées, corrigées et absentes.
-  - Preuve — À renseigner.
+  - Preuve — Commit `ac52f9f`. Build TypeScript/Vite et 10 tests Node réussis. À 320 pixels dans Chromium, deux fiches synthétiques vérifient les provenances, la date de fichier en secours, les valeurs absentes, le défilement, le changement de photo et la fermeture par Échap. Le catalogue et l’extraction réelle restent à raccorder.
 
 ### UI-007
 
@@ -746,11 +749,11 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 
 ### SRC-009
 
-- [ ] **Reconnaître les lieux cités** · A4 · P1 · M · TODO
+- [x] **Reconnaître les lieux cités** · A4 · P1 · M · DONE
   - Prérequis — [ARCH-011](#arch-011), [CAT-004](#cat-004)
   - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-GEO-003](../requirements/06-geolocation/geographic-search.md) · [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Une localité ambiguë propose plusieurs candidats et le texte résiduel reste disponible.
-  - Preuve — À renseigner.
+  - Preuve — Commit `29d915d`. Les 12 tests Rust de recherche passent sous Windows. Les essais synthétiques couvrent les alias, les lieux sans coordonnées, le chaînage avec les dates et les personnes, ainsi que les homonymes avec région, pays et conservation du texte libre. Le dictionnaire est fourni par l’appelant. Le raccordement au moteur relève d’INT-004.
 
 ### SRC-010
 
@@ -1042,11 +1045,11 @@ A9 · `crates/annotations/` · [Tableau de bord](#tableau-de-bord)
 
 ### ANN-004
 
-- [ ] **Composer les albums** · A9 · P1 · M · TODO
+- [x] **Composer les albums** · A9 · P1 · M · DONE
   - Prérequis — [CAT-004](#cat-004)
   - Références — [REQ-ANN-004](../requirements/07-annotations/albums.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Retirer un élément d’un album ne le retire ni de la photothèque ni des autres albums.
-  - Preuve — À renseigner.
+  - Preuve — Commit `e19a6d0`. Les 20 tests Rust du catalogue passent sous Windows. Un catalogue synthétique vérifie l’ajout idempotent, l’appartenance à plusieurs albums, la conservation de cette appartenance après un déplacement reconnu et la préservation des fiches et des annotations après un retrait. Les écritures ciblent exclusivement SQLite dans l’espace applicatif.
 
 ### ANN-005
 
