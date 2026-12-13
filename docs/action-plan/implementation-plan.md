@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **12 tâches V1 sur 153** sont validées et intégrées. SEC-005 est en revue sur `main` depuis `7d0d2c5`. La variante `task/sec-005` (`086b3de`) dispose de ses propres preuves d’essai. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **13 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -22,10 +22,11 @@ Repartir du dernier `origin/main`. **12 tâches V1 sur 153** sont validées et i
 | SEC-004 | Les destinations et inscriptions de sources passent par un contrôle préalable sans écriture. [Preuve SEC-004](#sec-004) |
 | ARCH-009 | Le registre des erreurs fixe les messages français et les conditions de reprise. `health_check` l’utilise. [Preuve ARCH-009](#arch-009) |
 | ARCH-007 | Un test Rust échange avec le worker Python sur les flux standard et corrèle les réponses et erreurs. [Preuve ARCH-007](#arch-007) |
+| SEC-005 | La sécurité des ouvertures et de la création exclusive est vérifiée sous Windows sur un volume NTFS synthétique. [Preuve SEC-005](#sec-005) |
 
 ### Ordre proposé pour la reprise
 
-1. Revoir [SEC-005](#sec-005) sur `main` à partir des preuves de la branche `task/sec-005`, en particulier l’ouverture relative par handle et le maintien des racines sources pendant l’écriture. [SEC-006](#sec-006) pourra alors utiliser le contrat Rust/Python d’ARCH-007.
+1. Réserver [SEC-006](#sec-006) pour confiner les outils externes et le worker Python. Réutiliser les racines validées de SEC-005 et le protocole d’ARCH-007.
 2. Réutiliser le registre d’erreurs d’[ARCH-009](#arch-009) dans [ARCH-006](#arch-006) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
 3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
 
@@ -36,7 +37,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 8 / 12 | 67 % |
-| [Protection des originaux](#lot-sec) | A12 | 4 / 15 | 27 % |
+| [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
 | [Catalogue](#lot-cat) | A1 | 0 / 8 | 0 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
 | [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
@@ -50,7 +51,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **12 / 153** | **8 %** |
+| **V1 uniquement** | A0 | **13 / 153** | **8 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -197,11 +198,11 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-005
 
-- [ ] **Bloquer liens, jonctions et alias réseau** · A12 · P0 · L · REVIEW
+- [x] **Bloquer liens, jonctions et alias réseau** · A12 · P0 · L · DONE
   - Prérequis — [SEC-003](#sec-003), [SEC-004](#sec-004)
   - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — La validation par identité et handles couvre liens physiques, UNC, lecteurs mappés et substitution entre contrôle et écriture. En cas de doute, l’opération échoue.
-  - Preuve — [Identités par handle](../../crates/source-access/src/identity.rs), [séparation](../../crates/source-access/src/destination.rs) et [`WritableRoot`](../../crates/source-access/src/lib.rs). Sous Windows, `cargo test --offline` a validé 12 tests unitaires et 5 tests de compilation négatifs ; `clippy -D warnings` est propre. La séparation compare le volume et l’identifiant de fichier 128 bits du dossier et de ses parents. `WritableRoot::new` garde le handle ouvert sans partage de suppression ni de renommage, et `create_output` crée uniquement sous un nom libre. Les essais couvrent une jonction vers une source, le refus de remplacement et l’impossibilité de renommer une racine tenue. Restent à démontrer : alias UNC (nom contre IP) et lecteurs mappés sur un partage SMB réel, liens physiques et parents symlinkés dans `open_original`, verrouillage des sources à l’enregistrement, handle relatif pour les parents. Critères d’acceptation du contrat non cochés.
+  - Preuve — [Registre des racines](../../crates/source-access/src/root_registry.rs) et [ouverture Windows relative à un handle](../../crates/source-access/src/windows_access.rs), consolidés à partir de `ecc403c` et `086b3de`. Le registre compare les identifiants de volume et de répertoire, conserve les handles de la destination et des sources pendant l’écriture et exige un nom libre. Sur `5e09b23`, deux [tests de régression](../../crates/source-access/tests/read_guard.rs) ont montré que la lecture suivait une jonction parente et acceptait un fichier à liens physiques multiples. Après consolidation, les deux accès sont refusés et la lecture d’un fichier ordinaire reste fonctionnelle. Sous Windows sur NTFS, `cargo test --locked --offline --manifest-path crates/source-access/Cargo.toml` a validé 15 tests d’exécution et 7 tests de compilation négatifs avec des données synthétiques. Le module refuse les chemins UNC, les volumes distants mappés et les autres identités non démontrées. La prise en charge SMB et les essais sur partage réel relèvent d’IDX-002 et SEC-013.
 
 ### SEC-006
 

@@ -1,8 +1,8 @@
-use std::fs::{File, Metadata, OpenOptions};
+use std::fs::{File, Metadata};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 
-use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+use crate::windows_access::DirectoryChain;
 
 /// Référence opaque à un original, destinée aux opérations de lecture.
 ///
@@ -16,7 +16,7 @@ pub struct SourceRef {
 
 impl SourceRef {
     /// Prépare un chemin de fichier absolu pour une ouverture en lecture seule.
-    /// Le contrôle d’identité des sources et de leurs parents relève de SEC-005.
+    /// La vérification des parents a lieu à l’ouverture du fichier.
     pub fn from_path(path: PathBuf) -> io::Result<Self> {
         if !path.is_absolute()
             || path.file_name().is_none()
@@ -75,25 +75,12 @@ impl Seek for OriginalReader {
 
 /// Ouvre un fichier existant en lecture seule et inspecte le même handle.
 pub fn open_original(source: &SourceRef) -> io::Result<(OriginalReader, Metadata)> {
-    let mut options = OpenOptions::new();
-    options.read(true);
-    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-    // Permet d’ouvrir un répertoire en lecture pour le rejeter via le handle.
-    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
-    options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS);
-
-    let file = options.open(&source.path)?;
-    let metadata = file.metadata()?;
-    if !is_regular_file(&metadata) {
+    let (Some(parent), Some(name)) = (source.path.parent(), source.path.file_name()) else {
         return Err(io::Error::from(io::ErrorKind::InvalidInput));
-    }
-
+    };
+    let directory = DirectoryChain::open(parent)?;
+    let (file, metadata) = directory.open_original(name)?;
     Ok((OriginalReader { file }, metadata))
-}
-
-fn is_regular_file(metadata: &Metadata) -> bool {
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
-    metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 && metadata.is_file()
 }
 
 #[cfg(test)]

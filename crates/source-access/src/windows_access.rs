@@ -1,0 +1,325 @@
+use std::ffi::OsStr;
+use std::fs::{File, Metadata, OpenOptions};
+use std::io;
+use std::os::windows::ffi::OsStrExt;
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+use std::os::windows::io::{AsRawHandle, FromRawHandle};
+use std::path::{Component, Path, Prefix};
+use std::ptr::{null, null_mut};
+
+use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
+use windows_sys::Wdk::Storage::FileSystem::{
+    NtCreateFile, FILE_CREATE, FILE_DIRECTORY_FILE, FILE_NON_DIRECTORY_FILE, FILE_OPEN,
+    FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NTCREATEFILE_CREATE_DISPOSITION,
+    NTCREATEFILE_CREATE_OPTIONS,
+};
+use windows_sys::Win32::Foundation::{
+    RtlNtStatusToDosError, GENERIC_READ, GENERIC_WRITE, HANDLE, OBJ_CASE_INSENSITIVE,
+    OBJ_DONT_REPARSE, STATUS_FILE_IS_A_DIRECTORY, UNICODE_STRING,
+};
+use windows_sys::Win32::Storage::FileSystem::{
+    FileIdInfo, GetDriveTypeW, GetFileInformationByHandle, GetFileInformationByHandleEx,
+    GetFinalPathNameByHandleW, GetVolumeInformationByHandleW, BY_HANDLE_FILE_INFORMATION,
+    FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_REPARSE_POINT,
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_READ_ATTRIBUTES,
+    FILE_SHARE_READ, FILE_TRAVERSE, SYNCHRONIZE, VOLUME_NAME_GUID,
+};
+use windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED;
+
+use crate::windows_names::is_simple_name;
+
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct DirectoryIdentity {
+    volume: String,
+    file: [u8; 16],
+}
+
+struct Directory {
+    handle: File,
+    identity: DirectoryIdentity,
+    serial: u64,
+}
+
+pub(crate) struct DirectoryChain {
+    // Keep every ancestor pinned with sharing that denies rename and deletion.
+    directories: Vec<Directory>,
+}
+
+impl DirectoryChain {
+    pub(crate) fn open(path: &Path) -> io::Result<Self> {
+        let mut components = path.components();
+        let Some(Component::Prefix(prefix)) = components.next() else {
+            return Err(unproven());
+        };
+        let Prefix::Disk(letter) = prefix.kind() else {
+            return Err(unproven());
+        };
+        if components.next() != Some(Component::RootDir) {
+            return Err(unproven());
+        }
+
+        let root = open_volume_root(letter)?;
+        let volume = volume_guid(&root)?;
+        check_filesystem(&root)?;
+        let mut directories = vec![directory(root, &volume)?];
+
+        for component in components {
+            let Component::Normal(name) = component else {
+                return Err(unproven());
+            };
+            let parent = directories.last().expect("volume root exists");
+            let handle = open_relative(
+                &parent.handle,
+                name,
+                FILE_READ_ATTRIBUTES | FILE_TRAVERSE,
+                FILE_OPEN,
+                FILE_DIRECTORY_FILE,
+            )?;
+            let child = directory(handle, &volume)?;
+            if child.serial != parent.serial {
+                return Err(unproven());
+            }
+            directories.push(child);
+        }
+        Ok(Self { directories })
+    }
+
+    pub(crate) fn identity(&self) -> &DirectoryIdentity {
+        &self.leaf().identity
+    }
+
+    pub(crate) fn overlaps(&self, other: &Self) -> bool {
+        self.directories
+            .iter()
+            .any(|entry| &entry.identity == other.identity())
+            || other
+                .directories
+                .iter()
+                .any(|entry| &entry.identity == self.identity())
+    }
+
+    pub(crate) fn open_original(&self, name: &OsStr) -> io::Result<(File, Metadata)> {
+        let file = open_relative(
+            &self.leaf().handle,
+            name,
+            GENERIC_READ,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+        )?;
+        let metadata = file.metadata()?;
+        if !metadata.is_file()
+            || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+            || number_of_links(&file)? != 1
+        {
+            return Err(unproven());
+        }
+        Ok((file, metadata))
+    }
+
+    pub(crate) fn create_output(&self, name: &OsStr) -> io::Result<File> {
+        open_relative(
+            &self.leaf().handle,
+            name,
+            GENERIC_WRITE,
+            FILE_CREATE,
+            FILE_NON_DIRECTORY_FILE,
+        )
+    }
+
+    pub(crate) fn check_vacant_name(&self, name: &OsStr) -> io::Result<()> {
+        match open_relative(
+            &self.leaf().handle,
+            name,
+            FILE_READ_ATTRIBUTES,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+        ) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error),
+            Ok(_) => Err(io::Error::from(io::ErrorKind::AlreadyExists)),
+        }
+    }
+
+    fn leaf(&self) -> &Directory {
+        self.directories.last().expect("volume root exists")
+    }
+}
+
+fn unproven() -> io::Error {
+    io::Error::from(io::ErrorKind::InvalidInput)
+}
+
+fn open_volume_root(letter: u8) -> io::Result<File> {
+    let drive = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
+    // SAFETY: drive is a NUL-terminated drive root, alive for the call.
+    if unsafe { GetDriveTypeW(drive.as_ptr()) } != DRIVE_FIXED {
+        return Err(unproven());
+    }
+    OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES | FILE_TRAVERSE | SYNCHRONIZE)
+        .share_mode(FILE_SHARE_READ)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(format!(r"\\?\{}:\", char::from(letter)))
+}
+
+fn volume_guid(root: &File) -> io::Result<String> {
+    let mut buffer = [0u16; 64];
+    // SAFETY: root is live and buffer can hold the advertised number of UTF-16 units.
+    let length = unsafe {
+        GetFinalPathNameByHandleW(
+            root.as_raw_handle(),
+            buffer.as_mut_ptr(),
+            buffer.len() as u32,
+            VOLUME_NAME_GUID,
+        )
+    } as usize;
+    if length == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if length >= buffer.len() {
+        return Err(unproven());
+    }
+    let path = String::from_utf16(&buffer[..length])
+        .map_err(|_| unproven())?
+        .to_ascii_uppercase();
+    let guid = path
+        .strip_prefix(r"\\?\VOLUME{")
+        .and_then(|value| value.strip_suffix("}\\"));
+    if !guid.is_some_and(|value| {
+        value.len() == 36
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+    }) {
+        return Err(unproven());
+    }
+    Ok(path)
+}
+
+fn check_filesystem(root: &File) -> io::Result<()> {
+    let mut filesystem = [0u16; 16];
+    // SAFETY: all optional outputs are null except for the writable filesystem buffer.
+    let success = unsafe {
+        GetVolumeInformationByHandleW(
+            root.as_raw_handle(),
+            null_mut(),
+            0,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            filesystem.as_mut_ptr(),
+            filesystem.len() as u32,
+        )
+    };
+    if success == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let length = filesystem
+        .iter()
+        .position(|&unit| unit == 0)
+        .ok_or_else(unproven)?;
+    let name = String::from_utf16_lossy(&filesystem[..length]);
+    if !matches!(name.as_str(), "NTFS" | "ReFS") {
+        return Err(unproven());
+    }
+    Ok(())
+}
+
+fn directory(handle: File, volume: &str) -> io::Result<Directory> {
+    let metadata = handle.metadata()?;
+    if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+        return Err(unproven());
+    }
+
+    let mut info = FILE_ID_INFO::default();
+    // SAFETY: the live directory handle and the sized FILE_ID_INFO buffer match FileIdInfo.
+    let success = unsafe {
+        GetFileInformationByHandleEx(
+            handle.as_raw_handle(),
+            FileIdInfo,
+            (&mut info as *mut FILE_ID_INFO).cast(),
+            size_of::<FILE_ID_INFO>() as u32,
+        )
+    };
+    if success == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if info.FileId.Identifier == [0; 16] {
+        return Err(unproven());
+    }
+    Ok(Directory {
+        handle,
+        identity: DirectoryIdentity {
+            volume: volume.into(),
+            file: info.FileId.Identifier,
+        },
+        serial: info.VolumeSerialNumber,
+    })
+}
+
+fn number_of_links(file: &File) -> io::Result<u32> {
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: info is a writable result buffer and file owns the live handle.
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(info.nNumberOfLinks)
+}
+
+fn open_relative(
+    parent: &File,
+    name: &OsStr,
+    access: FILE_ACCESS_RIGHTS,
+    disposition: NTCREATEFILE_CREATE_DISPOSITION,
+    options: NTCREATEFILE_CREATE_OPTIONS,
+) -> io::Result<File> {
+    if !name.to_str().is_some_and(is_simple_name) {
+        return Err(unproven());
+    }
+    let mut units: Vec<u16> = name.encode_wide().collect();
+    let bytes = u16::try_from(units.len().saturating_mul(2)).map_err(|_| unproven())?;
+    let mut name = UNICODE_STRING {
+        Length: bytes,
+        MaximumLength: bytes,
+        Buffer: units.as_mut_ptr(),
+    };
+    let attributes = OBJECT_ATTRIBUTES {
+        Length: size_of::<OBJECT_ATTRIBUTES>() as u32,
+        RootDirectory: parent.as_raw_handle(),
+        ObjectName: &mut name,
+        Attributes: OBJ_CASE_INSENSITIVE | OBJ_DONT_REPARSE,
+        ..Default::default()
+    };
+    let mut handle: HANDLE = null_mut();
+    let mut status_block = Default::default();
+    // SAFETY: attributes reference a live parent and a single counted UTF-16 component.
+    // Both output pointers stay valid throughout the synchronous call.
+    let status = unsafe {
+        NtCreateFile(
+            &mut handle,
+            access | SYNCHRONIZE,
+            &attributes,
+            &mut status_block,
+            null(),
+            FILE_ATTRIBUTE_NORMAL,
+            FILE_SHARE_READ,
+            disposition,
+            options | FILE_OPEN_REPARSE_POINT | FILE_SYNCHRONOUS_IO_NONALERT,
+            null(),
+            0,
+        )
+    };
+    if status < 0 {
+        if status == STATUS_FILE_IS_A_DIRECTORY {
+            return Err(unproven());
+        }
+        // SAFETY: status is the NTSTATUS returned by NtCreateFile.
+        let code = unsafe { RtlNtStatusToDosError(status) };
+        return Err(io::Error::from_raw_os_error(code as i32));
+    }
+    if handle.is_null() {
+        return Err(unproven());
+    }
+    // SAFETY: NtCreateFile succeeded and handed this caller ownership of a new handle.
+    Ok(unsafe { File::from_raw_handle(handle) })
+}

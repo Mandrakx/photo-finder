@@ -1,7 +1,7 @@
-use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::ffi::OsStr;
+use std::path::Path;
 
-use crate::{identity::overlaps, windows_names::is_simple_name, UnsafeDestination};
+use crate::{windows_access::DirectoryChain, windows_names::is_simple_name, UnsafeDestination};
 
 /// Vérifie une proposition de sortie par rapport à toutes les sources enregistrées.
 /// La racine doit être un répertoire existant et le nom de sortie doit être libre.
@@ -15,12 +15,10 @@ pub fn check_output_destination(
         return Err(UnsafeDestination);
     }
 
-    let root = resolve_directory(root)?;
+    let root = DirectoryChain::open(root).map_err(|_| UnsafeDestination)?;
     check_separation(&root, source_roots)?;
-    match root.join(name).symlink_metadata() {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        _ => Err(UnsafeDestination),
-    }
+    root.check_vacant_name(OsStr::new(name))
+        .map_err(|_| UnsafeDestination)
 }
 
 /// Vérifie une proposition de source par rapport à tous les espaces d’écriture réservés.
@@ -29,77 +27,24 @@ pub fn check_source_registration(
     source_root: &Path,
     writable_roots: &[&Path],
 ) -> Result<(), UnsafeDestination> {
-    check_separation(&resolve_directory(source_root)?, writable_roots)
+    let source = DirectoryChain::open(source_root).map_err(|_| UnsafeDestination)?;
+    check_separation(&source, writable_roots)
 }
 
-pub(crate) fn check_separation(
-    root: &Path,
-    other_roots: &[&Path],
-) -> Result<(), UnsafeDestination> {
-    let root_cmp = comparison_path(root)?;
-    for other in other_roots {
-        let other = resolve_directory(other)?;
-        let other_cmp = comparison_path(&other)?;
-        if root_cmp.starts_with(&other_cmp) || other_cmp.starts_with(&root_cmp) {
-            return Err(UnsafeDestination);
-        }
-        // Les chemins peuvent différer pour une même cible (alias SMB, jonction).
-        if overlaps(root, &other)? {
+fn check_separation(root: &DirectoryChain, others: &[&Path]) -> Result<(), UnsafeDestination> {
+    for other in others {
+        let other = DirectoryChain::open(other).map_err(|_| UnsafeDestination)?;
+        if root.overlaps(&other) {
             return Err(UnsafeDestination);
         }
     }
     Ok(())
 }
 
-pub(crate) fn resolve_directory(path: &Path) -> Result<PathBuf, UnsafeDestination> {
-    if !path.is_absolute()
-        || !has_supported_prefix(path)
-        || path.components().any(|component| match component {
-            Component::ParentDir => true,
-            Component::Normal(name) => !name.to_str().is_some_and(is_simple_name),
-            _ => false,
-        })
-    {
-        return Err(UnsafeDestination);
-    }
-
-    let resolved = path.canonicalize().map_err(|_| UnsafeDestination)?;
-    let metadata = resolved.metadata().map_err(|_| UnsafeDestination)?;
-    if metadata.is_dir() {
-        Ok(resolved)
-    } else {
-        Err(UnsafeDestination)
-    }
-}
-
-fn has_supported_prefix(path: &Path) -> bool {
-    use std::path::Prefix;
-
-    match path.components().next() {
-        Some(Component::Prefix(prefix)) => match prefix.kind() {
-            Prefix::Disk(_) => true,
-            Prefix::UNC(server, share) => {
-                server.to_str().is_some_and(is_simple_name)
-                    && share.to_str().is_some_and(|share| {
-                        is_simple_name(share)
-                            && !share.eq_ignore_ascii_case("IPC$")
-                            && !share.eq_ignore_ascii_case("PIPE")
-                    })
-            }
-            _ => false,
-        },
-        _ => false,
-    }
-}
-
-fn comparison_path(path: &Path) -> Result<PathBuf, UnsafeDestination> {
-    let path = path.to_str().ok_or(UnsafeDestination)?;
-    Ok(PathBuf::from(path.to_uppercase()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     const FREE_NAME: &str = "sortie-synthetique-inexistante.json";
 
@@ -167,14 +112,5 @@ mod tests {
                 "{name:?}"
             );
         }
-    }
-
-    #[test]
-    fn windows_comparison_ignores_case_and_respects_component_boundaries() {
-        let source = comparison_path(Path::new(r"\\?\F:\Photos")).unwrap();
-        let child = comparison_path(Path::new(r"\\?\f:\photos\export")).unwrap();
-        let sibling = comparison_path(Path::new(r"\\?\F:\Photos-archives")).unwrap();
-        assert!(child.starts_with(&source));
-        assert!(!sibling.starts_with(&source));
     }
 }
