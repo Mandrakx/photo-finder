@@ -9,6 +9,10 @@ Au premier appel, `params` contient `query` et une taille `limit` comprise entre
 
 Après édition, envoyer explicitement `filters` et `visual_text` à la place de `query`. Utiliser des identifiants pour les personnes et lieux, un début inclus et une fin exclue pour les dates. Toutes les personnes demandées doivent être présentes. Appliquer les contraintes avant le classement visuel et départager les égalités par `photo_id`.
 
+Le [parseur Rust de dates](../../../crates/search/src/dates.rs) transforme une période française en jours calendaires locaux au format `YYYY-MM-DD`. Il reconnaît les années isolées ou introduites par « en », les mois et jours explicites, les intervalles fermés (« de 2019 à 2021 », « du 28 février au 2 mars 2020 ») et les saisons météorologiques. « Été 2022 » produit `2022-06-01` inclus et `2022-09-01` exclu. L’hiver commence en décembre de l’année indiquée. Un intervalle couvre la dernière période citée en avançant sa borne de fin au premier jour suivant.
+
+Une période invalide, plusieurs périodes candidates ou un nombre sans contexte qui pourrait désigner autre chose laissent le texte disponible pour la recherche libre. Après extraction, le texte résiduel conserve les autres termes pour les étapes suivantes de résolution des critères.
+
 ## Critères d’acceptation
 
 - [ ] Pour « Marie à Rome en 2019 avec un vélo », une personne ou une ville ambiguë reste à confirmer.

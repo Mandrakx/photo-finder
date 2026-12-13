@@ -1,5 +1,6 @@
 //! Catalogue SQLite local de Photo Finder.
 
+mod annotations;
 mod connections;
 mod jobs;
 mod migrations;
@@ -9,6 +10,7 @@ mod statements;
 #[cfg(test)]
 mod test_support;
 
+pub use annotations::{AnnotationEditError, TextEdit, TextEdits};
 pub use connections::{CatalogConnectionError, CatalogReader, CatalogWriter};
 pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};
 pub use migrations::{migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION};

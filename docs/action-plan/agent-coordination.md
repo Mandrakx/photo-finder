@@ -43,6 +43,10 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | IDX-001 | A0 | `01d2c80` | crates/indexer, crates/source-access et dépôt de sources du catalogue | 2026-12-13 20:57:38 | 6 000 | DONE · libérée |
 | UI-002 | A0 | `01d2c80` | src/index.css, src/components, src/main.tsx et index.html | 2026-12-13 20:57:39 | 6 000 | DONE · libérée |
 | AI-003 | A0 | `01d2c80` | worker/core, worker/tests et README worker | 2026-12-13 20:57:39 | 6 000 | DONE · libérée |
+| IDX-003 | A0 | `34ae4ba` | crates/indexer et parcours source-access | 2026-12-13 21:04:47 | 6 000 | DONE · libérée |
+| UI-003 | A0 | `34ae4ba` | src/main.tsx, navigation, composants et styles associés | 2026-12-13 21:04:47 | 6 000 | DONE · libérée |
+| SRC-007 | A0 | `34ae4ba` | crates/search et contrat de dates | 2026-12-13 21:04:47 | 6 000 | DONE · libérée |
+| ANN-001 | A0 (A9) | `34ae4ba` | `crates/catalog` | 2026-12-13 21:07:28 | 6 000 | DONE · libérée |
 
 
 | Rôle | Mission | Périmètre de référence |

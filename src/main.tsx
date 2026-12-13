@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ActionButton } from './components/ActionButton';
+import { LibraryNavigation } from './components/LibraryNavigation';
 import { StatusMessage } from './components/StatusMessage';
 import './index.css';
 
@@ -54,18 +55,18 @@ function App() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-5 px-4 py-12 sm:px-8">
-      <h1 className="text-4xl font-semibold tracking-tight">Photo Finder</h1>
-      <StatusMessage id="engine-status" tone={statusTones[state]}>{messages[state]}</StatusMessage>
-      <ActionButton
-        className="self-start"
-        aria-describedby="engine-status"
-        busy={state === 'starting'}
-        onClick={refreshEngine}
-      >
-        {state === 'unavailable' ? 'Réessayer' : 'Vérifier le moteur'}
-      </ActionButton>
-    </main>
+    <LibraryNavigation settings={(
+      <div className="grid max-w-xl gap-3 justify-items-start">
+        <StatusMessage id="engine-status" tone={statusTones[state]}>{messages[state]}</StatusMessage>
+        <ActionButton
+          aria-describedby="engine-status"
+          busy={state === 'starting'}
+          onClick={refreshEngine}
+        >
+          {state === 'unavailable' ? 'Réessayer' : 'Vérifier le moteur'}
+        </ActionButton>
+      </div>
+    )} />
   );
 }
 

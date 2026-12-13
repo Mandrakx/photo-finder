@@ -1,7 +1,8 @@
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
-use std::os::windows::ffi::OsStrExt;
+use std::mem::offset_of;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::{AsRawHandle, FromRawHandle};
 use std::path::{Component, Path, Prefix};
@@ -14,15 +15,17 @@ use windows_sys::Wdk::Storage::FileSystem::{
     NTCREATEFILE_CREATE_OPTIONS,
 };
 use windows_sys::Win32::Foundation::{
-    RtlNtStatusToDosError, GENERIC_READ, GENERIC_WRITE, HANDLE, OBJ_CASE_INSENSITIVE,
-    OBJ_DONT_REPARSE, STATUS_FILE_IS_A_DIRECTORY, UNICODE_STRING,
+    RtlNtStatusToDosError, ERROR_NO_MORE_FILES, GENERIC_READ, GENERIC_WRITE, HANDLE,
+    OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, STATUS_FILE_IS_A_DIRECTORY, UNICODE_STRING,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    FileIdInfo, GetDriveTypeW, GetFileInformationByHandle, GetFileInformationByHandleEx,
-    GetFinalPathNameByHandleW, GetVolumeInformationByHandleW, BY_HANDLE_FILE_INFORMATION,
-    FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_REPARSE_POINT,
-    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_READ_ATTRIBUTES,
-    FILE_SHARE_READ, FILE_TRAVERSE, SYNCHRONIZE, VOLUME_NAME_GUID,
+    FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, GetDriveTypeW,
+    GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
+    GetVolumeInformationByHandleW, BY_HANDLE_FILE_INFORMATION, FILE_ACCESS_RIGHTS,
+    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_REPARSE_POINT,
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_EXTD_DIR_INFO, FILE_ID_INFO,
+    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_TRAVERSE, SYNCHRONIZE,
+    VOLUME_NAME_GUID,
 };
 use windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED;
 
@@ -56,6 +59,14 @@ pub(crate) struct DirectoryChain {
 
 impl DirectoryChain {
     pub(crate) fn open(path: &Path) -> io::Result<Self> {
+        Self::open_with_leaf_access(path, 0)
+    }
+
+    pub(crate) fn open_for_inventory(path: &Path) -> io::Result<Self> {
+        Self::open_with_leaf_access(path, FILE_LIST_DIRECTORY)
+    }
+
+    fn open_with_leaf_access(path: &Path, leaf_access: FILE_ACCESS_RIGHTS) -> io::Result<Self> {
         let mut components = path.components();
         let Some(Component::Prefix(prefix)) = components.next() else {
             return Err(unproven());
@@ -67,12 +78,20 @@ impl DirectoryChain {
             return Err(unproven());
         }
 
-        let root = open_volume_root(letter)?;
+        let mut components = components.peekable();
+        let root = open_volume_root(
+            letter,
+            if components.peek().is_none() {
+                leaf_access
+            } else {
+                0
+            },
+        )?;
         let volume = volume_guid(&root)?;
         check_filesystem(&root)?;
         let mut directories = vec![directory(root, &volume)?];
 
-        for component in components {
+        while let Some(component) = components.next() {
             let Component::Normal(name) = component else {
                 return Err(unproven());
             };
@@ -80,7 +99,13 @@ impl DirectoryChain {
             let handle = open_relative(
                 &parent.handle,
                 name,
-                FILE_READ_ATTRIBUTES | FILE_TRAVERSE,
+                FILE_READ_ATTRIBUTES
+                    | FILE_TRAVERSE
+                    | if components.peek().is_none() {
+                        leaf_access
+                    } else {
+                        0
+                    },
                 FILE_OPEN,
                 FILE_DIRECTORY_FILE,
             )?;
@@ -95,6 +120,18 @@ impl DirectoryChain {
 
     pub(crate) fn identity(&self) -> &DirectoryIdentity {
         &self.leaf().identity
+    }
+
+    pub(crate) fn enumerate(&self) -> io::Result<DirectoryEnumeration> {
+        let leaf = self.leaf();
+        Ok(DirectoryEnumeration {
+            directory: Directory {
+                handle: leaf.handle.try_clone()?,
+                identity: leaf.identity.clone(),
+                serial: leaf.serial,
+            },
+            started: false,
+        })
     }
 
     pub(crate) fn overlaps(&self, other: &Self) -> bool {
@@ -154,18 +191,153 @@ impl DirectoryChain {
     }
 }
 
+pub(crate) struct DirectoryEntry {
+    pub(crate) name: OsString,
+    attributes: u32,
+    file_id: [u8; 16],
+}
+
+impl DirectoryEntry {
+    pub(crate) fn is_directory(&self) -> bool {
+        self.attributes & FILE_ATTRIBUTE_DIRECTORY != 0
+    }
+
+    pub(crate) fn is_redirected(&self) -> bool {
+        self.attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    }
+}
+
+pub(crate) struct DirectoryEnumeration {
+    directory: Directory,
+    started: bool,
+}
+
+impl DirectoryEnumeration {
+    pub(crate) fn identity(&self) -> &DirectoryIdentity {
+        &self.directory.identity
+    }
+
+    pub(crate) fn next_page(
+        &mut self,
+        buffer: &mut [u64],
+    ) -> io::Result<Option<Vec<DirectoryEntry>>> {
+        let class = if self.started {
+            FileIdExtdDirectoryInfo
+        } else {
+            FileIdExtdDirectoryRestartInfo
+        };
+        self.started = true;
+        // SAFETY: the directory is live, and the aligned buffer holds the advertised byte count.
+        let success = unsafe {
+            GetFileInformationByHandleEx(
+                self.directory.handle.as_raw_handle(),
+                class,
+                buffer.as_mut_ptr().cast(),
+                size_of_val(buffer) as u32,
+            )
+        };
+        if success == 0 {
+            let error = io::Error::last_os_error();
+            return if error.raw_os_error() == Some(ERROR_NO_MORE_FILES as i32) {
+                Ok(None)
+            } else {
+                Err(error)
+            };
+        }
+        // SAFETY: the initialized u64 buffer remains borrowed for the byte view's lifetime.
+        let bytes =
+            unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast(), size_of_val(buffer)) };
+        decode_entries(bytes).map(Some)
+    }
+
+    pub(crate) fn child(&self, entry: &DirectoryEntry) -> io::Result<Self> {
+        let handle = open_relative(
+            &self.directory.handle,
+            &entry.name,
+            FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | FILE_TRAVERSE,
+            FILE_OPEN,
+            FILE_DIRECTORY_FILE,
+        )?;
+        let child = directory(handle, &self.directory.identity.volume)?;
+        if child.serial != self.directory.serial || child.identity.file != entry.file_id {
+            return Err(unproven());
+        }
+        Ok(Self {
+            directory: child,
+            started: false,
+        })
+    }
+
+    pub(crate) fn inspect_file(&self, entry: &DirectoryEntry) -> io::Result<Metadata> {
+        let handle = open_relative(
+            &self.directory.handle,
+            &entry.name,
+            FILE_READ_ATTRIBUTES,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+        )?;
+        let metadata = handle.metadata()?;
+        let info = file_id_info(&handle)?;
+        if !metadata.is_file()
+            || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+            || number_of_links(&handle)? != 1
+            || info.VolumeSerialNumber != self.directory.serial
+            || info.FileId.Identifier != entry.file_id
+        {
+            return Err(unproven());
+        }
+        Ok(metadata)
+    }
+}
+
+fn decode_entries(mut data: &[u8]) -> io::Result<Vec<DirectoryEntry>> {
+    const NAME: usize = offset_of!(FILE_ID_EXTD_DIR_INFO, FileName);
+    const ID: usize = offset_of!(FILE_ID_EXTD_DIR_INFO, FileId);
+    let mut entries = Vec::new();
+    loop {
+        let header = data.get(..NAME).ok_or_else(unproven)?;
+        let field = |offset| u32::from_ne_bytes(header[offset..offset + 4].try_into().unwrap());
+        let next = field(offset_of!(FILE_ID_EXTD_DIR_INFO, NextEntryOffset)) as usize;
+        let name_length = field(offset_of!(FILE_ID_EXTD_DIR_INFO, FileNameLength)) as usize;
+        let end = NAME.checked_add(name_length).ok_or_else(unproven)?;
+        if name_length == 0
+            || !name_length.is_multiple_of(2)
+            || (next != 0 && (next < end || !next.is_multiple_of(8)))
+        {
+            return Err(unproven());
+        }
+        let units: Vec<_> = data
+            .get(NAME..end)
+            .ok_or_else(unproven)?
+            .chunks_exact(2)
+            .map(|pair| u16::from_ne_bytes([pair[0], pair[1]]))
+            .collect();
+        if units != [u16::from(b'.')] && units != [u16::from(b'.'); 2] {
+            entries.push(DirectoryEntry {
+                name: OsString::from_wide(&units),
+                attributes: field(offset_of!(FILE_ID_EXTD_DIR_INFO, FileAttributes)),
+                file_id: header[ID..ID + 16].try_into().unwrap(),
+            });
+        }
+        if next == 0 {
+            return Ok(entries);
+        }
+        data = data.get(next..).ok_or_else(unproven)?;
+    }
+}
+
 fn unproven() -> io::Error {
     io::Error::from(io::ErrorKind::InvalidInput)
 }
 
-fn open_volume_root(letter: u8) -> io::Result<File> {
+fn open_volume_root(letter: u8, extra_access: FILE_ACCESS_RIGHTS) -> io::Result<File> {
     let drive = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
     // SAFETY: drive is a NUL-terminated drive root, alive for the call.
     if unsafe { GetDriveTypeW(drive.as_ptr()) } != DRIVE_FIXED {
         return Err(unproven());
     }
     OpenOptions::new()
-        .access_mode(FILE_READ_ATTRIBUTES | FILE_TRAVERSE | SYNCHRONIZE)
+        .access_mode(FILE_READ_ATTRIBUTES | FILE_TRAVERSE | SYNCHRONIZE | extra_access)
         .share_mode(FILE_SHARE_READ)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
         .open(format!(r"\\?\{}:\", char::from(letter)))
@@ -240,6 +412,21 @@ fn directory(handle: File, volume: &str) -> io::Result<Directory> {
         return Err(unproven());
     }
 
+    let info = file_id_info(&handle)?;
+    if info.FileId.Identifier == [0; 16] {
+        return Err(unproven());
+    }
+    Ok(Directory {
+        handle,
+        identity: DirectoryIdentity {
+            volume: volume.into(),
+            file: info.FileId.Identifier,
+        },
+        serial: info.VolumeSerialNumber,
+    })
+}
+
+fn file_id_info(handle: &File) -> io::Result<FILE_ID_INFO> {
     let mut info = FILE_ID_INFO::default();
     // SAFETY: the live directory handle and the sized FILE_ID_INFO buffer match FileIdInfo.
     let success = unsafe {
@@ -253,17 +440,7 @@ fn directory(handle: File, volume: &str) -> io::Result<Directory> {
     if success == 0 {
         return Err(io::Error::last_os_error());
     }
-    if info.FileId.Identifier == [0; 16] {
-        return Err(unproven());
-    }
-    Ok(Directory {
-        handle,
-        identity: DirectoryIdentity {
-            volume: volume.into(),
-            file: info.FileId.Identifier,
-        },
-        serial: info.VolumeSerialNumber,
-    })
+    Ok(info)
 }
 
 fn number_of_links(file: &File) -> io::Result<u32> {

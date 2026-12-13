@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **32 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **36 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -41,12 +41,16 @@ Repartir du dernier `origin/main`. **32 tâches V1 sur 153** sont validées et i
 | IDX-001 | Les sources locales s’inscrivent une seule fois après comparaison des identités du volume. [Preuve IDX-001](#idx-001) |
 | UI-002 | Les couleurs, le focus et les états des contrôles sont définis par le thème sombre. [Preuve UI-002](#ui-002) |
 | AI-003 | Le worker valide les demandes et isole les échecs par élément avec un backend d’essai. [Preuve AI-003](#ai-003) |
+| IDX-003 | Le parcours récursif évite les jonctions et continue après un dossier inaccessible. [Preuve IDX-003](#idx-003) |
+| UI-003 | Les onze rubriques disposent d’une navigation clavier et conservent leur contexte. [Preuve UI-003](#ui-003) |
+| SRC-007 | Les dates et périodes françaises produisent des filtres éditables. [Preuve SRC-007](#src-007) |
+| ANN-001 | Les titres et descriptions manuels persistent indépendamment des données importées. [Preuve ANN-001](#ann-001) |
 
 ### Ordre proposé pour la reprise
 
 1. Reprendre [SEC-006](#sec-006) dès qu’un environnement Windows permet de prouver le confinement requis pour [AI-004](#ai-004).
-2. Parcourir les dossiers et vérifier les partages Windows avec [IDX-003](#idx-003) et [IDX-002](#idx-002).
-3. Construire la navigation [UI-003](#ui-003) et poursuivre les diagnostics locaux [DIST-003](#dist-003), les dates de recherche [SRC-007](#src-007) et le téléchargement des modèles [AI-005](#ai-005).
+2. Vérifier les partages Windows [IDX-002](#idx-002) et sélectionner les formats compatibles [IDX-004](#idx-004).
+3. Poursuivre la galerie [UI-004](#ui-004), les diagnostics locaux [DIST-003](#dist-003), les téléchargements de modèles [AI-005](#ai-005) et les mots-clés [ANN-002](#ann-002).
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
 
@@ -57,19 +61,19 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
 | [Catalogue](#lot-cat) | A1 | 8 / 8 | 100 % |
-| [Indexation](#lot-idx) | A2 | 1 / 14 | 7 % |
+| [Indexation](#lot-idx) | A2 | 2 / 14 | 14 % |
 | [Infrastructure IA](#lot-ai) | A3 | 3 / 10 | 30 % |
-| [Interface](#lot-ui) | A8 | 2 / 10 | 20 % |
-| [Recherche](#lot-src) | A4 | 0 / 12 | 0 % |
+| [Interface](#lot-ui) | A8 | 3 / 10 | 30 % |
+| [Recherche](#lot-src) | A4 | 1 / 12 | 8 % |
 | [Visages](#lot-fac) | A5 | 0 / 10 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
 | [Géographie](#lot-geo) | A7 | 0 / 10 | 0 % |
-| [Annotations](#lot-ann) | A9 | 0 / 8 | 0 % |
+| [Annotations](#lot-ann) | A9 | 1 / 8 | 13 % |
 | [Intégration](#lot-int) | A0 | 0 / 12 | 0 % |
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **32 / 153** | **21 %** |
+| **V1 uniquement** | A0 | **36 / 153** | **24 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -396,11 +400,11 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 ### IDX-003
 
-- [ ] **Parcourir les dossiers récursivement** · A2 · P1 · M · TODO
+- [x] **Parcourir les dossiers récursivement** · A2 · P1 · M · DONE
   - Prérequis — [IDX-001](#idx-001)
   - Références — [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md) · [ADR-0011](../adr/0011-incremental-indexing.md)
   - Résultat attendu — Un cycle de jonctions ne boucle pas et un accès refusé n’interrompt pas le reste du parcours.
-  - Preuve — À renseigner.
+  - Preuve — L’inventaire par handles part d’une racine inscrite et continue après une jonction ou un dossier inaccessible. Les essais Windows vérifient 800 fichiers parcourus sans doublon et préservent les contenus et attributs synthétiques. [Parcours](../../crates/source-access/src/inventory.rs)
 
 ### IDX-004
 
@@ -600,11 +604,11 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-003
 
-- [ ] **Construire la navigation** · A8 · P1 · M · TODO
+- [x] **Construire la navigation** · A8 · P1 · M · DONE
   - Prérequis — [UI-002](#ui-002), [ARCH-011](#arch-011)
   - Références — [REQ-UI-001](../requirements/08-user-interface/application-layout.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
   - Résultat attendu — Chaque rubrique est accessible au clavier et le retour conserve le contexte.
-  - Preuve — À renseigner.
+  - Preuve — Les onze rubriques sont accessibles au clavier, avec recherche commune et panneau de détails repliable. Chromium vérifie la restitution de la recherche, du filtre, de la sélection visible et du défilement au retour sur données synthétiques. Le catalogue réel sera relié dans INT-002.
 
 ### UI-004
 
@@ -718,11 +722,11 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 
 ### SRC-007
 
-- [ ] **Interpréter les dates et périodes** · A4 · P1 · M · TODO
+- [x] **Interpréter les dates et périodes** · A4 · P1 · M · DONE
   - Prérequis — [ARCH-011](#arch-011)
   - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-UI-006](../requirements/08-user-interface/timeline.md) · [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Une année, un intervalle et « été 2022 » produisent des filtres éditables avec bornes explicites.
-  - Preuve — À renseigner.
+  - Preuve — Le [parseur français](../../crates/search/src/dates.rs) convertit dates, périodes et saisons en bornes inclusives et exclusives. Les cinq groupes de tests couvrent notamment été 2022, les années bissextiles et les expressions ambiguës conservées dans le texte.
 
 ### SRC-008
 
@@ -1006,11 +1010,11 @@ A9 · `crates/annotations/` · [Tableau de bord](#tableau-de-bord)
 
 ### ANN-001
 
-- [ ] **Enregistrer titres et descriptions** · A9 · P1 · M · TODO
+- [x] **Enregistrer titres et descriptions** · A9 · P1 · M · DONE
   - Prérequis — [CAT-004](#cat-004)
   - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Une modification survit au redémarrage et n’écrase pas la valeur importée.
-  - Preuve — À renseigner.
+  - Preuve — Le [dépôt d’annotations](../../crates/catalog/src/annotations.rs) refuse une révision périmée. Une édition de titre et de description conserve les accents, retours à la ligne et données importées lors de la réouverture d’un catalogue dont la source est fictive et hors ligne.
 
 ### ANN-002
 

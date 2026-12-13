@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [source-access, catalog]
+        crate: [source-access, catalog, search]
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2

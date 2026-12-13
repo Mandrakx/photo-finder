@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::windows_access::{DirectoryChain, DirectoryIdentity};
-use crate::UnsafeDestination;
+use crate::{SourceInventory, UnsafeDestination};
 
 struct RegisteredRoot {
     path: PathBuf,
@@ -77,6 +77,25 @@ impl RootRegistry {
             _sources: sources,
             _registry: self,
         })
+    }
+
+    /// Énumère une racine sous le chemin inscrit au catalogue par le moteur.
+    /// Le consommateur peut dépiler un lot puis reprendre avec le même itérateur.
+    /// Une erreur locale signale un périmètre non vérifié sans arrêter ses voisins.
+    pub fn inventory(&self, path: &Path) -> io::Result<SourceInventory<'_>> {
+        let invalid = |_| io::Error::from(io::ErrorKind::PermissionDenied);
+        let registered = self
+            .sources
+            .iter()
+            .find(|source| source.path == path)
+            .ok_or(UnsafeDestination)
+            .map_err(invalid)?;
+        let root = DirectoryChain::open_for_inventory(&registered.path)?;
+        if root.identity() != &registered.identity {
+            return Err(invalid(UnsafeDestination));
+        }
+        ensure_separate(&root, &self.reserved).map_err(invalid)?;
+        SourceInventory::new(self, root)
     }
 }
 

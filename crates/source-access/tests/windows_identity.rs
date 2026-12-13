@@ -2,12 +2,14 @@
 
 use std::fs;
 use std::io::Write;
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use source_access::{create_output, open_original, RootRegistry, SourceRef};
+use source_access::{create_output, open_original, InventoryEntry, RootRegistry, SourceRef};
+use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, FILE_LIST_DIRECTORY};
 
 static NEXT_FIXTURE: AtomicU32 = AtomicU32::new(0);
 
@@ -92,6 +94,7 @@ fn rejects_registered_source_replacement_and_same_identity() {
     let moved = fixture.base.join("renamed-source");
     fs::rename(&fixture.source, &moved).unwrap();
     fs::create_dir(&fixture.source).unwrap();
+    assert!(registry.inventory(&fixture.source).is_err());
     assert!(registry.writable_root(&fixture.output).is_err());
     assert!(registry.writable_root(&moved).is_err());
 }
@@ -154,4 +157,107 @@ fn rejects_unc_and_device_paths_before_requesting_a_handle() {
             "{path}"
         );
     }
+}
+
+#[test]
+fn inventory_ignores_a_junction_cycle_and_continues_after_an_unreadable_directory() {
+    let fixture = Fixture::new();
+    let branch = fixture.source.join("branch");
+    let blocked = fixture.source.join("blocked");
+    fs::create_dir(&branch).unwrap();
+    fs::create_dir(&blocked).unwrap();
+    let original = branch.join("été.ppm");
+    let bytes = b"P3\n1 1\n255\n8 12 16\n";
+    fs::write(&original, bytes).unwrap();
+    fs::write(blocked.join("unreadable.ppm"), bytes).unwrap();
+    fs::write(fixture.source.join("neighbor.ppm"), bytes).unwrap();
+    let result = Command::new("cmd.exe")
+        .args(["/d", "/c", "mklink", "/j", "cycle", ".."])
+        .current_dir(&branch)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let before = original.metadata().unwrap();
+
+    // Holding this synthetic directory with no sharing denies any other listing handle.
+    let _locked = fs::OpenOptions::new()
+        .access_mode(FILE_LIST_DIRECTORY)
+        .share_mode(0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(&blocked)
+        .unwrap();
+    let registry = RootRegistry::new(&[&fixture.output], &[&fixture.source]).unwrap();
+    assert!(registry.inventory(&fixture.output).is_err());
+    let mut files = Vec::new();
+    let mut incomplete = Vec::new();
+    for item in registry.inventory(&fixture.source).unwrap().take(5) {
+        match item {
+            InventoryEntry::File {
+                relative_path,
+                byte_size,
+                ..
+            } => {
+                assert_eq!(byte_size, bytes.len() as u64);
+                files.push(relative_path);
+            }
+            InventoryEntry::Incomplete {
+                relative_path,
+                reason,
+            } => {
+                incomplete.push((relative_path, reason));
+            }
+        }
+    }
+    files.sort();
+    assert_eq!(
+        files,
+        [
+            Path::new("branch").join("été.ppm"),
+            PathBuf::from("neighbor.ppm")
+        ]
+    );
+    incomplete.sort_by(|left, right| left.0.cmp(&right.0));
+    assert_eq!(incomplete.len(), 2);
+    assert_eq!(incomplete[0].0, Path::new("blocked"));
+    assert_eq!(
+        incomplete[1],
+        (
+            Path::new("branch").join("cycle"),
+            std::io::ErrorKind::Unsupported
+        )
+    );
+    let after = original.metadata().unwrap();
+    assert_eq!(before.modified().unwrap(), after.modified().unwrap());
+    assert_eq!(before.permissions(), after.permissions());
+    assert_eq!(fs::read(original).unwrap(), bytes);
+    assert_eq!(fs::read_dir(fixture.source).unwrap().count(), 3);
+}
+
+#[test]
+fn inventory_lists_each_file_once_across_native_pages() {
+    let fixture = Fixture::new();
+    for index in 0..800 {
+        fs::write(
+            fixture
+                .source
+                .join(format!("synthetic-entry-{index:04}.ppm")),
+            [],
+        )
+        .unwrap();
+    }
+    let registry = RootRegistry::new(&[&fixture.output], &[&fixture.source]).unwrap();
+    let mut files = std::collections::BTreeSet::new();
+    let mut inventory = registry.inventory(&fixture.source).unwrap();
+    for entry in inventory.by_ref().take(801) {
+        let InventoryEntry::File { relative_path, .. } = entry else {
+            panic!("unexpected inventory entry: {entry:?}");
+        };
+        assert!(files.insert(relative_path));
+    }
+    assert_eq!(files.len(), 800);
+    assert!(inventory.next().is_none());
 }
