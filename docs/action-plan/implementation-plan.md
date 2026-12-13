@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **22 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **25 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -31,12 +31,15 @@ Repartir du dernier `origin/main`. **22 tâches V1 sur 153** sont validées et i
 | ARCH-006 et ARCH-008 | Contrats V1 testés sur des exemples partagés. [Commandes](#arch-006) · [Progression](#arch-008) |
 | CAT-006 | L’index FTS5 du catalogue suit les éditions et les annulations de transaction. [Preuve CAT-006](#cat-006) |
 | ARCH-012 | Les contrôles Windows sont exécutés en parallèle par GitHub Actions. [Preuve ARCH-012](#arch-012) |
+| ARCH-011 | Le corpus de contrats couvre les homonymes, le GPS absent et le NAS indisponible. [Preuve ARCH-011](#arch-011) |
+| CAT-007 | Les résultats d’inférence sont publiés par version de modèle avec contrôle de la révision du fichier. [Preuve CAT-007](#cat-007) |
+| AI-001 | L’environnement d’inférence CPU est vérifié sous Windows et la variante CUDA dispose d’un verrou dédié. [Preuve AI-001](#ai-001) |
 
 ### Ordre proposé pour la reprise
 
-1. Reprendre [SEC-006](#sec-006) dès qu’un environnement Windows permet de prouver le confinement. [CAT-007](#cat-007) et [CAT-008](#cat-008) sont disponibles.
-2. Étendre les exemples de contrats avec le corpus partagé [ARCH-011](#arch-011).
-3. Préparer l’environnement d’inférence verrouillé [AI-001](#ai-001).
+1. Reprendre [SEC-006](#sec-006) dès qu’un environnement Windows permet de prouver le confinement. Le catalogue peut poursuivre avec [CAT-008](#cat-008).
+2. Construire le [corpus de référence QA-001](#qa-001) à partir des cas synthétiques et vérifier CUDA avec [AI-002](#ai-002).
+3. Préparer l’enregistrement des sources locales [IDX-001](#idx-001) et les composants d’interface [UI-001](#ui-001).
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
 
@@ -44,11 +47,11 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
-| [Fondations et contrats](#lot-arch) | A0 | 11 / 12 | 92 % |
+| [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
-| [Catalogue](#lot-cat) | A1 | 6 / 8 | 75 % |
+| [Catalogue](#lot-cat) | A1 | 7 / 8 | 88 % |
 | [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
-| [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
+| [Infrastructure IA](#lot-ai) | A3 | 1 / 10 | 10 % |
 | [Interface](#lot-ui) | A8 | 0 / 10 | 0 % |
 | [Recherche](#lot-src) | A4 | 0 / 12 | 0 % |
 | [Visages](#lot-fac) | A5 | 0 / 10 | 0 % |
@@ -59,7 +62,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **22 / 153** | **14 %** |
+| **V1 uniquement** | A0 | **25 / 153** | **16 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -152,11 +155,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-011
 
-- [ ] **Fournir des données fictives aux agents** · A0 · P0 · L · IN_PROGRESS
+- [x] **Fournir des données fictives aux agents** · A0 · P0 · L · DONE
   - Prérequis — [ARCH-006](#arch-006), [ARCH-007](#arch-007), [ARCH-008](#arch-008), [ARCH-009](#arch-009)
   - Références — [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0004](../adr/0004-interprocess-communication.md)
   - Résultat attendu — Les exemples couvrent une personne ambiguë, une photo sans GPS et un NAS absent, sans dépendance au GPU.
-  - Preuve — À renseigner.
+  - Preuve — Le [corpus synthétique](../../contracts/v1/examples/agent-corpus.json) couvre les homonymes, le GPS absent, le NAS indisponible avec miniature en cache et le démarrage du worker sans GPU. Les tests Node, le test Python et les quatre schémas V1 valident ces scénarios.
 
 ### ARCH-012
 
@@ -348,11 +351,11 @@ A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
 
 ### CAT-007
 
-- [ ] **Versionner les analyses** · A1 · P0 · M · IN_PROGRESS
+- [x] **Versionner les analyses** · A1 · P0 · M · DONE
   - Prérequis — [CAT-004](#cat-004)
   - Références — [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md), [REQ-CAT-001](../requirements/02-catalog/data-model.md) · [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Une analyse périmée peut être recalculée sans écraser une validation manuelle.
-  - Preuve — À renseigner.
+  - Preuve — Le dépôt lit la version exacte du modèle et vérifie la révision du fichier avant de publier le résultat. Deux tests synthétiques vérifient le refus des résultats tardifs, la répétition idempotente et la conservation des corrections. [Dépôts SQLite](../../crates/catalog/README.md#dépôts-de-données)
 
 ### CAT-008
 
@@ -488,11 +491,11 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 ### AI-001
 
-- [ ] **Préparer l’environnement d’inférence** · A3 · P1 · M · IN_PROGRESS
+- [x] **Préparer l’environnement d’inférence** · A3 · P1 · M · DONE
   - Prérequis — [ARCH-003](#arch-003)
   - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
   - Résultat attendu — Les bibliothèques nécessaires se chargent dans l’environnement verrouillé.
-  - Preuve — À renseigner.
+  - Preuve — Sous Windows avec CPython 3.12.9, les imports Torch 2.9.1 et NumPy 2.5.5 et un calcul synthétique passent sans réseau dans le groupe CPU. Le verrou sélectionne Torch CUDA 12.8 sous Windows x64. La vérification matérielle relève de AI-002. [Environnements verrouillés](../../worker/README.md#environnements-dinférence)
 
 ### AI-002
 

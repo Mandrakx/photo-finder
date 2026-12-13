@@ -471,6 +471,161 @@ mod tests {
     }
 
     #[test]
+    fn publishes_a_new_model_version_without_overwriting_corrections_or_other_analyses() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer
+            .write(|transaction| {
+                add_photo(transaction, "p1")?;
+                add_photo(transaction, "p2")
+            })
+            .unwrap();
+        let old = Analysis {
+            analysis_id: "a1".into(),
+            content_id: "c1".into(),
+            kind: "objects".into(),
+            model_id: "synthetic-objects".into(),
+            model_version: "v1".into(),
+            payload_json: r#"["table"]"#.into(),
+        };
+        let faces = Analysis {
+            analysis_id: "faces-1".into(),
+            content_id: "c1".into(),
+            kind: "faces".into(),
+            model_id: "synthetic-faces".into(),
+            model_version: "v1".into(),
+            payload_json: "[]".into(),
+        };
+        writer
+            .apply_changes(&[
+                CatalogChange::AddAnalysis(&old),
+                CatalogChange::AddAnalysis(&faces),
+            ])
+            .unwrap();
+        let before = reader.photo_details("p1").unwrap().unwrap();
+        let other_photo = reader.photo_details("p2").unwrap().unwrap();
+        assert!(reader
+            .analysis_for_content("c1", "objects", "synthetic-objects", "v2")
+            .unwrap()
+            .is_none());
+        let mut result = Analysis {
+            analysis_id: "a2".into(),
+            model_version: "v2".into(),
+            payload_json: r#"["vélo"]"#.into(),
+            ..old
+        };
+        let publication = CatalogChange::PublishAnalysis {
+            file: &before.files[0],
+            analysis: &result,
+        };
+        writer
+            .apply_changes(std::slice::from_ref(&publication))
+            .unwrap();
+        writer.apply_changes(&[publication]).unwrap();
+        result.analysis_id = "a2-retry".into();
+        result.payload_json = "[]".into();
+        writer
+            .apply_changes(&[CatalogChange::PublishAnalysis {
+                file: &other_photo.files[0],
+                analysis: &result,
+            }])
+            .unwrap();
+        let published = reader
+            .analysis_for_content("c1", "objects", "synthetic-objects", "v2")
+            .unwrap()
+            .unwrap();
+        assert_eq!(published.analysis_id, "a2");
+        assert_eq!(published.payload_json, r#"["vélo"]"#);
+        assert_eq!(
+            reader
+                .analysis_for_content("c1", "objects", "synthetic-objects", "v1")
+                .unwrap()
+                .unwrap()
+                .analysis_id,
+            "a1"
+        );
+        assert_eq!(
+            reader
+                .analysis_for_content("c1", "faces", "synthetic-faces", "v1")
+                .unwrap(),
+            Some(faces)
+        );
+        for original in [before, other_photo] {
+            let current = reader
+                .photo_details(&original.photo.photo_id)
+                .unwrap()
+                .unwrap();
+            assert_eq!(current.photo, original.photo);
+            assert_eq!(current.corrections, original.corrections);
+            assert_eq!(current.analyses.len(), 3);
+        }
+    }
+
+    #[test]
+    fn rejects_late_analysis_for_a_revised_file_even_if_content_is_shared() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer
+            .write(|transaction| {
+                add_photo(transaction, "p1")?;
+                add_photo(transaction, "p2")
+            })
+            .unwrap();
+        let original = reader.photo_details("p1").unwrap().unwrap();
+        let mut result = Analysis {
+            analysis_id: "a1".into(),
+            content_id: "c1".into(),
+            kind: "objects".into(),
+            model_id: "synthetic-objects".into(),
+            model_version: "v1".into(),
+            payload_json: "[]".into(),
+        };
+        writer
+            .apply_changes(&[CatalogChange::ReviseFile {
+                file_id: "p1",
+                expected_revision: 1,
+                new_revision: 2,
+                content_id: "c1",
+            }])
+            .unwrap();
+        assert!(writer
+            .apply_changes(&[CatalogChange::PublishAnalysis {
+                file: &original.files[0],
+                analysis: &result,
+            }])
+            .is_err());
+        assert!(reader
+            .analysis_for_content("c1", "objects", "synthetic-objects", "v1")
+            .unwrap()
+            .is_none());
+        let current = reader.photo_details("p1").unwrap().unwrap();
+        result.content_id = "unexpected-content".into();
+        assert!(writer
+            .apply_changes(&[CatalogChange::PublishAnalysis {
+                file: &current.files[0],
+                analysis: &result,
+            }])
+            .is_err());
+        result.content_id = "c1".into();
+        writer
+            .apply_changes(&[CatalogChange::PublishAnalysis {
+                file: &current.files[0],
+                analysis: &result,
+            }])
+            .unwrap();
+        assert_eq!(
+            reader
+                .analysis_for_content("c1", "objects", "synthetic-objects", "v1")
+                .unwrap(),
+            Some(result)
+        );
+    }
+
+    #[test]
     fn concurrent_reads_see_only_committed_imports_and_keep_the_same_snapshot() {
         let directory = test_directory();
         let registry = RootRegistry::new(&[&directory], &[]).unwrap();

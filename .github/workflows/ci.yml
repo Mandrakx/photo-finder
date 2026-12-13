@@ -33,7 +33,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: TypeScript contract tests
-        run: node --experimental-strip-types --test contracts/v1/frontend.test.mjs tests/indexing-progress.test.mjs
+        run: node --experimental-strip-types --test contracts/v1/frontend.test.mjs tests/indexing-progress.test.mjs contracts/v1/agent-corpus.test.mjs
       - run: uv sync --locked --project worker
       - name: Format, lint and test Tauri
         working-directory: src-tauri
@@ -60,3 +60,5 @@ jobs:
         run: uv run --locked --project worker python -B -m unittest discover -s qa
       - name: Catalog schema tests
         run: uv run --locked --project worker python -B -m unittest discover -s crates/catalog/tests
+      - name: Worker contract fixture
+        run: uv run --locked --project worker python -B -m unittest discover -s contracts/v1 -p test_agent_corpus_worker.py

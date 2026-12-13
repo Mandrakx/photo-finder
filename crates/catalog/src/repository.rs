@@ -101,7 +101,14 @@ pub enum CatalogChange<'a> {
         location_key: &'a str,
     },
     AddMetadata(&'a FileMetadata),
+    /// Insère un résultat déjà validé, sans vérification de la révision du fichier.
     AddAnalysis(&'a Analysis),
+    /// Publie un résultat d’inférence pour le fichier et la révision analysés.
+    /// Une publication répétée pour la même version conserve le premier résultat.
+    PublishAnalysis {
+        file: &'a FileLocation,
+        analysis: &'a Analysis,
+    },
     AddCorrection(&'a Correction),
     UpdateCorrection(&'a Correction),
     RemoveCorrection {
@@ -227,18 +234,19 @@ fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Result<()> {
             )?;
         }
         CatalogChange::AddAnalysis(analysis) => {
-            connection.execute(
-                "INSERT INTO main.analyses (analysis_id, content_id, kind, model_id,
-                    model_version, payload_json) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![
-                    analysis.analysis_id,
-                    analysis.content_id,
-                    analysis.kind,
-                    analysis.model_id,
-                    analysis.model_version,
-                    analysis.payload_json
-                ],
+            insert_analysis(connection, analysis, false)?;
+        }
+        CatalogChange::PublishAnalysis { file, analysis } => {
+            if file.content_id != analysis.content_id {
+                return Err(rusqlite::Error::QueryReturnedNoRows);
+            }
+            connection.query_row(
+                "SELECT 1 FROM main.files
+                 WHERE file_id = ?1 AND file_revision = ?2 AND content_id = ?3",
+                params![file.file_id, file.revision, file.content_id],
+                |_| Ok(()),
             )?;
+            insert_analysis(connection, analysis, true)?;
         }
         CatalogChange::AddCorrection(correction) => {
             connection.execute(
@@ -283,6 +291,32 @@ fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Result<()> {
     Ok(())
 }
 
+fn insert_analysis(
+    connection: &Connection,
+    analysis: &Analysis,
+    keep_existing: bool,
+) -> Result<()> {
+    let insert = "INSERT INTO main.analyses (analysis_id, content_id, kind, model_id,
+                    model_version, payload_json) VALUES (?1, ?2, ?3, ?4, ?5, ?6)";
+    let sql = if keep_existing {
+        format!("{insert} ON CONFLICT (content_id, kind, model_id, model_version) DO NOTHING")
+    } else {
+        insert.to_owned()
+    };
+    connection.execute(
+        &sql,
+        params![
+            analysis.analysis_id,
+            analysis.content_id,
+            analysis.kind,
+            analysis.model_id,
+            analysis.model_version,
+            analysis.payload_json
+        ],
+    )?;
+    Ok(())
+}
+
 fn advance_annotation_revision(connection: &Connection, photo_id: &str) -> Result<()> {
     connection.execute(
         "UPDATE main.photos SET annotation_revision = annotation_revision + 1 WHERE photo_id = ?1",
@@ -292,6 +326,28 @@ fn advance_annotation_revision(connection: &Connection, photo_id: &str) -> Resul
 }
 
 impl CatalogReader {
+    /// Charge le résultat compatible avec la version de modèle demandée.
+    /// Un résultat absent pour cette clé doit être calculé, même si d’autres versions existent.
+    pub fn analysis_for_content(
+        &mut self,
+        content_id: &str,
+        kind: &str,
+        model_id: &str,
+        model_version: &str,
+    ) -> Result<Option<Analysis>> {
+        self.snapshot(|connection| {
+            connection
+                .query_row(
+                    "SELECT analysis_id, content_id, kind, model_id, model_version, payload_json
+                     FROM main.analyses WHERE content_id = ?1 AND kind = ?2 AND model_id = ?3
+                         AND model_version = ?4",
+                    params![content_id, kind, model_id, model_version],
+                    read_analysis,
+                )
+                .optional()
+        })
+    }
+
     /// Recherche les titres, descriptions et mots-clés saisis dans le catalogue.
     /// Une saisie vide ne produit aucun candidat textuel.
     pub fn search_annotations(&mut self, text: &str, limit: NonZeroU16) -> Result<Vec<PhotoEntry>> {
@@ -409,16 +465,7 @@ impl CatalogReader {
                  ) ORDER BY content_id, kind, model_id, model_version",
             )?;
             let analyses = analyses
-                .query_map([photo_id], |row| {
-                    Ok(Analysis {
-                        analysis_id: row.get(0)?,
-                        content_id: row.get(1)?,
-                        kind: row.get(2)?,
-                        model_id: row.get(3)?,
-                        model_version: row.get(4)?,
-                        payload_json: row.get(5)?,
-                    })
-                })?
+                .query_map([photo_id], read_analysis)?
                 .collect::<Result<_>>()?;
 
             let mut corrections = connection.prepare(
@@ -445,6 +492,17 @@ impl CatalogReader {
             }))
         })
     }
+}
+
+fn read_analysis(row: &rusqlite::Row<'_>) -> Result<Analysis> {
+    Ok(Analysis {
+        analysis_id: row.get(0)?,
+        content_id: row.get(1)?,
+        kind: row.get(2)?,
+        model_id: row.get(3)?,
+        model_version: row.get(4)?,
+        payload_json: row.get(5)?,
+    })
 }
 
 fn read_photo(row: &rusqlite::Row<'_>) -> Result<PhotoEntry> {

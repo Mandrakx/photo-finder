@@ -35,6 +35,8 @@ Si l’écriture de la sauvegarde échoue, l’appel renvoie une erreur et la mi
 
 `CatalogReader::search_annotations` recherche les titres et descriptions textuels et les mots-clés saisis dans les corrections (`title`, `description`, `keywords`). Le champ `keywords` prend un tableau JSON de chaînes. Le tokenizer rapproche « été » et « ete ». L’index suit les corrections dans la même transaction, y compris les ajouts, changements et retraits de mots-clés. Le moteur de recherche raccordera les autres champs et la galerie filtrée. [Recherche dans les champs écrits](../../docs/requirements/03-search/full-text-search.md)
 
+Le moteur demande à `CatalogReader::analysis_for_content` la version exacte du modèle choisi. Si cette version manque, il lance le calcul pour la révision du fichier observée. `CatalogChange::PublishAnalysis` vérifie la révision et le contenu du fichier dans la transaction avant d’enregistrer le résultat. Une répétition pour la même clé conserve le résultat déjà enregistré. Les versions antérieures et les corrections manuelles restent consultables. [Versions de modèles](../../docs/adr/0016-model-versioning.md)
+
 ```powershell
 cargo test --locked --manifest-path crates/catalog/Cargo.toml
 python -B -m unittest discover -s crates/catalog/tests
