@@ -196,11 +196,11 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-005
 
-- [ ] **Bloquer liens, jonctions et alias réseau** · A12 · P0 · L · TODO
+- [ ] **Bloquer liens, jonctions et alias réseau** · A12 · P0 · L · REVIEW
   - Prérequis — [SEC-003](#sec-003), [SEC-004](#sec-004)
   - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — La validation par identité et handles couvre liens physiques, UNC, lecteurs mappés et substitution entre contrôle et écriture. En cas de doute, l’opération échoue.
-  - Preuve — À renseigner.
+  - Preuve — [Identités par handle](../../crates/source-access/src/identity.rs), [séparation](../../crates/source-access/src/destination.rs) et [`WritableRoot`](../../crates/source-access/src/lib.rs). Sous Windows, `cargo test --offline` a validé 12 tests unitaires et 5 tests de compilation négatifs ; `clippy -D warnings` est propre. La séparation compare le volume et l’identifiant de fichier 128 bits du dossier et de ses parents. `WritableRoot::new` garde le handle ouvert sans partage de suppression ni de renommage, et `create_output` crée uniquement sous un nom libre. Les essais couvrent une jonction vers une source, le refus de remplacement et l’impossibilité de renommer une racine tenue. Restent à démontrer : alias UNC (nom contre IP) et lecteurs mappés sur un partage SMB réel, liens physiques et parents symlinkés dans `open_original`, verrouillage des sources à l’enregistrement, handle relatif pour les parents. Critères d’acceptation du contrat non cochés.
 
 ### SEC-006
 
