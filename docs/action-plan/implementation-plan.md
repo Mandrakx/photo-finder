@@ -6,6 +6,25 @@
 
 **Confidentialité et benchmark précoce** — [REQ-NFR-003](../requirements/11-non-functional/privacy.md) et [ADR-0001](../adr/0001-local-first.md) s’appliquent à chaque tâche. La photothèque réelle et tous ses dérivés restent sur le poste et le NAS. Exécuter le [benchmark sans interface](../../qa/README.md) dès que le pipeline d’indexation V1 publie ses résultats au catalogue, avant de développer la galerie complète. Le passage précoce de [QA-003](#qa-003) utilise l’adaptateur local sans attendre la recette de l’interface.
 
+## Point de reprise · 13 décembre 2026
+
+Repartir du dernier `origin/main`. Le dernier jalon d’implémentation est `6f1a431`. À cette date, **6 tâches V1 sur 153** sont validées et toutes les réservations correspondantes sont libérées. [Registre des réservations](agent-coordination.md#réservation)
+
+| Livré sur `main` | État vérifié |
+|---|---|
+| ARCH-001 et ARCH-002 · `920ff7d`, `153e352` | La fenêtre Tauri affiche l’écran React embarqué et reçoit la réponse de Rust. [Démarrage Windows](../../src-tauri/README.md) |
+| ARCH-003 · `6e8ce29` | Le worker Python 3.12 démarre dans un environnement recréé avec le verrou uv. [Démarrage du worker](../../worker/README.md) |
+| ARCH-004 et ARCH-005 · `1364e50`, `6f1a431` | Le graphe des modules est acyclique. Le schéma des entités et son exemple synthétique sont validés. [Modules](../architecture/modules.md) · [Contrats](../../contracts/README.md) |
+| SEC-001 · `670a403` | Le contrat de lecture seule est validé. Les protections exécutables et leurs essais restent à réaliser dans les tâches SEC suivantes. [Contrat fichiers](../requirements/12-interfaces/filesystem-access-contract.md) |
+
+### Ordre proposé pour la reprise
+
+1. Réserver [SEC-002](#sec-002) pour séparer les types source et destination dans `crates/source-access/`. [ARCH-010](#arch-010) est également disponible. Ces deux tâches débloquent ensemble [SEC-004](#sec-004).
+2. Définir [ARCH-009](#arch-009) avant de travailler sur les commandes et le protocole, afin de réutiliser les mêmes codes et messages. Poursuivre avec [ARCH-006](#arch-006), [ARCH-007](#arch-007) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
+3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
+
+Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
+
 ## Tableau de bord
 
 | Lot | Responsable | Fait / total | Progression |
