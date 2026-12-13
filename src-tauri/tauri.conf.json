@@ -3,13 +3,12 @@
   "version": "0.1.0",
   "identifier": "io.github.mandrakx.photofinder",
   "build": {
-    "frontendDist": "bootstrap"
+    "frontendDist": "../dist"
   },
   "app": {
-    "withGlobalTauri": true,
     "windows": [{ "label": "main", "title": "Photo Finder" }],
     "security": {
-      "csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'",
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'",
       "capabilities": []
     }
   }
