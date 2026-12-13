@@ -53,7 +53,9 @@ Avec le worker minimal ou une variante CPU, la commande fournit le même format 
 
 ## Protocole Rust/Python
 
-Le mode `--stdio` négocie le protocole V1 par la commande `hello`. Il lit `contracts/v1/error-codes.json` dans l’arborescence installée et laisse la sortie standard aux réponses JSON. La commande `infer` sera branchée par AI-003. [Contrat Rust/Python](../docs/requirements/12-interfaces/rust-python-contract.md)
+Le mode `--stdio` négocie le protocole V1 par la commande `hello`. Il lit `contracts/v1/error-codes.json` dans l’arborescence installée et laisse la sortie standard aux réponses JSON. Avec un backend d’inférence enregistré, `hello` annonce ses modèles et périphériques. Le mode standard démarre avec des listes vides et refuse les appels `infer`. Le raccordement au moteur est suivi par [AI-004](../docs/action-plan/implementation-plan.md#ai-004), après la preuve de confinement [SEC-006](../docs/action-plan/implementation-plan.md#sec-006).
+
+La boucle `infer` appelle le backend pour chaque élément valide d’un lot et rend les sorties dans l’ordre des identifiants reçus. Une entrée peut contenir un texte ou un jeton de dérivé. Un élément adressable mais invalide reçoit une erreur indépendante. Un lot dont les identifiants sont absents, invalides ou dupliqués est refusé avant calcul. Une réponse qui dépasserait 64 Kio reçoit une erreur corrélée à la demande. La fermeture propre du flux d’entrée arrête le processus. Les tests injectent un backend synthétique qui utilise uniquement des valeurs en mémoire. [Contrat Rust/Python](../docs/requirements/12-interfaces/rust-python-contract.md)
 
 Après la synchronisation du worker et le build React, lancer le test d’échange Rust/Python depuis la racine du dépôt.
 

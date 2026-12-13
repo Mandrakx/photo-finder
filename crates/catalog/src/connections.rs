@@ -56,6 +56,13 @@ impl CatalogWriter {
         &mut self,
         change: impl FnOnce(&Transaction<'_>) -> rusqlite::Result<T>,
     ) -> rusqlite::Result<T> {
+        self.write_checked(change)
+    }
+
+    pub(crate) fn write_checked<T, E: From<rusqlite::Error>>(
+        &mut self,
+        change: impl FnOnce(&Transaction<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
         let transaction = self
             .0
             .transaction_with_behavior(TransactionBehavior::Immediate)?;

@@ -34,6 +34,15 @@ pub(crate) struct DirectoryIdentity {
     file: [u8; 16],
 }
 
+impl DirectoryIdentity {
+    pub(crate) fn catalog_key(&self) -> Vec<u8> {
+        let mut key = b"windows-local-v1\0".to_vec();
+        key.extend_from_slice(self.volume.as_bytes());
+        key.extend_from_slice(&self.file);
+        key
+    }
+}
+
 struct Directory {
     handle: File,
     identity: DirectoryIdentity,

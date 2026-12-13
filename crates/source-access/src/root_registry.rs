@@ -49,13 +49,23 @@ impl RootRegistry {
 
     /// Inscrit une source séparée des racines applicatives réservées.
     pub fn add_source(&mut self, path: &Path) -> Result<(), UnsafeDestination> {
-        let proposed = DirectoryChain::open(path).map_err(|_| UnsafeDestination)?;
-        let _reserved = ensure_separate(&proposed, &self.reserved)?;
-        self.sources.push(RegisteredRoot {
-            path: path.into(),
-            identity: proposed.identity().clone(),
-        });
+        self.prepare_local_source(path)?.activate();
         Ok(())
+    }
+
+    /// Épingle la source et les racines réservées pendant son inscription au catalogue.
+    pub fn prepare_local_source(
+        &mut self,
+        path: &Path,
+    ) -> Result<LocalSourceRegistration<'_>, UnsafeDestination> {
+        let directory = DirectoryChain::open(path).map_err(|_| UnsafeDestination)?;
+        let reserved = ensure_separate(&directory, &self.reserved)?;
+        Ok(LocalSourceRegistration {
+            registry: self,
+            directory,
+            path: path.into(),
+            reserved,
+        })
     }
 
     /// Vérifie la destination et conserve les handles de la destination et des sources.
@@ -67,6 +77,51 @@ impl RootRegistry {
             _sources: sources,
             _registry: self,
         })
+    }
+}
+
+/// Preuve temporaire d’identité et de séparation, conservée jusqu’au commit SQLite.
+pub struct LocalSourceRegistration<'a> {
+    registry: &'a mut RootRegistry,
+    directory: DirectoryChain,
+    path: PathBuf,
+    reserved: Vec<DirectoryChain>,
+}
+
+impl LocalSourceRegistration<'_> {
+    pub fn catalog_key(&self) -> Vec<u8> {
+        self.directory.identity().catalog_key()
+    }
+
+    /// Vérifie l’identité d’une racine déjà cataloguée et la compare à la proposition.
+    pub fn matches_existing(
+        &self,
+        path: &Path,
+        expected_key: Option<&[u8]>,
+    ) -> Result<bool, UnsafeDestination> {
+        let existing = DirectoryChain::open(path).map_err(|_| UnsafeDestination)?;
+        if expected_key.is_some_and(|key| key != existing.identity().catalog_key())
+            || self.reserved.iter().any(|root| root.overlaps(&existing))
+        {
+            return Err(UnsafeDestination);
+        }
+        Ok(existing.identity() == self.directory.identity())
+    }
+
+    /// Active l’inscription après validation du catalogue, si l’identité est nouvelle.
+    pub fn activate(self) {
+        let identity = self.directory.identity();
+        if !self
+            .registry
+            .sources
+            .iter()
+            .any(|root| &root.identity == identity)
+        {
+            self.registry.sources.push(RegisteredRoot {
+                path: self.path,
+                identity: identity.clone(),
+            });
+        }
     }
 }
 

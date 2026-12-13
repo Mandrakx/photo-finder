@@ -4,6 +4,7 @@ mod connections;
 mod jobs;
 mod migrations;
 mod repository;
+mod sources;
 mod statements;
 #[cfg(test)]
 mod test_support;
@@ -15,3 +16,4 @@ pub use repository::{
     Analysis, CatalogChange, Correction, FileLocation, FileMetadata, PhotoDetails, PhotoEntry,
     PhotoPage, SourceKind,
 };
+pub use sources::SourceRegistrationError;

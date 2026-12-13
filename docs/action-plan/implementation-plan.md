@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **29 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **32 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -38,12 +38,15 @@ Repartir du dernier `origin/main`. **29 tâches V1 sur 153** sont validées et i
 | AI-002 | Le diagnostic PyTorch mesure la VRAM et les précisions utilisables sur la RTX 3090 réelle. [Preuve AI-002](#ai-002) |
 | QA-001 | Trois PNG synthétiques et un manifeste fournissent le corpus de référence. [Preuve QA-001](#qa-001) |
 | UI-001 | Les premiers contrôles partagés exposent le focus, les erreurs et l’indisponibilité. [Preuve UI-001](#ui-001) |
+| IDX-001 | Les sources locales s’inscrivent une seule fois après comparaison des identités du volume. [Preuve IDX-001](#idx-001) |
+| UI-002 | Les couleurs, le focus et les états des contrôles sont définis par le thème sombre. [Preuve UI-002](#ui-002) |
+| AI-003 | Le worker valide les demandes et isole les échecs par élément avec un backend d’essai. [Preuve AI-003](#ai-003) |
 
 ### Ordre proposé pour la reprise
 
 1. Reprendre [SEC-006](#sec-006) dès qu’un environnement Windows permet de prouver le confinement requis pour [AI-004](#ai-004).
-2. Enchaîner l’enregistrement des sources locales [IDX-001](#idx-001) et la création du processus d’inférence [AI-003](#ai-003).
-3. Appliquer le thème sombre [UI-002](#ui-002) et préparer les diagnostics locaux [DIST-003](#dist-003).
+2. Parcourir les dossiers et vérifier les partages Windows avec [IDX-003](#idx-003) et [IDX-002](#idx-002).
+3. Construire la navigation [UI-003](#ui-003) et poursuivre les diagnostics locaux [DIST-003](#dist-003), les dates de recherche [SRC-007](#src-007) et le téléchargement des modèles [AI-005](#ai-005).
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
 
@@ -54,9 +57,9 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
 | [Catalogue](#lot-cat) | A1 | 8 / 8 | 100 % |
-| [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
-| [Infrastructure IA](#lot-ai) | A3 | 2 / 10 | 20 % |
-| [Interface](#lot-ui) | A8 | 1 / 10 | 10 % |
+| [Indexation](#lot-idx) | A2 | 1 / 14 | 7 % |
+| [Infrastructure IA](#lot-ai) | A3 | 3 / 10 | 30 % |
+| [Interface](#lot-ui) | A8 | 2 / 10 | 20 % |
 | [Recherche](#lot-src) | A4 | 0 / 12 | 0 % |
 | [Visages](#lot-fac) | A5 | 0 / 10 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
@@ -66,7 +69,7 @@ Avant de commencer, vérifier `git status --short --branch`, actualiser `main` e
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **29 / 153** | **19 %** |
+| **V1 uniquement** | A0 | **32 / 153** | **21 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -377,11 +380,11 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 ### IDX-001
 
-- [ ] **Enregistrer les sources locales** · A2 · P1 · M · TODO
+- [x] **Enregistrer les sources locales** · A2 · P1 · M · DONE
   - Prérequis — [SEC-005](#sec-005), [CAT-004](#cat-004)
   - Références — [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Un dossier autorisé est enregistré une seule fois, sans créer de fichier dans ce dossier.
-  - Preuve — À renseigner.
+  - Preuve — Le dépôt [inscrit les sources locales par identité réelle](../../crates/catalog/README.md) et réutilise le même identifiant lors d’une seconde inscription. Les essais Windows refusent les racines qui se recouvrent, les identités incertaines et les chemins UNC. Après un échec SQLite, le registre et les dossiers témoins sont intacts.
 
 ### IDX-002
 
@@ -511,11 +514,11 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 ### AI-003
 
-- [ ] **Créer le processus d’inférence** · A3 · P1 · M · TODO
+- [x] **Créer le processus d’inférence** · A3 · P1 · M · DONE
   - Prérequis — [AI-001](#ai-001), [ARCH-007](#arch-007)
   - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
   - Résultat attendu — Le processus démarre, annonce ses capacités et s’arrête proprement sur demande.
-  - Preuve — À renseigner.
+  - Preuve — Le [worker V1](../../worker/README.md#protocole-rustpython) valide les demandes, corrèle les éléments, isole les erreurs et respecte la limite de trame de 64 Kio. Les essais utilisent un backend synthétique. Le raccordement au moteur et les modèles sont suivis par AI-004 à AI-006.
 
 ### AI-004
 
@@ -589,11 +592,11 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-002
 
-- [ ] **Appliquer le thème sombre** · A8 · P1 · M · TODO
+- [x] **Appliquer le thème sombre** · A8 · P1 · M · DONE
   - Prérequis — [UI-001](#ui-001)
   - Références — [REQ-UI-001](../requirements/08-user-interface/application-layout.md), [REQ-NFR-006](../requirements/11-non-functional/accessibility.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
   - Résultat attendu — Le contraste et les états de sélection restent lisibles au clavier et à fort grossissement.
-  - Preuve — À renseigner.
+  - Preuve — [Le thème sombre](../../src/index.css) centralise la palette. Un essai Chromium vérifie la navigation clavier, les couleurs forcées, les états d’erreur et une mise à l’échelle de 200 % émulée. Le texte et les contours testés restent lisibles. La mise à l’échelle Windows native sera vérifiée avec INT-011.
 
 ### UI-003
 

@@ -1,10 +1,7 @@
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::Connection;
 
-pub(crate) fn catalog_statements<T>(
-    connection: &Connection,
-    run: impl FnOnce() -> rusqlite::Result<T>,
-) -> rusqlite::Result<T> {
+pub(crate) fn catalog_statements<T>(connection: &Connection, run: impl FnOnce() -> T) -> T {
     struct AuthorizationScope<'a>(&'a Connection);
 
     impl Drop for AuthorizationScope<'_> {

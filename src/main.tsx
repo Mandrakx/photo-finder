@@ -55,7 +55,7 @@ function App() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-5 px-4 py-12 sm:px-8">
-      <h1 className="text-4xl font-semibold tracking-tight text-slate-50">Photo Finder</h1>
+      <h1 className="text-4xl font-semibold tracking-tight">Photo Finder</h1>
       <StatusMessage id="engine-status" tone={statusTones[state]}>{messages[state]}</StatusMessage>
       <ActionButton
         className="self-start"

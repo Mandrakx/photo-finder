@@ -40,6 +40,9 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | QA-001 | A0 | `2c58bfa` | qa, corpus et tests de référence | 2026-12-13 20:45:24 | 6 000 | DONE · libérée |
 | AI-002 | A0 | `2c58bfa` | worker/core, tests du diagnostic et documentation worker | 2026-12-13 20:49:24 | 10 000 | DONE · libérée |
 | UI-001 | A0 (A8) | `2c58bfa` | `src/components/`, `src/main.tsx` | 2026-12-13 20:54:22 | 6 000 | DONE · libérée |
+| IDX-001 | A0 | `01d2c80` | crates/indexer, crates/source-access et dépôt de sources du catalogue | 2026-12-13 20:57:38 | 6 000 | DONE · libérée |
+| UI-002 | A0 | `01d2c80` | src/index.css, src/components, src/main.tsx et index.html | 2026-12-13 20:57:39 | 6 000 | DONE · libérée |
+| AI-003 | A0 | `01d2c80` | worker/core, worker/tests et README worker | 2026-12-13 20:57:39 | 6 000 | DONE · libérée |
 
 
 | Rôle | Mission | Périmètre de référence |

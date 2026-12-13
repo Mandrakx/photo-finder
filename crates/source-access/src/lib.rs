@@ -11,7 +11,9 @@ mod windows_names;
 
 pub use destination::{check_output_destination, check_source_registration};
 pub use original::{open_original, OriginalReader, SourceRef};
-pub use root_registry::{create_output, OutputFile, RootRegistry, WritableRoot};
+pub use root_registry::{
+    create_output, LocalSourceRegistration, OutputFile, RootRegistry, WritableRoot,
+};
 
 /// La destination n’a pas pu être établie comme sûre.
 #[derive(Debug)]
