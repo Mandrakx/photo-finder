@@ -1,7 +1,7 @@
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use crate::{windows_names::is_simple_name, UnsafeDestination};
+use crate::{identity::overlaps, windows_names::is_simple_name, UnsafeDestination};
 
 /// Vérifie une proposition de sortie par rapport à toutes les sources enregistrées.
 /// La racine doit être un répertoire existant et le nom de sortie doit être libre.
@@ -32,18 +32,26 @@ pub fn check_source_registration(
     check_separation(&resolve_directory(source_root)?, writable_roots)
 }
 
-fn check_separation(root: &Path, other_roots: &[&Path]) -> Result<(), UnsafeDestination> {
-    let root = comparison_path(root)?;
+pub(crate) fn check_separation(
+    root: &Path,
+    other_roots: &[&Path],
+) -> Result<(), UnsafeDestination> {
+    let root_cmp = comparison_path(root)?;
     for other in other_roots {
-        let other = comparison_path(&resolve_directory(other)?)?;
-        if root.starts_with(&other) || other.starts_with(&root) {
+        let other = resolve_directory(other)?;
+        let other_cmp = comparison_path(&other)?;
+        if root_cmp.starts_with(&other_cmp) || other_cmp.starts_with(&root_cmp) {
+            return Err(UnsafeDestination);
+        }
+        // Les chemins peuvent différer pour une même cible (alias SMB, jonction).
+        if overlaps(root, &other)? {
             return Err(UnsafeDestination);
         }
     }
     Ok(())
 }
 
-fn resolve_directory(path: &Path) -> Result<PathBuf, UnsafeDestination> {
+pub(crate) fn resolve_directory(path: &Path) -> Result<PathBuf, UnsafeDestination> {
     if !path.is_absolute()
         || !has_supported_prefix(path)
         || path.components().any(|component| match component {
