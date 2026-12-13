@@ -2213,9 +2213,11 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "source-access",
  "tauri",
  "tauri-build",
  "uuid",
+ "windows",
 ]
 
 [[package]]
@@ -2877,6 +2879,13 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps",
+]
+
+[[package]]
+name = "source-access"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

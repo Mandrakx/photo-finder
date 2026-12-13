@@ -1,0 +1,109 @@
+import { invoke } from '@tauri-apps/api/core';
+import { useEffect, useState } from 'react';
+import { ActionButton } from './ActionButton';
+import { StatusMessage } from './StatusMessage';
+
+export const indexFormats = ['JPEG', 'PNG', 'WebP', 'TIFF', 'HEIC', 'RAW'] as const;
+export type IndexFormat = typeof indexFormats[number];
+type Folder = { id: string; label: string };
+type FolderOperation = { command: 'choose_folder' } | { command: 'remove_folder'; id: string };
+
+function folderError(error: unknown) {
+  if (typeof error === 'object' && error && 'code' in error && error.code === 'UNSAFE_DESTINATION') {
+    return 'Ce dossier doit se trouver sur un volume local compatible, dans un espace distinct des données de Photo Finder.';
+  }
+  return 'Impossible de modifier la sélection des dossiers.';
+}
+
+export function SourceSettings({
+  engineReady, selectedFormats, onToggleFormat,
+}: {
+  engineReady: boolean;
+  selectedFormats: readonly IndexFormat[];
+  onToggleFormat: (format: IndexFormat) => void;
+}) {
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [operation, setOperation] = useState<FolderOperation | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    if (!engineReady) return;
+    let active = true;
+    void invoke<Folder[]>('selected_folders').then(
+      (result) => {
+        if (active) {
+          setFolders(result);
+          setLoaded(true);
+          setError(undefined);
+        }
+      },
+      () => {
+        if (active) setError('Impossible de lire la sélection des dossiers.');
+      },
+    );
+    return () => { active = false; };
+  }, [engineReady]);
+
+  async function changeFolders(next: FolderOperation) {
+    setOperation(next);
+    setError(undefined);
+    try {
+      const args = next.command === 'remove_folder' ? { id: next.id } : undefined;
+      setFolders(await invoke<Folder[]>(next.command, args));
+    } catch (reason) {
+      setError(folderError(reason));
+    } finally {
+      setOperation(null);
+    }
+  }
+
+  const foldersUnavailable = !engineReady || !loaded;
+  return (
+    <section className="grid max-w-3xl gap-5" aria-labelledby="source-settings-title">
+      <div>
+        <h2 id="source-settings-title" className="text-xl font-semibold">Sources et formats</h2>
+        <p className="library-muted">La sélection est conservée pendant cette session. L’import reste à raccorder.</p>
+      </div>
+      <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border)] p-4">
+        <legend className="px-2 font-semibold">Dossiers locaux</legend>
+        {folders.length > 0 ? (
+          <ul className="grid gap-2">
+            {folders.map(({ id, label }) => (
+              <li key={id} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 break-all">{label}</span>
+                <ActionButton
+                  aria-label={`Retirer le dossier ${label}`}
+                  disabled={foldersUnavailable || (operation !== null && (operation.command !== 'remove_folder' || operation.id !== id))}
+                  busy={operation?.command === 'remove_folder' && operation.id === id}
+                  onClick={() => void changeFolders({ command: 'remove_folder', id })}
+                >Retirer</ActionButton>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="library-muted">Aucun dossier sélectionné.</p>}
+        <ActionButton
+          className="justify-self-start"
+          disabled={foldersUnavailable || operation?.command === 'remove_folder'}
+          busy={operation?.command === 'choose_folder'}
+          onClick={() => void changeFolders({ command: 'choose_folder' })}
+        >Ajouter un dossier</ActionButton>
+      </fieldset>
+      <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border)] p-4">
+        <legend className="px-2 font-semibold">Formats à indexer</legend>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {indexFormats.map((format) => (
+            <label key={format} className="flex min-h-11 items-center gap-2">
+              <input type="checkbox" checked={selectedFormats.includes(format)} onChange={() => onToggleFormat(format)} />
+              {format}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p className="library-muted" role="status">
+        {folders.length} {folders.length > 1 ? 'dossiers' : 'dossier'} · {selectedFormats.length} {selectedFormats.length > 1 ? 'formats' : 'format'}
+      </p>
+      {error && <StatusMessage tone="error">{error}</StatusMessage>}
+    </section>
+  );
+}
