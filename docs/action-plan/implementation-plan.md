@@ -209,11 +209,11 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-006
 
-- [ ] **Isoler les outils externes et l’IA** · A12 · P0 · M · TODO
+- [ ] **Isoler les outils externes et l’IA** · A12 · P0 · M · BLOCKED
   - Prérequis — [SEC-005](#sec-005), [ARCH-007](#arch-007)
   - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Les processus reçoivent des flux ou copies temporaires confinés au cache, jamais un droit de mutation des sources.
-  - Preuve — À renseigner.
+  - Preuve — Le test ARCH-007 ouvre Python avec les droits du parent. Hyper-V refuse l’accès au compte courant et le moteur Docker Desktop est indisponible sur le poste de validation. Reprendre avec un lanceur Windows isolé et prouver, sur des sources synthétiques inscriptibles, que seul le flux ou le dérivé transmis est accessible et que les mutations des sources sont refusées.
 
 ### SEC-007
 
