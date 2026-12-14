@@ -101,7 +101,7 @@ pub(crate) fn advance_revision(catalog: &Connection, photo_id: &str) -> rusqlite
     )
 }
 
-fn edit_field(
+pub(crate) fn edit_field(
     catalog: &Connection,
     photo_id: &str,
     field: &str,

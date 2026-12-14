@@ -32,6 +32,15 @@ pub struct PreferenceFilter {
     pub favorites_only: bool,
 }
 
+impl PreferenceEdits {
+    pub(crate) fn validate(&self) -> Result<(), AnnotationEditError> {
+        if let RatingEdit::Set(value) = self.rating {
+            validate_rating(Some(value))?;
+        }
+        Ok(())
+    }
+}
+
 impl CatalogWriter {
     /// Édite les valeurs demandées et conserve les autres annotations.
     pub fn edit_photo_preferences(
@@ -40,29 +49,36 @@ impl CatalogWriter {
         expected_revision: i64,
         edits: PreferenceEdits,
     ) -> Result<i64, AnnotationEditError> {
-        let rating = match edits.rating {
-            RatingEdit::Keep => None,
-            RatingEdit::Set(value) => {
-                validate_rating(Some(value))?;
-                Some(Some(value.to_string()))
-            }
-            RatingEdit::Reset => Some(None),
-        };
-        let favorite = edits.favorite.map(|value| value.then_some("true"));
+        edits.validate()?;
         self.write_checked(|catalog| {
             check_revision(catalog, photo_id, expected_revision)?;
-            let changed = edit_preference(
-                catalog,
-                photo_id,
-                "rating",
-                rating.as_ref().map(Option::as_deref),
-            )? + edit_preference(catalog, photo_id, "favorite", favorite)?;
+            let changed = apply_preferences(catalog, photo_id, &edits)?;
             if changed == 0 {
                 return Ok(expected_revision);
             }
             Ok(advance_revision(catalog, photo_id)?)
         })
     }
+}
+
+pub(crate) fn apply_preferences(
+    catalog: &Connection,
+    photo_id: &str,
+    edits: &PreferenceEdits,
+) -> Result<usize, AnnotationEditError> {
+    let rating = match edits.rating {
+        RatingEdit::Keep => None,
+        RatingEdit::Set(value) => Some(Some(value.to_string())),
+        RatingEdit::Reset => Some(None),
+    };
+    let favorite = edits.favorite.map(|value| value.then_some("true"));
+    let changed = edit_preference(
+        catalog,
+        photo_id,
+        "rating",
+        rating.as_ref().map(Option::as_deref),
+    )? + edit_preference(catalog, photo_id, "favorite", favorite)?;
+    Ok(changed)
 }
 
 impl CatalogReader {

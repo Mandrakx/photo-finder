@@ -498,6 +498,155 @@ mod tests {
     }
 
     #[test]
+    fn selection_preview_and_atomic_edit_cover_multiple_pages() {
+        use crate::{BatchEdits, KeywordEdit, KeywordListEdit, SelectionEdit, TextEdit, TextEdits};
+
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer
+            .apply_changes(&[
+                CatalogChange::AddPhoto { photo_id: "a" },
+                CatalogChange::AddPhoto { photo_id: "b" },
+                CatalogChange::AddPhoto { photo_id: "c" },
+            ])
+            .unwrap();
+        writer
+            .edit_photo_keyword("a", 0, KeywordEdit::Add("Famille"))
+            .unwrap();
+        writer
+            .edit_photo_text(
+                "b",
+                0,
+                TextEdits {
+                    title: TextEdit::Set("Autre titre"),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let page_size = NonZeroU16::new(1).unwrap();
+        let first = reader.photo_page(None, page_size).unwrap();
+        let second = reader
+            .photo_page(first.next_after.as_deref(), page_size)
+            .unwrap();
+        let targets: std::collections::BTreeMap<_, _> = first
+            .entries
+            .into_iter()
+            .chain(second.entries)
+            .map(|p| (p.photo_id, p.annotation_revision))
+            .collect();
+        let edits = || BatchEdits {
+            text: TextEdits {
+                description: TextEdit::Set("Description commune"),
+                ..Default::default()
+            },
+            keywords: KeywordListEdit::Add(&[" Plage ", "PLAGE"]),
+            ..Default::default()
+        };
+        let preview = SelectionEdit::prepare(targets.clone(), edits()).unwrap();
+        assert_eq!(preview.photo_count(), 2);
+        assert_eq!(preview.fields(), ["description", "keywords"]);
+        drop(preview);
+        assert!(reader
+            .search_annotations("plage", page_size)
+            .unwrap()
+            .is_empty());
+
+        let conflict = SelectionEdit::prepare(targets.clone(), edits()).unwrap();
+        writer
+            .edit_photo_keyword("b", 1, KeywordEdit::Add("Sable"))
+            .unwrap();
+        assert!(matches!(
+            conflict.confirm(&mut writer),
+            Err(crate::AnnotationEditError::RevisionConflict { current: 2 })
+        ));
+        assert_eq!(
+            reader.photo_keywords("a").unwrap().unwrap().manual,
+            ["Famille"]
+        );
+        assert_eq!(
+            reader
+                .photo_details("a")
+                .unwrap()
+                .unwrap()
+                .photo
+                .annotation_revision,
+            1
+        );
+        assert!(reader
+            .search_annotations("plage", page_size)
+            .unwrap()
+            .is_empty());
+
+        let targets = |first, second| [("a".to_owned(), first), ("b".to_owned(), second)].into();
+        assert_eq!(
+            SelectionEdit::prepare(targets(1, 2), edits())
+                .unwrap()
+                .confirm(&mut writer)
+                .unwrap(),
+            2
+        );
+        assert_eq!(
+            reader.photo_keywords("a").unwrap().unwrap().manual,
+            ["Famille", "Plage"]
+        );
+        assert_eq!(
+            reader.photo_keywords("b").unwrap().unwrap().manual,
+            ["Sable", "Plage"]
+        );
+        let details = reader.photo_details("b").unwrap().unwrap();
+        assert!(details
+            .corrections
+            .iter()
+            .any(|c| c.field == "title" && c.value_json == r#""Autre titre""#));
+        assert_eq!(details.photo.annotation_revision, 3);
+        assert!(reader
+            .photo_details("c")
+            .unwrap()
+            .unwrap()
+            .corrections
+            .is_empty());
+        assert_eq!(
+            reader
+                .search_annotations("plage", NonZeroU16::new(10).unwrap())
+                .unwrap()
+                .len(),
+            2
+        );
+        assert_eq!(
+            SelectionEdit::prepare(targets(2, 3), edits())
+                .unwrap()
+                .confirm(&mut writer)
+                .unwrap(),
+            0
+        );
+
+        for (edit, revision, expected) in [
+            (KeywordListEdit::Remove(&["PLAGE"]), 2, vec!["Famille"]),
+            (
+                KeywordListEdit::Replace(&["Mer", "MER", "Port"]),
+                3,
+                vec!["Mer", "Port"],
+            ),
+            (KeywordListEdit::Replace(&[]), 4, vec![]),
+        ] {
+            let change = BatchEdits {
+                keywords: edit,
+                ..Default::default()
+            };
+            let selection =
+                SelectionEdit::prepare(targets(revision, revision + 1), change).unwrap();
+            assert_eq!(selection.confirm(&mut writer).unwrap(), 2);
+            assert_eq!(
+                reader.photo_keywords("a").unwrap().unwrap().manual,
+                expected
+            );
+        }
+    }
+
+    #[test]
     fn keyword_changes_refresh_results_atomically() {
         let directory = test_directory();
         let registry = RootRegistry::new(&[&directory], &[]).unwrap();

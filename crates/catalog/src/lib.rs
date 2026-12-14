@@ -2,6 +2,7 @@
 
 mod albums;
 mod annotations;
+mod batch;
 mod connections;
 mod derived;
 mod jobs;
@@ -16,10 +17,11 @@ mod test_support;
 
 pub use albums::Album;
 pub use annotations::{AnnotationEditError, TextEdit, TextEdits};
+pub use batch::{BatchEdits, SelectionEdit};
 pub use connections::{CatalogConnectionError, CatalogReader, CatalogWriter};
 pub use derived::{DerivedDatabase, DerivedDatabaseError};
 pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};
-pub use keywords::{KeywordEdit, PhotoKeywords};
+pub use keywords::{KeywordEdit, KeywordListEdit, PhotoKeywords};
 pub use migrations::{migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION};
 pub use preferences::{PhotoPreferences, PreferenceEdits, PreferenceFilter, RatingEdit};
 pub use repository::{

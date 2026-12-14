@@ -51,45 +51,131 @@ impl CatalogWriter {
         expected_revision: i64,
         edit: KeywordEdit<'_>,
     ) -> Result<i64, AnnotationEditError> {
-        let (field, input, insert) = match edit {
+        let (field, label, insert) = match edit {
             KeywordEdit::Add(value) => ("keywords", value, true),
             KeywordEdit::Remove(value) => ("keywords", value, false),
             KeywordEdit::ExcludeImported(value) => ("keyword_exclusions", value, true),
             KeywordEdit::RestoreImported(value) => ("keyword_exclusions", value, false),
         };
-        let label = normalize(input);
-        if label.is_empty() || label.chars().any(char::is_control) {
-            return Err(AnnotationEditError::InvalidKeyword);
-        }
-        let normalized = key(&label);
+        let labels = [label];
+        let edit = if insert {
+            KeywordListEdit::Add(&labels)
+        } else {
+            KeywordListEdit::Remove(&labels)
+        };
+        let prepared = PreparedKeywords::new(edit)?;
         self.write_checked(|catalog| {
             check_revision(catalog, photo_id, expected_revision)?;
-            let mut labels = correction_labels(catalog, photo_id, field)?;
-            let position = labels.iter().position(|label| key(label) == normalized);
-            match (insert, position) {
-                (true, None) => labels.push(label),
-                (false, Some(index)) => {
-                    labels.remove(index);
-                }
-                _ => return Ok(expected_revision),
-            }
-            if labels.is_empty() {
-                catalog.execute(
-                    "DELETE FROM main.corrections WHERE photo_id = ?1 AND field = ?2",
-                    params![photo_id, field],
-                )?;
-            } else {
-                let json = serde_json::to_string(&labels)
-                    .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
-                catalog.execute(
-                    "INSERT INTO main.corrections (correction_id, photo_id, field, value_json)
-                     VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3)
-                     ON CONFLICT (photo_id, field) DO UPDATE SET value_json = excluded.value_json",
-                    params![photo_id, field, json],
-                )?;
+            if !prepared.apply(catalog, photo_id, field)? {
+                return Ok(expected_revision);
             }
             Ok(advance_revision(catalog, photo_id)?)
         })
+    }
+}
+
+/// Opération sur la liste de mots-clés personnels de chaque fiche.
+#[derive(Clone, Copy, Default)]
+pub enum KeywordListEdit<'a> {
+    #[default]
+    Keep,
+    Add(&'a [&'a str]),
+    Remove(&'a [&'a str]),
+    Replace(&'a [&'a str]),
+}
+
+pub(crate) enum PreparedKeywords {
+    Keep,
+    Add(Vec<String>),
+    Remove(BTreeSet<String>),
+    Replace(Vec<String>),
+}
+
+impl PreparedKeywords {
+    pub(crate) fn new(edit: KeywordListEdit<'_>) -> Result<Self, AnnotationEditError> {
+        fn normalize_list(inputs: &[&str]) -> Result<Vec<String>, AnnotationEditError> {
+            let mut keys = BTreeSet::new();
+            let mut labels = Vec::new();
+            for input in inputs {
+                let label = normalize(input);
+                if label.is_empty() || label.chars().any(char::is_control) {
+                    return Err(AnnotationEditError::InvalidKeyword);
+                }
+                if keys.insert(key(&label)) {
+                    labels.push(label);
+                }
+            }
+            Ok(labels)
+        }
+        Ok(match edit {
+            KeywordListEdit::Keep => Self::Keep,
+            KeywordListEdit::Add(labels) => Self::Add(normalize_list(labels)?),
+            KeywordListEdit::Remove(labels) => Self::Remove(
+                normalize_list(labels)?
+                    .iter()
+                    .map(|label| key(label))
+                    .collect(),
+            ),
+            KeywordListEdit::Replace(labels) => Self::Replace(normalize_list(labels)?),
+        })
+    }
+
+    pub(crate) fn apply(
+        &self,
+        catalog: &Connection,
+        photo_id: &str,
+        field: &str,
+    ) -> rusqlite::Result<bool> {
+        let current = || correction_labels(catalog, photo_id, field);
+        let labels = match self {
+            Self::Keep => return Ok(false),
+            Self::Add(additions) => {
+                let mut labels = current()?;
+                let count = labels.len();
+                let mut keys: BTreeSet<_> = labels.iter().map(|label| key(label)).collect();
+                labels.extend(
+                    additions
+                        .iter()
+                        .filter(|label| keys.insert(key(label)))
+                        .cloned(),
+                );
+                if count == labels.len() {
+                    return Ok(false);
+                }
+                labels
+            }
+            Self::Remove(removals) => {
+                let mut labels = current()?;
+                let count = labels.len();
+                labels.retain(|label| !removals.contains(&key(label)));
+                if count == labels.len() {
+                    return Ok(false);
+                }
+                labels
+            }
+            Self::Replace(values) => {
+                if &current()? == values {
+                    return Ok(false);
+                }
+                values.clone()
+            }
+        };
+        if labels.is_empty() {
+            catalog.execute(
+                "DELETE FROM main.corrections WHERE photo_id = ?1 AND field = ?2",
+                params![photo_id, field],
+            )?;
+        } else {
+            let json = serde_json::to_string(&labels)
+                .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
+            catalog.execute(
+                "INSERT INTO main.corrections (correction_id, photo_id, field, value_json)
+                 VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3)
+                 ON CONFLICT (photo_id, field) DO UPDATE SET value_json = excluded.value_json",
+                params![photo_id, field, json],
+            )?;
+        }
+        Ok(true)
     }
 }
 
