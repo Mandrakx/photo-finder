@@ -5,6 +5,7 @@ mod annotations;
 mod batch;
 mod connections;
 mod derived;
+mod exclusions;
 mod jobs;
 mod keywords;
 mod migrations;

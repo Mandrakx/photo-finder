@@ -365,6 +365,114 @@ mod tests {
     }
 
     #[test]
+    fn keeps_an_exclusion_across_reopen_and_catalog_updates() {
+        let directory = test_directory();
+        let source = test_directory();
+        let setup = RootRegistry::new(&[], &[]).unwrap();
+        let fixture = setup.writable_root(&source).unwrap();
+        let bytes = b"contenu photo synthetique";
+        for name in ["p1.jpg", "p2.jpg"] {
+            let mut file = create_output(&fixture, name).unwrap();
+            file.write_all(bytes).unwrap();
+            file.sync_all().unwrap();
+        }
+        drop(fixture);
+        let metadata = source.join("p1.jpg").metadata().unwrap();
+        let registry = RootRegistry::new(&[&directory], &[&source]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        let digest = [1_u8; 32];
+        writer
+            .write(|transaction| {
+                transaction.execute(
+                    "UPDATE sources SET root_path = ?1 WHERE source_id = 's1'",
+                    [source.to_str().unwrap()],
+                )?;
+                transaction.execute(
+                    "UPDATE contents SET blake3 = ?1 WHERE content_id = 'c1'",
+                    [digest],
+                )?;
+                add_photo(transaction, "p1")?;
+                add_photo(transaction, "p2")
+            })
+            .unwrap();
+        writer.create_album("album", "Test").unwrap();
+        writer.add_album_photo("album", "p1").unwrap();
+        writer.add_album_photo("album", "p2").unwrap();
+        let before = reader.photo_details("p1").unwrap().unwrap();
+        let remaining = reader.photo_details("p2").unwrap().unwrap();
+        assert!(writer.exclude_photo("p1").unwrap());
+        assert!(!writer.exclude_photo("p1").unwrap());
+        drop(reader);
+        drop(writer);
+
+        let path = directory.join("catalogue-synthetique.sqlite3");
+        let connection =
+            Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
+        let mut writer = CatalogWriter::configure(connection).unwrap();
+        let connection =
+            Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        let mut reader = CatalogReader::configure(connection).unwrap();
+        assert!(reader.is_location_excluded("s1", "p1.jpg").unwrap());
+        assert!(!reader.is_location_excluded("s1", "p2.jpg").unwrap());
+        writer
+            .apply_changes(&[CatalogChange::ReviseFile {
+                file_id: "p1",
+                expected_revision: 1,
+                new_revision: 2,
+                content_id: "c1",
+            }])
+            .unwrap();
+        let size = std::num::NonZeroU16::new(1).unwrap();
+        let visible = std::slice::from_ref(&remaining.photo);
+        let page = reader.photo_page(None, size).unwrap();
+        assert_eq!(page.entries, visible);
+        assert_eq!(page.next_after, None);
+        assert_eq!(
+            reader
+                .photo_page_by_preference(Default::default(), None, size)
+                .unwrap()
+                .entries,
+            visible,
+        );
+        assert_eq!(reader.search_annotations("titre", size).unwrap(), visible);
+        assert_eq!(
+            reader
+                .album_photo_page("album", None, size)
+                .unwrap()
+                .entries,
+            visible,
+        );
+        assert_eq!(
+            reader.files_by_fingerprint(42, &digest).unwrap(),
+            remaining.files
+        );
+        assert!(reader.photo_details("p1").unwrap().is_none());
+        assert_eq!(reader.files_by_content("c1").unwrap().len(), 2);
+
+        assert!(writer.restore_excluded_photo("p1").unwrap());
+        assert!(!writer.restore_excluded_photo("p1").unwrap());
+        assert!(!reader.is_location_excluded("s1", "p1.jpg").unwrap());
+        let restored = reader.photo_details("p1").unwrap().unwrap();
+        assert_eq!(restored.corrections, before.corrections);
+        assert_eq!(restored.files[0].revision, 2);
+        assert_eq!(
+            reader
+                .album_photo_page("album", None, size)
+                .unwrap()
+                .entries,
+            [restored.photo]
+        );
+        assert_eq!(std::fs::read_dir(&source).unwrap().count(), 2);
+        for name in ["p1.jpg", "p2.jpg"] {
+            assert_eq!(std::fs::read(source.join(name)).unwrap(), bytes);
+        }
+        let after = source.join("p1.jpg").metadata().unwrap();
+        assert_eq!(metadata.modified().unwrap(), after.modified().unwrap());
+        assert_eq!(metadata.permissions(), after.permissions());
+    }
+
+    #[test]
     fn finds_exact_copies_without_merging_catalog_entries() {
         let directory = test_directory();
         let registry = RootRegistry::new(&[&directory], &[]).unwrap();

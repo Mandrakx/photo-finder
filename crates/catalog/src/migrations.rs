@@ -15,6 +15,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0004_background_jobs.sql"),
     include_str!("../migrations/0005_local_source_identities.sql"),
     include_str!("../migrations/0006_virtual_albums.sql"),
+    include_str!("../migrations/0007_catalog_exclusions.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 

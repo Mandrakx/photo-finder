@@ -92,7 +92,7 @@ impl CatalogReader {
         self.snapshot(|connection| {
             let mut query = connection.prepare(
                 "SELECT p.photo_id, p.annotation_revision
-                 FROM main.album_photos AS ap JOIN main.photos AS p USING (photo_id)
+                 FROM main.album_photos AS ap JOIN main.visible_photos AS p USING (photo_id)
                  WHERE ap.album_id = ?1 AND ap.photo_id > ?2
                  ORDER BY ap.photo_id LIMIT ?3",
             )?;

@@ -383,7 +383,7 @@ impl CatalogReader {
                 "SELECT p.photo_id, p.annotation_revision
                  FROM main.photo_annotation_fts AS f
                  JOIN main.photo_annotation_text AS d ON d.document_id = f.rowid
-                 JOIN main.photos AS p ON p.photo_id = d.photo_id
+                 JOIN main.visible_photos AS p ON p.photo_id = d.photo_id
                  WHERE f.text_value MATCH ?1
                  ORDER BY f.rank, p.photo_id
                  LIMIT ?2",
@@ -401,7 +401,7 @@ impl CatalogReader {
         let size = usize::from(size.get());
         self.snapshot(|connection| {
             let mut statement = connection.prepare(
-                "SELECT photo_id, annotation_revision FROM main.photos
+                "SELECT photo_id, annotation_revision FROM main.visible_photos
                  WHERE photo_id > ?1 ORDER BY photo_id LIMIT ?2",
             )?;
             let entries = statement
@@ -423,6 +423,7 @@ impl CatalogReader {
                 "SELECT f.file_id, f.photo_id, f.source_id, f.content_id, f.relative_path,
                     f.location_key, f.file_revision
                  FROM main.contents AS c JOIN main.files AS f ON f.content_id = c.content_id
+                 JOIN main.visible_photos AS p ON p.photo_id = f.photo_id
                  WHERE c.blake3 = ?1 AND c.byte_size = ?2 ORDER BY f.file_id",
             )?;
             let files = query
@@ -452,7 +453,7 @@ impl CatalogReader {
         self.snapshot(|connection| {
             let photo = connection
                 .query_row(
-                    "SELECT photo_id, annotation_revision FROM main.photos WHERE photo_id = ?1",
+                    "SELECT photo_id, annotation_revision FROM main.visible_photos WHERE photo_id = ?1",
                     [photo_id],
                     read_photo,
                 )

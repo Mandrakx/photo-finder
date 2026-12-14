@@ -120,7 +120,7 @@ impl CatalogReader {
         let size = usize::from(size.get());
         Ok(self.snapshot(|catalog| {
             let mut statement = catalog.prepare(
-                "SELECT p.photo_id, p.annotation_revision FROM main.photos AS p
+                "SELECT p.photo_id, p.annotation_revision FROM main.visible_photos AS p
                  WHERE p.photo_id > ?1
                    AND (?2 IS NULL OR EXISTS(
                      SELECT 1 FROM main.corrections AS r

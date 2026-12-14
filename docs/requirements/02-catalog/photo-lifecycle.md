@@ -4,6 +4,8 @@
 
 Distinguer une source hors ligne, une absence constatée après parcours complet, et un retrait explicite du catalogue.
 
+Le retrait explicite persiste dans le catalogue et masque la fiche dans la galerie, les recherches, les albums et les doublons. La fiche conserve ses chemins, ses annotations et ses associations. L’import peut vérifier l’exclusion avec l’identifiant de source et la clé de chemin normalisée. Un déplacement reconnu ou une mise à jour de la révision conserve le retrait. Une réintégration volontaire restaure la visibilité et les associations.
+
 ## Critères d’acceptation
 
 - [ ] Une source indisponible ne transforme pas les photos en fichiers disparus.
