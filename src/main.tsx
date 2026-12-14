@@ -5,6 +5,7 @@ import { ActionButton } from './components/ActionButton';
 import { LibraryNavigation } from './components/LibraryNavigation';
 import { indexFormats, SourceSettings, type IndexFormat } from './components/SourceSettings';
 import { StatusMessage } from './components/StatusMessage';
+import type { SearchTransport } from './library-search';
 import './index.css';
 
 type EngineState = 'starting' | 'ready' | 'unavailable';
@@ -25,6 +26,8 @@ const statusTones = {
   ready: 'ready',
   unavailable: 'error',
 } as const;
+
+const searchPhotos: SearchTransport = (request) => invoke('search', { request });
 
 async function checkEngine(): Promise<EngineState> {
   const request = { version: 1, id: 'startup', params: {} };
@@ -63,7 +66,7 @@ function App() {
   }
 
   return (
-    <LibraryNavigation settings={(
+    <LibraryNavigation searchPhotos={searchPhotos} settings={(
       <div className="grid gap-8">
         <SourceSettings engineReady={state === 'ready'} selectedFormats={formats} onToggleFormat={toggleFormat} />
         <div className="grid max-w-xl gap-3 justify-items-start">

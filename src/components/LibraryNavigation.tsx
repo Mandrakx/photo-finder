@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createLibrarySearch, type SearchState, type SearchTransport } from '../library-search';
 import { ActionButton } from './ActionButton';
 import { PhotoViewer } from './PhotoViewer';
+import { StatusMessage } from './StatusMessage';
 import { availabilityLabels, VirtualPhotoGrid, type PhotoSummary } from './VirtualPhotoGrid';
 
 const sections = [
@@ -33,13 +35,17 @@ function currentSection() {
 
 export function LibraryNavigation({
   collections = {},
+  searchPhotos,
   settings,
 }: {
   collections?: Partial<Record<GallerySection, readonly PhotoSummary[]>>;
+  searchPhotos: SearchTransport;
   settings: ReactNode;
 }) {
   const [section, setSection] = useState(currentSection);
   const [query, setQuery] = useState('');
+  const [searchState, setSearchState] = useState<SearchState>({ status: 'idle' });
+  const search = useMemo(() => createLibrarySearch(searchPhotos, setSearchState), [searchPhotos]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [galleries, setGalleries] = useState<Partial<Record<GallerySection, GalleryContext>>>({});
   const [viewer, setViewer] = useState<{ id: string; index: number } | null>(null);
@@ -77,15 +83,24 @@ export function LibraryNavigation({
   const title = sections.find(({ id }) => id === section)?.label;
   const gallery = section === 'indexation' || section === 'parametres' ? null : section;
   const context = (gallery && galleries[gallery]) || emptyGallery;
-  const search = query.trim().toLocaleLowerCase('fr');
-  const photos = (gallery && collections[gallery]) || emptyPhotos;
+  const searching = gallery === 'phototheque' && searchState.status !== 'idle';
+  const page = searchState.status === 'idle' ? undefined : searchState.page;
+  const sectionPhotos = (gallery && collections[gallery]) || emptyPhotos;
+  const photos = useMemo(() => {
+    if (!searching) return sectionPhotos;
+    if (!page) return emptyPhotos;
+    const known = new Map(sectionPhotos.map((photo) => [photo.id, photo]));
+    return page.items.map(({ photo_id, availability }) => ({
+      ...known.get(photo_id),
+      id: photo_id,
+      title: known.get(photo_id)?.title ?? 'Photo',
+      availability,
+    }));
+  }, [page, searching, sectionPhotos]);
   const visible = useMemo(() => {
-    if (!search && context.availability === 'all') return photos;
-    return photos.filter((photo) => (
-      (context.availability === 'all' || photo.availability === context.availability) &&
-      (!search || photo.title.toLocaleLowerCase('fr').includes(search))
-    ));
-  }, [context.availability, photos, search]);
+    if (context.availability === 'all') return photos;
+    return photos.filter((photo) => photo.availability === context.availability);
+  }, [context.availability, photos]);
   const selected = useMemo(
     () => context.selection.size > 0 ? visible.find(({ id }) => context.selection.has(id)) : undefined,
     [context.selection, visible],
@@ -126,19 +141,40 @@ export function LibraryNavigation({
     <div className="library-shell">
       <header className="library-toolbar">
         <p className="whitespace-nowrap text-lg font-semibold">Photo Finder</p>
-        <label className="library-search">
-          <span className="sr-only">Rechercher des photos</span>
+        <form
+          className="library-search flex flex-wrap items-center gap-2"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (section !== 'phototheque') window.location.hash = 'phototheque';
+            setViewer(null);
+            if (viewport.current) viewport.current.scrollTop = 0;
+            void search.submit(query);
+          }}
+        >
+          <label htmlFor="library-search-query" className="sr-only">Rechercher des photos</label>
           <input
-            className="library-field w-full"
+            className="library-field min-w-0 flex-1"
+            id="library-search-query"
             type="search"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
+              search.reset();
               if (viewport.current && gallery) viewport.current.scrollTop = 0;
             }}
             placeholder="Rechercher des photos"
           />
-        </label>
+          <ActionButton type="submit" disabled={!query.trim()}>Rechercher</ActionButton>
+          {query && (
+            <ActionButton onClick={() => {
+              setQuery('');
+              search.reset();
+            }}>
+              Réinitialiser
+            </ActionButton>
+          )}
+        </form>
       </header>
 
       <nav className="library-sidebar" aria-label="Rubriques">
@@ -168,6 +204,19 @@ export function LibraryNavigation({
             </div>
             {gallery && (
               <>
+                {searching && searchState.status === 'pending' && (
+                  <StatusMessage tone="pending">Recherche en cours…</StatusMessage>
+                )}
+                {searching && searchState.status === 'error' && (
+                  <StatusMessage tone="error">La recherche est momentanément indisponible.</StatusMessage>
+                )}
+                {searching && searchState.status === 'ready' && (
+                  <StatusMessage tone="ready">
+                    {page?.suggestions.length ? 'Analyse partielle. Des personnes ou des lieux restent à préciser.'
+                      : photos.length === 0 ? 'Aucune photo ne correspond à la recherche.'
+                        : `${photos.length.toLocaleString('fr')} ${photos.length === 1 ? 'photo trouvée' : 'photos trouvées'}.`}
+                  </StatusMessage>
+                )}
                 <label className="mb-5 flex flex-wrap items-center gap-2 text-sm">
                   Disponibilité
                   <select
@@ -194,8 +243,17 @@ export function LibraryNavigation({
                     focusRequest={focusRequest}
                     viewportRef={viewport}
                   />
-                ) : (
+                ) : (!searching || photos.length > 0) && (
                   <p className="library-muted">{photos.length === 0 ? 'Aucune photo chargée.' : 'Aucune photo ne correspond à ces critères.'}</p>
+                )}
+                {searching && page?.next_cursor && (
+                  <ActionButton
+                    className="mt-4"
+                    busy={searchState.status === 'pending'}
+                    onClick={() => void search.submit(query, page)}
+                  >
+                    Afficher la suite
+                  </ActionButton>
                 )}
               </>
             )}
