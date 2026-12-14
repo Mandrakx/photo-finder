@@ -1,4 +1,6 @@
 //! Création exclusive des deux bases SQLite recalculables du stockage applicatif.
+mod reader;
+
 use std::fmt;
 use std::io::{self, Write};
 
@@ -42,6 +44,9 @@ impl DerivedDatabase {
 
 #[derive(Debug)]
 pub enum DerivedDatabaseError {
+    ReadOnlyRequired,
+    InvalidDatabase,
+    UnsupportedVersion { schema: i64, minimum_reader: i64 },
     UnsafeDestination,
     Sqlite(rusqlite::Error),
     Io(io::Error),
@@ -49,11 +54,16 @@ pub enum DerivedDatabaseError {
 
 impl fmt::Display for DerivedDatabaseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::UnsafeDestination => "Impossible de créer la base dérivée à cette destination.",
-            Self::Sqlite(_) => "La préparation du schéma de la base dérivée a échoué.",
-            Self::Io(_) => "L’écriture de la base dérivée est incomplète.",
-        })
+        match self {
+            Self::UnsupportedVersion { schema, minimum_reader } => write!(
+                formatter, "La base dérivée exige une application plus récente (schéma {schema}, lecteur minimal {minimum_reader}, version prise en charge {}).", reader::READER_VERSION
+            ),
+            Self::ReadOnlyRequired => formatter.write_str("La vérification exige une connexion en lecture seule."),
+            Self::InvalidDatabase => formatter.write_str("La base dérivée est illisible ou son schéma est incompatible."),
+            Self::UnsafeDestination => formatter.write_str("Impossible de créer la base dérivée à cette destination."),
+            Self::Sqlite(_) => formatter.write_str("SQLite ne peut pas accéder à la base dérivée."),
+            Self::Io(_) => formatter.write_str("L’écriture de la base dérivée est incomplète."),
+        }
     }
 }
 
@@ -61,7 +71,12 @@ impl std::error::Error for DerivedDatabaseError {}
 
 impl From<rusqlite::Error> for DerivedDatabaseError {
     fn from(error: rusqlite::Error) -> Self {
-        Self::Sqlite(error)
+        match error.sqlite_error_code() {
+            Some(rusqlite::ErrorCode::DatabaseCorrupt | rusqlite::ErrorCode::NotADatabase) => {
+                Self::InvalidDatabase
+            }
+            _ => Self::Sqlite(error),
+        }
     }
 }
 
