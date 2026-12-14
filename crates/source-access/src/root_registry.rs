@@ -71,6 +71,19 @@ impl RootRegistry {
     /// Vérifie la destination et conserve les handles de la destination et des sources.
     pub fn writable_root(&self, path: &Path) -> Result<WritableRoot<'_>, UnsafeDestination> {
         let directory = DirectoryChain::open(path).map_err(|_| UnsafeDestination)?;
+        self.validated_writable_root(directory)
+    }
+
+    /// Ouvre un répertoire applicatif de documents avec publication par renommage relatif.
+    pub fn document_root(&self, path: &Path) -> Result<WritableRoot<'_>, UnsafeDestination> {
+        let directory = DirectoryChain::open_for_documents(path).map_err(|_| UnsafeDestination)?;
+        self.validated_writable_root(directory)
+    }
+
+    fn validated_writable_root(
+        &self,
+        directory: DirectoryChain,
+    ) -> Result<WritableRoot<'_>, UnsafeDestination> {
         let sources = ensure_separate(&directory, &self.sources)?;
         Ok(WritableRoot {
             directory,
@@ -179,6 +192,57 @@ pub struct WritableRoot<'a> {
     directory: DirectoryChain,
     _sources: Vec<DirectoryChain>,
     _registry: &'a RootRegistry,
+}
+
+impl WritableRoot<'_> {
+    /// Crée un sous-dossier sans redirection ni remplacement.
+    pub fn create_directory(&self, name: &str) -> Result<(), UnsafeDestination> {
+        self.directory
+            .create_directory(OsStr::new(name))
+            .map_err(|_| UnsafeDestination)
+    }
+
+    /// Lit un document local borné sans suivre de redirection ni de lien physique.
+    pub fn read_document(
+        &self,
+        name: &str,
+        limit: u64,
+    ) -> Result<Option<Vec<u8>>, UnsafeDestination> {
+        use io::Read;
+        match self.directory.open_original(OsStr::new(name)) {
+            Ok((file, _)) => {
+                let mut bytes = Vec::new();
+                file.take(limit.saturating_add(1))
+                    .read_to_end(&mut bytes)
+                    .map_err(|_| UnsafeDestination)?;
+                if bytes.len() as u64 > limit {
+                    return Err(UnsafeDestination);
+                }
+                Ok(Some(bytes))
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(_) => Err(UnsafeDestination),
+        }
+    }
+
+    /// Énumère les noms sous le répertoire tenu par le handle validé.
+    pub fn document_names(&self) -> Result<Vec<std::ffi::OsString>, UnsafeDestination> {
+        self.directory
+            .document_names()
+            .map_err(|_| UnsafeDestination)
+    }
+
+    /// Publie un document synchronisé sous un nom libre, sans écrasement.
+    pub fn publish_document(
+        &self,
+        name: &str,
+        temporary: &str,
+        bytes: &[u8],
+    ) -> Result<(), UnsafeDestination> {
+        self.directory
+            .publish_document(OsStr::new(name), OsStr::new(temporary), bytes)
+            .map_err(|_| UnsafeDestination)
+    }
 }
 
 /// Flux créé exclusivement, dont la durée de vie reste liée à la validation.

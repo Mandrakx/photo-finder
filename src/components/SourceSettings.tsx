@@ -15,31 +15,41 @@ function folderError(error: unknown) {
   return 'Impossible de modifier la sélection des dossiers.';
 }
 
-export function SourceSettings({
-  engineReady, selectedFormats, onToggleFormat,
-}: {
-  engineReady: boolean;
-  selectedFormats: readonly IndexFormat[];
-  onToggleFormat: (format: IndexFormat) => void;
-}) {
+type Device = 'auto' | 'cpu' | 'cuda';
+type Preferences = { formats: IndexFormat[]; cacheMib: number; device: Device };
+type Change =
+  | { field: 'format'; format: IndexFormat; selected: boolean }
+  | { field: 'device'; device: Device }
+  | { field: 'cache'; mib: number };
+
+export function SourceSettings({ engineReady }: { engineReady: boolean }) {
+  const [preferences, setPreferences] = useState<Preferences>();
+  const [saving, setSaving] = useState(false);
+  const [cacheInput, setCacheInput] = useState('');
+  const selectedFormats = preferences?.formats ?? [];
   const [folders, setFolders] = useState<Folder[]>([]);
   const [operation, setOperation] = useState<FolderOperation | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
-    if (!engineReady) return;
+    if (!engineReady) {
+      setLoaded(false);
+      return;
+    }
     let active = true;
-    void invoke<Folder[]>('selected_folders').then(
-      (result) => {
+    void Promise.all([invoke<Folder[]>('selected_folders'), invoke<Preferences>('import_preferences')]).then(
+      ([result, settings]) => {
         if (active) {
           setFolders(result);
+          setPreferences(settings);
+          setCacheInput(String(settings.cacheMib));
           setLoaded(true);
           setError(undefined);
         }
       },
       () => {
-        if (active) setError('Impossible de lire la sélection des dossiers.');
+        if (active) setError('Impossible de lire les réglages de la photothèque.');
       },
     );
     return () => { active = false; };
@@ -58,16 +68,33 @@ export function SourceSettings({
     }
   }
 
+  async function changePreference(change: Change) {
+    setSaving(true);
+    setError(undefined);
+    try {
+      const updated = await invoke<Preferences>('change_import_preferences', { change });
+      setPreferences(updated);
+      if (change.field === 'cache') setCacheInput(String(updated.cacheMib));
+    } catch {
+      setCacheInput(String(preferences?.cacheMib ?? ''));
+      setError('Impossible de modifier ce réglage.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const foldersUnavailable = !engineReady || !loaded;
   return (
     <section className="grid max-w-3xl gap-5" aria-labelledby="source-settings-title">
       <div>
         <h2 id="source-settings-title" className="text-xl font-semibold">Sources et formats</h2>
-        <p className="library-muted">La sélection est conservée pendant cette session. L’import reste à raccorder.</p>
+        <p className="library-muted">Les dossiers et les réglages sont conservés après la fermeture de Photo Finder.</p>
       </div>
       <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border)] p-4">
         <legend className="px-2 font-semibold">Dossiers locaux</legend>
-        {folders.length > 0 ? (
+        {!loaded ? (
+          <p className="library-muted">{engineReady && !error ? 'Lecture des dossiers…' : 'Liste des dossiers indisponible.'}</p>
+        ) : folders.length > 0 ? (
           <ul className="grid gap-2">
             {folders.map(({ id, label }) => (
               <li key={id} className="flex flex-wrap items-center justify-between gap-2">
@@ -94,14 +121,39 @@ export function SourceSettings({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {indexFormats.map((format) => (
             <label key={format} className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={selectedFormats.includes(format)} onChange={() => onToggleFormat(format)} />
+              <input type="checkbox" checked={selectedFormats.includes(format)} disabled={foldersUnavailable || saving} onChange={(event) => void changePreference({ field: 'format', format, selected: event.target.checked })} />
               {format}
             </label>
           ))}
         </div>
       </fieldset>
+      <fieldset disabled={foldersUnavailable || saving} className="grid gap-3 rounded-md border border-[var(--theme-border)] p-4">
+        <legend className="px-2 font-semibold">Cache et analyse locale</legend>
+        <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
+          event.preventDefault();
+          void changePreference({ field: 'cache', mib: Number(cacheInput) });
+        }}>
+          <label className="grid gap-1">
+            Taille maximale du cache (Mio)
+            <input className="bg-transparent" type="number" min="1" max="4294967295" step="1" required
+              value={cacheInput} onChange={(event) => setCacheInput(event.target.value)} />
+          </label>
+          <button type="submit" disabled={Number(cacheInput) === preferences?.cacheMib}>Appliquer</button>
+        </form>
+        <label className="grid gap-1">
+          Périphérique d’analyse préféré
+          <select value={preferences?.device ?? ''} onChange={(event) =>
+            void changePreference({ field: 'device', device: event.target.value as Device })}>
+            {!preferences && <option value="">Indisponible</option>}
+            <option value="auto">Automatique</option>
+            <option value="cpu">Processeur (CPU)</option>
+            <option value="cuda">Carte graphique (CUDA)</option>
+          </select>
+        </label>
+      </fieldset>
       <p className="library-muted" role="status">
-        {folders.length} {folders.length > 1 ? 'dossiers' : 'dossier'} · {selectedFormats.length} {selectedFormats.length > 1 ? 'formats' : 'format'}
+        {loaded && <>{folders.length} {folders.length > 1 ? 'dossiers' : 'dossier'} · </>}
+        {!loaded ? 'Formats indisponibles' : selectedFormats.length ? indexFormats.filter((format) => selectedFormats.includes(format)).join(', ') : 'Aucun format sélectionné'}
       </p>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </section>

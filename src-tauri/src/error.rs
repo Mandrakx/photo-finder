@@ -18,6 +18,7 @@ struct ErrorDefinition {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(Debug))]
 pub(crate) struct PublicError {
     code: &'static str,
     message: &'static str,

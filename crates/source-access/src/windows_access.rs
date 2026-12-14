@@ -10,22 +10,23 @@ use std::ptr::{null, null_mut};
 
 use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows_sys::Wdk::Storage::FileSystem::{
-    NtCreateFile, FILE_CREATE, FILE_DIRECTORY_FILE, FILE_NON_DIRECTORY_FILE, FILE_OPEN,
-    FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NTCREATEFILE_CREATE_DISPOSITION,
-    NTCREATEFILE_CREATE_OPTIONS,
+    FileRenameInformationEx, NtCreateFile, NtSetInformationFile, FILE_CREATE, FILE_DIRECTORY_FILE,
+    FILE_NON_DIRECTORY_FILE, FILE_OPEN, FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT,
+    NTCREATEFILE_CREATE_DISPOSITION, NTCREATEFILE_CREATE_OPTIONS,
 };
 use windows_sys::Win32::Foundation::{
     RtlNtStatusToDosError, ERROR_NO_MORE_FILES, GENERIC_READ, GENERIC_WRITE, HANDLE,
     OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, STATUS_FILE_IS_A_DIRECTORY, UNICODE_STRING,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, GetDriveTypeW,
-    GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
-    GetVolumeInformationByHandleW, BY_HANDLE_FILE_INFORMATION, FILE_ACCESS_RIGHTS,
-    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_REPARSE_POINT,
+    FileDispositionInfo, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo,
+    GetDriveTypeW, GetFileInformationByHandle, GetFileInformationByHandleEx,
+    GetFinalPathNameByHandleW, GetVolumeInformationByHandleW, SetFileInformationByHandle,
+    BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_DIRECTORY,
+    FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_REPARSE_POINT, FILE_DISPOSITION_INFO,
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_EXTD_DIR_INFO, FILE_ID_INFO,
-    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_TRAVERSE, SYNCHRONIZE,
-    VOLUME_NAME_GUID,
+    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    FILE_TRAVERSE, SYNCHRONIZE, VOLUME_NAME_GUID,
 };
 use windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED;
 
@@ -59,14 +60,22 @@ pub(crate) struct DirectoryChain {
 
 impl DirectoryChain {
     pub(crate) fn open(path: &Path) -> io::Result<Self> {
-        Self::open_with_leaf_access(path, 0)
+        Self::open_with_leaf_access(path, 0, false)
     }
 
     pub(crate) fn open_for_inventory(path: &Path) -> io::Result<Self> {
-        Self::open_with_leaf_access(path, FILE_LIST_DIRECTORY)
+        Self::open_with_leaf_access(path, FILE_LIST_DIRECTORY, false)
     }
 
-    fn open_with_leaf_access(path: &Path, leaf_access: FILE_ACCESS_RIGHTS) -> io::Result<Self> {
+    pub(crate) fn open_for_documents(path: &Path) -> io::Result<Self> {
+        Self::open_with_leaf_access(path, FILE_LIST_DIRECTORY, true)
+    }
+
+    fn open_with_leaf_access(
+        path: &Path,
+        leaf_access: FILE_ACCESS_RIGHTS,
+        publish_documents: bool,
+    ) -> io::Result<Self> {
         let mut components = path.components();
         let Some(Component::Prefix(prefix)) = components.next() else {
             return Err(unproven());
@@ -96,10 +105,22 @@ impl DirectoryChain {
                 return Err(unproven());
             };
             let parent = directories.last().expect("volume root exists");
-            let handle = open_relative(
+            let is_leaf = components.peek().is_none();
+            let share = if is_leaf && publish_documents {
+                // A relative rename opens the application directory for adding a file.
+                FILE_SHARE_READ | FILE_SHARE_WRITE
+            } else {
+                FILE_SHARE_READ
+            };
+            let handle = open_relative_with_share(
                 &parent.handle,
                 name,
                 FILE_READ_ATTRIBUTES
+                    | if publish_documents {
+                        FILE_LIST_DIRECTORY
+                    } else {
+                        0
+                    }
                     | FILE_TRAVERSE
                     | if components.peek().is_none() {
                         leaf_access
@@ -108,6 +129,7 @@ impl DirectoryChain {
                     },
                 FILE_OPEN,
                 FILE_DIRECTORY_FILE,
+                share,
             )?;
             let child = directory(handle, &volume)?;
             if child.serial != parent.serial {
@@ -170,6 +192,72 @@ impl DirectoryChain {
             FILE_CREATE,
             FILE_NON_DIRECTORY_FILE,
         )
+    }
+
+    pub(crate) fn create_directory(&self, name: &OsStr) -> io::Result<()> {
+        let handle = open_relative(
+            &self.leaf().handle,
+            name,
+            FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | FILE_TRAVERSE,
+            FILE_CREATE,
+            FILE_DIRECTORY_FILE,
+        )?;
+        let child = directory(handle, &self.leaf().identity.volume)?;
+        if child.serial != self.leaf().serial {
+            return Err(unproven());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn document_names(&self) -> io::Result<Vec<OsString>> {
+        let mut enumeration = self.enumerate()?;
+        let mut buffer = [0u64; 4096];
+        let mut names = Vec::new();
+        while let Some(entries) = enumeration.next_page(&mut buffer)? {
+            names.extend(entries.into_iter().map(|entry| entry.name));
+        }
+        Ok(names)
+    }
+
+    pub(crate) fn publish_document(
+        &self,
+        name: &OsStr,
+        temporary: &OsStr,
+        bytes: &[u8],
+    ) -> io::Result<()> {
+        use io::Write;
+
+        if !name.to_str().is_some_and(is_simple_name) {
+            return Err(unproven());
+        }
+        let mut staged = open_relative(
+            &self.leaf().handle,
+            temporary,
+            GENERIC_WRITE | DELETE | FILE_READ_ATTRIBUTES,
+            FILE_CREATE,
+            FILE_NON_DIRECTORY_FILE,
+        )?;
+        let result = (|| {
+            if number_of_links(&staged)? != 1 {
+                return Err(unproven());
+            }
+            staged.write_all(bytes)?;
+            staged.sync_all()?;
+            rename_document(&staged, &self.leaf().handle, name)
+        })();
+        if result.is_err() && number_of_links(&staged).is_ok_and(|links| links == 1) {
+            let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+            // SAFETY: this is the live, exclusively created staging handle.
+            unsafe {
+                SetFileInformationByHandle(
+                    staged.as_raw_handle(),
+                    FileDispositionInfo,
+                    (&disposition as *const FILE_DISPOSITION_INFO).cast(),
+                    size_of::<FILE_DISPOSITION_INFO>() as u32,
+                );
+            }
+        }
+        result
     }
 
     pub(crate) fn check_vacant_name(&self, name: &OsStr) -> io::Result<()> {
@@ -465,12 +553,56 @@ fn number_of_links(file: &File) -> io::Result<u32> {
     Ok(info.nNumberOfLinks)
 }
 
+fn rename_document(staged: &File, parent: &File, name: &OsStr) -> io::Result<()> {
+    if !name.to_str().is_some_and(is_simple_name) {
+        return Err(unproven());
+    }
+    let units: Vec<u16> = name.encode_wide().collect();
+    let name_bytes = std::mem::size_of_val(units.as_slice());
+    let offset = offset_of!(FILE_RENAME_INFO, FileName);
+    let len = (offset + name_bytes).max(size_of::<FILE_RENAME_INFO>());
+    let mut buffer = vec![0usize; len.div_ceil(size_of::<usize>())];
+    let info = buffer.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+    // SAFETY: the aligned buffer holds the fixed header and the full UTF-16 name.
+    let status = unsafe {
+        (*info).Anonymous.Flags = 0;
+        (*info).RootDirectory = parent.as_raw_handle();
+        (*info).FileNameLength = name_bytes as u32;
+        std::ptr::copy_nonoverlapping(units.as_ptr(), (*info).FileName.as_mut_ptr(), units.len());
+        NtSetInformationFile(
+            staged.as_raw_handle(),
+            &mut Default::default(),
+            info.cast(),
+            len as u32,
+            FileRenameInformationEx,
+        )
+    };
+    if status < 0 {
+        // SAFETY: status is the NTSTATUS returned by NtSetInformationFile.
+        return Err(io::Error::from_raw_os_error(
+            unsafe { RtlNtStatusToDosError(status) } as i32,
+        ));
+    }
+    Ok(())
+}
+
 fn open_relative(
     parent: &File,
     name: &OsStr,
     access: FILE_ACCESS_RIGHTS,
     disposition: NTCREATEFILE_CREATE_DISPOSITION,
     options: NTCREATEFILE_CREATE_OPTIONS,
+) -> io::Result<File> {
+    open_relative_with_share(parent, name, access, disposition, options, FILE_SHARE_READ)
+}
+
+fn open_relative_with_share(
+    parent: &File,
+    name: &OsStr,
+    access: FILE_ACCESS_RIGHTS,
+    disposition: NTCREATEFILE_CREATE_DISPOSITION,
+    options: NTCREATEFILE_CREATE_OPTIONS,
+    share: u32,
 ) -> io::Result<File> {
     if !name.to_str().is_some_and(is_simple_name) {
         return Err(unproven());
@@ -501,7 +633,7 @@ fn open_relative(
             &mut status_block,
             null(),
             FILE_ATTRIBUTE_NORMAL,
-            FILE_SHARE_READ,
+            share,
             disposition,
             options | FILE_OPEN_REPARSE_POINT | FILE_SYNCHRONOUS_IO_NONALERT,
             null(),

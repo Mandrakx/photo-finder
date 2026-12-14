@@ -2,8 +2,10 @@
 
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
+use tauri::Manager;
 
 mod error;
+mod import_preferences;
 mod source_selection;
 
 use error::PublicError;
@@ -38,9 +40,15 @@ async fn health_check(request: HealthRequest) -> Value {
 
 fn main() -> tauri::Result<()> {
     tauri::Builder::default()
-        .manage(source_selection::SourceSelection::default())
+        .setup(|app| {
+            let directory = app.path().app_local_data_dir()?;
+            app.manage(import_preferences::Preferences::new(directory));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             health_check,
+            import_preferences::import_preferences,
+            import_preferences::change_import_preferences,
             source_selection::selected_folders,
             source_selection::choose_folder,
             source_selection::remove_folder,

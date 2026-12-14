@@ -1,9 +1,7 @@
 use std::ffi::c_void;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 use serde::Serialize;
-use source_access::RootRegistry;
 use tauri::{Manager, State, WebviewWindow};
 use uuid::Uuid;
 use windows::core::w;
@@ -19,14 +17,7 @@ use windows::Win32::UI::Shell::{
 
 use crate::error::PublicError;
 
-#[derive(Default)]
-pub(crate) struct SourceSelection(Mutex<Vec<Folder>>);
-
-struct Folder {
-    id: Uuid,
-    path: PathBuf,
-    identity: Vec<u8>,
-}
+use crate::import_preferences::{Folder, Preferences, Settings};
 
 #[derive(Serialize)]
 pub(crate) struct DisplayFolder {
@@ -34,37 +25,38 @@ pub(crate) struct DisplayFolder {
     label: String,
 }
 
-impl SourceSelection {
-    fn snapshot(&self) -> Result<Vec<DisplayFolder>, PublicError> {
-        let folders = self.0.lock().map_err(|_| internal_error())?;
-        Ok(folders.iter().map(Folder::display).collect())
-    }
+fn snapshot(settings: Settings) -> Vec<DisplayFolder> {
+    settings.folders.iter().map(Folder::display).collect()
+}
 
-    fn add(&self, path: PathBuf, application_root: &Path) -> Result<(), PublicError> {
-        let unsafe_destination = |_| PublicError::from_code("UNSAFE_DESTINATION");
-        let mut registry =
-            RootRegistry::new(&[application_root], &[]).map_err(unsafe_destination)?;
+pub(crate) fn add(selection: &Preferences, path: &Path) -> Result<Settings, PublicError> {
+    selection.update(|settings, registry| {
         let registration = registry
-            .prepare_local_source(&path)
-            .map_err(unsafe_destination)?;
+            .prepare_local_source(path)
+            .map_err(|_| PublicError::from_code("UNSAFE_DESTINATION"))?;
         let identity = registration.catalog_key();
-        let mut folders = self.0.lock().map_err(|_| internal_error())?;
-        if !folders.iter().any(|folder| folder.identity == identity) {
-            folders.push(Folder {
-                id: Uuid::new_v4(),
-                path,
-                identity,
-            });
+        if settings
+            .folders
+            .iter()
+            .any(|folder| folder.identity == identity)
+        {
+            return Ok(false);
         }
-        Ok(())
-    }
+        registration.activate();
+        settings.folders.push(Folder {
+            id: Uuid::new_v4().to_string(),
+            path: path.into(),
+            identity,
+        });
+        Ok(true)
+    })
 }
 
 impl Folder {
     fn display(&self) -> DisplayFolder {
         let label = self.path.file_name().unwrap_or(self.path.as_os_str());
         DisplayFolder {
-            id: self.id.to_string(),
+            id: self.id.clone(),
             label: label.to_string_lossy().into_owned(),
         }
     }
@@ -76,9 +68,9 @@ fn internal_error() -> PublicError {
 
 #[tauri::command]
 pub(crate) fn selected_folders(
-    selection: State<'_, SourceSelection>,
+    selection: State<'_, Preferences>,
 ) -> Result<Vec<DisplayFolder>, PublicError> {
-    selection.snapshot()
+    Ok(snapshot(selection.read()?))
 }
 
 #[tauri::command]
@@ -86,33 +78,32 @@ pub(crate) async fn choose_folder(
     window: WebviewWindow,
 ) -> Result<Vec<DisplayFolder>, PublicError> {
     let handle = window.hwnd().map_err(|_| internal_error())?.0 as isize;
-    let application_root = window
-        .path()
-        .app_local_data_dir()
-        .map_err(|_| internal_error())?;
     let choice = tauri::async_runtime::spawn_blocking(move || pick_folder(handle))
         .await
         .map_err(|_| internal_error())?
         .map_err(|_| internal_error())?;
-    let selection = window.state::<SourceSelection>();
-    if let Some(path) = choice {
-        selection.add(path, &application_root)?;
-    }
-    selection.snapshot()
+    let selection = window.state::<Preferences>();
+    let settings = match choice {
+        Some(path) => add(&selection, &path)?,
+        None => selection.read()?,
+    };
+    Ok(snapshot(settings))
 }
 
 #[tauri::command]
 pub(crate) fn remove_folder(
     id: String,
-    selection: State<'_, SourceSelection>,
+    selection: State<'_, Preferences>,
 ) -> Result<Vec<DisplayFolder>, PublicError> {
-    let id = Uuid::parse_str(&id).map_err(|_| PublicError::from_code("INVALID_REQUEST"))?;
-    selection
-        .0
-        .lock()
-        .map_err(|_| internal_error())?
-        .retain(|folder| folder.id != id);
-    selection.snapshot()
+    let id = Uuid::parse_str(&id)
+        .map_err(|_| PublicError::from_code("INVALID_REQUEST"))?
+        .to_string();
+    let settings = selection.update(|settings, _| {
+        let before = settings.folders.len();
+        settings.folders.retain(|folder| folder.id != id);
+        Ok(settings.folders.len() != before)
+    })?;
+    Ok(snapshot(settings))
 }
 
 struct ComApartment;
@@ -149,37 +140,5 @@ fn pick_folder(parent: isize) -> windows::core::Result<Option<PathBuf>> {
         let result = path.to_string().map(PathBuf::from);
         CoTaskMemFree(Some(path.0.cast()));
         Ok(Some(result?))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keeps_only_distinct_local_candidates_outside_the_application_root() {
-        let selection = SourceSelection::default();
-        let worktree = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        let application_root = worktree.join("src-tauri");
-        let source = worktree
-            .join("qa")
-            .join("corpus")
-            .join("reference-v1")
-            .join("sources")
-            .join("local");
-        assert!(selection
-            .add(application_root.join("src"), &application_root)
-            .is_err());
-        assert!(selection
-            .snapshot()
-            .unwrap_or_else(|_| panic!("selection is readable"))
-            .is_empty());
-        assert!(selection.add(source.clone(), &application_root).is_ok());
-        assert!(selection.add(source, &application_root).is_ok());
-        let snapshot = selection
-            .snapshot()
-            .unwrap_or_else(|_| panic!("selection is readable"));
-        assert_eq!(snapshot.len(), 1);
-        assert_eq!(snapshot[0].label, "local");
     }
 }
