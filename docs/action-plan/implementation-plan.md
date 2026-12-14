@@ -1,14 +1,22 @@
 # Photo Finder • Plan d’implémentation
 
-[Coordination](agent-coordination.md) · [Dépendances](dependencies.md) · [Matrice](../requirements/traceability-matrix.md) · [ADR](../adr/README.md) · [Passation](passation.md)
+[Coordination](agent-coordination.md) · [Dépendances](dependencies.md) · [Matrice](../requirements/traceability-matrix.md) · [ADR](../adr/README.md) · [Passation](passation.md) · [Exécution V1](execution-v1.md)
 
 **Règle permanente** — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) et [ADR-0020](../adr/0020-original-files-immutability.md) s’appliquent à chaque tâche. Les originaux et leurs dossiers restent strictement en lecture seule. Tout doute bloque l’écriture.
 
 **Confidentialité et benchmark précoce** — [REQ-NFR-003](../requirements/11-non-functional/privacy.md) et [ADR-0001](../adr/0001-local-first.md) s’appliquent à chaque tâche. La photothèque réelle et tous ses dérivés restent sur le poste et le NAS. Exécuter le [benchmark sans interface](../../qa/README.md) dès que le pipeline d’indexation V1 publie ses résultats au catalogue, avant de développer la galerie complète. Le passage précoce de [QA-003](#qa-003) utilise l’adaptateur local sans attendre la recette de l’interface.
 
-## Point de reprise · 13 décembre 2026
+## Point de reprise · 15 décembre 2026
 
-Repartir du dernier `origin/main`. **48 tâches V1 sur 161** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+**54 tâches V1 sur 161** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+
+| Travaux ouverts | Statut | Condition de reprise |
+|---|---|---|
+| [UI-010](#ui-010) | BLOCKED · volet de session intégré, préférences Rust locales | Compléter les réglages et réaliser la recette Windows native sur données synthétiques. |
+| [SEC-006](#sec-006) | BLOCKED · chemin critique | Prouver le confinement du lanceur de production avant AI-004, IDX-005 et IDX-006. |
+| [CAT-010](#cat-010) | BLOCKED · contrôles de lecture intégrés | Raccorder la reconstruction et vérifier la publication de la base dérivée et la sauvegarde. |
+
+Le commit `7bad9bb` a confirmé l’écriture Git et le push du post-mortem sur `main`. La reprise longue doit vérifier ces opérations sur son propre environnement et ses worktrees. [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -59,9 +67,9 @@ Repartir du dernier `origin/main`. **48 tâches V1 sur 161** sont validées et i
 
 ### Ordre proposé pour la reprise
 
-1. **Priorité produit V1 — Choisir les dossiers et les formats à indexer.** Commencer par le volet « Sources et formats » de [UI-010](#ui-010). Utiliser [IDX-001](#idx-001) pour la validation des sources locales et [IDX-004](#idx-004) pour la détection des formats. [INT-001](#int-001) applique la sélection au lancement de l’import dès que ses prérequis sont validés.
-2. En parallèle, reprendre [SEC-006](#sec-006) pour débloquer le raccordement IA [AI-004](#ai-004), l’extraction des métadonnées [IDX-005](#idx-005) et le décodage [IDX-006](#idx-006). Vérifier les partages Windows avec [IDX-002](#idx-002), puis proposer leur inscription dès que la validation SMB est disponible.
-3. Selon les chemins libres, poursuivre les diagnostics locaux [DIST-003](#dist-003), le registre des modèles [AI-006](#ai-006), la recherche unifiée [UI-007](#ui-007) et l’édition des sélections [ANN-005](#ann-005). [Passation](passation.md)
+1. Les lots [ANN-005](#ann-005), [AI-006](#ai-006) et [GEO-002](#geo-002) ont été revus et intégrés.
+2. Reprendre [SEC-006](#sec-006) pour débloquer [AI-004](#ai-004), [IDX-005](#idx-005), [IDX-006](#idx-006) et [SEC-014](#sec-014). Sur la priorité produit [UI-010](#ui-010), compléter les préférences et la recette native. [INT-001](#int-001) applique ensuite la sélection à l’import dès que ses prérequis sont validés.
+3. Selon les chemins et moyens de validation disponibles, poursuivre les tâches indépendantes. [Vérifications de lancement et ordre de reprise](execution-v1.md)
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
 
@@ -76,21 +84,21 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
-| [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
+| [Protection des originaux](#lot-sec) | A12 | 6 / 15 | 40 % |
 | [Catalogue](#lot-cat) | A1 | 9 / 10 | 90 % |
-| [Indexation](#lot-idx) | A2 | 3 / 16 | 19 % |
-| [Infrastructure IA](#lot-ai) | A3 | 5 / 10 | 50 % |
-| [Interface](#lot-ui) | A8 | 6 / 10 | 60 % |
+| [Indexation](#lot-idx) | A2 | 4 / 16 | 25 % |
+| [Infrastructure IA](#lot-ai) | A3 | 6 / 10 | 60 % |
+| [Interface](#lot-ui) | A8 | 7 / 10 | 70 % |
 | [Recherche](#lot-src) | A4 | 3 / 12 | 25 % |
 | [Visages](#lot-fac) | A5 | 0 / 13 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
-| [Géographie](#lot-geo) | A7 | 0 / 10 | 0 % |
-| [Annotations](#lot-ann) | A9 | 4 / 8 | 50 % |
+| [Géographie](#lot-geo) | A7 | 1 / 10 | 10 % |
+| [Annotations](#lot-ann) | A9 | 5 / 8 | 63 % |
 | [Intégration](#lot-int) | A0 | 0 / 13 | 0 % |
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **48 / 161** | **30 %** |
+| **V1 uniquement** | A0 | **54 / 161** | **34 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -277,11 +285,11 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-010
 
-- [ ] **Séparer retrait du catalogue et suppression** · A12 · P0 · L · TODO
+- [x] **Séparer retrait du catalogue et suppression** · A12 · P0 · L · DONE
   - Prérequis — [CAT-005](#cat-005), [CAT-004](#cat-004), [SEC-005](#sec-005)
   - Références — [REQ-CAT-002](../requirements/02-catalog/photo-lifecycle.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md), [REQ-ANN-004](../requirements/07-annotations/albums.md), [REQ-ADM-002](../requirements/10-administration/restore.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Retirer un élément masque sa référence sans toucher au fichier ni aux copies restantes.
-  - Preuve — À renseigner.
+  - Preuve — `47e54e9`. 27 tests Rust, cinq tests de schéma, format et Clippy strict validés. Une exclusion persistante masque la fiche dans la galerie, la recherche, les albums et les doublons après réouverture et mise à jour. La réintégration rend les annotations d’origine. Octets, dates, permissions et liste des fichiers synthétiques contrôlés. Le pipeline d’import peut consulter l’exclusion par source et clé d’emplacement.
 
 ### SEC-011
 
@@ -490,11 +498,11 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 ### IDX-010
 
-- [ ] **Détecter les doublons exacts** · A2 · P1 · L · TODO
+- [x] **Détecter les doublons exacts** · A2 · P1 · L · DONE
   - Prérequis — [IDX-004](#idx-004), [CAT-005](#cat-005)
   - Références — [REQ-IDX-006](../requirements/01-indexing/duplicate-detection.md) · [ADR-0011](../adr/0011-incremental-indexing.md)
   - Résultat attendu — Deux fichiers de même taille mais de contenus distincts restent séparés après calcul BLAKE3.
-  - Preuve — À renseigner.
+  - Preuve — `9f147b3`. Trois tests indexeur, 26 tests catalogue, 25 tests d’accès source et cinq tests de schéma sous Rust 1.90 et Python. Lecture complète sur handle en lecture seule, rejet des lectures interrompues, préservation des fiches et des chemins et vérification des octets, dates et permissions des sources synthétiques. Le parcours de consultation relève d’INT-010.
 
 ### IDX-011
 
@@ -592,11 +600,11 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 ### AI-006
 
-- [ ] **Contrôler licences et intégrité des modèles** · A3 · P1 · M · TODO
+- [x] **Contrôler licences et intégrité des modèles** · A3 · P1 · M · DONE
   - Prérequis — [AI-005](#ai-005)
   - Références — [REQ-AI-003](../requirements/09-ai-engine/model-management.md) · [ADR-0016](../adr/0016-model-versioning.md), [ADR-0019](../adr/0019-windows-distribution.md)
   - Résultat attendu — Le manifeste associe source, licence, version et empreinte. Un poids altéré est refusé.
-  - Reprise — Les références de deux modèles ont été vérifiées à la fin de la réservation. Le registre reste à intégrer dans `crates/models/`. [Données de reprise](passation.md#reprise-du-registre-de-modèles)
+  - Preuve — `5cf953d`. Cinq tests Rust, format et Clippy strict validés. Rejet hors ligne d’un poids synthétique altéré à taille constante. Licences des modèles vérifiées à la révision épinglée. [Références des modèles](passation.md#reprise-du-registre-de-modèles)
 
 ### AI-007
 
@@ -686,11 +694,11 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-007
 
-- [ ] **Créer la recherche unifiée** · A8 · P1 · M · TODO
+- [x] **Créer la recherche unifiée** · A8 · P1 · M · DONE
   - Prérequis — [UI-003](#ui-003)
   - Références — [REQ-UI-004](../requirements/08-user-interface/search-interface.md) · [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Une phrase française lance une requête et une réponse tardive ne remplace jamais la plus récente.
-  - Preuve — À renseigner.
+  - Preuve — `099ffcb`. Build TypeScript/Vite, 18 tests Node et recette Chromium avec IPC synthétique. La seconde recherche reste affichée après la réponse tardive de la première. Vérifications de l’état d’attente, de la réinitialisation et de la pagination. Le moteur de production est raccordé dans INT-004.
 
 ### UI-008
 
@@ -710,13 +718,14 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-010
 
-- [ ] **Créer les paramètres et le volet Sources et formats** · A8 · P0 · M · TODO
+- [ ] **Créer les paramètres et le volet Sources et formats** · A8 · P0 · M · BLOCKED
   - Prérequis — [UI-003](#ui-003)
   - Références — [REQ-UI-008](../requirements/08-user-interface/settings.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — L’utilisateur ajoute ou retire des dossiers, choisit les formats photo à indexer parmi ceux pris en charge et retrouve ses choix après redémarrage. Le cache et le GPU restent configurables. Les sources sont en lecture seule.
   - Premier parcours — Sélecteur de dossier, liste des sources et cases à cocher pour JPEG, PNG, WebP, TIFF, HEIC et RAW. Signaler les formats dont le décodage est indisponible sur le poste. Utiliser des exemples synthétiques pour la recette du volet.
   - Preuve partielle — Commit `d652918` sur `task/ui-010`. Le sélecteur Windows alimente une liste de dossiers de session. Rust vérifie leur identité locale, leur séparation avec le profil applicatif et élimine les inscriptions en double. Les formats restent sélectionnés pendant la navigation. Les tests Rust sur le corpus synthétique, TypeScript, Node et le parcours Chromium avec IPC simulé passent.
-  - Reste à valider — Le sélecteur dans WebView2, la persistance sécurisée des sources et préférences, la disponibilité des décodeurs et les réglages de cache et de GPU. L’application du périmètre à l’import relève d’INT-001.
+  - Reprise locale — `.worktrees/ui-010` conserve les formats, le quota de cache et le périphérique préféré en mémoire côté Rust. Le build frontend et neuf tests Rust ont été rejoués avec succès. Le test Rust/Python nécessite une exécution distincte. La recette WebView2 reste à réaliser sur un profil applicatif isolé.
+  - Reste à valider — Le sélecteur dans WebView2, la persistance sécurisée des sources et préférences, la disponibilité des décodeurs et la prise en compte du quota et du périphérique par leurs moteurs. L’application du périmètre à l’import relève d’INT-001.
 
 <a id="lot-src"></a>
 
@@ -1010,11 +1019,11 @@ A7 · `crates/geo/` · [Tableau de bord](#tableau-de-bord)
 
 ### GEO-002
 
-- [ ] **Importer GeoNames localement** · A7 · P1 · M · TODO
+- [x] **Importer GeoNames localement** · A7 · P1 · M · DONE
   - Prérequis — [ARCH-010](#arch-010), [SEC-005](#sec-005)
   - Références — [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md) · [ADR-0010](../adr/0010-local-geocoding.md)
   - Résultat attendu — Une base versionnée avec attribution est consultable sans réseau.
-  - Preuve — À renseigner.
+  - Preuve — `d4814b3`, CI `030f81a`. Deux tests Rust, format et Clippy strict validés. Import et réouverture d’une base synthétique versionnée et attribuée et création exclusive dans l’espace applicatif.
 
 ### GEO-003
 
@@ -1120,11 +1129,11 @@ A9 · `crates/annotations/` · [Tableau de bord](#tableau-de-bord)
 
 ### ANN-005
 
-- [ ] **Éditer une sélection** · A9 · P1 · L · TODO
+- [x] **Éditer une sélection** · A9 · P1 · L · DONE
   - Prérequis — [ANN-002](#ann-002), [ANN-003](#ann-003), [ANN-004](#ann-004)
   - Références — [REQ-ANN-005](../requirements/07-annotations/batch-editing.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Seuls les champs choisis sont appliqués et une erreur annule le lot.
-  - Preuve — À renseigner.
+  - Preuve — `6d9cdb7`. 25 tests Rust, cinq tests Python, format et Clippy strict validés. Récapitulatif sur plusieurs pages, annulation et retour arrière sur conflit de révision dans le catalogue synthétique.
 
 ### ANN-006
 

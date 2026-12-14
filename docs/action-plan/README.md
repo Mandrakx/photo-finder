@@ -1,5 +1,7 @@
 # Piloter le développement
 
+Pour reprendre la réalisation jusqu’à la livraison, utiliser la [procédure d’exécution V1](execution-v1.md). Elle couvre les worktrees à récupérer, les vérifications de lancement et la mise à jour du suivi à chaque intégration.
+
 1. Ouvrir le [tableau de bord](implementation-plan.md) et repérer le lot concerné.
 2. Vérifier les [prérequis](dependencies.md) puis demander la réservation au coordinateur selon les [règles de travail](agent-coordination.md).
 3. Consulter la [matrice de traçabilité](../requirements/traceability-matrix.md) pour relier chaque résultat à ses critères et décisions.

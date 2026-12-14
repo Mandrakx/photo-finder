@@ -62,7 +62,18 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | CAT-010 | A0 (A1) | ba3f127 | crates/catalog/, registre et plan | 2026-12-14 06:49:00 | 6 000 | BLOCKED · contrôle du lecteur livré, réservation libérée |
 | CAT-009 | A0 (A1) | 7e67cac | crates/catalog/, registre et plan | 2026-12-14 06:37:00 | 6 000 | DONE · libérée |
 | UI-010 | A0 (A8) | `e1d8060` | `src/`, `src-tauri/`, preuves du volet Sources et formats | 2026-12-13 23:53:00 | 10 000 | TODO · volet de session livré, réservation libérée |
+| UI-010 | A0 (A8) | `5af7b18` | `src/`, `src-tauri/`, recette native du sélecteur | 2026-12-14 07:00 | 6 000 | BLOCKED · préférences en mémoire conservées localement, réservation libérée |
+| ANN-005 | A9 | `5af7b18` | `crates/catalog/` | 2026-12-14 07:03 | 10 000 | REVIEW · contrôles locaux, commit en attente, réservation libérée |
+| AI-006 | A3 | `5af7b18` | `crates/models/`, REQ-AI-003 | 2026-12-14 07:01 | 6 000 | REVIEW · contrôles locaux, commit en attente, réservation libérée |
+| GEO-002 | A7 | `5af7b18` | `crates/geo/`, REQ-GEO-002 | 2026-12-14 07:04 | 6 000 | REVIEW · contrôles locaux, commit en attente, réservation libérée |
+| ANN-005 | A0 (A9) | `5af7b18` | `.worktrees/ann-005/crates/catalog/` | 2026-12-14 23:24:30 | 5 000 | DONE · libérée · `6d9cdb7` |
+| AI-006 | A0 (A3) | `5af7b18` | `.worktrees/ai-006/crates/models/`, REQ-AI-003 | 2026-12-14 23:26:00 | 5 000 | DONE · libérée · `5cf953d` |
+| GEO-002 | A0 (A7) | `5af7b18` | `.worktrees/geo-002/crates/geo/`, REQ-GEO-002, matrice Rust CI | 2026-12-14 23:26:00 | 5 000 | DONE · libérée · `d4814b3` et `030f81a` |
+| IDX-010 | A0 (A2) | `030f81a` | `crates/indexer/`, `crates/source-access/src/original.rs`, `crates/catalog/src/repository.rs` et tests associés | 2026-12-14 23:36:00 | 10 000 | DONE · libérée · `9f147b3` |
+| SEC-010 | A0 (A12) | `9f147b3` | `crates/catalog/`, REQ-CAT-002 | 2026-12-14 23:39:00 | 10 000 | DONE · libérée · `47e54e9` |
+| UI-007 | A0 (A8) | `47e54e9` | `src/`, tests frontend et matrice CI des tests TypeScript | 2026-12-14 23:38:00 | 6 000 | DONE · libérée · `099ffcb` |
 
+Les lignes de réservation conservent l’historique des reprises. Le statut courant est celui du [plan](implementation-plan.md). Un lot en `REVIEW` avec un commit en attente doit être repris dans son worktree avant la revue d’intégration. Les preuves et états du plan partagé sont tenus par A0.
 
 | Rôle | Mission | Périmètre de référence |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Passation de session · Photo Finder V1
 
-Reprendre sur le dernier `origin/main` depuis `F:\MesDevs\photo-finder`. Le [plan d’implémentation](implementation-plan.md) comptabilise **47 tâches V1 validées sur 161**, soit **29 %**. Les tâches restantes sont ordonnées par leurs prérequis dans le [graphe de dépendances](dependencies.md). La V2 reste différée.
+Le [plan d’implémentation](implementation-plan.md) comptabilise **54 tâches V1 validées et intégrées sur 161**, soit **34 %**. Trois tâches sont bloquées. [Procédure d’exécution V1](execution-v1.md) · [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
 
 ## Derniers résultats
 
@@ -15,25 +15,28 @@ Reprendre sur le dernier `origin/main` depuis `F:\MesDevs\photo-finder`. Le [pla
 | SRC-009 | Les alias géographiques sont reconnus. En cas d’homonymie, le parseur propose la région et le pays et conserve le texte résiduel. Le moteur devra fournir son dictionnaire local. |
 | ANN-004 | Le catalogue gère les albums et leurs membres. Les tests vérifient la conservation des annotations et des autres albums après un retrait. |
 | UI-006 | Le panneau de la visionneuse affiche les provenances et les valeurs absentes. Chromium valide le parcours sur deux fiches synthétiques, à 320 pixels. |
+| IDX-010 | `9f147b3` vérifie le BLAKE3 complet en lecture seule et retrouve les copies dans le catalogue. Le parcours de consultation relève d’INT-010. |
+| SEC-010 | `47e54e9` conserve les exclusions dans SQLite. Le retrait et la réintégration préservent les fiches, les annotations et les fichiers synthétiques. |
+| UI-007 | `099ffcb` soumet une phrase au contrat de recherche. Chromium vérifie la réponse tardive et la réinitialisation avec un IPC synthétique. INT-004 raccorde le moteur. |
 
 Les contrôles locaux couvrent le build Tauri côté interface, le parcours Chromium, les crates Rust, les schémas SQLite et le worker Python. [Dernières exécutions GitHub Actions sur main](https://github.com/Mandrakx/photo-finder/actions/workflows/ci.yml?query=branch%3Amain)
 
 ## Reprise
 
-1. Lire [AGENTS.md](../../AGENTS.md), puis vérifier `git status --short --branch` et récupérer `origin/main`. Les changements locaux déjà présents dans `.gitignore`, `AGENTS.md`, `.claude/` et `Inventaire-Images-v1.1.0.ps1` sont hors périmètre de cette livraison.
+1. Lire [AGENTS.md](../../AGENTS.md), relever les changements locaux et suivre la procédure d’exécution V1 avant de créer ou de synchroniser un worktree de tâche.
 2. Interroger Graphify avant les lectures de code. Par exemple, `graphify query "SEC-006 worker isolation IDX-005 IDX-006 AI-004"`. Les sorties locales de Graphify sont ignorées par Git. Après une modification de code, exécuter `graphify update .`.
 3. Réserver les tâches et chemins dans le [registre](agent-coordination.md), puis utiliser un worktree par chantier. Les changements de chaque tâche et ses tests vont dans un commit dédié. Le suivi partagé peut faire l’objet d’un commit documentaire. Intégrer en avance rapide et pousser `main` après validation.
 
 ## Prochaines tâches
 
-- **Priorité produit.** Commencer [UI-010](implementation-plan.md#ui-010) par le volet « Sources et formats ». Le sélecteur de dossiers locaux s’appuie sur IDX-001 et la sélection de formats sur IDX-004. Enchaîner avec [INT-001](implementation-plan.md#int-001) dès que ses prérequis sont validés pour tester l’import sur un périmètre synthétique choisi, en lecture seule.
-- **Chemin critique.** Reprendre [SEC-006](implementation-plan.md#sec-006) avec une preuve que le worker reçoit uniquement un flux ou un dérivé autorisé et ne peut pas accéder aux originaux. Hyper-V a refusé les droits du compte de validation et le moteur Docker Desktop n’était pas disponible. WSL2 a accepté un test élémentaire de namespaces, mais `bwrap` était absent et le confinement du lanceur de production reste à démontrer. Ce blocage retient **AI-004**, **IDX-005** et **IDX-006**.
-- **Chantiers indépendants.** [IDX-002](implementation-plan.md#idx-002) pour SMB/UNC avec un partage synthétique de recette en lecture seule. [AI-006](implementation-plan.md#ai-006) pour le registre des modèles, [UI-007](implementation-plan.md#ui-007) pour la recherche unifiée et [ANN-005](implementation-plan.md#ann-005) pour l’édition des sélections.
+- **Priorité produit.** Reprendre les préférences locales d’[UI-010](implementation-plan.md#ui-010) et compléter la recette Windows native et la persistance. Enchaîner avec [INT-001](implementation-plan.md#int-001) dès que ses prérequis sont validés pour tester l’import sur un périmètre synthétique choisi, en lecture seule.
+- **Chemin critique.** Reprendre [SEC-006](implementation-plan.md#sec-006) avec une preuve que le worker reçoit uniquement un flux ou un dérivé autorisé et ne peut pas accéder aux originaux. Hyper-V a refusé l’accès au compte courant et Docker Desktop était indisponible. WSL2 a passé un essai élémentaire de namespaces. Le confinement du lanceur de production reste à démontrer. Les dépendants directs sont **AI-004**, **IDX-005**, **IDX-006** et **SEC-014**.
+- **Lots intégrés.** [ANN-005](implementation-plan.md#ann-005) `6d9cdb7`, [AI-006](implementation-plan.md#ai-006) `5cf953d` et [GEO-002](implementation-plan.md#geo-002) `d4814b3` avec la CI `030f81a`. Les changements de coordination du worktree ANN-005 et les préférences locales d’UI-010 ont été préservés.
 - **Mesure de débit.** Le lanceur de [QA-003](implementation-plan.md#qa-003) est prêt à recevoir l’adaptateur local. Le benchmark sur 1 000 photos attend la publication effective des résultats du pipeline dans le catalogue. Utiliser uniquement des données synthétiques ou copies isolées.
 
 ## Reprise du registre de modèles
 
-Pour AI-006, les URL, tailles, empreintes et licences suivantes ont été relevées à la révision `48b10fa505aeb51fbd127fc60a5c660040e823b7` d’OpenCV Zoo. Ces références restent à intégrer au registre de `crates/models/`. Les vérifications HTTPS ont porté sur les en-têtes et les pointeurs Git LFS. Aucun poids n’a été téléchargé. [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models)
+Pour AI-006, les URL, tailles, empreintes et licences suivantes ont été relevées à la révision `48b10fa505aeb51fbd127fc60a5c660040e823b7` d’OpenCV Zoo. Le registre a été intégré dans `crates/models/registry.json` avec `5cf953d`. Les références HTTPS ont été contrôlées à partir des en-têtes et pointeurs Git LFS. [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models)
 
 | Version | Licence | Taille en octets | SHA-256 |
 |---|---|---:|---|
