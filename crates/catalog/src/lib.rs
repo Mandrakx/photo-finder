@@ -2,6 +2,7 @@
 
 mod albums;
 mod annotations;
+mod backup;
 mod batch;
 mod connections;
 mod derived;
@@ -18,6 +19,7 @@ mod test_support;
 
 pub use albums::Album;
 pub use annotations::{AnnotationEditError, TextEdit, TextEdits};
+pub use backup::{BackupArchive, BackupError, BackupManifest, DailyBackup};
 pub use batch::{BatchEdits, SelectionEdit};
 pub use connections::{CatalogConnectionError, CatalogReader, CatalogWriter};
 pub use derived::{DerivedDatabase, DerivedDatabaseError};
