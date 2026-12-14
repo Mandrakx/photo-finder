@@ -1,6 +1,6 @@
 # Passation de session · Photo Finder V1
 
-Le [plan d’implémentation](implementation-plan.md) comptabilise **54 tâches V1 validées et intégrées sur 161**, soit **34 %**. Trois tâches sont bloquées. [Procédure d’exécution V1](execution-v1.md) · [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
+Le [plan d’implémentation](implementation-plan.md) comptabilise **58 tâches V1 validées et intégrées sur 161**, soit **36 %**. Trois tâches sont bloquées et DIST-001 reste en revue. [Procédure d’exécution V1](execution-v1.md) · [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
 
 ## Derniers résultats
 
@@ -18,6 +18,9 @@ Le [plan d’implémentation](implementation-plan.md) comptabilise **54 tâches 
 | IDX-010 | `9f147b3` vérifie le BLAKE3 complet en lecture seule et retrouve les copies dans le catalogue. Le parcours de consultation relève d’INT-010. |
 | SEC-010 | `47e54e9` conserve les exclusions dans SQLite. Le retrait et la réintégration préservent les fiches, les annotations et les fichiers synthétiques. |
 | UI-007 | `099ffcb` soumet une phrase au contrat de recherche. Chromium vérifie la réponse tardive et la réinitialisation avec un IPC synthétique. INT-004 raccorde le moteur. |
+| SEC-009 | L’audit de `91f0e14` confirme l’absence de commande ou d’action physique sur les copies. Le parcours Doublons raccordé sera contrôlé dans INT-010. |
+| UI-008 et UI-009 | `8d74215` et `6fe6cc3` livrent les filtres modifiables et le suivi par source. Les parcours Chromium utilisent des réponses IPC synthétiques. |
+| SRC-006 | `8b163f0` étend FTS5 au texte effectif, aux noms de fichiers et aux libellés liés. La migration et la mise à jour transactionnelle sont vérifiées sur catalogue synthétique. |
 
 Les contrôles locaux couvrent le build Tauri côté interface, le parcours Chromium, les crates Rust, les schémas SQLite et le worker Python. [Dernières exécutions GitHub Actions sur main](https://github.com/Mandrakx/photo-finder/actions/workflows/ci.yml?query=branch%3Amain)
 
@@ -32,6 +35,7 @@ Les contrôles locaux couvrent le build Tauri côté interface, le parcours Chro
 - **Priorité produit.** Reprendre les préférences locales d’[UI-010](implementation-plan.md#ui-010) et compléter la recette Windows native et la persistance. Enchaîner avec [INT-001](implementation-plan.md#int-001) dès que ses prérequis sont validés pour tester l’import sur un périmètre synthétique choisi, en lecture seule.
 - **Chemin critique.** Reprendre [SEC-006](implementation-plan.md#sec-006) avec une preuve que le worker reçoit uniquement un flux ou un dérivé autorisé et ne peut pas accéder aux originaux. Hyper-V a refusé l’accès au compte courant et Docker Desktop était indisponible. WSL2 a passé un essai élémentaire de namespaces. Le confinement du lanceur de production reste à démontrer. Les dépendants directs sont **AI-004**, **IDX-005**, **IDX-006** et **SEC-014**.
 - **Lots intégrés.** [ANN-005](implementation-plan.md#ann-005) `6d9cdb7`, [AI-006](implementation-plan.md#ai-006) `5cf953d` et [GEO-002](implementation-plan.md#geo-002) `d4814b3` avec la CI `030f81a`. Les changements de coordination du worktree ANN-005 et les préférences locales d’UI-010 ont été préservés.
+- **Sauvegarde en revue.** [DIST-001](implementation-plan.md#dist-001) conserve `febe3e4` dans `.worktrees/dist-001`. L’archive quotidienne est vérifiée avec un catalogue WAL synthétique. Raccorder le déclenchement dans Tauri après ouverture vérifiée du catalogue et du profil, puis rejouer les contrôles avec le schéma intégré.
 - **Mesure de débit.** Le lanceur de [QA-003](implementation-plan.md#qa-003) est prêt à recevoir l’adaptateur local. Le benchmark sur 1 000 photos attend la publication effective des résultats du pipeline dans le catalogue. Utiliser uniquement des données synthétiques ou copies isolées.
 
 ## Reprise du registre de modèles

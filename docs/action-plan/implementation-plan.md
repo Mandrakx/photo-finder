@@ -8,13 +8,14 @@
 
 ## Point de reprise · 15 décembre 2026
 
-**54 tâches V1 sur 161** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+**58 tâches V1 sur 161** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
 | [UI-010](#ui-010) | BLOCKED · volet de session intégré, préférences Rust locales | Compléter les réglages et réaliser la recette Windows native sur données synthétiques. |
 | [SEC-006](#sec-006) | BLOCKED · chemin critique | Prouver le confinement du lanceur de production avant AI-004, IDX-005 et IDX-006. |
 | [CAT-010](#cat-010) | BLOCKED · contrôles de lecture intégrés | Raccorder la reconstruction et vérifier la publication de la base dérivée et la sauvegarde. |
+| [DIST-001](#dist-001) | REVIEW · archive et échéance quotidienne testées | Raccorder le catalogue applicatif, les réglages, le déclenchement et la relance dans Tauri. |
 
 Le commit `7bad9bb` a confirmé l’écriture Git et le push du post-mortem sur `main`. La reprise longue doit vérifier ces opérations sur son propre environnement et ses worktrees. [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
 
@@ -84,12 +85,12 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
-| [Protection des originaux](#lot-sec) | A12 | 6 / 15 | 40 % |
+| [Protection des originaux](#lot-sec) | A12 | 7 / 15 | 47 % |
 | [Catalogue](#lot-cat) | A1 | 9 / 10 | 90 % |
 | [Indexation](#lot-idx) | A2 | 4 / 16 | 25 % |
 | [Infrastructure IA](#lot-ai) | A3 | 6 / 10 | 60 % |
-| [Interface](#lot-ui) | A8 | 7 / 10 | 70 % |
-| [Recherche](#lot-src) | A4 | 3 / 12 | 25 % |
+| [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
+| [Recherche](#lot-src) | A4 | 4 / 12 | 33 % |
 | [Visages](#lot-fac) | A5 | 0 / 13 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
 | [Géographie](#lot-geo) | A7 | 1 / 10 | 10 % |
@@ -98,7 +99,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **54 / 161** | **34 %** |
+| **V1 uniquement** | A0 | **58 / 161** | **36 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -277,11 +278,11 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-009
 
-- [ ] **Empêcher toute suppression des doublons** · A12 · P0 · M · TODO
+- [x] **Empêcher toute suppression des doublons** · A12 · P0 · M · DONE
   - Prérequis — [IDX-010](#idx-010), [ARCH-006](#arch-006)
   - Références — [REQ-IDX-006](../requirements/01-indexing/duplicate-detection.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Ni commande Tauri ni action de galerie ne peut effacer ou déplacer une copie physique.
-  - Preuve — À renseigner.
+  - Preuve — Audit A0 sur `91f0e14`. Le gestionnaire Tauri expose la vérification moteur et la sélection de sources, sans plugin d’accès aux fichiers ni capacité de mutation des originaux. Les actions de galerie et visionneuse sont des opérations de consultation. Le retrait d’une source agit sur la liste locale de sélection et les opérations sur les fiches touchent SQLite. Trois tests indexeur et le test catalogue des copies distinctes rejoués. INT-010 doit refaire le contrôle sur le parcours Doublons raccordé.
 
 ### SEC-010
 
@@ -702,19 +703,19 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-008
 
-- [ ] **Rendre les filtres modifiables** · A8 · P1 · M · TODO
+- [x] **Rendre les filtres modifiables** · A8 · P1 · M · DONE
   - Prérequis — [UI-007](#ui-007)
   - Références — [REQ-UI-004](../requirements/08-user-interface/search-interface.md), [REQ-SRC-004](../requirements/03-search/combined-filters.md) · [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Chaque filtre détecté peut être corrigé ou retiré sans perdre les autres.
-  - Preuve — À renseigner.
+  - Preuve — `8d74215`. Build TypeScript/Vite, 22 tests Node et recette Chromium avec IPC synthétique. Le retrait des dates conserve le lieu et la suggestion de personne, dont la confirmation préserve les autres filtres. La requête éditée repart sans curseur et les restrictions restent visibles sans résultat. Les libellés des identités déjà résolues doivent être fournis lors du raccordement au moteur dans INT-004.
 
 ### UI-009
 
-- [ ] **Afficher le suivi de l’indexation** · A8 · P1 · M · TODO
+- [x] **Afficher le suivi de l’indexation** · A8 · P1 · M · DONE
   - Prérequis — [UI-003](#ui-003)
   - Références — [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md), [REQ-API-003](../requirements/12-interfaces/indexing-events.md) · [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Progression, erreurs, pause et reprise sont lisibles par source.
-  - Preuve — À renseigner.
+  - Preuve — `6fe6cc3`. Build TypeScript/Vite, 21 tests Node, huit tests Rust et recette Chromium avec événements et IPC synthétiques. Le suivi affiche la découverte sans total, distingue l’attente réseau et vérifie pause, reprise, reconnexion et séquences tardives. Tauri autorise uniquement l’abonnement et le désabonnement aux événements dans la fenêtre principale. Les commandes et événements de production relèvent d’INT-003.
 
 ### UI-010
 
@@ -775,11 +776,11 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 
 ### SRC-006
 
-- [ ] **Rechercher dans les textes** · A4 · P1 · M · TODO
+- [x] **Rechercher dans les textes** · A4 · P1 · M · DONE
   - Prérequis — [CAT-006](#cat-006)
   - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
   - Résultat attendu — Les noms, titres et annotations accentués sont retrouvés par une saisie française sans accent.
-  - Preuve — À renseigner.
+  - Preuve — `8b163f0`. 28 tests Rust, cinq tests de schéma, format et Clippy strict validés. FTS5 retrouve sans accents les noms de fichiers, albums, personnes, lieux et métadonnées. Les corrections remplacent les termes obsolètes dans la transaction et la requête vide retourne une première page. Le raccordement au moteur et aux filtres combinés relève d’INT-004.
 
 ### SRC-007
 
@@ -1407,11 +1408,11 @@ A11 · `crates/admin/ et packaging/` · [Tableau de bord](#tableau-de-bord)
 
 ### DIST-001
 
-- [ ] **Sauvegarder le catalogue quotidiennement** · A11 · P0 · M · TODO
+- [ ] **Sauvegarder le catalogue quotidiennement** · A11 · P0 · M · REVIEW
   - Prérequis — [CAT-008](#cat-008), [SEC-005](#sec-005)
   - Références — [REQ-ADM-001](../requirements/10-administration/backup.md), [REQ-CAT-003](../requirements/02-catalog/database-migrations.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0017](../adr/0017-backup-and-recovery.md)
   - Résultat attendu — Une sauvegarde cohérente inclut les corrections pendant une écriture et ne copie pas les originaux.
-  - Preuve — À renseigner.
+  - Preuve partielle — `febe3e4` sur `task/dist-001`. 28 tests Rust, cinq tests de schéma, format et Clippy strict validés. Archive SQLite cohérente en WAL, manifeste SHA-256, corruption et conflit de nom refusés, relance sous un nom libre et état quotidien restauré à partir d’une archive vérifiée. Le déclenchement au démarrage puis périodiquement, la découverte de la dernière archive et la relance depuis l’interface attendent le raccordement au catalogue et au profil applicatifs.
 
 ### DIST-002
 

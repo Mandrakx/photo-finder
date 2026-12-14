@@ -72,6 +72,11 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | IDX-010 | A0 (A2) | `030f81a` | `crates/indexer/`, `crates/source-access/src/original.rs`, `crates/catalog/src/repository.rs` et tests associés | 2026-12-14 23:36:00 | 10 000 | DONE · libérée · `9f147b3` |
 | SEC-010 | A0 (A12) | `9f147b3` | `crates/catalog/`, REQ-CAT-002 | 2026-12-14 23:39:00 | 10 000 | DONE · libérée · `47e54e9` |
 | UI-007 | A0 (A8) | `47e54e9` | `src/`, tests frontend et matrice CI des tests TypeScript | 2026-12-14 23:38:00 | 6 000 | DONE · libérée · `099ffcb` |
+| SEC-009 | A0 (A12) | `91f0e14` | Revue de `src-tauri/`, `src/`, `crates/indexer/` et `crates/catalog/`, suivi A0 | 2026-12-14 23:42:00 | 5 000 | DONE · libérée · audit de la surface existante |
+| DIST-001 | A0 (A11) | `91f0e14` | `crates/catalog/`, REQ-ADM-001 et preuve de sauvegarde | 2026-12-14 23:44:30 | 6 000 | REVIEW · socle `febe3e4` testé, réservation libérée |
+| UI-009 | A0 (A8) | `91f0e14` | `src/`, tests frontend, matrice CI TypeScript et écoute des événements dans `src-tauri/tauri.conf.json` | 2026-12-14 23:47:30 | 6 000 | DONE · libérée · `6fe6cc3` |
+| UI-008 | A0 (A8) | `6fe6cc3` | `src/` et tests frontend | 2026-12-14 23:53:30 | 6 000 | DONE · libérée · `8d74215` |
+| SRC-006 | A0 (A4, coordination A1) | `8d74215` | `crates/catalog/`, REQ-SRC-003 | 2026-12-14 23:57:00 | 6 000 | DONE · libérée · `8b163f0` |
 
 Les lignes de réservation conservent l’historique des reprises. Le statut courant est celui du [plan](implementation-plan.md). Un lot en `REVIEW` avec un commit en attente doit être repris dans son worktree avant la revue d’intégration. Les preuves et états du plan partagé sont tenus par A0.
 
