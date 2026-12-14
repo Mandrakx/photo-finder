@@ -403,11 +403,12 @@ A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
 
 ### CAT-010
 
-- [ ] **Versionner, refuser et reconstruire une base dérivée** · A1 · P1 · M · TODO
+- [ ] **Versionner, refuser et reconstruire une base dérivée** · A1 · P1 · M · BLOCKED
   - Prérequis — [CAT-009](#cat-009)
   - Références — [REQ-CAT-005](../requirements/02-catalog/derived-databases.md), [REQ-CAT-003](../requirements/02-catalog/database-migrations.md) · [ADR-0022](../adr/0022-derived-databases.md), [ADR-0015](../adr/0015-background-jobs.md), [ADR-0017](../adr/0017-backup-and-recovery.md)
   - Résultat attendu — Chaque base dérivée porte version de schéma et version minimale requise. Un schéma plus récent est refusé sans écriture avec un message explicite. Une base absente ou illisible se reconstruit en tâche de fond sans toucher au catalogue. La sauvegarde exclut ces bases.
-  - Preuve — À renseigner.
+  - Preuve partielle — Commit `fd79535`. Le catalogue vérifie les versions et le schéma dans la transaction de lecture remise au consommateur. Les essais synthétiques couvrent les deux versions trop récentes, le mauvais type de base et un fichier tronqué, avec comparaison des octets. Les 24 tests Rust et les 5 tests Python passent, ainsi que Clippy.
+  - Reprise — Raccorder le recalcul aux producteurs IDX-015 et SRC-004 et publier la base reconstruite avec remplacement sécurisé du fichier applicatif endommagé. Le stockage actuel permet uniquement la création exclusive. Vérifier la sauvegarde et la restauration avec DIST-001 et DIST-002.
 
 <a id="lot-idx"></a>
 

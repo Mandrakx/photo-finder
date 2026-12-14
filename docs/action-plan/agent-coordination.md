@@ -59,6 +59,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | SRC-009 | A4 | `ad87714` | `crates/search/`, exigence recherche géographique | 2026-12-13 21:50:30 | 6 000 | DONE · libérée |
 | ANN-004 | A9 | `ad87714` | `crates/catalog/`, exigence albums | 2026-12-13 21:50:30 | 6 000 | DONE · libérée |
 | UI-006 | A0 (A8) | `ad87714` | `src/`, tests UI et exigence visionneuse | 2026-12-13 21:50:30 | 6 000 | DONE · libérée |
+| CAT-010 | A0 (A1) | ba3f127 | crates/catalog/, registre et plan | 2026-12-14 06:49:00 | 6 000 | BLOCKED · contrôle du lecteur livré, réservation libérée |
 | CAT-009 | A0 (A1) | 7e67cac | crates/catalog/, registre et plan | 2026-12-14 06:37:00 | 6 000 | DONE · libérée |
 | UI-010 | A0 (A8) | `e1d8060` | `src/`, `src-tauri/`, preuves du volet Sources et formats | 2026-12-13 23:53:00 | 10 000 | TODO · volet de session livré, réservation libérée |
 
