@@ -66,7 +66,11 @@ impl CatalogWriter {
         let transaction = self
             .0
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let value = catalog_statements(&transaction, || change(&transaction))?;
+        let value = catalog_statements(&transaction, || {
+            let value = change(&transaction)?;
+            transaction.execute_batch(include_str!("statements/refresh_photo_context.sql"))?;
+            Ok::<T, E>(value)
+        })?;
         transaction.commit()?;
         Ok(value)
     }
@@ -135,6 +139,81 @@ mod tests {
     use std::io::Write;
     use std::num::NonZeroU16;
     use std::path::Path;
+
+    #[test]
+    fn searches_catalog_names_and_effective_text_without_reindexing_vectors() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer.write(|transaction| {
+            add_photo(transaction, "p1")?;
+            add_photo(transaction, "p2")?;
+            transaction.execute_batch(
+                "UPDATE files SET relative_path = 'DossierPrivé/Mon Été.jpg' WHERE file_id = 'p1';
+                 INSERT INTO file_metadata VALUES
+                    ('p1', 1, NULL, NULL, NULL, '{\"description\":\"Légende extraite\",\"keywords\":[\"Fôret\"]}');
+                 INSERT INTO people VALUES ('person1', 'Élodie');
+                 INSERT INTO photo_people VALUES ('p1', 'person1');
+                 INSERT INTO places (place_id, label) VALUES ('place1', 'Orléans'), ('place2', 'Nîmes');
+                 INSERT INTO file_places VALUES ('p1', 1, 'place1');",
+            )
+        }).unwrap();
+        writer.create_album("album", "Randonnée").unwrap();
+        writer.add_album_photo("album", "p1").unwrap();
+        let limit = std::num::NonZeroU16::new(10).unwrap();
+
+        for term in [
+            "ete",
+            "elodie",
+            "orleans",
+            "randonnee",
+            "legende",
+            "foret",
+            "\"ete!\"",
+        ] {
+            let results = reader.search_text(term, limit).unwrap();
+            assert_eq!(results.len(), 1, "{term}");
+            assert_eq!(results[0].photo_id, "p1", "{term}");
+        }
+        assert!(reader
+            .search_text("dossierprive", limit)
+            .unwrap()
+            .is_empty());
+        assert!(reader
+            .search_annotations("randonnee", limit)
+            .unwrap()
+            .is_empty());
+        assert_eq!(reader.search_text("  ", limit).unwrap().len(), 2);
+
+        writer.rename_album("album", "Séjour").unwrap();
+        writer.write(|transaction| transaction.execute_batch(
+            "UPDATE people SET display_name = 'Éléonore' WHERE person_id = 'person1';
+             INSERT INTO photo_place_overrides VALUES ('p1', 'place2');
+             INSERT INTO corrections VALUES ('desc', 'p1', 'description', json_quote('Mémoire révisée'));",
+        )).unwrap();
+        for old in ["randonnee", "elodie", "orleans", "legende"] {
+            assert!(reader.search_text(old, limit).unwrap().is_empty(), "{old}");
+        }
+        let results = reader
+            .search_text("sejour eleonore nimes memoire", limit)
+            .unwrap();
+        assert_eq!(results[0].photo_id, "p1");
+        writer
+            .write(|transaction| {
+                transaction.execute_batch(
+                    "DELETE FROM corrections WHERE correction_id = 'desc';
+             DELETE FROM photo_place_overrides WHERE photo_id = 'p1';
+             DELETE FROM albums WHERE album_id = 'album';",
+                )
+            })
+            .unwrap();
+        assert_eq!(
+            reader.search_text("legende orleans", limit).unwrap()[0].photo_id,
+            "p1"
+        );
+        assert!(reader.search_text("sejour", limit).unwrap().is_empty());
+    }
 
     #[test]
     fn repository_pages_and_keeps_each_provenance_distinct() {

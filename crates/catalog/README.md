@@ -21,6 +21,8 @@ Le moteur Rust utilise `application_id` pour reconnaître le catalogue et `user_
 
 Si l’écriture de la sauvegarde échoue, l’appel renvoie une erreur et la migration s’arrête. Une éventuelle sortie partielle exige les contrôles d’intégrité de restauration. [Sauvegarde et restauration](../../docs/adr/0017-backup-and-recovery.md)
 
+La [version 8](migrations/0008_catalog_text.sql) étend FTS5 aux métadonnées et noms liés. Les modifications d’une transaction enregistrent les fiches touchées dans une liste de travail. `CatalogWriter` recalcule leur texte en une passe avant la validation, ce qui publie les résultats avec les données qui les ont produits.
+
 ## Connexions et transactions
 
 `CatalogWriter` et `CatalogReader` configurent des connexions déjà ouvertes sur un catalogue local validé. Le premier vérifie le mode WAL, active les clés étrangères et utilise une transaction `IMMEDIATE` pour les écritures. Le second exige une connexion ouverte en lecture seule et garde un instantané cohérent pendant toute la lecture. Chaque nouvelle lecture voit les changements déjà validés. Les connexions attendent au plus cinq secondes la disponibilité d’un verrou SQLite. Le mode `synchronous = FULL` rend durables les validations du journal. Les scripts et opérations groupées s’exécutent sous le contrôle du moteur, qui conserve la maîtrise des transactions et du catalogue ouvert. [Plan du catalogue](../../docs/action-plan/implementation-plan.md#lot-cat)

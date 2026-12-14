@@ -369,6 +369,21 @@ impl CatalogReader {
     /// Recherche les titres, descriptions et mots-clés saisis dans le catalogue.
     /// Une saisie vide ne produit aucun candidat textuel.
     pub fn search_annotations(&mut self, text: &str, limit: NonZeroU16) -> Result<Vec<PhotoEntry>> {
+        self.search_catalog_text(text, limit, true)
+    }
+
+    /// Recherche les annotations, métadonnées et noms liés, par pertinence et identifiant.
+    /// Une saisie vide retourne la première page de la photothèque.
+    pub fn search_text(&mut self, text: &str, limit: NonZeroU16) -> Result<Vec<PhotoEntry>> {
+        self.search_catalog_text(text, limit, false)
+    }
+
+    fn search_catalog_text(
+        &mut self,
+        text: &str,
+        limit: NonZeroU16,
+        annotations_only: bool,
+    ) -> Result<Vec<PhotoEntry>> {
         let query = text
             .split(|character: char| character.is_whitespace() || character == '\0')
             .filter(|term| !term.is_empty())
@@ -376,16 +391,25 @@ impl CatalogReader {
             .collect::<Vec<_>>()
             .join(" AND ");
         if query.is_empty() {
-            return Ok(Vec::new());
+            return if annotations_only {
+                Ok(Vec::new())
+            } else {
+                self.photo_page(None, limit).map(|page| page.entries)
+            };
         }
+        let query = if annotations_only {
+            format!("text_value : ({query})")
+        } else {
+            query
+        };
         self.snapshot(|connection| {
             let mut statement = connection.prepare(
                 "SELECT p.photo_id, p.annotation_revision
-                 FROM main.photo_annotation_fts AS f
-                 JOIN main.photo_annotation_text AS d ON d.document_id = f.rowid
+                 FROM main.photo_annotation_fts
+                 JOIN main.photo_annotation_text AS d ON d.document_id = photo_annotation_fts.rowid
                  JOIN main.visible_photos AS p ON p.photo_id = d.photo_id
-                 WHERE f.text_value MATCH ?1
-                 ORDER BY f.rank, p.photo_id
+                 WHERE photo_annotation_fts MATCH ?1
+                 ORDER BY photo_annotation_fts.rank, p.photo_id
                  LIMIT ?2",
             )?;
             let matches = statement
