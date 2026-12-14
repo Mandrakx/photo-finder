@@ -35,10 +35,12 @@ function currentSection() {
 
 export function LibraryNavigation({
   collections = {},
+  indexing,
   searchPhotos,
   settings,
 }: {
   collections?: Partial<Record<GallerySection, readonly PhotoSummary[]>>;
+  indexing: ReactNode;
   searchPhotos: SearchTransport;
   settings: ReactNode;
 }) {
@@ -257,7 +259,7 @@ export function LibraryNavigation({
                 )}
               </>
             )}
-            {section === 'indexation' && <p className="library-muted">Aucun travail d’indexation affiché.</p>}
+            {section === 'indexation' && indexing}
             {section === 'parametres' && settings}
           </section>
 

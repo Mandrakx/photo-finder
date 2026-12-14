@@ -1,11 +1,14 @@
 import { invoke } from '@tauri-apps/api/core';
-import { useEffect, useState } from 'react';
+import { listen } from '@tauri-apps/api/event';
+import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ActionButton } from './components/ActionButton';
+import { IndexingDashboard } from './components/IndexingDashboard';
 import { LibraryNavigation } from './components/LibraryNavigation';
 import { indexFormats, SourceSettings, type IndexFormat } from './components/SourceSettings';
 import { StatusMessage } from './components/StatusMessage';
 import type { SearchTransport } from './library-search';
+import { createIndexingMonitor, type IndexingTransport, type IndexingView } from './indexing-monitor';
 import './index.css';
 
 type EngineState = 'starting' | 'ready' | 'unavailable';
@@ -28,6 +31,10 @@ const statusTones = {
 } as const;
 
 const searchPhotos: SearchTransport = (request) => invoke('search', { request });
+const indexingTransport: IndexingTransport = {
+  subscribe: (receive) => listen<unknown>('indexing_progress', ({ payload }) => receive(payload)),
+  request: (command, request) => invoke(command, { request }),
+};
 
 async function checkEngine(): Promise<EngineState> {
   const request = { version: 1, id: 'startup', params: {} };
@@ -49,10 +56,24 @@ async function checkEngine(): Promise<EngineState> {
 function App() {
   const [state, setState] = useState<EngineState>('starting');
   const [formats, setFormats] = useState<readonly IndexFormat[]>(indexFormats);
+  const [indexing, setIndexing] = useState<IndexingView>({
+    jobs: [], pending: [], failures: [], connectionFailed: false,
+  });
+  const monitor = useMemo(() => createIndexingMonitor(indexingTransport, setIndexing), []);
 
   useEffect(() => {
     void checkEngine().then(setState);
   }, []);
+
+  useEffect(() => {
+    function connect() { void monitor.connect(); }
+    connect();
+    window.addEventListener('online', connect);
+    return () => {
+      window.removeEventListener('online', connect);
+      monitor.disconnect();
+    };
+  }, [monitor]);
 
   async function refreshEngine() {
     setState('starting');
@@ -66,7 +87,10 @@ function App() {
   }
 
   return (
-    <LibraryNavigation searchPhotos={searchPhotos} settings={(
+    <LibraryNavigation
+      searchPhotos={searchPhotos}
+      indexing={<IndexingDashboard view={indexing} onControl={monitor.control} onReconnect={monitor.connect} />}
+      settings={(
       <div className="grid gap-8">
         <SourceSettings engineReady={state === 'ready'} selectedFormats={formats} onToggleFormat={toggleFormat} />
         <div className="grid max-w-xl gap-3 justify-items-start">
