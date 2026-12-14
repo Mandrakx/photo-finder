@@ -135,3 +135,57 @@ fn concrete_transport_refuses_cleartext() {
         Err(error) if error.kind() == io::ErrorKind::InvalidInput
     ));
 }
+
+#[test]
+fn bundled_models_can_be_inspected_before_installation() {
+    let models = photo_finder_models::registered_models().unwrap();
+    let find = |name| {
+        models
+            .iter()
+            .map(ApprovedModel::manifest)
+            .find(|m| m.model == name)
+            .unwrap()
+    };
+    let yunet = find("yunet");
+    assert_eq!(
+        (&*yunet.version, &*yunet.license, yunet.size_bytes),
+        ("2023mar", "MIT", 232589)
+    );
+    let sface = find("sface");
+    assert_eq!(
+        (&*sface.version, &*sface.license, sface.size_bytes),
+        ("2021dec", "Apache-2.0", 38696353)
+    );
+}
+
+#[test]
+fn altered_published_weights_are_unavailable_offline() {
+    use source_access::create_output;
+    use std::io::Write;
+
+    let executable = std::env::current_exe().unwrap();
+    let folder = executable.parent().unwrap();
+    let registry = RootRegistry::new(&[folder], &[]).unwrap();
+    let id = Uuid::new_v4().simple().to_string();
+    let model = approve(&id, "v1", b"verified");
+    let marker = serde_json::to_vec(model.manifest()).unwrap();
+    let generation = format!(
+        "model-{:x}-{}",
+        Sha256::digest(&marker),
+        Uuid::new_v4().simple()
+    );
+    {
+        let root = registry.writable_root(folder).unwrap();
+        for (extension, contents) in [("bin", b"tampered".as_slice()), ("json", &marker)] {
+            let mut file = create_output(&root, &format!("{generation}.{extension}")).unwrap();
+            file.write_all(contents).unwrap();
+            file.sync_all().unwrap();
+        }
+    }
+    let store = ModelStore::new(&registry, folder);
+    assert!(store.open_cached(&model).unwrap().is_none());
+    let offline = TestTransport::new(None);
+    assert!(
+        matches!(store.acquire(&model, &offline), Err(error) if error.kind() == io::ErrorKind::NotConnected)
+    );
+}

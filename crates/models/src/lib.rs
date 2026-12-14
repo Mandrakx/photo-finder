@@ -68,6 +68,16 @@ impl ApprovedModel {
     }
 }
 
+/// Versions livrées avec l’application, consultables hors ligne avant toute installation.
+pub fn registered_models() -> io::Result<Vec<ApprovedModel>> {
+    let manifests: Vec<ModelManifest> =
+        serde_json::from_str(include_str!("../registry.json")).map_err(|_| invalid_manifest())?;
+    manifests
+        .into_iter()
+        .map(|manifest| ApprovedModel::from_registry(manifest, &["media.githubusercontent.com"]))
+        .collect()
+}
+
 fn is_download_url(source: &Url) -> bool {
     source.scheme() == "https"
         && matches!(source.host(), Some(Host::Domain(_)))
