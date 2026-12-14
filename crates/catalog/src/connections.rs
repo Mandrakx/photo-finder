@@ -365,6 +365,55 @@ mod tests {
     }
 
     #[test]
+    fn finds_exact_copies_without_merging_catalog_entries() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        let digest = [1_u8; 32];
+        let different = [2_u8; 32];
+        writer
+            .write(|transaction| {
+                for id in ["p1", "p2", "p3", "without-digest"] {
+                    add_photo(transaction, id)?;
+                }
+                transaction.execute(
+                    "INSERT INTO contents VALUES ('copies', 42, ?1), ('different', 42, ?2)",
+                    rusqlite::params![digest, different],
+                )?;
+                transaction.execute(
+                    "UPDATE files SET content_id = 'copies' WHERE photo_id IN ('p1','p2')",
+                    [],
+                )?;
+                transaction.execute(
+                    "UPDATE files SET content_id = 'different' WHERE photo_id = 'p3'",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+
+        let copies = reader.files_by_fingerprint(42, &digest).unwrap();
+        assert_eq!(copies.len(), 2);
+        assert_eq!(
+            (&*copies[0].photo_id, &*copies[0].relative_path),
+            ("p1", "p1.jpg")
+        );
+        assert_eq!(
+            (&*copies[1].photo_id, &*copies[1].relative_path),
+            ("p2", "p2.jpg")
+        );
+        let other = reader.files_by_fingerprint(42, &different).unwrap();
+        assert_eq!(other.len(), 1);
+        assert_eq!(other[0].photo_id, "p3");
+        assert!(reader.files_by_fingerprint(43, &digest).unwrap().is_empty());
+        assert!(reader
+            .files_by_fingerprint(42, &[0; 32])
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
     fn virtual_albums_keep_photos_and_corrections_across_removal_and_moves() {
         let directory = test_directory();
         let registry = RootRegistry::new(&[&directory], &[]).unwrap();

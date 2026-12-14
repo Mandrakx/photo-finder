@@ -411,6 +411,27 @@ impl CatalogReader {
         })
     }
 
+    /// Emplacements dont la taille et l’empreinte complète correspondent au contenu lu.
+    /// Une correspondance unique permet de rattacher une nouvelle copie au même contenu.
+    pub fn files_by_fingerprint(
+        &mut self,
+        byte_size: i64,
+        blake3: &[u8; 32],
+    ) -> Result<Vec<FileLocation>> {
+        self.snapshot(|connection| {
+            let mut query = connection.prepare(
+                "SELECT f.file_id, f.photo_id, f.source_id, f.content_id, f.relative_path,
+                    f.location_key, f.file_revision
+                 FROM main.contents AS c JOIN main.files AS f ON f.content_id = c.content_id
+                 WHERE c.blake3 = ?1 AND c.byte_size = ?2 ORDER BY f.file_id",
+            )?;
+            let files = query
+                .query_map(params![blake3, byte_size], read_file)?
+                .collect::<Result<_>>()?;
+            Ok(files)
+        })
+    }
+
     /// Emplacements partageant un contenu, candidats à la reconnaissance d’un déplacement.
     /// Plusieurs résultats signifient des copies distinctes: ne rien réaffecter sans lever l’ambiguïté.
     pub fn files_by_content(&mut self, content_id: &str) -> Result<Vec<FileLocation>> {

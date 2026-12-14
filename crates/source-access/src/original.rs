@@ -61,6 +61,13 @@ pub struct OriginalReader {
     pub(crate) file: File,
 }
 
+impl OriginalReader {
+    /// Inspecte le fichier déjà ouvert sans résoudre de nouveau son chemin.
+    pub fn metadata(&self) -> io::Result<Metadata> {
+        self.file.metadata()
+    }
+}
+
 impl Read for OriginalReader {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.file.read(buf)
