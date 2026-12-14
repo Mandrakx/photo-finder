@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createLibrarySearch, type SearchState, type SearchTransport } from '../library-search';
 import { ActionButton } from './ActionButton';
 import { PhotoViewer } from './PhotoViewer';
+import { SearchFilters } from './SearchFilters';
 import { StatusMessage } from './StatusMessage';
 import { availabilityLabels, VirtualPhotoGrid, type PhotoSummary } from './VirtualPhotoGrid';
 
@@ -47,6 +48,7 @@ export function LibraryNavigation({
   const [section, setSection] = useState(currentSection);
   const [query, setQuery] = useState('');
   const [searchState, setSearchState] = useState<SearchState>({ status: 'idle' });
+  const [filterLabels, setFilterLabels] = useState<ReadonlyMap<string, string>>(new Map());
   const search = useMemo(() => createLibrarySearch(searchPhotos, setSearchState), [searchPhotos]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [galleries, setGalleries] = useState<Partial<Record<GallerySection, GalleryContext>>>({});
@@ -219,6 +221,19 @@ export function LibraryNavigation({
                         : `${photos.length.toLocaleString('fr')} ${photos.length === 1 ? 'photo trouvée' : 'photos trouvées'}.`}
                   </StatusMessage>
                 )}
+                {searching && page && searchState.status !== 'pending' && (
+                  <SearchFilters
+                    key={JSON.stringify(page.filters)}
+                    page={page}
+                    labels={filterLabels}
+                    onEdit={(filters, suggestion, selected) => {
+                      if (selected) setFilterLabels((previous) => new Map(previous).set(selected.id, selected.label));
+                      if (viewport.current) viewport.current.scrollTop = 0;
+                      setViewer(null);
+                      void search.edit(filters, page, suggestion);
+                    }}
+                  />
+                )}
                 <label className="mb-5 flex flex-wrap items-center gap-2 text-sm">
                   Disponibilité
                   <select
@@ -252,7 +267,7 @@ export function LibraryNavigation({
                   <ActionButton
                     className="mt-4"
                     busy={searchState.status === 'pending'}
-                    onClick={() => void search.submit(query, page)}
+                    onClick={() => void search.loadMore(searchState.criteria, page)}
                   >
                     Afficher la suite
                   </ActionButton>
