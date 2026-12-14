@@ -8,7 +8,7 @@
 
 ## Point de reprise · 13 décembre 2026
 
-Repartir du dernier `origin/main`. **47 tâches V1 sur 161** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+Repartir du dernier `origin/main`. **48 tâches V1 sur 161** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -77,7 +77,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
 | [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
-| [Catalogue](#lot-cat) | A1 | 8 / 10 | 80 % |
+| [Catalogue](#lot-cat) | A1 | 9 / 10 | 90 % |
 | [Indexation](#lot-idx) | A2 | 3 / 16 | 19 % |
 | [Infrastructure IA](#lot-ai) | A3 | 5 / 10 | 50 % |
 | [Interface](#lot-ui) | A8 | 6 / 10 | 60 % |
@@ -90,7 +90,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **47 / 161** | **29 %** |
+| **V1 uniquement** | A0 | **48 / 161** | **30 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -395,11 +395,11 @@ A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
 
 ### CAT-009
 
-- [ ] **Isoler les bases dérivées du catalogue** · A1 · P1 · M · TODO
+- [x] **Isoler les bases dérivées du catalogue** · A1 · P1 · M · DONE
   - Prérequis — [CAT-002](#cat-002)
   - Références — [REQ-CAT-005](../requirements/02-catalog/derived-databases.md) · [ADR-0022](../adr/0022-derived-databases.md), [ADR-0005](../adr/0005-sqlite-catalog.md)
   - Résultat attendu — Un fichier par fonction (empreintes perceptuelles, index sérialisés) vit dans le stockage applicatif, séparé du catalogue de référence. Aucune décision humaine n’y est stockée seule. Les liens passent par des identifiants stables.
-  - Preuve — À renseigner.
+  - Preuve — Commit `c7a5bb6`. Le moteur peut créer deux fichiers SQLite distincts sous une racine validée. Les empreintes référencent le contenu et les membres des index référencent leur entité et sa révision. Sur données synthétiques, le test Rust vérifie les schémas, le refus de remplacement et la conservation du catalogue octet pour octet. Les 21 tests Rust et les 5 tests Python du catalogue passent. La reconstruction relève de CAT-010.
 
 ### CAT-010
 
