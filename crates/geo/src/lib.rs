@@ -8,10 +8,12 @@ use serde::{Deserialize, Serialize};
 use source_access::{create_output, WritableRoot};
 
 mod boundaries;
+mod spatial;
 
 pub use boundaries::{
     AdminLevel, Boundary, BoundaryDataset, BoundaryError, BoundaryLayer, Polygon,
 };
+pub use spatial::{BoundaryCandidate, GeographicBounds, SpatialIndex};
 
 const SCHEMA_VERSION: i32 = 1;
 const APPLICATION_ID: i32 = 0x5046474e;
@@ -43,6 +45,7 @@ pub enum GeoError {
     InvalidRow(usize),
     NoLocalities,
     InvalidDatabase,
+    InvalidBounds,
     UnsafeDestination,
     Io(io::Error),
     Sqlite(rusqlite::Error),
@@ -59,6 +62,7 @@ impl fmt::Display for GeoError {
             Self::InvalidDatabase => {
                 write!(f, "La base de localités est illisible ou incompatible.")
             }
+            Self::InvalidBounds => write!(f, "Les bornes géographiques sont invalides."),
             Self::UnsafeDestination => write!(
                 f,
                 "La destination de la base de localités est indisponible."

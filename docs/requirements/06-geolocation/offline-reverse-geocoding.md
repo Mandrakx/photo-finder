@@ -8,6 +8,8 @@ Le [module GeoNames](../../../crates/geo/src/lib.rs) importe un extrait UTF-8 d�
 
 L’import des limites accepte une couche geoBoundaries normalisée ADM0 ou ADM1 au format GeoJSON, avec son code de pays et ses crédits de couche. Le fournisseur, la révision, la source et la licence déclarée accompagnent les polygones et multipolygones de l’instantané local. Utiliser une version numérotée du jeu et relever les conditions de chaque couche. Les anneaux intérieurs et les identifiants sont conservés pour l’index géographique. [Attributs et licences de geoBoundaries](https://www.geoboundaries.org/api) · [Format GeoJSON](https://www.rfc-editor.org/rfc/rfc7946)
 
+L’index local R-tree borne les requêtes à une fenêtre de coordonnées pour les localités et à une enveloppe par composant pour les limites administratives. Ces candidats alimentent ensuite les vérifications exactes de distance et d’inclusion. Les fenêtres qui traversent l’antiméridien couvrent ses deux côtés.
+
 ## Critères d’acceptation
 
 - [ ] Sur deux points de part et d’autre d’une frontière, le pays suit les limites administratives même si la ville la plus proche est étrangère.
