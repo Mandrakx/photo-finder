@@ -1,10 +1,11 @@
 use std::fmt;
 use std::io::{self, Write};
+use std::path::Path;
 
 use rusqlite::MAIN_DB;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use source_access::create_output;
+use source_access::{create_output, RootRegistry};
 
 use crate::migrations::APPLICATION_ID;
 use crate::{BackupDestination, CatalogReader, MigrationError, SCHEMA_VERSION};
@@ -115,6 +116,34 @@ pub struct DailyBackup {
 }
 
 impl DailyBackup {
+    /// Retrouve l’archive valide la plus récente sous la racine applicative réservée.
+    /// Les archives incomplètes ou corrompues sont ignorées. Une erreur de lecture
+    /// ou un fichier dépassant le budget empêche de conclure sur l’état sauvegardé.
+    pub fn discover(
+        registry: &RootRegistry,
+        directory: &Path,
+        max_archive_bytes: usize,
+    ) -> Result<Self, BackupError> {
+        let mut last_success = None;
+        registry
+            .visit_application_files(directory, "pfb", |reader, size| {
+                let size = usize::try_from(size)
+                    .ok()
+                    .filter(|&size| size <= max_archive_bytes)
+                    .ok_or(io::ErrorKind::FileTooLarge)?;
+                let mut bytes = Vec::new();
+                bytes.try_reserve_exact(size).map_err(io::Error::other)?;
+                bytes.resize(size, 0);
+                reader.read_exact(&mut bytes)?;
+                if let Ok(archive) = BackupArchive::from_bytes(&bytes) {
+                    last_success = last_success.max(Some(archive.manifest.created_at_unix_seconds));
+                }
+                Ok(())
+            })
+            .map_err(BackupError::Io)?;
+        Ok(Self { last_success })
+    }
+
     /// Reconstruit l’état à partir d’une archive préalablement vérifiée.
     pub fn from_latest(archive: &BackupArchive<'_>) -> Self {
         Self {

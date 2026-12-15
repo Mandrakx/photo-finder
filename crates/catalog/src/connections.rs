@@ -205,6 +205,37 @@ mod tests {
         let mut corrupt = saved;
         *corrupt.last_mut().unwrap() ^= 1;
         assert!(BackupArchive::from_bytes(&corrupt).is_err());
+        restarted
+            .save_if_due(
+                DAY + 172_800,
+                &reader,
+                SETTINGS,
+                destination("day-three.pfb"),
+            )
+            .unwrap()
+            .unwrap();
+        let interrupted = directory.join("day-three.pfb");
+        let bytes = std::fs::read(&interrupted).unwrap();
+        std::fs::write(&interrupted, &bytes[..bytes.len() - 1]).unwrap();
+
+        let mut discovered = DailyBackup::discover(&registry, &directory, 8 * 1024 * 1024).unwrap();
+        assert!(discovered
+            .save_if_due(DAY + 86_400, &reader, SETTINGS, destination("ignored.pfb"))
+            .unwrap()
+            .is_none());
+        assert!(discovered
+            .save_if_due(DAY + 172_800, &reader, SETTINGS, destination("retry.pfb"))
+            .unwrap()
+            .is_some());
+        assert!(matches!(
+            DailyBackup::discover(&registry, &directory, 0),
+            Err(BackupError::Io(error)) if error.kind() == std::io::ErrorKind::FileTooLarge
+        ));
+        let unreserved = RootRegistry::new(&[], &[&directory]).unwrap();
+        assert!(matches!(
+            DailyBackup::discover(&unreserved, &directory, 8 * 1024 * 1024),
+            Err(BackupError::Io(error)) if error.kind() == std::io::ErrorKind::PermissionDenied
+        ));
     }
 
     #[test]
