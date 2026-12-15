@@ -3,6 +3,8 @@ use source_access::ApplicationRoot;
 
 use super::{DerivedDatabase, DerivedDatabaseError};
 
+const MAX_IMAGE_BYTES: usize = i32::MAX as usize;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RebuildOutcome {
     AlreadyAvailable,
@@ -66,9 +68,14 @@ impl DerivedDatabase {
     ) -> Result<RebuildOutcome, DerivedDatabaseError> {
         let name = self.file_name();
         check_sidecars(root, name)?;
-        if let Some(bytes) = root
-            .read_file(name)
-            .map_err(|_| DerivedDatabaseError::UnsafeDestination)?
+        if let Some(bytes) =
+            root.read_file(name, MAX_IMAGE_BYTES)
+                .map_err(|error| match error.kind() {
+                    std::io::ErrorKind::FileTooLarge => {
+                        DerivedDatabaseError::ExistingDatabaseRequiresRecovery
+                    }
+                    _ => DerivedDatabaseError::UnsafeDestination,
+                })?
         {
             return match self.verify_image(&bytes) {
                 Ok(()) => Ok(RebuildOutcome::AlreadyAvailable),
@@ -100,7 +107,7 @@ impl DerivedDatabase {
 
     fn verify_image(self, bytes: &[u8]) -> Result<(), DerivedDatabaseError> {
         if bytes.len() < 100
-            || bytes.len() > i32::MAX as usize
+            || bytes.len() > MAX_IMAGE_BYTES
             || !bytes.starts_with(b"SQLite format 3\0")
             || bytes.get(18..20) != Some(&[1, 1])
         {
@@ -136,6 +143,25 @@ mod tests {
     use crate::{migrate_snapshot, test_support::test_directory};
     use source_access::{create_output, RootRegistry};
     use std::{fs, io::Write};
+
+    #[test]
+    fn limits_existing_application_file_reads_without_changing_the_file() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.application_root(&directory).unwrap();
+        let name = "synthetic-derived.sqlite3";
+        assert!(root.read_file(name, 3).unwrap().is_none());
+        root.publish_new(name, b"data").unwrap();
+        assert_eq!(
+            root.read_file(name, 3).unwrap_err().kind(),
+            std::io::ErrorKind::FileTooLarge
+        );
+        assert_eq!(
+            root.read_file(name, 4).unwrap().as_deref(),
+            Some(&b"data"[..])
+        );
+        assert_eq!(fs::read(directory.join(name)).unwrap(), b"data");
+    }
 
     #[test]
     fn publishes_both_derived_databases_and_preserves_catalog_and_sources() {

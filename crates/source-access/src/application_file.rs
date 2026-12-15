@@ -22,14 +22,23 @@ pub struct ApplicationRoot<'a>(pub(crate) WritableRoot<'a>);
 
 impl ApplicationRoot<'_> {
     /// Lit le fichier par un handle sans suivi de lien et sans partage en écriture.
-    pub fn read_file(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
-        let mut file = match self.0.directory.open_original(OsStr::new(name)) {
-            Ok((file, _)) => file,
+    pub fn read_file(&self, name: &str, max_bytes: usize) -> io::Result<Option<Vec<u8>>> {
+        let (mut file, metadata) = match self.0.directory.open_original(OsStr::new(name)) {
+            Ok(opened) => opened,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
+        let size = usize::try_from(metadata.len())
+            .ok()
+            .filter(|&size| size <= max_bytes)
+            .ok_or(io::ErrorKind::FileTooLarge)?;
         let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)?;
+        bytes.try_reserve_exact(size).map_err(io::Error::other)?;
+        bytes.resize(size, 0);
+        file.read_exact(&mut bytes)?;
+        if file.read(&mut [0])? != 0 {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
         Ok(Some(bytes))
     }
 
