@@ -4,6 +4,8 @@
 
 Saisir un titre, une description, une date corrigée et des notes sur des zones rectangulaires de la photo orientée. Conserver les valeurs initiales.
 
+Le catalogue conserve les rectangles en coordonnées normalisées de l’image orientée et les rattache au contenu de l’emplacement. Un changement de contenu masque les anciennes zones. Une réindexation du même contenu conserve leur position, y compris au zoom dans la visionneuse. La date manuelle de prise de vue est un jour calendaire ISO. Son retrait rétablit la date extraite du catalogue.
+
 ## Critères d’acceptation
 
 - [ ] Les accents et retours à la ligne restent lisibles après redémarrage. La saisie fonctionne avec l’original hors ligne et une fiche existante.

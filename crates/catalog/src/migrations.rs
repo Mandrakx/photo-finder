@@ -17,6 +17,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0006_virtual_albums.sql"),
     include_str!("../migrations/0007_catalog_exclusions.sql"),
     include_str!("../migrations/0008_catalog_text.sql"),
+    include_str!("../migrations/0009_region_notes.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 

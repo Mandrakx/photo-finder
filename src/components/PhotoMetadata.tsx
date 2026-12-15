@@ -31,7 +31,10 @@ export type ReaderMetadata = Readonly<
   }
 >;
 
-export function PhotoMetadata({ metadata }: { metadata?: ReaderMetadata }) {
+export function PhotoMetadata({ metadata, regions }: {
+  metadata?: ReaderMetadata;
+  regions?: readonly Readonly<{ note: string }>[];
+}) {
   return (
     <section
       id="viewer-metadata"
@@ -61,6 +64,14 @@ export function PhotoMetadata({ metadata }: { metadata?: ReaderMetadata }) {
           );
         })}
       </dl>
+      {!!regions?.length && (
+        <div className="mt-4">
+          <h4 className="font-semibold">Notes sur les zones</h4>
+          <ol className="list-decimal space-y-1 pl-5">
+            {regions.map(({ note }, index) => <li className="whitespace-pre-wrap break-words" key={index}>{note}</li>)}
+          </ol>
+        </div>
+      )}
     </section>
   );
 }

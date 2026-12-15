@@ -23,11 +23,33 @@ function ViewerContents({
   const [zoomIndex, setZoomIndex] = useState(0);
   const [offset, setOffset] = useState(centered);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const [imageBox, setImageBox] = useState<{ url: string; width: number; height: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const lastPointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const zoom = zoomLevels[zoomIndex];
   const source = viewerImage(photo, failed);
+  const url = source?.url;
+  const showRegions = !!photo.regions?.length;
+  const transform = `translate(${offset.x}px, ${offset.y}px) scale(${zoom})`;
+
+  useLayoutEffect(() => {
+    const element = image.current;
+    if (!element || !url || !showRegions) return;
+    function measure() {
+      if (element && url && element.naturalWidth > 0) {
+        setImageBox({ url, width: element.clientWidth, height: element.clientHeight });
+      }
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    element.addEventListener('load', measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('load', measure);
+    };
+  }, [url, showRegions]);
 
   function pan(x: number, y: number, scale = zoom) {
     const frame = stage.current;
@@ -100,7 +122,7 @@ function ViewerContents({
             src={source.url}
             alt={photo.title}
             draggable={false}
-            style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
+            style={{ transform }}
             onError={() => {
               setFailed((previous) => new Set([...previous, source.url]));
               setZoomIndex(0);
@@ -108,8 +130,19 @@ function ViewerContents({
             }}
           />
         ) : <p>Aperçu indisponible.</p>}
+        {showRegions && source && imageBox?.url === source.url && (
+          <div className="viewer-regions" style={{ width: imageBox.width, height: imageBox.height, transform }}>
+            {photo.regions?.map(({ x, y, width, height, note }, index) => (
+              <span className="viewer-region" key={index}
+                style={{ left: `${100 * x}%`, top: `${100 * y}%`, width: `${100 * width}%`, height: `${100 * height}%` }}>
+                <span className="viewer-region-number" aria-hidden="true">{index + 1}</span>
+                <span className="sr-only">{note}</span>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
-      {metadataOpen && <PhotoMetadata metadata={photo.metadata} />}
+      {metadataOpen && <PhotoMetadata metadata={photo.metadata} regions={photo.regions} />}
       <div className="viewer-controls">
         <div className="viewer-actions">
           <ActionButton disabled={index === 0} onClick={() => onStep(-1)}>Précédente</ActionButton>

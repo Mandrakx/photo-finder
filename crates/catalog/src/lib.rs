@@ -10,6 +10,7 @@ mod jobs;
 mod keywords;
 mod migrations;
 mod preferences;
+mod region_notes;
 mod repository;
 mod sources;
 mod statements;
@@ -25,6 +26,7 @@ pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};
 pub use keywords::{KeywordEdit, KeywordListEdit, PhotoKeywords};
 pub use migrations::{migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION};
 pub use preferences::{PhotoPreferences, PreferenceEdits, PreferenceFilter, RatingEdit};
+pub use region_notes::RegionNote;
 pub use repository::{
     Analysis, CatalogChange, Correction, FileLocation, FileMetadata, PhotoDetails, PhotoEntry,
     PhotoPage, SourceKind,

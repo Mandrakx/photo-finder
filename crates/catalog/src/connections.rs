@@ -141,6 +141,94 @@ mod tests {
     use std::path::Path;
 
     #[test]
+    fn notes_survive_an_unchanged_reindex_and_manual_dates_are_reversible() {
+        use crate::{AnnotationEditError, RegionNote};
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer.write(|transaction| {
+            add_photo(transaction, "p1")?;
+            transaction.execute_batch(
+                "INSERT INTO file_metadata VALUES ('p1', 1, '2019-08-03T11:15:00', NULL, NULL, '{}');
+                 INSERT INTO contents VALUES ('c2', 42, NULL);",
+            )
+        }).unwrap();
+        let regions = [RegionNote {
+            x: 0.25,
+            y: 0.125,
+            width: 0.5,
+            height: 0.25,
+            note: "Été\nà la plage".into(),
+        }];
+        assert_eq!(
+            writer
+                .edit_photo_regions("p1", 1, "p1", 1, &regions)
+                .unwrap(),
+            2
+        );
+        assert_eq!(
+            writer
+                .edit_photo_regions("p1", 2, "p1", 1, &regions)
+                .unwrap(),
+            2
+        );
+        assert_eq!(reader.photo_regions("p1", "p1").unwrap(), regions);
+
+        assert!(matches!(
+            writer.edit_capture_date("p1", 2, Some("2023-02-29")),
+            Err(AnnotationEditError::InvalidDate)
+        ));
+        assert_eq!(
+            writer
+                .edit_capture_date("p1", 2, Some("2024-02-29"))
+                .unwrap(),
+            3
+        );
+        assert_eq!(
+            reader.effective_capture_date("p1").unwrap().as_deref(),
+            Some("2024-02-29")
+        );
+        assert_eq!(writer.edit_capture_date("p1", 3, None).unwrap(), 4);
+        assert_eq!(
+            reader.effective_capture_date("p1").unwrap().as_deref(),
+            Some("2019-08-03T11:15:00")
+        );
+
+        writer
+            .apply_changes(&[CatalogChange::ReviseFile {
+                file_id: "p1",
+                expected_revision: 1,
+                new_revision: 2,
+                content_id: "c1",
+            }])
+            .unwrap();
+        assert_eq!(reader.photo_regions("p1", "p1").unwrap(), regions);
+        assert!(matches!(
+            writer.edit_photo_regions("p1", 4, "p1", 1, &[]),
+            Err(AnnotationEditError::FileRevisionConflict)
+        ));
+        writer
+            .apply_changes(&[CatalogChange::ReviseFile {
+                file_id: "p1",
+                expected_revision: 2,
+                new_revision: 3,
+                content_id: "c2",
+            }])
+            .unwrap();
+        assert!(reader.photo_regions("p1", "p1").unwrap().is_empty());
+        writer
+            .apply_changes(&[CatalogChange::ReviseFile {
+                file_id: "p1",
+                expected_revision: 3,
+                new_revision: 4,
+                content_id: "c1",
+            }])
+            .unwrap();
+        assert_eq!(reader.photo_regions("p1", "p1").unwrap(), regions);
+    }
+
+    #[test]
     fn searches_catalog_names_and_effective_text_without_reindexing_vectors() {
         let directory = test_directory();
         let registry = RootRegistry::new(&[&directory], &[]).unwrap();

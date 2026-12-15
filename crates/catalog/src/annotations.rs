@@ -25,6 +25,9 @@ pub enum AnnotationEditError {
     UnknownPhoto,
     InvalidKeyword,
     InvalidRating,
+    InvalidDate,
+    InvalidRegion,
+    FileRevisionConflict,
     RevisionConflict { current: i64 },
     Sqlite(rusqlite::Error),
 }
@@ -35,6 +38,9 @@ impl fmt::Display for AnnotationEditError {
             Self::UnknownPhoto => "La fiche est introuvable.",
             Self::InvalidKeyword => "Le mot-clé est vide ou contient un caractère interdit.",
             Self::InvalidRating => "La note doit être comprise entre zéro et cinq.",
+            Self::InvalidDate => "La date de prise de vue est invalide.",
+            Self::InvalidRegion => "La note de zone ou ses dimensions sont invalides.",
+            Self::FileRevisionConflict => "Rechargez l’aperçu avant de modifier ses zones.",
             Self::RevisionConflict { .. } => {
                 "Rechargez la fiche avant de modifier ses annotations."
             }

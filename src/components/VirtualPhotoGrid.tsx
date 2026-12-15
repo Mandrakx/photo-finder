@@ -16,6 +16,7 @@ export type PhotoSummary = Readonly<{
   thumbnailUrl?: string | null;
   previewUrl?: string | null;
   metadata?: ReaderMetadata;
+  regions?: readonly Readonly<{ x: number; y: number; width: number; height: number; note: string }>[];
 }>;
 
 type Measurements = { width: number; height: number; top: number };
