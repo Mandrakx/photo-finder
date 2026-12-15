@@ -137,6 +137,9 @@ class ReferenceCorpusTest(unittest.TestCase):
         self.assertEqual(payload, subprocess.check_output(command, timeout=10))
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
             self.assertCountEqual(archive.namelist(), ["manifest.json", *reference_images()])
+            for member in archive.infolist():
+                self.assertEqual(member.date_time, (1980, 1, 1, 0, 0, 0))
+                self.assertEqual(member.create_system, 3)
             self.assertEqual(json.loads(archive.read("manifest.json")), MANIFEST)
             for name, image in reference_images().items():
                 self.assertEqual(archive.read(name), image)

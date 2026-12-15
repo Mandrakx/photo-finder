@@ -101,9 +101,12 @@ def main():
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:
             manifest = (CORPUS / "manifest.json").read_text(encoding="utf-8")
-            archive.writestr("manifest.json", manifest.encode("utf-8"))
-            for name, image in reference_images().items():
-                archive.writestr(name, image)
+            entries = {"manifest.json": manifest.encode("utf-8"), **reference_images()}
+            for name, data in entries.items():
+                member = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                member.create_system = 3
+                member.external_attr = 0o100644 << 16
+                archive.writestr(member, data)
         sys.stdout.buffer.write(buffer.getvalue())
         return
     for name, image in reference_images().items():
