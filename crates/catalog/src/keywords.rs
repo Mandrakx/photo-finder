@@ -255,6 +255,18 @@ fn normalize(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+pub(crate) fn register_keyword_key(connection: &Connection) -> rusqlite::Result<()> {
+    use rusqlite::functions::FunctionFlags;
+    connection.create_scalar_function(
+        "catalog_keyword_key",
+        1,
+        FunctionFlags::SQLITE_UTF8
+            | FunctionFlags::SQLITE_DETERMINISTIC
+            | FunctionFlags::SQLITE_INNOCUOUS,
+        |context| Ok(key(&normalize(context.get::<String>(0)?.as_str()))),
+    )
+}
+
 fn key(value: &str) -> String {
     value.to_lowercase()
 }

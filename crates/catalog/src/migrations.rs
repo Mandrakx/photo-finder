@@ -18,6 +18,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0007_catalog_exclusions.sql"),
     include_str!("../migrations/0008_catalog_text.sql"),
     include_str!("../migrations/0009_region_notes.sql"),
+    include_str!("../migrations/0010_search_keyword_exclusions.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
@@ -90,6 +91,7 @@ fn migrate(
     migrations: &[&str],
     backup: impl FnOnce(&Connection) -> Result<(), MigrationError>,
 ) -> Result<(), MigrationError> {
+    crate::keywords::register_keyword_key(connection)?;
     let (application_id, version) = catalog_version(connection)?;
     let supported = migrations.len() as i32;
     if version < 0

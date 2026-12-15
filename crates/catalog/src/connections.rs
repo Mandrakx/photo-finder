@@ -115,6 +115,7 @@ fn configure_common(connection: &Connection, readonly: bool) -> Result<(), Catal
         return Err(CatalogConnectionError::InvalidCatalog);
     }
     connection.busy_timeout(BUSY_TIMEOUT)?;
+    crate::keywords::register_keyword_key(connection)?;
     connection.execute_batch(
         "PRAGMA trusted_schema = OFF; PRAGMA temp_store = MEMORY; PRAGMA foreign_keys = ON; PRAGMA read_uncommitted = OFF;",
     )?;
@@ -139,6 +140,153 @@ mod tests {
     use std::io::Write;
     use std::num::NonZeroU16;
     use std::path::Path;
+
+    #[test]
+    fn manual_decisions_survive_a_move_reimport_and_new_analysis() {
+        use crate::{KeywordEdit, PreferenceEdits, RatingEdit, RegionNote, TextEdit, TextEdits};
+        let directory = test_directory();
+        let source = test_directory();
+        let setup = RootRegistry::new(&[], &[]).unwrap();
+        let fixture = setup.writable_root(&source).unwrap();
+        let bytes = b"contenu synthetique";
+        let mut original = create_output(&fixture, "photo-synthetique.jpg").unwrap();
+        original.write_all(bytes).unwrap();
+        original.sync_all().unwrap();
+        drop(original);
+        drop(fixture);
+        let path = source.join("photo-synthetique.jpg");
+        let before = path.metadata().unwrap();
+        let registry = RootRegistry::new(&[&directory], &[&source]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer
+            .write(|transaction| {
+                add_photo(transaction, "p1")?;
+                transaction.execute(
+                    "UPDATE sources SET root_path=?1 WHERE source_id='s1'",
+                    [source.to_str().unwrap()],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let mut revision = writer
+            .edit_photo_text(
+                "p1",
+                1,
+                TextEdits {
+                    title: TextEdit::Set("Été"),
+                    description: TextEdit::Set("Deux lignes\nà conserver"),
+                },
+            )
+            .unwrap();
+        revision = writer
+            .edit_photo_keyword("p1", revision, KeywordEdit::Add("Famille"))
+            .unwrap();
+        revision = writer
+            .edit_photo_keyword("p1", revision, KeywordEdit::ExcludeImported(" ÉTÉ ANCIEN "))
+            .unwrap();
+        revision = writer
+            .edit_photo_preferences(
+                "p1",
+                revision,
+                PreferenceEdits {
+                    rating: RatingEdit::Set(5),
+                    favorite: Some(true),
+                },
+            )
+            .unwrap();
+        revision = writer
+            .edit_capture_date("p1", revision, Some("2025-08-03"))
+            .unwrap();
+        let notes = [RegionNote {
+            x: 0.25,
+            y: 0.25,
+            width: 0.25,
+            height: 0.25,
+            note: "Visage connu".into(),
+        }];
+        writer
+            .edit_photo_regions("p1", revision, "p1", 1, &notes)
+            .unwrap();
+        writer.create_album("album", "Voyage").unwrap();
+        writer.add_album_photo("album", "p1").unwrap();
+        let previous = reader.photo_details("p1").unwrap().unwrap();
+
+        writer
+            .apply_changes(&[CatalogChange::MoveFile {
+                from: &previous.files[0],
+                source_id: "s1",
+                relative_path: "photo-synthetique.jpg",
+                location_key: "PHOTO-SYNTHETIQUE.JPG",
+            }])
+            .unwrap();
+        writer
+            .apply_changes(&[
+                CatalogChange::ReviseFile {
+                    file_id: "p1",
+                    expected_revision: 1,
+                    new_revision: 2,
+                    content_id: "c1",
+                },
+                CatalogChange::AddMetadata(&FileMetadata {
+                    file_id: "p1".into(),
+                    file_revision: 2,
+                    captured_at: Some("2025-08-04".into()),
+                    latitude: None,
+                    longitude: None,
+                    extracted_json: r#"{"title":"Balade","keywords":["été   ancien","Montagne"]}"#
+                        .into(),
+                }),
+            ])
+            .unwrap();
+        let observed = reader.photo_details("p1").unwrap().unwrap();
+        writer
+            .apply_changes(&[CatalogChange::PublishAnalysis {
+                file: &observed.files[0],
+                analysis: &Analysis {
+                    analysis_id: "new".into(),
+                    content_id: "c1".into(),
+                    kind: "objects".into(),
+                    model_id: "synthetique".into(),
+                    model_version: "v2".into(),
+                    payload_json: r#"{"keywords":["Bateau"]}"#.into(),
+                },
+            }])
+            .unwrap();
+
+        let final_details = reader.photo_details("p1").unwrap().unwrap();
+        assert_eq!(final_details.photo, previous.photo);
+        assert_eq!(final_details.corrections, previous.corrections);
+        assert_eq!(final_details.analyses.len(), 1);
+        assert_eq!(reader.photo_regions("p1", "p1").unwrap(), notes);
+        assert_eq!(
+            reader.effective_capture_date("p1").unwrap().as_deref(),
+            Some("2025-08-03")
+        );
+        let size = NonZeroU16::new(1).unwrap();
+        assert_eq!(
+            reader
+                .album_photo_page("album", None, size)
+                .unwrap()
+                .entries,
+            [final_details.photo]
+        );
+        assert_eq!(
+            reader.search_text("famille montagne", size).unwrap().len(),
+            1
+        );
+        assert!(reader.search_text("ancien", size).unwrap().is_empty());
+        assert!(reader.search_text("balade", size).unwrap().is_empty());
+        assert_eq!(
+            reader.photo_keywords("p1").unwrap().unwrap().imported,
+            ["été ancien", "Montagne"]
+        );
+        assert_eq!(std::fs::read_dir(source).unwrap().count(), 1);
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        let after = path.metadata().unwrap();
+        assert_eq!(before.modified().unwrap(), after.modified().unwrap());
+        assert_eq!(before.permissions(), after.permissions());
+    }
 
     #[test]
     fn notes_survive_an_unchanged_reindex_and_manual_dates_are_reversible() {
