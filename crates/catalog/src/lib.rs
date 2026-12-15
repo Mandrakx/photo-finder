@@ -17,7 +17,7 @@ mod test_support;
 pub use albums::Album;
 pub use annotations::{AnnotationEditError, TextEdit, TextEdits};
 pub use connections::{CatalogConnectionError, CatalogReader, CatalogWriter};
-pub use derived::{DerivedDatabase, DerivedDatabaseError};
+pub use derived::{DerivedDatabase, DerivedDatabaseError, DerivedRows, RebuildOutcome};
 pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};
 pub use keywords::{KeywordEdit, PhotoKeywords};
 pub use migrations::{migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION};

@@ -21,7 +21,7 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Storage::FileSystem::{
     FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, GetDriveTypeW,
     GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
-    GetVolumeInformationByHandleW, BY_HANDLE_FILE_INFORMATION, FILE_ACCESS_RIGHTS,
+    GetVolumeInformationByHandleW, BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ACCESS_RIGHTS,
     FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_REPARSE_POINT,
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_EXTD_DIR_INFO, FILE_ID_INFO,
     FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_TRAVERSE, SYNCHRONIZE,
@@ -167,6 +167,16 @@ impl DirectoryChain {
             &self.leaf().handle,
             name,
             GENERIC_WRITE,
+            FILE_CREATE,
+            FILE_NON_DIRECTORY_FILE,
+        )
+    }
+
+    pub(crate) fn create_staging_file(&self, name: &OsStr) -> io::Result<File> {
+        open_relative(
+            &self.leaf().handle,
+            name,
+            GENERIC_WRITE | DELETE | FILE_READ_ATTRIBUTES,
             FILE_CREATE,
             FILE_NON_DIRECTORY_FILE,
         )
@@ -456,7 +466,7 @@ fn file_id_info(handle: &File) -> io::Result<FILE_ID_INFO> {
     Ok(info)
 }
 
-fn number_of_links(file: &File) -> io::Result<u32> {
+pub(crate) fn number_of_links(file: &File) -> io::Result<u32> {
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: info is a writable result buffer and file owns the live handle.
     if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {

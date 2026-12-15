@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::windows_access::{DirectoryChain, DirectoryIdentity};
-use crate::{SourceInventory, UnsafeDestination};
+use crate::{ApplicationRoot, SourceInventory, UnsafeDestination};
 
 struct RegisteredRoot {
     path: PathBuf,
@@ -77,6 +77,19 @@ impl RootRegistry {
             _sources: sources,
             _registry: self,
         })
+    }
+
+    /// Épingle une racine applicative inscrite et toutes les sources.
+    pub fn application_root(&self, path: &Path) -> Result<ApplicationRoot<'_>, UnsafeDestination> {
+        let root = self.writable_root(path)?;
+        if !self
+            .reserved
+            .iter()
+            .any(|entry| entry.identity == *root.directory.identity())
+        {
+            return Err(UnsafeDestination);
+        }
+        Ok(ApplicationRoot(root))
     }
 
     /// Énumère une racine sous le chemin inscrit au catalogue par le moteur.
@@ -176,7 +189,7 @@ fn ensure_separate(
 /// let _ = WritableRoot { directory: unreachable!(), _sources: Vec::new(), _registry: &registry };
 /// ```
 pub struct WritableRoot<'a> {
-    directory: DirectoryChain,
+    pub(crate) directory: DirectoryChain,
     _sources: Vec<DirectoryChain>,
     _registry: &'a RootRegistry,
 }

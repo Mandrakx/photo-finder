@@ -3,6 +3,7 @@
 #[cfg(not(windows))]
 compile_error!("Photo Finder cible Windows uniquement.");
 
+mod application_file;
 mod destination;
 mod inventory;
 mod original;
@@ -10,6 +11,7 @@ mod root_registry;
 mod windows_access;
 mod windows_names;
 
+pub use application_file::ApplicationRoot;
 pub use destination::{check_output_destination, check_source_registration};
 pub use inventory::{InventoryEntry, SourceInventory};
 pub use original::{open_original, OriginalReader, SourceRef};

@@ -16,6 +16,15 @@ impl DerivedDatabase {
         if !connection.is_readonly(MAIN_DB)? {
             return Err(DerivedDatabaseError::ReadOnlyRequired);
         }
+        self.validate_snapshot(connection)
+    }
+
+    // Utilisé aussi pour l'image désérialisée avec SQLITE_DESERIALIZE_READONLY.
+    // SQLite indique le mode du btree, pas le drapeau de désérialisation.
+    pub(super) fn validate_snapshot(
+        self,
+        connection: &mut Connection,
+    ) -> Result<Transaction<'_>, DerivedDatabaseError> {
         connection.execute_batch(
             "PRAGMA trusted_schema = OFF; PRAGMA temp_store = MEMORY; PRAGMA query_only = ON;",
         )?;

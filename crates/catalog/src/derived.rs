@@ -1,5 +1,8 @@
-//! Création exclusive des deux bases SQLite recalculables du stockage applicatif.
+//! Accès aux deux bases SQLite recalculables du stockage applicatif.
 mod reader;
+mod rebuild;
+
+pub use rebuild::{DerivedRows, RebuildOutcome};
 
 use std::fmt;
 use std::io::{self, Write};
@@ -47,6 +50,7 @@ pub enum DerivedDatabaseError {
     ReadOnlyRequired,
     InvalidDatabase,
     UnsupportedVersion { schema: i64, minimum_reader: i64 },
+    ExistingDatabaseRequiresRecovery,
     UnsafeDestination,
     Sqlite(rusqlite::Error),
     Io(io::Error),
@@ -60,6 +64,7 @@ impl fmt::Display for DerivedDatabaseError {
             ),
             Self::ReadOnlyRequired => formatter.write_str("La vérification exige une connexion en lecture seule."),
             Self::InvalidDatabase => formatter.write_str("La base dérivée est illisible ou son schéma est incompatible."),
+            Self::ExistingDatabaseRequiresRecovery => formatter.write_str("La base dérivée existante doit être récupérée par un parcours qui garantit son identité jusqu’au remplacement."),
             Self::UnsafeDestination => formatter.write_str("Impossible de créer la base dérivée à cette destination."),
             Self::Sqlite(_) => formatter.write_str("SQLite ne peut pas accéder à la base dérivée."),
             Self::Io(_) => formatter.write_str("L’écriture de la base dérivée est incomplète."),
