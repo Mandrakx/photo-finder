@@ -142,6 +142,103 @@ mod tests {
     use std::path::Path;
 
     #[test]
+    fn exports_annotations_and_never_touches_a_source_or_existing_export() {
+        use crate::{AnnotationExportError, AnnotationFormat, RegionNote, TextEdit, TextEdits};
+        let directory = test_directory();
+        let source = test_directory();
+        let external = test_directory();
+        let setup = RootRegistry::new(&[], &[]).unwrap();
+        let fixture = setup.writable_root(&source).unwrap();
+        let bytes = b"contenu synthetique";
+        let mut original = create_output(&fixture, "photo-synthetique.jpg").unwrap();
+        original.write_all(bytes).unwrap();
+        original.sync_all().unwrap();
+        drop(original);
+        drop(fixture);
+        let path = source.join("photo-synthetique.jpg");
+        let before = path.metadata().unwrap();
+        let registry = RootRegistry::new(&[&directory], &[&source]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        assert!(registry.writable_root(&source).is_err());
+        let output = registry.writable_root(&external).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer
+            .write(|transaction| {
+                add_photo(transaction, "p1")?;
+                add_photo(transaction, "p2")
+            })
+            .unwrap();
+        let description = "Été, \"à la plage\"\ndeuxième ligne & <détail>";
+        let revision = writer
+            .edit_photo_text(
+                "p1",
+                1,
+                TextEdits {
+                    title: TextEdit::Set("Titre"),
+                    description: TextEdit::Set(description),
+                },
+            )
+            .unwrap();
+        writer
+            .edit_photo_regions(
+                "p1",
+                revision,
+                "p1",
+                1,
+                &[RegionNote {
+                    x: 0.1,
+                    y: 0.1,
+                    width: 0.2,
+                    height: 0.2,
+                    note: "Écume".into(),
+                }],
+            )
+            .unwrap();
+        let json = reader
+            .export_annotations("p1", AnnotationFormat::Json, &output)
+            .unwrap();
+        let json_path = external.join(json.filename);
+        let first = std::fs::read(&json_path).unwrap();
+        let document: serde_json::Value = serde_json::from_slice(&first).unwrap();
+        assert_eq!(document["photo_id"], "p1");
+        let fields = document["annotations"].as_array().unwrap();
+        assert!(fields
+            .iter()
+            .any(|field| field["field"] == "description" && field["value"] == description));
+        assert!(fields
+            .iter()
+            .any(|field| field["field"] == "region" && field["value"]["note"] == "Écume"));
+        assert!(matches!(
+            reader.export_annotations("p1", AnnotationFormat::Json, &output),
+            Err(AnnotationExportError::UnsafeDestination)
+        ));
+        assert_eq!(std::fs::read(json_path).unwrap(), first);
+        let csv = reader
+            .export_annotations("p1", AnnotationFormat::Csv, &output)
+            .unwrap();
+        let csv = std::fs::read_to_string(external.join(csv.filename)).unwrap();
+        assert!(csv.contains("\"Été, \"\"à la plage\"\"\ndeuxième ligne & <détail>\""));
+        let xmp = reader
+            .export_annotations("p1", AnnotationFormat::Xmp, &output)
+            .unwrap();
+        assert_eq!(xmp.omitted_fields, ["manual.region"]);
+        assert_ne!(
+            xmp.filename,
+            reader
+                .export_annotations("p2", AnnotationFormat::Xmp, &output)
+                .unwrap()
+                .filename
+        );
+        let xmp = std::fs::read_to_string(external.join(xmp.filename)).unwrap();
+        assert!(xmp.contains("Été, \"à la plage\"\ndeuxième ligne &amp; &lt;détail&gt;"));
+        assert_eq!(std::fs::read_dir(source).unwrap().count(), 1);
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        let after = path.metadata().unwrap();
+        assert_eq!(before.modified().unwrap(), after.modified().unwrap());
+        assert_eq!(before.permissions(), after.permissions());
+    }
+
+    #[test]
     fn manual_decisions_survive_a_move_reimport_and_new_analysis() {
         use crate::{KeywordEdit, PreferenceEdits, RatingEdit, RegionNote, TextEdit, TextEdits};
         let directory = test_directory();
