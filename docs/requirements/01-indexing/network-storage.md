@@ -4,6 +4,8 @@
 
 Limiter le nombre de lectures simultanées par partage, conserver les données applicatives localement et reprendre après reconnexion.
 
+La résolution Windows d’un lecteur mappé produit une adresse UNC candidate. L’inspection en lecture seule vérifie le protocole SMB, les parents et l’identité de la racine par handles. L’identité de partage sert à comparer deux inspections. L’inscription dans le catalogue et la preuve de séparation entre sources réseau et destinations doivent précéder l’import. [Résolution Windows des lecteurs mappés](https://learn.microsoft.com/en-us/windows/win32/api/winnetwk/nf-winnetwk-wnetgetuniversalnamew)
+
 ## Critères d’acceptation
 
 - [ ] Si un lecteur mappé change de cible après reconnexion et désigne une source, une ancienne autorisation d’export n’est pas réutilisée. Le système refuse l’écriture.
