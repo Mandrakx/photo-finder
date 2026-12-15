@@ -1,0 +1,25 @@
+# ADR-0023 — Confiner le worker Windows avec LPAC
+
+**Statut** — Proposed
+
+[SEC-006](../action-plan/implementation-plan.md#sec-006) · [ADR-0003](0003-python-cuda-worker.md) · [ADR-0020](0020-original-files-immutability.md)
+
+## Décision proposée
+
+Windows lance le worker sous un jeton Less Privileged AppContainer (LPAC) propre à l’application, avec les seuls droits nécessaires au runtime et à son espace applicatif. Rust utilise un chemin d’exécutable issu du déploiement, un répertoire applicatif validé et un environnement minimal. La liste d’héritage contient uniquement les extrémités enfant de `stdin`, `stdout` et `stderr`. Rust conserve les autres extrémités et transmet aux tâches uniquement les données de travail autorisées. Les originaux et leurs chemins restent côté Rust. Toute absence de garantie bloque le démarrage avant traitement avec `UNSAFE_DESTINATION`, sans relance avec le jeton du parent. [Création d’un AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer) · [Liste des handles hérités](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute)
+
+## Jalon vérifié
+
+Le point d’entrée Rust `start_worker` refuse toute ouverture de session dans ce déploiement. Le contrôle `worker_launch` vérifie le code, le message public, l’absence de relance et l’identifiant de corrélation. Le [test du protocole](../../worker/tests/test_protocol_transport.py) exerce `hello`, `VERSION_MISMATCH` et `INVALID_REQUEST` sur des flux binaires en mémoire. L’ancien test lançait Python avec le jeton du parent.
+
+La sonde suivante dérive un SID de test sans créer de profil. Elle appelle `CreateProcessW` avec le processus suspendu, sans capacité supplémentaire et avec un environnement réduit à `SystemRoot`. Elle compare la liste des trois handles à une création sans héritage. Lorsqu’une création réussit, elle termine le processus avant l’exécution du code Python.
+
+```powershell
+./src-tauri/tests/probe-worker-lpac.ps1 -PythonPath (Get-Command python.exe).Source
+```
+
+Le 15 décembre 2026, sous le compte Windows de validation, les attributs natifs ont été acceptés. `CreateProcessW` a renvoyé Win32 2 dans les deux cas avec CPython 3.12.9 et 3.13.4. Un essai avec une copie de l’exécutable 3.13 dans un dossier de travail synthétique et une ACL de lecture et d’exécution pour le SID dédié a également renvoyé 2 dans les deux cas. Aucun processus n’a démarré. L’erreur ne suffit pas à identifier le fichier ou l’élément de provisionnement manquant. Les essais n’ont ouvert aucune photographie originale.
+
+## Conditions de reprise
+
+Provisionner un profil LPAC et les fichiers Python associés sur le poste de qualification, dans des emplacements applicatifs dont l’identité et les droits sont vérifiés. Qualifier la création sous un compte standard, puis contrôler le jeton et l’héritage des trois flux. Avec le lanceur de production, vérifier sur des dossiers synthétiques le flux autorisé, le refus par Windows de lire et d’écrire hors périmètre et l’échange de protocole de bout en bout. Comparer les noms, contenus, dates et permissions des fixtures avant et après essai. Les tâches dépendantes attendent la revue de ces preuves.

@@ -26,6 +26,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | CAT-001 | A0 (rôle A1) | `eebcf18` | `crates/catalog/`, plan et registre | 2026-12-13 18:57 | 6 000 | DONE · libérée |
 | CAT-002 | A0 (rôle A1) | `c403cac` | `crates/catalog/`, `crates/source-access/src/root_registry.rs`, plan et registre | 2026-12-13 19:04 | 6 000 | DONE · libérée |
 | CAT-003 | A0 (rôle A1) | `cb9c124` | `crates/catalog/`, plan et registre | 2026-12-13 19:20 | 6 000 | DONE · libérée |
+| SEC-006 | A0 (A12) | `dbb0d40` | lanceur et tests dans `src-tauri/`, tests et guide de `worker/`, ADR SEC-006 et son index, plan et registre dans `.worktrees/sec-006` | 2026-12-15 01:15 UTC | 10 000 | BLOCKED · libérée · jalon de refus et sonde LPAC |
 | SEC-006 | A0 (A12) | `ce5d728` | `crates/source-access/`, `docs/adr/`, plan et registre | 2026-12-13 19:44:59 | 6 000 | BLOCKED · libérée |
 
 

@@ -1,9 +1,10 @@
-import subprocess
 import sys
 
+from core.__main__ import main
 
-def test_check_reports_ready() -> None:
-    result = subprocess.run(
-        [sys.executable, "-m", "core", "--check"], capture_output=True, text=True, check=True
-    )
-    assert "prêt" in result.stderr
+
+def test_check_reports_ready(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(sys, "argv", ["core", "--check"])
+
+    assert main() == 0
+    assert "prêt" in capsys.readouterr().err

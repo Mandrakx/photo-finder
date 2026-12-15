@@ -4,7 +4,7 @@
 
 **[ADR-0020](0020-original-files-immutability.md) s’applique à toutes les décisions.** Les originaux et leurs dossiers restent strictement en lecture seule. Toute ambiguïté bloque la mutation.
 
-Les 16 décisions `Accepted` fixent les règles de conception. Les 4 décisions `Proposed` désignent des technologies candidates à valider sur la machine cible. Le statut indique le choix technique, indépendamment de l’avancement du code.
+Les 16 décisions `Accepted` fixent les règles de conception. Les 5 décisions `Proposed` désignent des technologies candidates à valider sur la machine cible. Le statut indique le choix technique, indépendamment de l’avancement du code.
 
 | Référence | Décision | Statut |
 |---|---|---|
@@ -28,6 +28,7 @@ Les 16 décisions `Accepted` fixent les règles de conception. Les 4 décisions 
 | [ADR-0018](0018-natural-language-search.md) | Extraire des filtres français modifiables | Accepted |
 | [ADR-0019](0019-windows-distribution.md) | Distribuer une application Windows autonome | Accepted |
 | [ADR-0020](0020-original-files-immutability.md) | Garantir la lecture seule absolue des originaux | Accepted |
+| [ADR-0023](0023-windows-worker-confinement.md) | Confiner le worker Windows avec LPAC | Proposed |
 
 ## Faire évoluer une décision
 

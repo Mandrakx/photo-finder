@@ -119,7 +119,7 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [ARCH-005](#arch-005)
   - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0004](../adr/0004-interprocess-communication.md)
   - Résultat attendu — Une demande, sa réponse et une erreur sont corrélées par identifiant sur les flux standard.
-  - Preuve — [Schéma du worker V1](../../contracts/v1/worker.schema.json) et [test Rust/Python](../../src-tauri/tests/worker_protocol.rs). Sous Windows avec CPython 3.12.9, le test Rust reçoit sur le même flux une réponse `hello`, `VERSION_MISMATCH` et `INVALID_REQUEST` avec les identifiants attendus. Le schéma refuse les chemins transmis comme références, et les essais de cadrage confirment les refus UTF-8, les limites de taille et les diagnostics expurgés. Les tests utilisent des requêtes synthétiques. AI-003 et AI-004 réaliseront l’inférence et le raccordement au moteur.
+  - Preuve — [Schéma du worker V1](../../contracts/v1/worker.schema.json) et ancien test Rust/Python à la base `dbb0d40`. Sous Windows avec CPython 3.12.9, le test Rust reçoit sur le même flux une réponse `hello`, `VERSION_MISMATCH` et `INVALID_REQUEST` avec les identifiants attendus. Le schéma refuse les chemins transmis comme références, et les essais de cadrage confirment les refus UTF-8, les limites de taille et les diagnostics expurgés. Les tests utilisent des requêtes synthétiques. AI-003 et AI-004 réaliseront l’inférence et le raccordement au moteur.
 
 ### ARCH-008
 
@@ -213,7 +213,7 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [SEC-005](#sec-005), [ARCH-007](#arch-007)
   - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Les processus reçoivent des flux ou copies temporaires confinés au cache, jamais un droit de mutation des sources.
-  - Preuve — Le test ARCH-007 ouvre Python avec les droits du parent. Hyper-V refuse l’accès au compte courant et le moteur Docker Desktop est indisponible sur le poste de validation. Reprendre avec un lanceur Windows isolé et prouver, sur des sources synthétiques inscriptibles, que seul le flux ou le dérivé transmis est accessible et que les mutations des sources sont refusées.
+  - Preuve — `start_worker` refuse l’ouverture avec `UNSAFE_DESTINATION` avant tout lancement. Le protocole `hello` et ses réponses d’erreur sont vérifiés sur flux synthétiques en mémoire. La sonde Windows ne crée pas le processus LPAC suspendu (`CreateProcessW`, Win32 2 avec et sans héritage de handles). Reprendre avec un environnement LPAC provisionné pour qualifier le lanceur et les refus d’accès sur dossiers synthétiques. [ADR-0023](../adr/0023-windows-worker-confinement.md)
 
 ### SEC-007
 

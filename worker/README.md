@@ -11,9 +11,11 @@ La vérification écrit « Processus local prêt » dans le flux d’erreur stan
 
 Le mode `--stdio` négocie le protocole V1 par la commande `hello`. Il lit `contracts/v1/error-codes.json` dans l’arborescence installée et laisse la sortie standard aux réponses JSON. La commande `infer` sera branchée par AI-003. [Contrat Rust/Python](../docs/requirements/12-interfaces/rust-python-contract.md)
 
-Après la synchronisation du worker et le build React, lancer le test d’échange Rust/Python depuis la racine du dépôt.
+Depuis la racine du dépôt, vérifier les trames synthétiques et le refus du lanceur de production.
 
 ```powershell
-$env:PHOTO_FINDER_TEST_PYTHON = (Resolve-Path worker/.venv/Scripts/python.exe).Path
-cargo test --locked --manifest-path src-tauri/Cargo.toml --test worker_protocol -- --ignored
+uv --directory worker run --locked --with pytest python -B -m pytest tests -p no:cacheprovider
+cargo test --locked --manifest-path src-tauri/Cargo.toml --test worker_launch
 ```
+
+Le test Python exerce le protocole sur des flux en mémoire. Le point d’entrée Rust `start_worker` refuse l’ouverture d’une session tant que le déploiement Windows confiné reste à valider. [SEC-006](../docs/action-plan/implementation-plan.md#sec-006)
