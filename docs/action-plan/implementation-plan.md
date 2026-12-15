@@ -12,8 +12,8 @@
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
-| [UI-010](#ui-010) | BLOCKED · volet de session intégré, préférences Rust locales | Compléter les réglages et réaliser la recette Windows native sur données synthétiques. |
-| [SEC-006](#sec-006) | BLOCKED · chemin critique | Prouver le confinement du lanceur de production avant AI-004, IDX-005 et IDX-006. |
+| [UI-010](#ui-010) | BLOCKED · persistance testée sur `task/ui-010` | Vérifier le sélecteur WebView2 et les consommateurs des réglages. |
+| [SEC-006](#sec-006) | BLOCKED · garde-fou testé sur `task/sec-006` | Prouver un lancement confiné de production avant AI-004, IDX-005, IDX-006 et SEC-014. |
 | [CAT-010](#cat-010) | BLOCKED · contrôles de lecture intégrés | Raccorder la reconstruction et vérifier la publication de la base dérivée et la sauvegarde. |
 | [DIST-001](#dist-001) | REVIEW · archive et échéance quotidienne testées | Raccorder le catalogue applicatif, les réglages, le déclenchement et la relance dans Tauri. |
 | [DIST-003](#dist-003) | REVIEW · diagnostic expurgé et segment borné testés | Raccorder les états réels et démontrer la rotation de cinq journaux sur des fichiers applicatifs identifiés. |
@@ -261,6 +261,7 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Les processus reçoivent des flux ou copies temporaires confinés au cache, jamais un droit de mutation des sources.
   - Preuve — Le test ARCH-007 ouvre Python avec les droits du parent. Hyper-V refuse l’accès au compte courant et le moteur Docker Desktop est indisponible sur le poste de validation. Reprendre avec un lanceur Windows isolé et prouver, sur des sources synthétiques inscriptibles, que seul le flux ou le dérivé transmis est accessible et que les mutations des sources sont refusées.
+  - Reprise locale — `ec811c9` sur `task/sec-006`. Le nouveau point d’entrée refuse le lancement avec `UNSAFE_DESTINATION` faute de confinement vérifié. Le test Rust du refus et le test Python du protocole en mémoire ont été rejoués. La sonde LPAC n’a pas lancé Python. Le provisionnement et la recette du lanceur restent à réaliser.
 
 ### SEC-007
 
@@ -727,7 +728,7 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
   - Résultat attendu — L’utilisateur ajoute ou retire des dossiers, choisit les formats photo à indexer parmi ceux pris en charge et retrouve ses choix après redémarrage. Le cache et le GPU restent configurables. Les sources sont en lecture seule.
   - Premier parcours — Sélecteur de dossier, liste des sources et cases à cocher pour JPEG, PNG, WebP, TIFF, HEIC et RAW. Signaler les formats dont le décodage est indisponible sur le poste. Utiliser des exemples synthétiques pour la recette du volet.
   - Preuve partielle — Commit `d652918` sur `task/ui-010`. Le sélecteur Windows alimente une liste de dossiers de session. Rust vérifie leur identité locale, leur séparation avec le profil applicatif et élimine les inscriptions en double. Les formats restent sélectionnés pendant la navigation. Les tests Rust sur le corpus synthétique, TypeScript, Node et le parcours Chromium avec IPC simulé passent.
-  - Reprise locale — `.worktrees/ui-010` conserve les formats, le quota de cache et le périphérique préféré en mémoire côté Rust. Le build frontend et neuf tests Rust ont été rejoués avec succès. Le test Rust/Python nécessite une exécution distincte. La recette WebView2 reste à réaliser sur un profil applicatif isolé.
+  - Reprise locale — `7512656` sur `task/ui-010` publie des révisions de réglages sans écrasement. Le build frontend, neuf tests Tauri et 25 tests d’accès source ont été rejoués. Le test isolé vérifie la persistance du dossier, des formats, du quota et du périphérique ainsi que le refus d’un lien physique.
   - Reste à valider — Le sélecteur dans WebView2, la persistance sécurisée des sources et préférences, la disponibilité des décodeurs et la prise en compte du quota et du périphérique par leurs moteurs. L’application du périmètre à l’import relève d’INT-001.
 
 <a id="lot-src"></a>
@@ -1288,6 +1289,7 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-NFR-004](../requirements/11-non-functional/security.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Le corpus isolé de fichiers synthétiques ou copies autorisées contient des réponses attendues, sans originaux de production.
   - Preuve — Le [corpus reproductible](../../qa/README.md) comprend trois PNG synthétiques, des données EXIF vérifiées et des réponses attendues pour les homonymes, le GPS et le NAS indisponible. Les sept tests QA passent sous Python 3.12.9.
+  - Stabilisation CI — `c037318` fixe l’horodatage et les métadonnées des membres ZIP. Les sept tests QA ont été rejoués sous Python 3.12.9.
 
 ### QA-002
 

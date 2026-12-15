@@ -27,7 +27,8 @@ uv --no-cache python find --offline 3.12
 | `.worktrees/ann-005` | Intégré avec `6d9cdb7`. Les deux fichiers de suivi locaux contiennent une réservation antérieure et sont conservés dans le worktree. |
 | `.worktrees/ai-006` | Intégré avec `5cf953d`. |
 | `.worktrees/geo-002` | Intégré avec `d4814b3` et la CI `030f81a`. |
-| `.worktrees/ui-010` | `src`, `src-tauri`, dont `src/import_preferences.rs` non suivi, et les éléments de coordination. Préserver les préférences en mémoire et terminer la recette sur un profil applicatif de test. |
+| `.worktrees/ui-010` | `7512656` contient les préférences persistantes testées sur un profil isolé. Les fichiers de suivi locaux sont conservés. Le sélecteur WebView2 et les consommateurs des réglages restent à qualifier. |
+| `.worktrees/sec-006` | `ec811c9` contient le refus de lancement sans confinement et la sonde LPAC. Les essais du lanceur de production restent ouverts. |
 
 ## Ordre de reprise
 

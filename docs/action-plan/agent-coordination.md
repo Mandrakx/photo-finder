@@ -86,6 +86,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | SEC-008 | A0 (A12) | `6810f3d` | Revue des destinations et contrôles Windows sur fichiers synthétiques | 2026-12-15 00:19:00 | 5 000 | DONE · libérée · audit de `6810f3d` |
 | DIST-003 | A0 (A11) | `6810f3d` | `crates/admin/`, tests et exigences de diagnostic | 2026-12-15 00:25:00 | 10 000 | REVIEW · socle `202712e` testé, réservation libérée |
 | IDX-002 | A0 (A2 et A12) | `6810f3d` | `crates/source-access/`, REQ-IDX-007 | 2026-12-15 00:25:00 | 6 000 | REVIEW · inspection `6b99b27` testée, réservation libérée |
+| QA-001 | A0 (A10) | `0d4ac51` | `qa/reference_corpus.py`, `qa/test_reference_corpus.py` | 2026-12-15 00:33:30 | 6 000 | DONE · libérée · horodatage ZIP déterministe dans `c037318` |
 
 Les lignes de réservation conservent l’historique des reprises. Le statut courant est celui du [plan](implementation-plan.md). Un lot en `REVIEW` avec un commit en attente doit être repris dans son worktree avant la revue d’intégration. Les preuves et états du plan partagé sont tenus par A0.
 
