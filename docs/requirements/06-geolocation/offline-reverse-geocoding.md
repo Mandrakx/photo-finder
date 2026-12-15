@@ -6,6 +6,8 @@ Utiliser en local des limites administratives pour le pays et la région, et Geo
 
 Le [module GeoNames](../../../crates/geo/src/lib.rs) importe un extrait UTF-8 décompressé au format officiel à 19 colonnes. Le moteur fournit l’identifiant de la distribution et de sa révision, par exemple `cities500-2026-01-01`. La base SQLite conserve les localités de classe P, leurs identifiants, leurs coordonnées et leurs codes administratifs. Elle conserve aussi la version du schéma, la révision de l’extrait, le crédit GeoNames et la licence CC BY 4.0. Après écriture exclusive dans un espace applicatif validé, elle se recharge depuis un flux local et permet de consulter une localité par identifiant. [Format et licence de l’extrait](https://download.geonames.org/export/dump/readme.txt)
 
+L’import des limites accepte une couche geoBoundaries normalisée ADM0 ou ADM1 au format GeoJSON, avec son code de pays et ses crédits de couche. Le fournisseur, la révision, la source et la licence déclarée accompagnent les polygones et multipolygones de l’instantané local. Utiliser une version numérotée du jeu et relever les conditions de chaque couche. Les anneaux intérieurs et les identifiants sont conservés pour l’index géographique. [Attributs et licences de geoBoundaries](https://www.geoboundaries.org/api) · [Format GeoJSON](https://www.rfc-editor.org/rfc/rfc7946)
+
 ## Critères d’acceptation
 
 - [ ] Sur deux points de part et d’autre d’une frontière, le pays suit les limites administratives même si la ville la plus proche est étrangère.

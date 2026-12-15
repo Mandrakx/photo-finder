@@ -4,13 +4,20 @@ use std::fmt;
 use std::io::{self, BufRead, Read, Write};
 
 use rusqlite::{params, Connection, OptionalExtension, MAIN_DB};
+use serde::{Deserialize, Serialize};
 use source_access::{create_output, WritableRoot};
+
+mod boundaries;
+
+pub use boundaries::{
+    AdminLevel, Boundary, BoundaryDataset, BoundaryError, BoundaryLayer, Polygon,
+};
 
 const SCHEMA_VERSION: i32 = 1;
 const APPLICATION_ID: i32 = 0x5046474e;
 const MAX_LINE_BYTES: u64 = 1024 * 1024;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Attribution {
     pub release: String,
     pub provider: String,
