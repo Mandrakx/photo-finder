@@ -1,6 +1,6 @@
 # Passation de session · Photo Finder V1
 
-Le [plan d’implémentation](implementation-plan.md) comptabilise **58 tâches V1 validées et intégrées sur 161**, soit **36 %**. Trois tâches sont bloquées et DIST-001 reste en revue. [Procédure d’exécution V1](execution-v1.md) · [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
+Le [plan d’implémentation](implementation-plan.md) comptabilise **65 tâches V1 validées et intégrées sur 161**, soit **40 %**. Trois tâches sont bloquées et trois lots partiels restent en revue. [Procédure d’exécution V1](execution-v1.md) · [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
 
 ## Derniers résultats
 
@@ -21,6 +21,9 @@ Le [plan d’implémentation](implementation-plan.md) comptabilise **58 tâches 
 | SEC-009 | L’audit de `91f0e14` confirme l’absence de commande ou d’action physique sur les copies. Le parcours Doublons raccordé sera contrôlé dans INT-010. |
 | UI-008 et UI-009 | `8d74215` et `6fe6cc3` livrent les filtres modifiables et le suivi par source. Les parcours Chromium utilisent des réponses IPC synthétiques. |
 | SRC-006 | `8b163f0` étend FTS5 au texte effectif, aux noms de fichiers et aux libellés liés. La migration et la mise à jour transactionnelle sont vérifiées sur catalogue synthétique. |
+| GEO-003 et GEO-004 | `da6ea76` et `bdcd0b1` importent les limites ADM0 et ADM1 avec leurs crédits, puis indexent localités et enveloppes avec SQLite R-tree. Tests hors ligne sur des couches synthétiques. |
+| ANN-006 et ANN-007 | `59fd96a` et `0a44d04` conservent les zones orientées et les corrections au réimport. Chromium valide l’alignement au zoom. Les exclusions de mots-clés s’appliquent aussi à FTS5 après réanalyse. |
+| SEC-007, ANN-008 et SEC-008 | `6810f3d` ajoute les exports JSON, CSV et XMP. Les audits et essais sur une source synthétique vérifient le confinement des annotations au catalogue et la création exclusive hors sources. |
 
 Les contrôles locaux couvrent le build Tauri côté interface, le parcours Chromium, les crates Rust, les schémas SQLite et le worker Python. [Dernières exécutions GitHub Actions sur main](https://github.com/Mandrakx/photo-finder/actions/workflows/ci.yml?query=branch%3Amain)
 
@@ -36,6 +39,8 @@ Les contrôles locaux couvrent le build Tauri côté interface, le parcours Chro
 - **Chemin critique.** Reprendre [SEC-006](implementation-plan.md#sec-006) avec une preuve que le worker reçoit uniquement un flux ou un dérivé autorisé et ne peut pas accéder aux originaux. Hyper-V a refusé l’accès au compte courant et Docker Desktop était indisponible. WSL2 a passé un essai élémentaire de namespaces. Le confinement du lanceur de production reste à démontrer. Les dépendants directs sont **AI-004**, **IDX-005**, **IDX-006** et **SEC-014**.
 - **Lots intégrés.** [ANN-005](implementation-plan.md#ann-005) `6d9cdb7`, [AI-006](implementation-plan.md#ai-006) `5cf953d` et [GEO-002](implementation-plan.md#geo-002) `d4814b3` avec la CI `030f81a`. Les changements de coordination du worktree ANN-005 et les préférences locales d’UI-010 ont été préservés.
 - **Sauvegarde en revue.** [DIST-001](implementation-plan.md#dist-001) conserve `febe3e4` dans `.worktrees/dist-001`. L’archive quotidienne est vérifiée avec un catalogue WAL synthétique. Raccorder le déclenchement dans Tauri après ouverture vérifiée du catalogue et du profil, puis rejouer les contrôles avec le schéma intégré.
+- **Diagnostics en revue.** [DIST-003](implementation-plan.md#dist-003) conserve `202712e` dans `.worktrees/dist-003`. Aperçu, export et segments bornés sont vérifiés sur données synthétiques. Le collecteur de production et la rotation à cinq fichiers restent à raccorder.
+- **SMB en revue.** [IDX-002](implementation-plan.md#idx-002) conserve `6b99b27` dans `.worktrees/idx-002`. Un réel lecteur mappé temporaire et son équivalent UNC ont donné la même identité en lecture seule. La déduplication de l’inscription et l’isolation des destinations restent à démontrer avec le catalogue.
 - **Mesure de débit.** Le lanceur de [QA-003](implementation-plan.md#qa-003) est prêt à recevoir l’adaptateur local. Le benchmark sur 1 000 photos attend la publication effective des résultats du pipeline dans le catalogue. Utiliser uniquement des données synthétiques ou copies isolées.
 
 ## Reprise du registre de modèles

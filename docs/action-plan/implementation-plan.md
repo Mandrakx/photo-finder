@@ -8,7 +8,7 @@
 
 ## Point de reprise · 15 décembre 2026
 
-**58 tâches V1 sur 161** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+**65 tâches V1 sur 161** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
@@ -16,6 +16,8 @@
 | [SEC-006](#sec-006) | BLOCKED · chemin critique | Prouver le confinement du lanceur de production avant AI-004, IDX-005 et IDX-006. |
 | [CAT-010](#cat-010) | BLOCKED · contrôles de lecture intégrés | Raccorder la reconstruction et vérifier la publication de la base dérivée et la sauvegarde. |
 | [DIST-001](#dist-001) | REVIEW · archive et échéance quotidienne testées | Raccorder le catalogue applicatif, les réglages, le déclenchement et la relance dans Tauri. |
+| [DIST-003](#dist-003) | REVIEW · diagnostic expurgé et segment borné testés | Raccorder les états réels et démontrer la rotation de cinq journaux sur des fichiers applicatifs identifiés. |
+| [IDX-002](#idx-002) | REVIEW · identité UNC et lecteur mappé comparées sous Windows | Raccorder l’inventaire et l’inscription au catalogue après preuve de séparation entre sources réseau et destinations. |
 
 Le commit `7bad9bb` a confirmé l’écriture Git et le push du post-mortem sur `main`. La reprise longue doit vérifier ces opérations sur son propre environnement et ses worktrees. [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
 
@@ -85,7 +87,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
-| [Protection des originaux](#lot-sec) | A12 | 7 / 15 | 47 % |
+| [Protection des originaux](#lot-sec) | A12 | 9 / 15 | 60 % |
 | [Catalogue](#lot-cat) | A1 | 9 / 10 | 90 % |
 | [Indexation](#lot-idx) | A2 | 4 / 16 | 25 % |
 | [Infrastructure IA](#lot-ai) | A3 | 6 / 10 | 60 % |
@@ -93,13 +95,13 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Recherche](#lot-src) | A4 | 4 / 12 | 33 % |
 | [Visages](#lot-fac) | A5 | 0 / 13 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
-| [Géographie](#lot-geo) | A7 | 1 / 10 | 10 % |
-| [Annotations](#lot-ann) | A9 | 5 / 8 | 63 % |
+| [Géographie](#lot-geo) | A7 | 3 / 10 | 30 % |
+| [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
 | [Intégration](#lot-int) | A0 | 0 / 13 | 0 % |
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **58 / 161** | **36 %** |
+| **V1 uniquement** | A0 | **65 / 161** | **40 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -262,19 +264,19 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-007
 
-- [ ] **Confiner les annotations au catalogue** · A12 · P0 · L · TODO
+- [x] **Confiner les annotations au catalogue** · A12 · P0 · L · DONE
   - Prérequis — [ANN-001](#ann-001), [ANN-002](#ann-002), [ANN-006](#ann-006)
   - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md), [REQ-GEO-005](../requirements/06-geolocation/manual-geolocation.md), [REQ-ANN-002](../requirements/07-annotations/tags.md), [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md), [REQ-ANN-005](../requirements/07-annotations/batch-editing.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Toute correction persiste en base, aucun fichier annexe n’apparaît dans les sources.
-  - Preuve — À renseigner.
+  - Preuve — Audit A0 sur `0a44d04`. Les corrections, dates, mots-clés, préférences, zones et associations passent par les connexions SQLite. Le test combiné écrit uniquement dans le catalogue et vérifie octets, dates, permissions et liste de fichiers sur une source synthétique inscriptible. Les modules qui ajouteront d’autres corrections restent soumis au même invariant. QA-012 contrôle les parcours intégrés.
 
 ### SEC-008
 
-- [ ] **Protéger les exports** · A12 · P0 · M · TODO
+- [x] **Protéger les exports** · A12 · P0 · M · DONE
   - Prérequis — [ANN-008](#ann-008)
   - Références — [REQ-ANN-006](../requirements/07-annotations/annotation-export.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Un export échoue avant écriture vers un alias source ou un fichier existant et réussit dans une destination distincte.
-  - Preuve — À renseigner.
+  - Preuve — Audit A0 sur `6810f3d`. 25 tests d’accès source et le test d’export catalogue rejoués. La validation refuse les jonctions, recouvrements et identités incertaines. Chaque export crée exclusivement un fichier par le handle épinglé, refuse un nom occupé et préserve le contenu, les dates, les permissions et la liste des fichiers synthétiques.
 
 ### SEC-009
 
@@ -435,11 +437,11 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 ### IDX-002
 
-- [ ] **Accepter SMB et UNC** · A2 · P1 · M · TODO
+- [ ] **Accepter SMB et UNC** · A2 · P1 · M · REVIEW
   - Prérequis — [IDX-001](#idx-001)
   - Références — [REQ-IDX-007](../requirements/01-indexing/network-storage.md), [REQ-UI-008](../requirements/08-user-interface/settings.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md) · [ADR-0012](../adr/0012-network-storage.md)
   - Résultat attendu — Un chemin UNC et son lecteur mappé ne produisent pas deux imports.
-  - Preuve — À renseigner.
+  - Preuve partielle — `6b99b27` sur `task/idx-002`. 27 contrôles d’accès source et Clippy strict validés. Un mappage de test temporaire et son chemin UNC ont produit la même identité SMB Windows par handles de lecture sur un dossier synthétique. Le mappage a été retiré. Reste à prouver la séparation avec les destinations avant d’activer l’inscription et de vérifier une seule entrée dans le catalogue.
 
 ### IDX-003
 
@@ -1028,19 +1030,19 @@ A7 · `crates/geo/` · [Tableau de bord](#tableau-de-bord)
 
 ### GEO-003
 
-- [ ] **Importer les limites administratives** · A7 · P1 · M · TODO
+- [x] **Importer les limites administratives** · A7 · P1 · M · DONE
   - Prérequis — [GEO-002](#geo-002)
   - Références — [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md) · [ADR-0010](../adr/0010-local-geocoding.md)
   - Résultat attendu — La provenance et la licence des polygones de pays et régions sont enregistrées.
-  - Preuve — À renseigner.
+  - Preuve — `da6ea76`. Quatre tests Rust, format et Clippy strict validés. Import ADM0 et ADM1 au format geoBoundaries à partir de couches synthétiques, réouverture hors ligne des géométries et crédits, rejet d’une licence manquante, d’un niveau incohérent et d’un anneau ouvert. Écriture exclusive en espace applicatif, avec contrôle du refus d’écrasement.
 
 ### GEO-004
 
-- [ ] **Construire l’index spatial** · A7 · P1 · M · TODO
+- [x] **Construire l’index spatial** · A7 · P1 · M · DONE
   - Prérequis — [GEO-003](#geo-003), [CAT-004](#cat-004)
   - Références — [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md) · [ADR-0010](../adr/0010-local-geocoding.md)
   - Résultat attendu — L’index permet les requêtes de proximité et d’inclusion sans parcourir toute la base.
-  - Preuve — À renseigner.
+  - Preuve — `bdcd0b1`. Cinq tests Rust, format et Clippy strict validés. Deux index R-tree en mémoire filtrent localités et enveloppes polygonales. Les plans de requête SQLite utilisent les quatre contraintes spatiales, y compris pour les recherches de part et d’autre de l’antiméridien. Les vérifications géométriques exactes relèvent de GEO-005 et GEO-007.
 
 ### GEO-005
 
@@ -1138,27 +1140,27 @@ A9 · `crates/annotations/` · [Tableau de bord](#tableau-de-bord)
 
 ### ANN-006
 
-- [ ] **Annoter une zone et corriger une date** · A9 · P1 · M · TODO
+- [x] **Annoter une zone et corriger une date** · A9 · P1 · M · DONE
   - Prérequis — [ANN-001](#ann-001)
   - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Les zones restent alignées au zoom et une date corrigée est réversible.
-  - Preuve — À renseigner.
+  - Preuve — `59fd96a`. 29 tests Rust, cinq tests de schéma, 22 tests Node et build frontend validés. Chromium vérifie la superposition au repos, après zoom et déplacement sur une image synthétique. Le catalogue refuse une date impossible, rétablit la valeur extraite et conserve les notes de zone d’un contenu inchangé. Le raccordement des commandes d’édition et des filtres de dates relève d’INT-008 et INT-004.
 
 ### ANN-007
 
-- [ ] **Conserver les annotations au réimport** · A9 · P1 · L · TODO
+- [x] **Conserver les annotations au réimport** · A9 · P1 · L · DONE
   - Prérequis — [ANN-005](#ann-005), [ANN-006](#ann-006), [CAT-005](#cat-005)
   - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md), [REQ-CAT-002](../requirements/02-catalog/photo-lifecycle.md), [REQ-ANN-002](../requirements/07-annotations/tags.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Un déplacement reconnu ou une nouvelle analyse conserve toutes les valeurs manuelles.
-  - Preuve — À renseigner.
+  - Preuve — `0a44d04`. 30 tests Rust, cinq tests de schéma, format et Clippy strict validés. Un déplacement reconnu, une nouvelle extraction et une analyse versionnée préservent les corrections, notes de zone, albums et identités. L’exclusion d’un mot-clé importé survit au réimport et reste effective dans FTS5, tandis que le texte importé reste en base.
 
 ### ANN-008
 
-- [ ] **Exporter JSON, CSV et XMP** · A9 · P1 · M · TODO
+- [x] **Exporter JSON, CSV et XMP** · A9 · P1 · M · DONE
   - Prérequis — [ANN-007](#ann-007), [SEC-005](#sec-005)
   - Références — [REQ-ANN-006](../requirements/07-annotations/annotation-export.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Les trois formats préservent les caractères accentués et sont créés uniquement hors sources.
-  - Preuve — À renseigner.
+  - Preuve — `6810f3d`. 31 tests Rust, format et Clippy strict validés. JSON avec régions et provenances, CSV UTF-8 avec accents, guillemets et retours à la ligne, XMP échappé avec champs omis signalés. Homonymes séparés, refus d’écrasement et préservation de la source synthétique vérifiés. INT-011 raccorde l’action dans l’application.
 
 <a id="lot-int"></a>
 
@@ -1424,11 +1426,11 @@ A11 · `crates/admin/ et packaging/` · [Tableau de bord](#tableau-de-bord)
 
 ### DIST-003
 
-- [ ] **Fournir journaux et diagnostics** · A11 · P0 · L · TODO
+- [ ] **Fournir journaux et diagnostics** · A11 · P0 · L · REVIEW
   - Prérequis — [ARCH-009](#arch-009), [ARCH-010](#arch-010), [SEC-005](#sec-005)
   - Références — [REQ-ADM-003](../requirements/10-administration/logging.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md), [REQ-API-005](../requirements/12-interfaces/error-handling.md) · [ADR-0001](../adr/0001-local-first.md), [ADR-0019](../adr/0019-windows-distribution.md)
   - Résultat attendu — Le bilan expose versions, état du GPU et erreurs utiles sans contenu privé ni chemin source brut.
-  - Preuve — À renseigner.
+  - Preuve partielle — `202712e` sur `task/dist-003`. Aperçu sérialisé expurgé, codes publics agrégés, UUID des sources, état du worker et segments JSONL de 5 Mio maximum. Test Windows et Clippy strict validés. Aucun chemin UNC, nom, coordonnées ni identifiant de connexion injecté ne ressort. Reste à raccorder le diagnostic réel dans Tauri et à vérifier la rotation sûre de cinq fichiers.
 
 ### DIST-004
 

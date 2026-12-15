@@ -77,6 +77,15 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | UI-009 | A0 (A8) | `91f0e14` | `src/`, tests frontend, matrice CI TypeScript et écoute des événements dans `src-tauri/tauri.conf.json` | 2026-12-14 23:47:30 | 6 000 | DONE · libérée · `6fe6cc3` |
 | UI-008 | A0 (A8) | `6fe6cc3` | `src/` et tests frontend | 2026-12-14 23:53:30 | 6 000 | DONE · libérée · `8d74215` |
 | SRC-006 | A0 (A4, coordination A1) | `8d74215` | `crates/catalog/`, REQ-SRC-003 | 2026-12-14 23:57:00 | 6 000 | DONE · libérée · `8b163f0` |
+| GEO-003 | A0 (A7) | `eb41074` | `crates/geo/`, REQ-GEO-002 | 2026-12-15 00:03:00 | 6 000 | DONE · libérée · `da6ea76` |
+| GEO-004 | A0 (A7) | `da6ea76` | `crates/geo/`, REQ-GEO-002 | 2026-12-15 00:06:30 | 6 000 | DONE · libérée · `bdcd0b1` |
+| ANN-006 | A0 (A9, coordination A1 et A8) | `bdcd0b1` | `crates/catalog/`, visionneuse et tests associés, REQ-ANN-001 | 2026-12-15 00:10:30 | 6 000 | DONE · libérée · `59fd96a` |
+| ANN-007 | A0 (A9, coordination A1 et A4) | `59fd96a` | `crates/catalog/`, suivi A0 et correction d’indexation des exclusions personnelles de SRC-006 | 2026-12-15 00:17:45 | 10 000 | DONE · libérée · `0a44d04` |
+| SEC-007 | A0 (A12) | `0a44d04` | Revue des écritures d’annotation et des preuves sur source synthétique | 2026-12-15 00:16:00 | 5 000 | DONE · libérée · audit de `0a44d04` |
+| ANN-008 | A0 (A9, coordination A1 et A12) | `0a44d04` | `crates/catalog/`, REQ-ANN-006 | 2026-12-15 00:18:00 | 6 000 | DONE · libérée · `6810f3d` |
+| SEC-008 | A0 (A12) | `6810f3d` | Revue des destinations et contrôles Windows sur fichiers synthétiques | 2026-12-15 00:19:00 | 5 000 | DONE · libérée · audit de `6810f3d` |
+| DIST-003 | A0 (A11) | `6810f3d` | `crates/admin/`, tests et exigences de diagnostic | 2026-12-15 00:25:00 | 10 000 | REVIEW · socle `202712e` testé, réservation libérée |
+| IDX-002 | A0 (A2 et A12) | `6810f3d` | `crates/source-access/`, REQ-IDX-007 | 2026-12-15 00:25:00 | 6 000 | REVIEW · inspection `6b99b27` testée, réservation libérée |
 
 Les lignes de réservation conservent l’historique des reprises. Le statut courant est celui du [plan](implementation-plan.md). Un lot en `REVIEW` avec un commit en attente doit être repris dans son worktree avant la revue d’intégration. Les preuves et états du plan partagé sont tenus par A0.
 
