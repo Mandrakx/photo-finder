@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import BinaryIO, TextIO
 from uuid import uuid4
 
-from .inference import InferenceBackend
+from .batches import batch_size, execute
+from .inference import BatchInferenceBackend, BatchInput, InferenceBackend, ItemFailure
 
 VERSION = 1
 MAX_LINE_BYTES = 64 * 1024
@@ -40,37 +41,46 @@ def is_token(value: object) -> bool:
     return isinstance(value, str) and TOKEN.fullmatch(value) is not None
 
 
-def infer_item(item: dict, model: str, version: str, backend: InferenceBackend, codes: dict) -> dict:
-    result = {"item_id": item["item_id"]}
+def validated_input(item: dict) -> BatchInput | None:
     input_ref, text = item.get("input_ref"), item.get("text")
-    keys = set(item)
-    if not (
-        (keys == {"item_id", "input_ref"} and is_token(input_ref))
-        or (keys == {"item_id", "text"} and isinstance(text, str))
-    ):
-        return {**result, "error": public_error(codes, "INVALID_REQUEST")}
-    if text is not None:
+    if set(item) == {"item_id", "input_ref"} and is_token(input_ref):
+        return BatchInput(item["item_id"], input_ref, None)
+    if set(item) == {"item_id", "text"} and isinstance(text, str):
         try:
             text.encode("utf-8")
         except UnicodeError:
-            return {**result, "error": public_error(codes, "INVALID_REQUEST")}
+            return None
+        return BatchInput(item["item_id"], None, text)
+    return None
 
+
+def item_result(item_id: str, output: object, codes: dict) -> dict:
+    if isinstance(output, ItemFailure):
+        return {"item_id": item_id, "error": public_error(codes, output.value)}
     try:
-        output = backend.infer(model, version, input_ref=input_ref, text=text)
         if not isinstance(output, dict):
             raise TypeError("La sortie doit être un objet JSON")
         encoded = encode(output)
         if len(encoded) >= MAX_LINE_BYTES:
             raise ValueError("La sortie dépasse la taille maximale d’une trame")
-        # Refuse aussi les clés qui se confondraient après conversion en chaînes JSON.
         output = json.loads(encoded, object_pairs_hook=unique_fields)
     except Exception:
-        # Une exception de backend reste locale à cet élément et peut contenir des données privées.
-        return {**result, "error": public_error(codes, "INTERNAL_ERROR")}
-    return {**result, "output": output}
+        # Le backend peut renvoyer un objet dont la sérialisation échoue.
+        return {"item_id": item_id, "error": public_error(codes, "INTERNAL_ERROR")}
+    return {"item_id": item_id, "output": output}
 
 
-def dispatch(request: dict, backend: InferenceBackend | None, codes: dict) -> dict:
+def infer_items(items: list, backend, model: str, version: str, limit: int, codes: dict):
+    for start in range(0, len(items), limit):
+        chunk = items[start:start + limit]
+        valid = tuple(entry for item in chunk if (entry := validated_input(item)) is not None)
+        outputs = execute(backend, model, version, valid)
+        for item in chunk:
+            item_id = item["item_id"]
+            yield item_result(item_id, outputs.get(item_id, ItemFailure.INVALID), codes)
+
+
+def dispatch(request: dict, backend: InferenceBackend | BatchInferenceBackend | None, codes: dict) -> dict:
     version = request.get("version")
     if type(version) is not int:
         return {"error": public_error(codes, "INVALID_REQUEST")}
@@ -108,8 +118,11 @@ def dispatch(request: dict, backend: InferenceBackend | None, codes: dict) -> di
     results = []
     response = {"result": {"model_version": model_version, "items": results}}
     size = len(encode({"version": VERSION, "id": request["id"], **response})) + 1
-    for item in items:
-        result = infer_item(item, model, model_version, backend, codes)
+    try:
+        limit = batch_size(backend, model, model_version)
+    except Exception:
+        return {"error": public_error(codes, "INTERNAL_ERROR")}
+    for result in infer_items(items, backend, model, model_version, limit, codes):
         if results:
             size += 1  # Virgule entre deux éléments.
         size += len(encode(result))
@@ -119,7 +132,7 @@ def dispatch(request: dict, backend: InferenceBackend | None, codes: dict) -> di
     return response
 
 
-def serve(source: BinaryIO, output: BinaryIO, diagnostics: TextIO, *, backend: InferenceBackend | None = None) -> int:
+def serve(source: BinaryIO, output: BinaryIO, diagnostics: TextIO, *, backend: InferenceBackend | BatchInferenceBackend | None = None) -> int:
     try:
         codes = json.loads(ERROR_REGISTRY.read_text(encoding="utf-8"))
     except (OSError, ValueError):

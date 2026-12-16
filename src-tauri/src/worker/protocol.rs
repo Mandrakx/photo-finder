@@ -108,6 +108,7 @@ impl RemoteError {
     }
 }
 
+pub(super) type ItemReplies = BTreeMap<String, Result<Map<String, Value>, WorkerError>>;
 pub type InferenceResults = BTreeMap<String, Result<Map<String, Value>, RemoteError>>;
 
 /// Expected item IDs and the vector dimension from the selected model manifest.
@@ -147,7 +148,7 @@ impl Expected {
         })
     }
 
-    pub(super) fn check(mut self, result: Value) -> Result<InferenceResults, WorkerError> {
+    pub(super) fn check(mut self, result: Value) -> Result<ItemReplies, WorkerError> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Batch {
@@ -166,33 +167,41 @@ impl Expected {
             let Some(Value::String(id)) = item.remove("item_id") else {
                 return Err(WorkerError::InvalidReply);
             };
-            if !self.items.remove(&id) || item.len() != 1 {
+            if !self.items.remove(&id) {
                 return Err(WorkerError::InvalidReply);
             }
-            let value = match (item.remove("output"), item.remove("error")) {
-                (Some(Value::Object(output)), None) => {
-                    match (output.get("vector"), self.dimension) {
-                        (None, None) => (),
-                        (Some(Value::Array(v)), Some(n))
-                            if v.len() == n
-                                && v.iter().all(|x| x.as_f64().is_some_and(f64::is_finite)) => {}
-                        _ => return Err(WorkerError::InvalidReply),
-                    }
-                    Ok(output)
-                }
-                (None, Some(e)) => {
-                    let err: RemoteError =
-                        serde_json::from_value(e).map_err(|_| WorkerError::InvalidReply)?;
-                    Err(err.validate()?)
-                }
-                _ => return Err(WorkerError::InvalidReply),
-            };
-            results.insert(id, value);
+            results.insert(id, check_item(item, self.dimension));
         }
         if !self.items.is_empty() {
             return Err(WorkerError::InvalidReply);
         }
         Ok(results)
+    }
+}
+
+fn check_item(
+    mut item: Map<String, Value>,
+    dimension: Option<usize>,
+) -> Result<Map<String, Value>, WorkerError> {
+    if item.len() != 1 {
+        return Err(WorkerError::InvalidReply);
+    }
+    if let Some(error) = item.remove("error") {
+        let remote: RemoteError =
+            serde_json::from_value(error).map_err(|_| WorkerError::InvalidReply)?;
+        return Err(WorkerError::Remote(remote.validate()?));
+    }
+    let Some(Value::Object(output)) = item.remove("output") else {
+        return Err(WorkerError::InvalidReply);
+    };
+    match (output.get("vector"), dimension) {
+        (None, None) => Ok(output),
+        (Some(Value::Array(v)), Some(n))
+            if v.len() == n && v.iter().all(|x| x.as_f64().is_some_and(f64::is_finite)) =>
+        {
+            Ok(output)
+        }
+        _ => Err(WorkerError::InvalidReply),
     }
 }
 

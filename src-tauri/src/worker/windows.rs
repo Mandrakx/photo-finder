@@ -517,6 +517,56 @@ mod tests {
             a.wait().unwrap()["left"].as_ref().unwrap()["vector"],
             serde_json::json!([1, 4])
         );
+        use super::super::{photo_batches, AnalysisSpec, PhotoInput, PhotoRevision, WorkerError};
+        let spec = AnalysisSpec {
+            kind: "embedding",
+            model: "synthetic",
+            model_version: "v1",
+            vector_dimension: Some(2),
+        };
+        let photos: Vec<_> = ["tmp1", "unreadable", "badvector", "tmp77", "end"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, input_ref)| PhotoInput {
+                revision: PhotoRevision {
+                    photo_id: "local-photo",
+                    file_id: "local-file",
+                    content_id: input_ref,
+                    file_revision: i as i64 + 1,
+                },
+                input_ref,
+            })
+            .collect();
+        let mut results = Vec::new();
+        for batch in photo_batches(&photos, spec, std::num::NonZeroUsize::new(2).unwrap()).unwrap()
+        {
+            results.extend(
+                inference
+                    .infer_photo_batch(batch, Duration::from_secs(5))
+                    .unwrap(),
+            );
+        }
+        assert_eq!(results.len(), photos.len());
+        for (out, photo) in results.iter().zip(&photos) {
+            assert_eq!(out.revision, photo.revision);
+            assert_eq!(out.analysis, spec);
+        }
+        assert_eq!(
+            results[0].output.as_ref().unwrap()["vector"],
+            serde_json::json!([2, 4])
+        );
+        assert!(
+            matches!(&results[1].output, Err(WorkerError::Remote(err)) if err.code == "INVALID_REQUEST")
+        );
+        assert_eq!(
+            results[3].output.as_ref().unwrap()["vector"],
+            serde_json::json!([2, 5])
+        );
+        assert_eq!(results[2].output, Err(WorkerError::InvalidReply));
+        assert_eq!(
+            results[4].output.as_ref().unwrap()["vector"],
+            serde_json::json!([1, 3])
+        );
         drop(inference);
         let mut probe = launch(&runtime, r#"-I -B -S -u security_probe.py"#).unwrap();
         let frame = probe.request("synthetic:6006").unwrap();

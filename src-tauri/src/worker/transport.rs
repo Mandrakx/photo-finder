@@ -68,6 +68,17 @@ impl WorkerRequest {
         &self.ticket.id
     }
     pub fn wait(self) -> Result<InferenceResults, WorkerError> {
+        self.wait_items()?
+            .into_iter()
+            .map(|(id, item)| match item {
+                Ok(value) => Ok((id, Ok(value))),
+                Err(WorkerError::Remote(error)) => Ok((id, Err(error))),
+                Err(error) => Err(error),
+            })
+            .collect()
+    }
+
+    pub(super) fn wait_items(self) -> Result<ItemReplies, WorkerError> {
         self.expected.check(self.ticket.wait()?)
     }
 }

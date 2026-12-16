@@ -3,9 +3,14 @@ use crate::PublicError;
 #[cfg(windows)]
 mod windows;
 
+mod batches;
 mod protocol;
 mod transport;
 
+pub use batches::{
+    photo_batches, AnalysisSpec, PhotoBatch, PhotoInput, PhotoResult, PhotoRevision,
+    MAX_PHOTOS_PER_BATCH,
+};
 pub use protocol::{
     Capabilities, InferenceBatch, InferenceInput, InferenceItem, InferenceResults, Model,
     RemoteError, WorkerError,
