@@ -92,3 +92,42 @@ def test_invalid_backend_limit_fails_before_loading_images(limit):
     result = exchange(backend, [{"item_id": "i", "input_ref": "tmp"}])
     assert result["error"]["code"] == "INTERNAL_ERROR"
     assert not backend.calls
+
+def test_torch_oom_releases_batch_before_reply_and_preserves_partial_success(monkeypatch):
+    from types import SimpleNamespace
+    import sys
+
+    class TorchOOM(RuntimeError):
+        pass
+
+    events = []
+    def cleanup():
+        # Toute la réservation du premier lot doit être disponible.
+        with pool.use(("synth", "v1"), model_bytes=10, workspace_bytes=20, load=object):
+            events.append("released")
+
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(
+        cuda=SimpleNamespace(OutOfMemoryError=TorchOOM, empty_cache=cleanup)))
+    pool = VramPool(budget_bytes=30, reserve_bytes=0, measure=lambda: VramSnapshot(30, 30, 0), unload=lambda _: None)
+
+    def forward(resident, items):
+        if items[0].input_ref == "oom":
+            raise TorchOOM()
+        return {items[0].item_id: {"ok": True}, items[1].item_id: ItemFailure.MEMORY}
+
+    backend = GpuBatchBackend("cuda0", pool, {("synth", "v1"): BatchModel(10, 10, 2, object, forward)})
+    def run(refs):
+        return exchange(backend, [{"item_id": str(i), "input_ref": ref} for i, ref in enumerate(refs)])["result"]["items"]
+    assert run(["oom"])[0]["error"]["code"] == "GPU_MEMORY"
+    results = run(["ok", "limited"])
+    assert results[0]["output"] == {"ok": True}
+    assert results[1]["error"]["code"] == "GPU_MEMORY"
+    assert events == ["released", "released"]
+
+    def fail_cleanup():
+        raise RuntimeError("synthetic release failure")
+
+    monkeypatch.setattr(sys.modules["torch"].cuda, "empty_cache", fail_cleanup)
+    results = run(["ok", "limited"])
+    assert results[0]["output"] == {"ok": True}
+    assert results[1]["error"]["code"] == "INTERNAL_ERROR"

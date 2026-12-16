@@ -1,5 +1,6 @@
 """Exécution bornée des lots, avec admission de la mémoire pour un modèle CUDA."""
 
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Generic, TypeVar
@@ -42,11 +43,29 @@ class GpuBatchBackend(Generic[Resident]):
             raise ValueError("Taille de lot invalide.")
         key = (model, model_version)
         config = self._models[key]
-        with self._pool.use(
-            key, model_bytes=config.model_bytes, workspace_bytes=config.workspace_bytes_per_item * len(items),
-            load=config.load,
-        ) as resident:
-            return config.forward(resident, items)
+        # Torch est facultatif. Le backend qui exécute un modèle Torch l’a déjà chargé.
+        cuda = getattr(sys.modules.get("torch"), "cuda", None)
+        oom = getattr(cuda, "OutOfMemoryError", VramBudgetExceeded)
+        try:
+            with self._pool.use(
+                key, model_bytes=config.model_bytes, workspace_bytes=config.workspace_bytes_per_item * len(items),
+                load=config.load,
+            ) as resident:
+                outputs = config.forward(resident, items)
+        except (VramBudgetExceeded, oom):
+            outputs = dict.fromkeys((item.item_id for item in items), ItemFailure.MEMORY)
+
+        # Le bail du pool et la traceback du forward sont libérés avant empty_cache.
+        if ItemFailure.MEMORY in outputs.values() and cuda is not None:
+            try:
+                cuda.empty_cache()
+            except Exception:
+                # Ne pas réessayer automatiquement si la libération a échoué.
+                return {
+                    item_id: ItemFailure.INTERNAL if value is ItemFailure.MEMORY else value
+                    for item_id, value in outputs.items()
+                }
+        return outputs
 
 
 def batch_size(backend: BatchInferenceBackend | InferenceBackend, model: str, version: str) -> int:

@@ -66,3 +66,5 @@ pub fn start_worker() -> Result<WorkerSession, PublicError> {
     }
     Err(PublicError::from_code("UNSAFE_DESTINATION"))
 }
+
+pub mod recovery;
