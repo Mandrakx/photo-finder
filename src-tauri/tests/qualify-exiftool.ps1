@@ -2,13 +2,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$StrawberryRoot,
-    [Parameter(Mandatory)][string]$ExifToolRoot
+    [Parameter(Mandatory)][string]$ExifToolRoot,
+    [switch]$Gallery
 )
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
-$artifacts = cargo test --manifest-path (Join-Path $project 'Cargo.toml') --locked --lib --no-run --message-format=json
+$target = if ($Gallery) { @('--bin', 'photo-finder') } else { @('--lib') }
+$artifacts = cargo test --manifest-path (Join-Path $project 'Cargo.toml') --locked @target --no-run --message-format=json
 if ($LASTEXITCODE) { throw 'Compilation du test Rust impossible.' }
-$binary = $artifacts | ConvertFrom-Json | Where-Object { $_.executable -and $_.target.name -eq 'photo_finder' } | Select-Object -ExpandProperty executable -Last 1
+$name = if ($Gallery) { 'photo-finder' } else { 'photo_finder' }
+$binary = $artifacts | ConvertFrom-Json | Where-Object { $_.executable -and $_.target.name -eq $name } | Select-Object -ExpandProperty executable -Last 1
 if (!$binary) { throw 'Binaire de qualification introuvable.' }
 function Assert-DirectPath($path) {
     $item = Get-Item -LiteralPath $path -Force
@@ -36,6 +39,11 @@ foreach ($entry in @(
     Copy-Item -LiteralPath $entry.path -Destination $entry.to.FullName -Recurse
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'fixture.jpg')
+if ($Gallery) {
+    foreach ($number in 1..35) {
+        Copy-Item -LiteralPath (Join-Path $source 'fixture.jpg') -Destination (Join-Path $source ("copy-{0:D2}.jpg" -f $number))
+    }
+}
 $test = Join-Path $base 'qualify.exe'
 Copy-Item -LiteralPath $binary -Destination $test
 icacls.exe $runtime.FullName /grant '*S-1-15-2-2:(OI)(CI)(RX)'
@@ -48,11 +56,15 @@ function Get-FixtureState {
     }
 }
 $before = Get-FixtureState
-$case = 'worker::windows::exiftool::tests::confined_extraction'
+$cases = if ($Gallery) {
+    @('gallery::tests::qualify_local_import', 'gallery::tests::qualify_restarted_catalog')
+} else { @('worker::windows::exiftool::tests::confined_extraction') }
 try {
-    if ((& $test --ignored --list) -notcontains "${case}: test") { throw 'Test LPAC absent.' }
-    & $test --ignored --exact $case --nocapture
-    if ($LASTEXITCODE) { throw 'Échec de la qualification ExifTool sous LPAC.' }
+    foreach ($case in $cases) {
+        if ((& $test --ignored --list) -notcontains "${case}: test") { throw 'Test LPAC absent.' }
+        & $test --ignored --exact $case --nocapture
+        if ($LASTEXITCODE) { throw 'Échec de la qualification ExifTool sous LPAC.' }
+    }
 } finally {
     if (Compare-Object $before (Get-FixtureState) -SyncWindow 0) { throw 'Modification de la source synthétique.' }
 }
