@@ -1,0 +1,170 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "torch": "2.8.0+cu128",
+  "transformers": "4.57.0",
+  "prompt": "Écris une seule phrase en français de huit à douze mots. Nomme le sujet principal et un détail visuel évident. Évite toute supposition sur la marque, le matériau, l’époque ou le lieu.",
+  "weights_sha256": {
+    "model-00001-of-00002.safetensors": "994ac2b03f97de8bc647d0fe5eba2e4b632b3e28dc03574c29bdfc36cf47e1b9",
+    "model-00002-of-00002.safetensors": "92540d8353c8d226a589a3b179bdb33851c970ee2cc2ac7ba035f79425e7b833"
+  },
+  "load_s": 13.9827,
+  "peak_cuda_allocated_mib": 4354.4,
+  "peak_cuda_reserved_mib": 4726.0,
+  "peak_process_rss_mib": 8371.0,
+  "photos": [
+    {
+      "target": {
+        "photo_id": "astronaut.png",
+        "file_revision": 1,
+        "content_sha256": "88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5",
+        "model": "Qwen/Qwen2-VL-2B-Instruct",
+        "model_revision": "1860c46f12b7449d0f5b426a7474ab715342bc65",
+        "recipe": "fr-concise-max262144px-fp16-sdpa-greedy32"
+      },
+      "status": "generated",
+      "text": "La femme en uniforme d'astronaute, avec un casque et un équipement de protection, est prête pour une mission spatiale.",
+      "error_code": null,
+      "new_tokens": 32,
+      "truncated": false,
+      "baseline": "On voit une astronaute.",
+      "details": [
+        "combinaison orange",
+        "casque"
+      ],
+      "elapsed_s": 3.147439,
+      "baseline_format_us": 0.5
+    },
+    {
+      "target": {
+        "photo_id": "camera.png",
+        "file_revision": 1,
+        "content_sha256": "b0793d2adda0fa6ae899c03989482bff9a42d3d5690fc7e3648f2795d730c23a",
+        "model": "Qwen/Qwen2-VL-2B-Instruct",
+        "model_revision": "1860c46f12b7449d0f5b426a7474ab715342bc65",
+        "recipe": "fr-concise-max262144px-fp16-sdpa-greedy32"
+      },
+      "status": "generated",
+      "text": "Un homme en costume noir, portant des gants, tient une caméra sur un trépied.",
+      "error_code": null,
+      "new_tokens": 25,
+      "truncated": false,
+      "baseline": "On voit un photographe.",
+      "details": [
+        "appareil sur trépied",
+        "scène extérieure"
+      ],
+      "elapsed_s": 1.138912,
+      "baseline_format_us": 0.5
+    },
+    {
+      "target": {
+        "photo_id": "chelsea.png",
+        "file_revision": 1,
+        "content_sha256": "596aa1e7cb875eb79f437e310381d26b338a81c2da23439704a73c4651e8c4bb",
+        "model": "Qwen/Qwen2-VL-2B-Instruct",
+        "model_revision": "1860c46f12b7449d0f5b426a7474ab715342bc65",
+        "recipe": "fr-concise-max262144px-fp16-sdpa-greedy32"
+      },
+      "status": "generated",
+      "text": "Le sujet principal est un chat, et un détail visuel évident est son regard intense et fixe.",
+      "error_code": null,
+      "new_tokens": 24,
+      "truncated": false,
+      "baseline": "On voit un chat.",
+      "details": [
+        "gros plan",
+        "yeux jaune-vert"
+      ],
+      "elapsed_s": 1.064388,
+      "baseline_format_us": 0.5
+    },
+    {
+      "target": {
+        "photo_id": "coffee.png",
+        "file_revision": 1,
+        "content_sha256": "cc02f8ca188b167c775a7101b5d767d1e71792cf762c33d6fa15a4599b5a8de7",
+        "model": "Qwen/Qwen2-VL-2B-Instruct",
+        "model_revision": "1860c46f12b7449d0f5b426a7474ab715342bc65",
+        "recipe": "fr-concise-max262144px-fp16-sdpa-greedy32"
+      },
+      "status": "generated",
+      "text": "Un café espresso dans une tasse rouge sur une assiette en céramique.",
+      "error_code": null,
+      "new_tokens": 19,
+      "truncated": false,
+      "baseline": "On voit une tasse de café.",
+      "details": [
+        "soucoupe",
+        "cuillère"
+      ],
+      "elapsed_s": 0.912633,
+      "baseline_format_us": 0.6
+    },
+    {
+      "target": {
+        "photo_id": "coins.png",
+        "file_revision": 1,
+        "content_sha256": "f8d773fc9cfa6f4d8e5942dc34d0a0788fcaed2a4fefbbed0aef5398d7ef4cba",
+        "model": "Qwen/Qwen2-VL-2B-Instruct",
+        "model_revision": "1860c46f12b7449d0f5b426a7474ab715342bc65",
+        "recipe": "fr-concise-max262144px-fp16-sdpa-greedy32"
+      },
+      "status": "generated",
+      "text": "Les pièces d'argent d'Antiquité, dont les motifs et les figures sont visibles.",
+      "error_code": null,
+      "new_tokens": 23,
+      "truncated": false,
+      "baseline": "On voit des pièces de monnaie.",
+      "details": [
+        "disposition en rangées",
+        "fond sombre"
+      ],
+      "elapsed_s": 1.225335,
+      "baseline_format_us": 0.6
+    },
+    {
+      "target": {
+        "photo_id": "horse.png",
+        "file_revision": 1,
+        "content_sha256": "c7fb60789fe394c485f842291ea3b21e50d140f39d6dcb5fb9917cc178225455",
+        "model": "Qwen/Qwen2-VL-2B-Instruct",
+        "model_revision": "1860c46f12b7449d0f5b426a7474ab715342bc65",
+        "recipe": "fr-concise-max262144px-fp16-sdpa-greedy32"
+      },
+      "status": "generated",
+      "text": "Le sujet principal est un cheval, et un détail visuel évident est son long museau.",
+      "error_code": null,
+      "new_tokens": 23,
+      "truncated": false,
+      "baseline": "On voit un cheval.",
+      "details": [
+        "silhouette noire",
+        "fond blanc"
+      ],
+      "elapsed_s": 1.434833,
+      "baseline_format_us": 0.7
+    },
+    {
+      "target": {
+        "photo_id": "rocket.jpg",
+        "file_revision": 1,
+        "content_sha256": "c2dd0de7c538df8d111e479619b129464d0269d0ae5fd18ca91d33a7fdfea95c",
+        "model": "Qwen/Qwen2-VL-2B-Instruct",
+        "model_revision": "1860c46f12b7449d0f5b426a7474ab715342bc65",
+        "recipe": "fr-concise-max262144px-fp16-sdpa-greedy32"
+      },
+      "status": "generated",
+      "text": "Un lanceur spatial est prêt à lancer, avec des lampes de nuit illuminant le site.",
+      "error_code": null,
+      "new_tokens": 22,
+      "truncated": false,
+      "baseline": "On voit une fusée.",
+      "details": [
+        "structures métalliques autour",
+        "éclairage au sol"
+      ],
+      "elapsed_s": 1.190124,
+      "baseline_format_us": 0.6
+    }
+  ]
+}

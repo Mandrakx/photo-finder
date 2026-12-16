@@ -2,6 +2,8 @@
 
 **SmolVLM-256M-Instruct est écarté pour OBJ-008.** Sur les sept copies, les deux consignes produisent chacune sept sorties brutes et zéro phrase française fidèle et utilisable. Aucune sortie de cette qualification ne doit alimenter la fiche ou la recherche. OBJ-008 reste ouverte pour un candidat capable de décrire le contenu en français.
 
+Une évaluation ultérieure compare Qwen2-VL-2B aux mêmes références. [Qualification de Qwen2-VL-2B](qualification-qwen.md)
+
 ## Protocole du 16 décembre 2026
 
 Sept copies isolées de la collection de démonstration de scikit-image couvrent six photographies et une silhouette graphique. Pour chaque copie, un lecteur a fixé avant génération un sujet et deux détails visibles. Le module enregistre l’empreinte SHA-256 qui relie ces annotations aux pixels lus. Cette sélection de convenance est trop petite pour estimer la qualité sur une photothèque. [Collection scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html)

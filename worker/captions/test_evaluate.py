@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from captions.evaluate import CaptionAttempt, Target, attempt
+from captions.evaluate import CaptionAttempt, QWEN, Target, attempt
 
 
 def test_reuses_success_and_retries_only_the_selected_failure():
@@ -32,6 +32,7 @@ def test_empty_caption_is_absent_and_a_new_revision_is_evaluated():
     for target in [
         replace(original, file_revision=2),
         replace(original, content_sha256="changed"),
+        replace(original, model=QWEN),
         replace(original, model_revision="new-model"),
         replace(original, recipe="new-prompt"),
     ]:
