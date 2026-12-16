@@ -1,0 +1,153 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "torch": "2.8.0+cu128",
+  "transformers": "4.57.0",
+  "prompt": "Décris le sujet principal et ce qui est visible sur cette image. Réponds uniquement en français, en une seule phrase courte.",
+  "model_sha256": "74dea5904032e5ae99a2e0eef5179e6ac0f1dedc3ab0c7c2a5d4d387c843203e",
+  "load_s": 18.1269,
+  "peak_cuda_allocated_mib": 533.5,
+  "peak_cuda_reserved_mib": 564.0,
+  "peak_process_rss_mib": 1862.8,
+  "photos": [
+    {
+      "target": {
+        "photo_id": "astronaut.png",
+        "file_revision": 1,
+        "content_sha256": "88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5",
+        "model": "HuggingFaceTB/SmolVLM-256M-Instruct",
+        "model_revision": "d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+        "recipe": "fr-1-single512-fp16-greedy48"
+      },
+      "status": "generated",
+      "text": "La question est question deux par français. En français, c'est une phrase uniquement en français, en une seule phrase courte.",
+      "error_code": null,
+      "baseline": "On voit une astronaute.",
+      "details": [
+        "combinaison orange",
+        "casque"
+      ],
+      "elapsed_s": 4.113623,
+      "baseline_format_us": 1.5
+    },
+    {
+      "target": {
+        "photo_id": "camera.png",
+        "file_revision": 1,
+        "content_sha256": "b0793d2adda0fa6ae899c03989482bff9a42d3d5690fc7e3648f2795d730c23a",
+        "model": "HuggingFaceTB/SmolVLM-256M-Instruct",
+        "model_revision": "d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+        "recipe": "fr-1-single512-fp16-greedy48"
+      },
+      "status": "generated",
+      "text": "Le sujet principal et ce qui est visible sur cette image. Réponds uniquement en français, en une seule phrase courte.",
+      "error_code": null,
+      "baseline": "On voit un photographe.",
+      "details": [
+        "appareil sur trépied",
+        "scène extérieure"
+      ],
+      "elapsed_s": 2.567132,
+      "baseline_format_us": 0.7
+    },
+    {
+      "target": {
+        "photo_id": "chelsea.png",
+        "file_revision": 1,
+        "content_sha256": "596aa1e7cb875eb79f437e310381d26b338a81c2da23439704a73c4651e8c4bb",
+        "model": "HuggingFaceTB/SmolVLM-256M-Instruct",
+        "model_revision": "d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+        "recipe": "fr-1-single512-fp16-greedy48"
+      },
+      "status": "generated",
+      "text": "Le sujet principal et ce qui est visible sur cette image. Réponds uniquement en français, en une seule phrase courte.",
+      "error_code": null,
+      "baseline": "On voit un chat.",
+      "details": [
+        "gros plan",
+        "yeux jaune-vert"
+      ],
+      "elapsed_s": 3.826406,
+      "baseline_format_us": 1.2
+    },
+    {
+      "target": {
+        "photo_id": "coffee.png",
+        "file_revision": 1,
+        "content_sha256": "cc02f8ca188b167c775a7101b5d767d1e71792cf762c33d6fa15a4599b5a8de7",
+        "model": "HuggingFaceTB/SmolVLM-256M-Instruct",
+        "model_revision": "d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+        "recipe": "fr-1-single512-fp16-greedy48"
+      },
+      "status": "generated",
+      "text": "Le sujet principal est un mélange de coquelin et de mélange.",
+      "error_code": null,
+      "baseline": "On voit une tasse de café.",
+      "details": [
+        "soucoupe",
+        "cuillère"
+      ],
+      "elapsed_s": 3.150858,
+      "baseline_format_us": 1.2
+    },
+    {
+      "target": {
+        "photo_id": "coins.png",
+        "file_revision": 1,
+        "content_sha256": "f8d773fc9cfa6f4d8e5942dc34d0a0788fcaed2a4fefbbed0aef5398d7ef4cba",
+        "model": "HuggingFaceTB/SmolVLM-256M-Instruct",
+        "model_revision": "d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+        "recipe": "fr-1-single512-fp16-greedy48"
+      },
+      "status": "generated",
+      "text": "Cette image est un dossier qui est visible sur cette image.",
+      "error_code": null,
+      "baseline": "On voit des pièces de monnaie.",
+      "details": [
+        "disposition en rangées",
+        "fond sombre"
+      ],
+      "elapsed_s": 1.417832,
+      "baseline_format_us": 2.4
+    },
+    {
+      "target": {
+        "photo_id": "horse.png",
+        "file_revision": 1,
+        "content_sha256": "c7fb60789fe394c485f842291ea3b21e50d140f39d6dcb5fb9917cc178225455",
+        "model": "HuggingFaceTB/SmolVLM-256M-Instruct",
+        "model_revision": "d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+        "recipe": "fr-1-single512-fp16-greedy48"
+      },
+      "status": "generated",
+      "text": "Horse",
+      "error_code": null,
+      "baseline": "On voit un cheval.",
+      "details": [
+        "silhouette noire",
+        "fond blanc"
+      ],
+      "elapsed_s": 0.252506,
+      "baseline_format_us": 0.6
+    },
+    {
+      "target": {
+        "photo_id": "rocket.jpg",
+        "file_revision": 1,
+        "content_sha256": "c2dd0de7c538df8d111e479619b129464d0269d0ae5fd18ca91d33a7fdfea95c",
+        "model": "HuggingFaceTB/SmolVLM-256M-Instruct",
+        "model_revision": "d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+        "recipe": "fr-1-single512-fp16-greedy48"
+      },
+      "status": "generated",
+      "text": "La vie est un peu plus grande que cette image. Réponds uniquement en français, en une seule phrase courte.",
+      "error_code": null,
+      "baseline": "On voit une fusée.",
+      "details": [
+        "structures métalliques autour",
+        "éclairage au sol"
+      ],
+      "elapsed_s": 3.393805,
+      "baseline_format_us": 1.1
+    }
+  ]
+}
