@@ -9,6 +9,8 @@ resolver = "3"
 tauri-build = "2"
 
 [dependencies]
+catalog-storage = { path = "../crates/catalog-storage" }
+photo-finder-catalog = { path = "../crates/catalog" }
 photo-finder-indexer = { path = "../crates/indexer" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive"] }

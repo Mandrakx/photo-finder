@@ -1,0 +1,179 @@
+use super::*;
+use photo_finder_indexer::metadata::normalize_exiftool;
+use source_access::create_output;
+use std::fs;
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+struct Fixture {
+    base: PathBuf,
+    profile: PathBuf,
+    source: PathBuf,
+    identity: Vec<u8>,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let base =
+            std::env::temp_dir().join(format!("photo-finder-int014-{}", uuid::Uuid::new_v4()));
+        let mut registry = RootRegistry::new(&[], &[]).unwrap();
+        registry.ensure_application_directory(&base).unwrap();
+        let profile = base.join("profile");
+        let source = base.join("copies");
+        registry.ensure_application_directory(&source).unwrap();
+        {
+            let root = registry.writable_root(&source).unwrap();
+            let mut file = create_output(&root, "fixture.jpg").unwrap();
+            file.write_all(&[255, 216, 255, 224, 1]).unwrap();
+            file.sync_all().unwrap();
+        }
+        let identity = registry
+            .prepare_local_source(&source)
+            .unwrap()
+            .catalog_key();
+        Self {
+            base,
+            profile,
+            source,
+            identity,
+        }
+    }
+}
+
+fn extract(_: &SourceRef, _: u64, _: SystemTime) -> io::Result<ExtractedMetadata> {
+    Ok(normalize_exiftool(br#"[{"IPTC:Keywords":["fixture"]}]"#, None).unwrap())
+}
+
+fn count(reader: &mut CatalogReader, table: &str) -> usize {
+    reader
+        .snapshot(|tx| tx.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)))
+        .unwrap()
+}
+
+#[test]
+fn restores_identity_reuses_alias_and_preserves_original() {
+    let f = Fixture::new();
+    let original = f.source.join("fixture.jpg");
+    let bytes = fs::read(&original).unwrap();
+    let before = fs::metadata(&original).unwrap();
+    let library = Library::open(&f.profile).unwrap();
+    assert!(Library::open(&f.profile).is_err());
+    let mut reader = library.reader().unwrap();
+    assert_eq!(
+        library
+            .import("rejected", &f.source, &[0])
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::PermissionDenied
+    );
+    assert_eq!(count(&mut reader, "sources"), 0);
+    assert_eq!(
+        library
+            .import_with("one", &f.source, &f.identity, extract)
+            .unwrap()
+            .created,
+        1
+    );
+    let photo = reader
+        .indexed_files("one", f.source.to_str().unwrap())
+        .unwrap()
+        .pop()
+        .unwrap()
+        .file
+        .photo_id;
+    drop(library);
+    assert_eq!(count(&mut reader, "files"), 1);
+    assert!(
+        Library::open(&f.profile).is_err(),
+        "a live reader keeps ownership"
+    );
+    drop(reader);
+
+    let library = Library::open(&f.profile).unwrap();
+    let alias = f.base.join("COPIES");
+    let again = library
+        .import_with("another-id", &alias, &f.identity, |_, _, _| {
+            panic!("unnecessary extraction")
+        })
+        .unwrap();
+    assert_eq!((again.unchanged, again.created, again.issues), (1, 0, 0));
+    let mut reader = library.reader().unwrap();
+    assert_eq!(count(&mut reader, "sources"), 1);
+    assert_eq!(
+        reader
+            .indexed_files("one", f.source.to_str().unwrap())
+            .unwrap()[0]
+            .file
+            .photo_id,
+        photo
+    );
+    let after = fs::metadata(&original).unwrap();
+    assert_eq!(fs::read(original).unwrap(), bytes);
+    assert_eq!(before.modified().unwrap(), after.modified().unwrap());
+    assert_eq!(before.permissions(), after.permissions());
+    assert_eq!(fs::read_dir(f.source).unwrap().count(), 1);
+}
+
+#[test]
+fn reader_sees_committed_state_while_extractor_waits() {
+    let f = Fixture::new();
+    let library = Library::open(&f.profile).unwrap();
+    let (started, extracting) = mpsc::channel();
+    let (resume, permit) = mpsc::channel();
+    thread::scope(|scope| {
+        let worker = scope.spawn(|| {
+            library.import_with("one", &f.source, &f.identity, move |s, n, t| {
+                started.send(()).unwrap();
+                permit.recv_timeout(Duration::from_secs(10)).unwrap();
+                extract(s, n, t)
+            })
+        });
+        extracting.recv_timeout(Duration::from_secs(10)).unwrap();
+        let mut reader = library.reader().unwrap();
+        assert_eq!(count(&mut reader, "sources"), 1);
+        assert_eq!(count(&mut reader, "files"), 0);
+        resume.send(()).unwrap();
+        assert_eq!(worker.join().unwrap().unwrap().created, 1);
+        assert_eq!(count(&mut reader, "files"), 1);
+    });
+}
+
+#[test]
+fn replaced_registered_directory_blocks_restore_without_touching_the_profile() {
+    let f = Fixture::new();
+    let synthetic_empty = f.base.join("empty");
+    let registry = RootRegistry::new(&[], &[]).unwrap();
+    registry
+        .ensure_application_directory(&synthetic_empty)
+        .unwrap();
+    let mut registry = registry;
+    let key = registry
+        .prepare_local_source(&synthetic_empty)
+        .unwrap()
+        .catalog_key();
+    let library = Library::open(&f.profile).unwrap();
+    library
+        .import_with("empty", &synthetic_empty, &key, extract)
+        .unwrap();
+    drop(library);
+    let snapshot = || {
+        fs::read_dir(&f.profile)
+            .unwrap()
+            .map(|e| {
+                let path = e.unwrap().path();
+                (
+                    path.file_name().unwrap().to_owned(),
+                    fs::read(&path).unwrap(),
+                )
+            })
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let before = snapshot();
+    fs::rename(&synthetic_empty, f.base.join("displaced-empty")).unwrap();
+    registry
+        .ensure_application_directory(&synthetic_empty)
+        .unwrap();
+    assert!(Library::open(&f.profile).is_err());
+    assert_eq!(snapshot(), before);
+}

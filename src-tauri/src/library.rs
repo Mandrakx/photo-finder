@@ -1,0 +1,165 @@
+//! Accès au catalogue local, protégé par les identités des racines et fichiers.
+use catalog_storage::{CatalogStorage, LogicalFile};
+use photo_finder_catalog::{
+    migrate_snapshot, CatalogReader, CatalogWriter, SourceRegistrationError,
+};
+use photo_finder_indexer::{metadata::ExtractedMetadata, reconcile_source, ScanReport};
+use source_access::{CatalogFile, CatalogFiles, RootRegistry, SourceRef};
+use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::SystemTime;
+
+struct Backing(CatalogFile);
+
+impl Read for Backing {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.0.read(buf)
+    }
+}
+impl Write for Backing {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0.write(buf)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+impl Seek for Backing {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.0.seek(pos)
+    }
+}
+impl LogicalFile for Backing {
+    fn set_len(&mut self, len: u64) -> io::Result<()> {
+        self.0.set_len(len)
+    }
+    fn sync_all(&mut self) -> io::Result<()> {
+        self.0.sync_all()
+    }
+}
+
+fn storage(files: CatalogFiles) -> io::Result<CatalogStorage> {
+    CatalogStorage::new(catalog_storage::CatalogFiles {
+        database: Box::new(Backing(files.database)),
+        wal: Box::new(Backing(files.wal)),
+        journal: Box::new(Backing(files.journal)),
+    })
+    .map_err(io::Error::other)
+}
+
+fn reader(storage: &CatalogStorage) -> io::Result<CatalogReader> {
+    CatalogReader::configure(storage.open_reader().map_err(io::Error::other)?)
+        .map_err(io::Error::other)
+}
+
+fn denied(_: source_access::UnsafeDestination) -> io::Error {
+    io::ErrorKind::PermissionDenied.into()
+}
+
+fn source_error(error: SourceRegistrationError) -> io::Error {
+    let kind = match error {
+        SourceRegistrationError::UnsafeDestination => io::ErrorKind::PermissionDenied,
+        SourceRegistrationError::InvalidSourceId => io::ErrorKind::InvalidInput,
+        SourceRegistrationError::Sqlite(_) => io::ErrorKind::Other,
+    };
+    io::Error::new(kind, error)
+}
+
+pub struct Library {
+    profile: PathBuf,
+    storage: CatalogStorage,
+    registry: Mutex<RootRegistry>,
+}
+
+impl Library {
+    pub fn open(profile: &Path) -> io::Result<Self> {
+        let empty = RootRegistry::new(&[], &[]).map_err(denied)?;
+        empty
+            .ensure_application_directory(profile)
+            .map_err(denied)?;
+        let registry = RootRegistry::new(&[profile], &[]).map_err(denied)?;
+        let mut initial = migrate_snapshot(None, None).map_err(io::Error::other)?;
+        // SQLite format 3: bytes 18 and 19 select WAL for writes and reads.
+        // Publish the clean, fully checkpointed image already in WAL mode so a
+        // crash immediately after marker publication still permits read-only restore.
+        initial[18..20].copy_from_slice(&[2, 2]);
+        let (files, restored) = CatalogFiles::bootstrap(registry, profile, &initial, |files| {
+            reader(&storage(files)?)?
+                .load_source_registry(&[profile])
+                .map_err(source_error)
+        })?;
+        let storage = storage(files)?;
+        reader(&storage)?;
+        Ok(Self {
+            profile: profile.to_owned(),
+            storage,
+            registry: Mutex::new(restored),
+        })
+    }
+
+    pub fn reader(&self) -> io::Result<CatalogReader> {
+        reader(&self.storage)
+    }
+
+    pub fn import(&self, id: &str, path: &Path, identity: &[u8]) -> io::Result<ScanReport> {
+        self.import_with(id, path, identity, |source, size, modified| {
+            crate::worker::extract_metadata(source, size, modified)
+                .map_err(|_| io::Error::other("Échec de l’extraction des métadonnées."))
+        })
+    }
+
+    fn import_with(
+        &self,
+        id: &str,
+        path: &Path,
+        identity: &[u8],
+        extract: impl FnMut(&SourceRef, u64, SystemTime) -> io::Result<ExtractedMetadata>,
+    ) -> io::Result<ScanReport> {
+        let mut registry = self
+            .registry
+            .lock()
+            .map_err(|_| io::Error::other("Import indisponible."))?;
+        let mut reader = self.reader()?;
+        let existing = reader
+            .load_source_registry(&[&self.profile])
+            .map_err(source_error)?;
+        let _previous_pins = existing.application_root(&self.profile).map_err(denied)?;
+        let mut selected = RootRegistry::new(&[&self.profile], &[]).map_err(denied)?;
+        let selection = selected.prepare_local_source(path).map_err(denied)?;
+        if selection.catalog_key() != identity {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+
+        // Both existing and selected roots stay pinned through writer shutdown,
+        // including WAL checkpointing. Readers never take the import mutex.
+        let mut writer =
+            CatalogWriter::configure(self.storage.open_writer().map_err(io::Error::other)?)
+                .map_err(io::Error::other)?;
+        let effective = writer
+            .register_local_source(&mut registry, id, path)
+            .map_err(source_error)?;
+        let registered: String = reader
+            .snapshot(|tx| {
+                tx.query_row(
+                    "SELECT root_path FROM sources WHERE source_id=?1",
+                    [&effective],
+                    |row| row.get(0),
+                )
+            })
+            .map_err(io::Error::other)?;
+        reconcile_source(
+            &registry,
+            &effective,
+            Path::new(&registered),
+            &mut reader,
+            &mut writer,
+            extract,
+            |_| true,
+        )
+    }
+}
+
+#[cfg(test)]
+#[path = "library_tests.rs"]
+mod tests;
