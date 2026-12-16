@@ -36,3 +36,33 @@ Pour chaque image, les prédictions retenues au seuil de confiance 0,50 sont app
 3. Dans le lanceur de qualification, monter le script comme `/work/evaluation.py` et l’appeler avec `python3 -B evaluation.py` depuis `/work`. La mesure a utilisé bubblewrap 0.9.0 avec espaces de noms isolés, réseau privé, capacités supprimées, système et dépendances en lecture seule, GPU via `/dev/dxg` et espace temporaire en mémoire. Les dossiers de photos, lecteurs Windows, répertoire personnel et NAS étaient hors des montages du processus. Le parent collecte le JSON sur stdout. [Script et rectangles de référence](evaluation.py)
 
 La qualification native Windows reste ouverte. Sur le runtime LPAC préparé avec PyTorch 2.9.1 et Transformers 4.56.2, l’import de PyTorch a échoué avant l’inférence, lors du chargement de `_overlapped` par `asyncio` (WinError 10013). Le résultat GPU ci-dessus est celui du runtime WSL2. Aucun original utilisateur n’est intervenu dans les mesures.
+
+## Douze vues difficiles
+
+Le 16 décembre 2026 à 23 h 40 UTC, RT-DETR a retrouvé **12 des 19 instances annotées** au seuil de confiance de 0,50 et au seuil d’IoU de 0,50. Les six faux positifs correspondent à des fragments d’objets occultés. Les huit vues historiques ont ensuite donné les mêmes comptes par vue que la première qualification. [Annotations, régions prédites et mesures du jeu difficile](resultats-rt-detr-difficiles.json)
+
+| Groupe (trois vues chacun) | Instances | Retrouvées | Faux positifs | Omissions | Prédictions hors des cinq classes |
+|---|---:|---:|---:|---:|---:|
+| Petites instances | 5 | 1 | 0 | 4 | 2 |
+| Occultations | 3 | 0 | 6 | 3 | 0 |
+| Montages de plusieurs classes | 11 | 11 | 0 | 0 | 2 |
+| Témoins négatifs | 0 | 0 | 0 | 0 | 1 |
+| **Total** | **19** | **12** | **6** | **7** | **5** |
+
+Sur les cinq catégories annotées, la précision atteint 66,7 % (12/18) et le rappel 63,2 % (12/19). Les annotations du jeu difficile ont été définies avant l’inférence à partir des rectangles historiques. Le script transforme les copies en mémoire et projette les références avec la même mise à l’échelle et la même translation que les pixels.
+
+- **Petites instances.** Sur des fonds de pièces ou de fusée de 640 × 640 pixels, les cinq rectangles de référence ont chacun une aire inférieure à 1 024 pixels carrés. Le détecteur retrouve le plus grand des deux chevaux, au score de 0,519. Il manque le second cheval, le chat et les deux personnes.
+- **Occultations.** Une bande opaque centrale couvre de 30 à 35 % du rectangle du chat, du cheval ou de la personne. Les extrémités restent visibles et la référence englobe l’instance entière. Chaque vue produit deux régions de la bonne classe, de part et d’autre de la bande. Aucune n’atteint l’IoU de 0,50 avec le rectangle attendu.
+- **Montages.** Les trois vues réunissent des objets de tailles et de classes différentes sur des fonds texturés. Les onze instances sont retrouvées, dont deux personnes dans une vue et deux chats dans une autre. Les régions collées sont disjointes et leurs bords rectangulaires restent visibles.
+- **Témoins négatifs.** Le recadrage des pièces, le montage de pièces devant une fusée et le damier géométrique donnent zéro détection dans les cinq catégories. Le damier reçoit une prédiction de lit au score de 0,508. Les quatre autres prédictions hors périmètre sont deux fours sur les fonds de pièces et deux tables sur les scènes avec tasse.
+
+| Taille du lot | Lots chronométrés | Latence médiane par lot | 95e centile | Images/s |
+|---:|---:|---:|---:|---:|
+| 1 | 36 | 43,20 ms | 53,60 ms | 22,63 |
+| 4 | 9 | 87,24 ms | 91,35 ms | 46,20 |
+
+Sur la RTX 3090 et le runtime WSL2 décrits plus haut, le chargement a pris 1,70 s. Les pics PyTorch atteignent 684 098 048 octets alloués et 1 048 576 000 octets réservés. Chaque taille de lot a reçu un passage de chauffe sur son premier lot puis trois passages chronométrés sur les douze vues. Sur neuf lots de quatre, le 95e centile correspond au maximum mesuré.
+
+Dans le même runtime isolé, exécuter `python3 -B evaluation.py --suite difficult`. Sans argument, le script conserve le protocole de base. Depuis la racine du dépôt, `python -B -m unittest discover -s worker/objects -p test_evaluation.py` vérifie les transformations, les annotations et le recalcul des scores archivés sans GPU.
+
+Les douze vues sont dérivées des mêmes sept copies publiques ou de géométrie synthétique. Les mesures caractérisent ces transformations contrôlées. L’estimation des performances en photothèque demande des scènes indépendantes, des occultations naturelles et davantage de classes annotées. L’adoption reste ouverte sur le runtime de production Windows.

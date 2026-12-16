@@ -1,5 +1,6 @@
 """OBJ-001. Point d'entrée du runtime de qualification isolé, sans téléchargement."""
 
+import argparse
 import hashlib
 import json
 import math
@@ -80,7 +81,78 @@ def score_image(predictions, truth):
     return counts
 
 
-def evaluate():
+def difficult_cases(samples):
+    """Fixed transformations of the annotated copies, in memory, before inference."""
+    from PIL import Image, ImageOps
+
+    images, truth, groups = {}, {}, {}
+
+    def add(name, group, image, boxes):
+        images[name] = image
+        truth[name] = boxes
+        groups[name] = group
+
+    def montage(name, group, backdrop, tiles):
+        canvas = ImageOps.fit(samples[backdrop], (640, 640), method=Image.Resampling.LANCZOS)
+        boxes = []
+        for source, x, y, width, height in tiles:
+            original = samples[source]
+            patch = original.resize((width, height), Image.Resampling.LANCZOS)
+            canvas.paste(patch, (x, y))
+            for label, (left, top, right, bottom) in TRUTH[source]:
+                boxes.append((label, (
+                    x + left * width / original.width, y + top * height / original.height,
+                    x + right * width / original.width, y + bottom * height / original.height,
+                )))
+        add(name, group, canvas, boxes)
+
+    # All projected boxes on the 640-square canvas have area below 32 x 32.
+    montage("small-cat", "small", "coins.png", [("chelsea.png", 144, 196, 32, 21)])
+    montage("small-horses", "small", "rocket.jpg", [
+        ("horse.png", 72, 56, 34, 27), ("horse.png", 430, 400, 24, 19)])
+    montage("small-people", "small", "coins.png", [
+        ("camera.png", 514, 302, 34, 34), ("astronaut.png", 127, 409, 36, 36)])
+
+    # A strip hides the centre of one object. Both outer edges remain visible.
+    for source, name, strip in [
+        ("chelsea.png", "occluded-cat", (158, 0, 293, 300)),
+        ("horse.png", "occluded-horse", (138, 8, 268, 314)),
+        ("astronaut.png", "occluded-person", (17, 187, 370, 340)),
+    ]:
+        image = samples[source].copy()
+        image.paste((86, 89, 92), strip)
+        add(name, "occluded", image, TRUTH[source])
+
+    # The pasted patches are disjoint, so every original box is still visible.
+    montage("mixed-three-species", "composite", "rocket.jpg", [
+        ("astronaut.png", 24, 25, 180, 180), ("horse.png", 295, 148, 160, 131),
+        ("chelsea.png", 90, 365, 270, 180)])
+    montage("mixed-two-people", "composite", "coins.png", [
+        ("astronaut.png", 40, 35, 136, 136), ("camera.png", 395, 50, 180, 180),
+        ("coffee.png", 65, 306, 330, 220)])
+    montage("mixed-two-cats", "composite", "rocket.jpg", [
+        ("chelsea.png", 20, 72, 226, 150), ("chelsea.png", 435, 115, 135, 90),
+        ("coffee.png", 255, 354, 270, 180)])
+
+    add("negative-coin-detail", "negative", samples["coins.png"].crop((44, 44, 300, 240)), [])
+    montage("negative-rocket-coins", "negative", "rocket.jpg", [
+        ("coins.png", 22, 355, 192, 152), ("coins.png", 458, 67, 144, 114)])
+    grid = Image.new("RGB", (640, 640), (62, 90, 120))
+    for row in range(10):
+        for col in range(row % 2, 10, 2):
+            grid.paste((187, 162, 134), (64 * col, 64 * row, 64 * (col + 1), 64 * (row + 1)))
+    add("negative-checkerboard", "negative", grid, [])
+    return images, truth, groups
+
+
+def summarize(rows):
+    totals = {key: sum(row[key] for row in rows) for key in ("tp", "fp", "fn", "outside_scope")}
+    tp, fp, fn = totals["tp"], totals["fp"], totals["fn"]
+    return dict(**totals, precision=tp / (tp + fp) if tp + fp else None,
+                recall=tp / (tp + fn) if tp + fn else None)
+
+
+def evaluate(suite="base"):
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                       HF_HUB_DISABLE_TELEMETRY="1", TOKENIZERS_PARALLELISM="false")
     sys.path.append(str(Path("eval-packages").resolve()))
@@ -98,11 +170,15 @@ def evaluate():
     for name in SAMPLES:
         with Image.open(sample_dir / name) as image:
             images[name] = image.convert("RGB")
-    cat = images["chelsea.png"]
-    pair = Image.new("RGB", (cat.width * 2, cat.height))
-    pair.paste(cat, (0, 0))
-    pair.paste(cat, (cat.width, 0))
-    images["two-cats"] = pair
+    if suite == "difficult":
+        images, truth, groups = difficult_cases(images)
+    else:
+        cat = images["chelsea.png"]
+        pair = Image.new("RGB", (cat.width * 2, cat.height))
+        pair.paste(cat, (0, 0))
+        pair.paste(cat, (cat.width, 0))
+        images["two-cats"] = pair
+        truth = TRUTH
 
     cuda = torch.cuda.is_available()
     device = torch.device("cuda:0" if cuda else "cpu")
@@ -166,22 +242,29 @@ def evaluate():
             images_per_second=len(names) * 3 / sum(times),
         )
 
-    per_image = {name: score_image(predictions, TRUTH[name]) for name, predictions in single.items()}
-    totals = {key: sum(row[key] for row in per_image.values()) for key in ("tp", "fp", "fn", "outside_scope")}
-    tp, fp, fn = totals["tp"], totals["fp"], totals["fn"]
-    totals.update(precision=tp / (tp + fp) if tp + fp else None, recall=tp / (tp + fn))
-    return dict(ok=True, model=MODEL_ID, revision=REVISION, torch=torch.__version__,
+    per_image = {name: score_image(predictions, truth[name]) for name, predictions in single.items()}
+    totals = summarize(per_image.values())
+    report = dict(ok=True, model=MODEL_ID, revision=REVISION, torch=torch.__version__,
                 transformers=transformers.__version__, gpu=torch.cuda.get_device_name(device) if cuda else None,
                 cuda=torch.version.cuda, device=str(device), dtype=str(next(model.parameters()).dtype),
                 load_seconds=load_seconds, score_threshold=SCORE, iou_threshold=IOU, benchmarks=benchmarks,
                 peak_cuda_allocated_bytes=torch.cuda.max_memory_allocated(device) if cuda else None,
                 peak_cuda_reserved_bytes=torch.cuda.max_memory_reserved(device) if cuda else None,
                 totals=totals, per_image=per_image, detections=single)
+    if suite == "difficult":
+        report.update(suite=suite, truth=truth, groups=groups, per_group={
+            group: summarize([per_image[name] for name in images if groups[name] == group])
+            for group in sorted(set(groups.values()))
+        })
+    return report
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--suite", choices=["base", "difficult"], default="base")
+    args = parser.parse_args()
     try:
-        report = evaluate()
+        report = evaluate(args.suite)
     except Exception as error:
         report = {"ok": False, "error_type": type(error).__name__, "error": str(error), "trace": traceback.format_exc(limit=12)}
     print(json.dumps(report, allow_nan=False, ensure_ascii=True))
