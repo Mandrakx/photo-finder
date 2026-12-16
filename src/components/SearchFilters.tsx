@@ -14,7 +14,6 @@ export function SearchFilters({ page, labels, onEdit }: {
   const { filters, suggestions } = page;
   const [start, setStart] = useState(filters.dates?.start ?? '');
   const [end, setEnd] = useState(filters.dates?.end ?? '');
-  const [objects, setObjects] = useState(filters.objects.join('\n'));
   const [invalidDates, setInvalidDates] = useState(false);
 
   if (!filters.person_ids.length && !filters.place_id && !filters.dates
@@ -61,21 +60,15 @@ export function SearchFilters({ page, labels, onEdit }: {
           {invalidDates && <StatusMessage tone="error">La fin doit être postérieure au début.</StatusMessage>}
         </form>
       )}
-      {filters.objects.length > 0 && (
-        <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
-          event.preventDefault();
-          const names = new Set(objects.split(/\r?\n/u).map((value) => value.trim()).filter(Boolean));
-          onEdit({ ...filters, objects: [...names] });
-        }}>
-          <label className="grid gap-1">
-            Objets, un par ligne
-            <textarea className="library-field" rows={Math.min(4, filters.objects.length + 1)}
-              value={objects} onChange={(event) => setObjects(event.target.value)} />
-          </label>
-          <ActionButton type="submit">Appliquer les objets</ActionButton>
-          <ActionButton onClick={() => onEdit({ ...filters, objects: [] })}>Retirer les objets</ActionButton>
-        </form>
-      )}
+      {filters.objects.map((keyword) => (
+        <div key={keyword} className="flex flex-wrap items-center gap-2">
+          <span>Mot-clé exact · {keyword}</span>
+          <ActionButton aria-label={`Retirer le filtre ${keyword}`}
+            onClick={() => onEdit({ ...filters, objects: filters.objects.filter((item) => item !== keyword) })}>
+            Retirer
+          </ActionButton>
+        </div>
+      ))}
       {suggestions.map((suggestion) => (
         <fieldset key={`${suggestion.kind}-${suggestion.label}`} className="flex flex-wrap gap-2">
           <legend className="mb-2">

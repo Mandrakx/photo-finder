@@ -95,7 +95,11 @@
   .library-search {
     flex: 1 1 12rem;
     min-width: 0;
-    max-width: 38rem;
+    max-width: 60rem;
+  }
+
+  .library-search input[type='search'] {
+    min-width: min(100%, 12rem);
   }
 
   .library-field {

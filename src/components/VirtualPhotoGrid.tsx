@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { galleryLayout, galleryWindow, physicalOffset, ROW_STRIDE, TILE_GAP } from '../gallery-layout';
+import type { DetailLookup } from '../photo-details';
+import { usePhotoDetails } from '../use-photo-details';
 import { ActionButton } from './ActionButton';
 import type { ReaderMetadata } from './PhotoMetadata';
 
@@ -32,6 +34,11 @@ function Thumbnail({ photo }: { photo: PhotoSummary }) {
   );
 }
 
+function TileTitle({ photo, lookup }: { photo: PhotoSummary; lookup?: DetailLookup }) {
+  const title = usePhotoDetails(lookup, photo.id)?.details?.name || photo.title;
+  return <span className="photo-grid-title" title={title}>{title}</span>;
+}
+
 function readMeasurements(grid: HTMLDivElement, viewport: HTMLElement): Measurements {
   return {
     width: grid.clientWidth,
@@ -43,6 +50,7 @@ function readMeasurements(grid: HTMLDivElement, viewport: HTMLElement): Measurem
 export function VirtualPhotoGrid({
   photos,
   selectedIds,
+  lookup,
   onSelect,
   onOpen,
   focusRequest,
@@ -50,6 +58,7 @@ export function VirtualPhotoGrid({
 }: {
   photos: readonly PhotoSummary[];
   selectedIds: ReadonlySet<string>;
+  lookup?: DetailLookup;
   onSelect: (id: string, additive: boolean) => void;
   onOpen: (index: number) => void;
   focusRequest: { index: number } | null;
@@ -246,9 +255,12 @@ export function VirtualPhotoGrid({
                       onFocus={() => setFocusedIndex(index)}
                       onKeyDown={(event) => moveFocus(event, index)}
                       onClick={(event) => onSelect(photo.id, event.ctrlKey || event.metaKey)}
+                      onDoubleClick={(event) => {
+                        if (!event.ctrlKey && !event.metaKey) onOpen(index);
+                      }}
                     >
                       <Thumbnail key={photo.thumbnailUrl} photo={photo} />
-                      <span className="photo-grid-title" title={photo.title}>{photo.title}</span>
+                      <TileTitle photo={photo} lookup={lookup} />
                       {photo.availability !== 'available' && (
                         <span className="photo-grid-availability">{availabilityLabels[photo.availability]}</span>
                       )}

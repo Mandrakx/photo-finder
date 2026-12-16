@@ -10,53 +10,79 @@ export type SearchState =
 
 export function createLibrarySearch(transport: SearchTransport, publish: (state: SearchState) => void) {
   let generation = 0;
+  let state: SearchState = { status: 'idle' };
+  let refreshing = false;
 
+  function update(next: SearchState) {
+    state = next;
+    publish(next);
+  }
   function reset() {
     generation += 1;
-    publish({ status: 'idle' });
+    update({ status: 'idle' });
+  }
+
+  async function fetchPage(criteria: Criteria, cursor?: string | null) {
+    const id = crypto.randomUUID();
+    const response = decodeSearchResponse(await transport({
+      version: frontendVersion, id, params: { ...criteria, limit: 60, cursor },
+    }), id);
+    if (!response.result) throw new Error('Search unavailable');
+    return response.result;
+  }
+
+  function merge(previous: SearchPage | undefined, next: SearchPage) {
+    const items = new Map(previous?.items.map((item) => [item.photo_id, item]));
+    for (const item of next.items) items.set(item.photo_id, item);
+    return { ...next, items: Array.from(items.values()) };
   }
 
   async function run(criteria: Criteria, { previous, draft }: { previous?: SearchPage; draft?: SearchPage } = {}) {
-    if ('query' in criteria && !criteria.query) {
-      reset();
-      return;
-    }
-
     const active = ++generation;
-    const id = crypto.randomUUID();
     const displayed = previous ?? draft;
-    publish({ status: 'pending', page: displayed, criteria });
+    update({ status: 'pending', page: displayed, criteria });
     try {
-      const request: Request<SearchParams> = {
-        version: frontendVersion,
-        id,
-        params: { ...criteria, limit: 60, cursor: previous?.next_cursor },
-      };
-      const value = await transport(request);
+      const result = await fetchPage(criteria, previous?.next_cursor);
       if (active !== generation) return;
-      const response = decodeSearchResponse(value, id);
-      if (!response.result) {
-        publish({ status: 'error', page: displayed, criteria });
-        return;
-      }
-      const page = {
-        ...response.result,
-        suggestions: 'filters' in criteria ? displayed?.suggestions ?? [] : response.result.suggestions,
-      };
-      if (!previous) {
-        publish({ status: 'ready', page, criteria });
-        return;
-      }
-      const items = new Map(previous.items.map((item) => [item.photo_id, item]));
-      for (const item of page.items) items.set(item.photo_id, item);
-      publish({ status: 'ready', page: { ...page, items: Array.from(items.values()) }, criteria });
+      const page = merge(previous, result);
+      if ('filters' in criteria) page.suggestions = displayed?.suggestions ?? [];
+      update({ status: 'ready', page, criteria });
     } catch {
-      if (active === generation) publish({ status: 'error', page: displayed, criteria });
+      if (active === generation) update({ status: 'error', page: displayed, criteria });
+    }
+  }
+
+  // Read committed pages during an import without clearing the gallery or moving its cursor.
+  async function refresh(final = false) {
+    if (state.status === 'idle' || (!final && (refreshing || state.status === 'pending'))) return;
+    const { criteria, page: previous } = state;
+    const active = ++generation;
+    refreshing = true;
+    try {
+      let page = merge(undefined, await fetchPage(criteria));
+      const seen = new Set<string>();
+      while (active === generation && page.items.length < (previous?.items.length ?? 0)
+          && page.next_cursor && !seen.has(page.next_cursor)) {
+        seen.add(page.next_cursor);
+        page = merge(page, await fetchPage(criteria, page.next_cursor));
+      }
+      if (active !== generation) return;
+      if ('filters' in criteria) page.suggestions = previous?.suggestions ?? [];
+      update({ status: 'ready', criteria, page });
+    } catch {
+      if (active === generation) update({ status: 'error', criteria, page: previous });
+    } finally {
+      refreshing = false;
     }
   }
 
   return {
-    submit: (query: string) => run({ query: query.trim() }),
+    submit: (query: string, exactKeyword = '') => {
+      const keyword = exactKeyword.trim();
+      return keyword
+        ? run({ filters: { person_ids: [], objects: [keyword] }, visual_text: query.trim() })
+        : run({ query: query.trim() });
+    },
     edit: (filters: SearchPage['filters'], page: SearchPage, handled?: SearchPage['suggestions'][number]) =>
       run(
         { filters, visual_text: page.visual_text },
@@ -70,5 +96,6 @@ export function createLibrarySearch(transport: SearchTransport, publish: (state:
       ),
     loadMore: (criteria: Criteria, page: SearchPage) => run(criteria, { previous: page }),
     reset,
+    refresh,
   };
 }

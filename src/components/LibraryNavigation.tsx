@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createLibrarySearch, type SearchState, type SearchTransport } from '../library-search';
+import type { DetailLookup } from '../photo-details';
+import { usePhotoDetails } from '../use-photo-details';
 import { ActionButton } from './ActionButton';
 import { PhotoViewer } from './PhotoViewer';
 import { SearchFilters } from './SearchFilters';
@@ -37,19 +39,43 @@ function currentSection() {
 export function LibraryNavigation({
   collections = {},
   indexing,
+  readDetails,
+  importing,
+  importRevision,
+  importStatus,
   searchPhotos,
   settings,
 }: {
   collections?: Partial<Record<GallerySection, readonly PhotoSummary[]>>;
   indexing: ReactNode;
+  readDetails: DetailLookup;
+  importing: boolean;
+  importRevision: number;
+  importStatus: ReactNode;
   searchPhotos: SearchTransport;
   settings: ReactNode;
 }) {
   const [section, setSection] = useState(currentSection);
   const [query, setQuery] = useState('');
+  const [keyword, setKeyword] = useState('');
   const [searchState, setSearchState] = useState<SearchState>({ status: 'idle' });
   const [filterLabels, setFilterLabels] = useState<ReadonlyMap<string, string>>(new Map());
   const search = useMemo(() => createLibrarySearch(searchPhotos, setSearchState), [searchPhotos]);
+  useEffect(() => {
+    void search.submit('');
+    return search.reset;
+  }, [search]);
+
+  useEffect(() => {
+    if (!importing) return;
+    const timer = window.setInterval(() => { void search.refresh(); }, 1500);
+    return () => window.clearInterval(timer);
+  }, [search, importing]);
+
+  useEffect(() => {
+    if (importRevision > 0) void search.refresh(true);
+  }, [search, importRevision]);
+
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [galleries, setGalleries] = useState<Partial<Record<GallerySection, GalleryContext>>>({});
   const [viewer, setViewer] = useState<{ id: string; index: number } | null>(null);
@@ -113,6 +139,19 @@ export function LibraryNavigation({
   const viewedIndex = viewer && visible[viewer.index]?.id === viewer.id
     ? viewer.index : viewer ? visible.findIndex(({ id }) => id === viewer.id) : -1;
 
+  const target = viewedIndex >= 0 ? visible[viewedIndex]
+    : showDetails && context.selection.size === 1 ? selected : undefined;
+  const detailState = usePhotoDetails(searching ? readDetails : undefined, target?.id);
+  const details = detailState?.details;
+  const viewedPhoto = viewedIndex >= 0 ? visible[viewedIndex] : undefined;
+
+  function submitSearch(text: string, exact: string) {
+    if (section !== 'phototheque') window.location.hash = 'phototheque';
+    setViewer(null);
+    if (viewport.current) viewport.current.scrollTop = 0;
+    void search.submit(text, exact);
+  }
+
   function openViewer(index: number) {
     const photo = visible[index];
     if (photo) setViewer({ id: photo.id, index });
@@ -150,10 +189,7 @@ export function LibraryNavigation({
           role="search"
           onSubmit={(event) => {
             event.preventDefault();
-            if (section !== 'phototheque') window.location.hash = 'phototheque';
-            setViewer(null);
-            if (viewport.current) viewport.current.scrollTop = 0;
-            void search.submit(query);
+            submitSearch(query, keyword);
           }}
         >
           <label htmlFor="library-search-query" className="sr-only">Rechercher des photos</label>
@@ -162,22 +198,23 @@ export function LibraryNavigation({
             id="library-search-query"
             type="search"
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              search.reset();
-              if (viewport.current && gallery) viewport.current.scrollTop = 0;
-            }}
+            onChange={(event) => setQuery(event.target.value)}
             placeholder="Rechercher des photos"
           />
-          <ActionButton type="submit" disabled={!query.trim()}>Rechercher</ActionButton>
-          {query && (
+          <label className="flex items-center gap-2 text-sm">
+            Mot-clé exact
+            <input className="library-field" value={keyword} onChange={(event) => setKeyword(event.target.value)} />
+          </label>
+          <ActionButton type="submit">Rechercher</ActionButton>
+          {(query || keyword || page?.visual_text || page?.filters.objects.length) ? (
             <ActionButton onClick={() => {
               setQuery('');
-              search.reset();
+              setKeyword('');
+              submitSearch('', '');
             }}>
               Réinitialiser
             </ActionButton>
-          )}
+          ) : null}
         </form>
       </header>
 
@@ -206,6 +243,7 @@ export function LibraryNavigation({
                 </ActionButton>
               )}
             </div>
+            {importStatus}
             {gallery && (
               <>
                 {searching && searchState.status === 'pending' && (
@@ -217,6 +255,8 @@ export function LibraryNavigation({
                 {searching && searchState.status === 'ready' && (
                   <StatusMessage tone="ready">
                     {page?.suggestions.length ? 'Analyse partielle. Des personnes ou des lieux restent à préciser.'
+                      : photos.length === 0 && 'query' in searchState.criteria && !searchState.criteria.query
+                        ? <>La photothèque est vide. <a className="underline" href="#parametres">Ajouter un dossier</a></>
                       : photos.length === 0 ? 'Aucune photo ne correspond à la recherche.'
                         : `${photos.length.toLocaleString('fr')} ${photos.length === 1 ? 'photo trouvée' : 'photos trouvées'}.`}
                   </StatusMessage>
@@ -230,6 +270,7 @@ export function LibraryNavigation({
                       if (selected) setFilterLabels((previous) => new Map(previous).set(selected.id, selected.label));
                       if (viewport.current) viewport.current.scrollTop = 0;
                       setViewer(null);
+                      setKeyword(filters.objects[0] ?? '');
                       void search.edit(filters, page, suggestion);
                     }}
                   />
@@ -252,6 +293,7 @@ export function LibraryNavigation({
                 </label>
                 {visible.length > 0 ? (
                   <VirtualPhotoGrid
+                    lookup={searching ? readDetails : undefined}
                     key={gallery}
                     photos={visible}
                     selectedIds={context.selection}
@@ -284,8 +326,23 @@ export function LibraryNavigation({
               <p>{context.selection.size.toLocaleString('fr')} photos sélectionnées</p>
             ) : selected ? (
               <>
-                <p className="break-words font-medium">{selected.title}</p>
+                <p className="break-words font-medium">{details?.photo_id === selected.id ? details.name : selected.title}</p>
                 <p className="library-muted">{availabilityLabels[selected.availability]}</p>
+                {details?.photo_id === selected.id ? (
+                  <dl className="mt-4 grid gap-2">
+                    <dt className="font-semibold">Appareil</dt>
+                    <dd>{details.model || 'Non renseigné'}</dd>
+                    <dt className="font-semibold">Mots-clés importés</dt>
+                    <dd className="flex flex-wrap gap-2">
+                      {details.keywords.length ? details.keywords.map((word) => (
+                        <ActionButton key={word} aria-label={`Filtrer par le mot-clé exact ${word}`}
+                          onClick={() => { setKeyword(word); submitSearch(query, word); }}>{word}</ActionButton>
+                      )) : 'Aucun'}
+                    </dd>
+                  </dl>
+                ) : searching && !viewer && (
+                  <p role="status">{detailState ? 'Fiche indisponible.' : 'Chargement de la fiche…'}</p>
+                )}
                 <ActionButton className="mt-3" onClick={() => openViewer(visible.indexOf(selected))}>
                   Ouvrir la visionneuse
                 </ActionButton>
@@ -294,9 +351,17 @@ export function LibraryNavigation({
           </aside>
         </div>
       </main>
-      {viewedIndex >= 0 && (
+      {viewedPhoto && (
         <PhotoViewer
-          photo={visible[viewedIndex]}
+          photo={details?.photo_id === viewedPhoto.id ? {
+            ...viewedPhoto,
+            title: details.name,
+            metadata: {
+              ...viewedPhoto.metadata,
+              camera: details.model ? { extracted: details.model } : undefined,
+              keywords: { extracted: details.keywords.join(', ') },
+            },
+          } : viewedPhoto}
           index={viewedIndex}
           count={visible.length}
           onStep={(step) => openViewer(viewedIndex + step)}

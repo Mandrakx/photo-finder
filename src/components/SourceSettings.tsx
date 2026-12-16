@@ -5,7 +5,7 @@ import { StatusMessage } from './StatusMessage';
 
 export const indexFormats = ['JPEG', 'PNG', 'WebP', 'TIFF', 'HEIC', 'RAW'] as const;
 export type IndexFormat = typeof indexFormats[number];
-type Folder = { id: string; label: string };
+export type Folder = { id: string; label: string };
 type FolderOperation = { command: 'choose_folder' } | { command: 'remove_folder'; id: string };
 
 function folderError(error: unknown) {
@@ -16,9 +16,11 @@ function folderError(error: unknown) {
 }
 
 export function SourceSettings({
-  engineReady, selectedFormats, onToggleFormat,
+  engineReady, selectedFormats, onToggleFormat, onImport, importing,
 }: {
   engineReady: boolean;
+  onImport: (folder: Folder) => void;
+  importing: ReadonlySet<string>;
   selectedFormats: readonly IndexFormat[];
   onToggleFormat: (format: IndexFormat) => void;
 }) {
@@ -50,7 +52,13 @@ export function SourceSettings({
     setError(undefined);
     try {
       const args = next.command === 'remove_folder' ? { id: next.id } : undefined;
-      setFolders(await invoke<Folder[]>(next.command, args));
+      const updated = await invoke<Folder[]>(next.command, args);
+      setFolders(updated);
+      if (next.command === 'choose_folder') {
+        for (const folder of updated) {
+          if (!folders.some((known) => known.id === folder.id)) onImport(folder);
+        }
+      }
     } catch (reason) {
       setError(folderError(reason));
     } finally {
@@ -63,7 +71,7 @@ export function SourceSettings({
     <section className="grid max-w-3xl gap-5" aria-labelledby="source-settings-title">
       <div>
         <h2 id="source-settings-title" className="text-xl font-semibold">Sources et formats</h2>
-        <p className="library-muted">La sélection est conservée pendant cette session. L’import reste à raccorder.</p>
+        <p className="library-muted">Ajouter un dossier lance son import en lecture seule.</p>
       </div>
       <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border)] p-4">
         <legend className="px-2 font-semibold">Dossiers locaux</legend>
@@ -72,12 +80,20 @@ export function SourceSettings({
             {folders.map(({ id, label }) => (
               <li key={id} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 break-all">{label}</span>
-                <ActionButton
-                  aria-label={`Retirer le dossier ${label}`}
-                  disabled={foldersUnavailable || (operation !== null && (operation.command !== 'remove_folder' || operation.id !== id))}
-                  busy={operation?.command === 'remove_folder' && operation.id === id}
-                  onClick={() => void changeFolders({ command: 'remove_folder', id })}
-                >Retirer</ActionButton>
+                <div className="flex flex-wrap gap-2">
+                  <ActionButton
+                    aria-label={`Importer le dossier ${label}`}
+                    busy={importing.has(id)}
+                    disabled={foldersUnavailable || operation !== null}
+                    onClick={() => onImport({ id, label })}
+                  >{importing.has(id) ? 'Import en cours…' : 'Importer'}</ActionButton>
+                  <ActionButton
+                    aria-label={`Retirer le dossier ${label}`}
+                    disabled={foldersUnavailable || importing.has(id) || (operation !== null && (operation.command !== 'remove_folder' || operation.id !== id))}
+                    busy={operation?.command === 'remove_folder' && operation.id === id}
+                    onClick={() => void changeFolders({ command: 'remove_folder', id })}
+                  >Retirer</ActionButton>
+                </div>
               </li>
             ))}
           </ul>
@@ -90,7 +106,8 @@ export function SourceSettings({
         >Ajouter un dossier</ActionButton>
       </fieldset>
       <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border)] p-4">
-        <legend className="px-2 font-semibold">Formats à indexer</legend>
+        <legend className="px-2 font-semibold">Préférences de formats</legend>
+        <p className="library-muted">L’import local traite tous les formats pris en charge.</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {indexFormats.map((format) => (
             <label key={format} className="flex min-h-11 items-center gap-2">

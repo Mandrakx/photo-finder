@@ -1,12 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ActionButton } from './components/ActionButton';
 import { IndexingDashboard } from './components/IndexingDashboard';
 import { LibraryNavigation } from './components/LibraryNavigation';
-import { indexFormats, SourceSettings, type IndexFormat } from './components/SourceSettings';
+import { indexFormats, SourceSettings, type IndexFormat, type Folder } from './components/SourceSettings';
 import { StatusMessage } from './components/StatusMessage';
+import { createDetailLookup } from './photo-details';
 import type { SearchTransport } from './library-search';
 import { createIndexingMonitor, type IndexingTransport, type IndexingView } from './indexing-monitor';
 import './index.css';
@@ -56,6 +57,29 @@ async function checkEngine(): Promise<EngineState> {
 function App() {
   const [state, setState] = useState<EngineState>('starting');
   const [formats, setFormats] = useState<readonly IndexFormat[]>(indexFormats);
+  const busySources = useRef(new Set<string>());
+  const [importing, setImporting] = useState<ReadonlySet<string>>(new Set());
+  const [importNotice, setImportNotice] = useState<{ failed: boolean; message: string }>();
+  const [importRevision, setImportRevision] = useState(0);
+  const readDetails = useMemo(() => createDetailLookup((photoId) => invoke('photo_details', { photoId })), [importRevision]);
+
+  async function importFolder({ id, label }: Folder) {
+    if (busySources.current.has(id)) return;
+    busySources.current.add(id);
+    setImporting(new Set(busySources.current));
+    setImportNotice(undefined);
+    try {
+      await invoke('import_source', { sourceId: id });
+      setImportNotice({ failed: false, message: `Import terminé pour ${label}.` });
+    } catch {
+      setImportNotice({ failed: true, message: `Import interrompu pour ${label}. Vous pouvez le relancer dans les paramètres.` });
+    } finally {
+      busySources.current.delete(id);
+      setImporting(new Set(busySources.current));
+      setImportRevision((revision) => revision + 1);
+    }
+  }
+
   const [indexing, setIndexing] = useState<IndexingView>({
     jobs: [], pending: [], failures: [], connectionFailed: false,
   });
@@ -89,10 +113,16 @@ function App() {
   return (
     <LibraryNavigation
       searchPhotos={searchPhotos}
+      readDetails={readDetails}
+      importing={importing.size > 0}
+      importRevision={importRevision}
+      importStatus={importing.size > 0
+        ? <StatusMessage tone="pending">Import en cours · {importing.size} {importing.size > 1 ? 'dossiers' : 'dossier'}</StatusMessage>
+        : importNotice && <StatusMessage tone={importNotice.failed ? 'error' : 'ready'}>{importNotice.message}</StatusMessage>}
       indexing={<IndexingDashboard view={indexing} onControl={monitor.control} onReconnect={monitor.connect} />}
       settings={(
       <div className="grid gap-8">
-        <SourceSettings engineReady={state === 'ready'} selectedFormats={formats} onToggleFormat={toggleFormat} />
+        <SourceSettings importing={importing} onImport={importFolder} engineReady={state === 'ready'} selectedFormats={formats} onToggleFormat={toggleFormat} />
         <div className="grid max-w-xl gap-3 justify-items-start">
           <StatusMessage id="engine-status" tone={statusTones[state]}>{messages[state]}</StatusMessage>
           <ActionButton

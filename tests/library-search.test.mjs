@@ -98,3 +98,62 @@ test('editing one filter preserves the others, keeps unresolved choices and rest
   assert.deepEqual(states.at(-1).page.filters, confirmed);
   assert.deepEqual(states.at(-1).page.suggestions, []);
 });
+
+test('empty text requests the catalog; an exact imported keyword occupies the V1 objects filter', async () => {
+  const { search, pending, states } = harness();
+  const catalog = search.submit('  ');
+  assert.equal(pending[0].request.params.query, '');
+  respond(pending[0]);
+  await catalog;
+  const filtered = search.submit('  ete sable  ', '  Plage  ');
+  assert.deepEqual(pending[1].request.params, {
+    filters: { person_ids: [], objects: ['Plage'] }, visual_text: 'ete sable', limit: 60, cursor: undefined,
+  });
+  respond(pending[1]);
+  await filtered;
+  assert.equal(states.at(-1).status, 'ready');
+});
+
+test('a late import refresh cannot replace a new query; final refresh retains the loaded pages', async () => {
+  const { search, pending, states } = harness();
+  const initial = search.submit('');
+  respond(pending[0]);
+  await initial;
+  const refresh = search.refresh();
+  const newer = search.submit('Appareil');
+  respond(pending[2]);
+  await newer;
+  const more = search.loadMore(states.at(-1).criteria, states.at(-1).page);
+  respond(pending[3], 1);
+  await more;
+  respond(pending[1], 1);
+  await refresh;
+  const shown = states.at(-1);
+  assert.equal(shown.criteria.query, 'Appareil');
+  assert.equal(shown.page.items.length, 2);
+
+  const finalRefresh = search.refresh(true);
+  assert.equal(pending[4].request.params.query, 'Appareil');
+  respond(pending[4]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(pending[5].request.params.cursor, 'page_2');
+  respond(pending[5], 1);
+  await finalRefresh;
+  assert.deepEqual(states.at(-1).page.items.map((row) => row.photo_id), ['photo_1', 'photo_2']);
+});
+
+test('a tile and its sheet share one read and reject details for a different photo', async () => {
+  const { createDetailLookup } = await import('../src/photo-details.ts');
+  const pending = [];
+  const read = createDetailLookup((id) => new Promise((resolve) => pending.push({ id, resolve })));
+  const tile = read('photo_1');
+  assert.equal(tile, read('photo_1'));
+  pending[0].resolve({ photo_id: 'photo_2', model: 'Synth', name: 'other.jpg', keywords: [] });
+  await assert.rejects(tile);
+  const retry = read('photo_1');
+  assert.equal(pending.length, 2);
+  const details = { photo_id: 'photo_1', name: 'IMG_42.jpg', model: 'Synth', keywords: ['Été'] };
+  pending[1].resolve(details);
+  assert.deepEqual(await retry, details);
+  assert.equal(await read('photo_1'), details);
+});
