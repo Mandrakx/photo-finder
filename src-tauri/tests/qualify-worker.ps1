@@ -37,7 +37,9 @@ $worker = New-Item -ItemType Directory -Path (Join-Path $runtime 'worker/core')
 Get-ChildItem (Join-Path $repo 'worker/core') -Filter '*.py' -File | Copy-Item -Destination $worker.FullName
 $contracts = New-Item -ItemType Directory -Path (Join-Path $runtime 'contracts/v1')
 Copy-Item -LiteralPath (Join-Path $repo 'contracts/v1/error-codes.json') -Destination $contracts.FullName
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'security_probe.py') -Destination $runtime.FullName
+foreach ($probe in 'security_probe.py','inference_probe.py') {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $probe) -Destination $runtime.FullName
+}
 icacls.exe $runtime.FullName /grant '*S-1-15-2-2:(OI)(CI)(RX)'
 if ($LASTEXITCODE) { throw 'Droits de lecture du runtime indisponibles.' }
 try {

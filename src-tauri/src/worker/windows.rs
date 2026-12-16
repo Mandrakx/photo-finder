@@ -1,12 +1,15 @@
 //! Windows worker transport. The child stays suspended until its token is checked.
 use std::ffi::OsStr;
 use std::fs::File;
-use std::io::{self, Read, Write};
+use std::io;
+#[cfg(test)]
+use std::io::{Read, Write};
 use std::mem::{size_of, size_of_val};
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
 use std::ptr::{null, null_mut};
+#[cfg(test)]
 use std::time::{Duration, Instant};
 
 use uuid::Uuid;
@@ -57,6 +60,10 @@ impl Profile {
         Ok(Self { name, sid })
     }
 }
+
+// The SID allocation belongs exclusively to this profile and is immutable until drop.
+unsafe impl Send for Profile {}
+unsafe impl Sync for Profile {}
 
 impl Drop for Profile {
     fn drop(&mut self) {
@@ -256,7 +263,7 @@ fn verify_token(process: HANDLE, expected: PSID) -> io::Result<()> {
     Ok(())
 }
 
-pub struct WorkerSession {
+pub(super) struct Child {
     process: OwnedHandle,
     input: File,
     output: File,
@@ -264,7 +271,7 @@ pub struct WorkerSession {
     _profile: Profile,
 }
 
-impl Drop for WorkerSession {
+impl Drop for Child {
     fn drop(&mut self) {
         unsafe {
             TerminateProcess(self.process.as_raw_handle(), 1);
@@ -275,7 +282,7 @@ impl Drop for WorkerSession {
 
 const WORKER: &str = r#"-I -B -S -u -c "import sys,runpy;sys.path.insert(0,'worker');runpy.run_module('core',run_name='__main__')" --stdio"#;
 
-fn launch(root: &Path, args: &str) -> io::Result<WorkerSession> {
+fn launch(root: &Path, args: &str) -> io::Result<Child> {
     let python = root.join("python.exe");
     if !root.is_absolute() || !python.is_file() || root.symlink_metadata()?.file_type().is_symlink()
     {
@@ -355,7 +362,7 @@ fn launch(root: &Path, args: &str) -> io::Result<WorkerSession> {
         ))?;
         drop(attrs);
         let thread = OwnedHandle::from_raw_handle(pi.hThread);
-        let session = WorkerSession {
+        let session = Child {
             process: OwnedHandle::from_raw_handle(pi.hProcess),
             input,
             output,
@@ -370,7 +377,8 @@ fn launch(root: &Path, args: &str) -> io::Result<WorkerSession> {
     }
 }
 
-impl WorkerSession {
+#[cfg(test)]
+impl Child {
     // Only fixed, small startup requests are sent here. Never wait indefinitely for a reply.
     fn request(&mut self, request: &str) -> io::Result<Vec<u8>> {
         writeln!(self.input, "{request}")?;
@@ -407,23 +415,36 @@ impl WorkerSession {
     }
 }
 
-pub(super) fn start(root: &Path) -> io::Result<WorkerSession> {
-    let mut session = launch(root, WORKER)?;
-    let id = Uuid::new_v4().simple().to_string();
-    let request = serde_json::json!({"version":1,"id":id,"method":"hello","params":{}});
-    let reply: serde_json::Value = serde_json::from_slice(&session.request(&request.to_string())?)?;
-    if reply["version"] != 1
-        || reply["id"] != id
-        || reply.get("error").is_some()
-        || !reply["result"]["versions"]
-            .as_array()
-            .is_some_and(|v| v.iter().any(|n| n == 1))
-        || !reply["result"]["models"].is_array()
-        || !reply["result"]["devices"].is_array()
-    {
-        return Err(io::Error::other("invalid worker handshake"));
-    }
-    Ok(session)
+pub(super) fn start(root: &Path) -> Result<super::WorkerSession, crate::PublicError> {
+    let child =
+        launch(root, WORKER).map_err(|_| crate::PublicError::from_code("UNSAFE_DESTINATION"))?;
+    connect(child).map_err(|e| {
+        crate::PublicError::from_code(match e {
+            super::WorkerError::VersionMismatch => "VERSION_MISMATCH",
+            super::WorkerError::Remote(ref err) => &err.code,
+            _ => "INTERNAL_ERROR",
+        })
+    })
+}
+
+fn connect(child: Child) -> Result<super::WorkerSession, super::WorkerError> {
+    let setup = || -> io::Result<_> {
+        let mut diagnostics = child._diagnostics.try_clone()?;
+        std::thread::Builder::new()
+            .name("worker-stderr".into())
+            .spawn(move || {
+                // Diagnostics may contain untrusted text. Drain without logging.
+                let _ = io::copy(&mut diagnostics, &mut io::sink());
+            })?;
+        super::transport::Transport::open(child.input.try_clone()?, child.output.try_clone()?)
+    };
+    let transport = setup().map_err(|_| super::WorkerError::Closed)?;
+    let capabilities = transport.negotiate()?;
+    Ok(super::WorkerSession {
+        _child: child,
+        transport,
+        capabilities,
+    })
 }
 
 #[cfg(test)]
@@ -440,7 +461,7 @@ mod tests {
         let fixture = base.join("source").join("fixture.bin");
         let before = fs::read(&fixture).unwrap();
         let modified = fixture.metadata().unwrap().modified().unwrap();
-        let mut session = start(&runtime).expect("LPAC handshake");
+        let mut session = launch(&runtime, WORKER).expect("LPAC launch");
         for (request, code) in [
             (
                 r#"{"id":"r7","version":2,"method":"hello","params":{}}"#,
@@ -460,7 +481,43 @@ mod tests {
             );
         }
         drop(session);
-        assert!(crate::start_worker().is_ok());
+        let production = crate::start_worker().ok().expect("production negotiation");
+        assert_eq!(production.capabilities().versions, vec![1]);
+        drop(production);
+
+        use super::super::{InferenceBatch, InferenceInput, InferenceItem};
+        let child = launch(&runtime, "-I -B -S -u inference_probe.py").unwrap();
+        let inference = connect(child).expect("synthetic backend negotiation");
+        assert_eq!(inference.capabilities().models[0].model, "synthetic");
+        let submit = |item_id, reference| {
+            let items = [InferenceItem {
+                item_id,
+                input: InferenceInput::InputRef(reference),
+            }];
+            inference
+                .infer(
+                    &InferenceBatch {
+                        model: "synthetic",
+                        model_version: "v1",
+                        items: &items,
+                    },
+                    Some(2),
+                    Duration::from_secs(5),
+                )
+                .unwrap()
+        };
+        let a = submit("left", "tmp9");
+        let b = submit("right", "tmp77");
+        assert_ne!(a.id(), b.id());
+        assert_eq!(
+            b.wait().unwrap()["right"].as_ref().unwrap()["vector"],
+            serde_json::json!([1, 5])
+        );
+        assert_eq!(
+            a.wait().unwrap()["left"].as_ref().unwrap()["vector"],
+            serde_json::json!([1, 4])
+        );
+        drop(inference);
         let mut probe = launch(&runtime, r#"-I -B -S -u security_probe.py"#).unwrap();
         let frame = probe.request("synthetic:6006").unwrap();
         assert_eq!(frame, b"6006:synthetic:denied\n");
