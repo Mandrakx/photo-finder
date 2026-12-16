@@ -32,6 +32,14 @@ La projection précoce concerne uniquement l’import local des métadonnées. L
 - Consigner les versions, les modèles, le matériel, les réglages de lots et l’état du cache système. Relever l’occupation et la mémoire GPU, l’activité CPU et le débit disque ou SMB. Les durées des phases peuvent se chevaucher. La projection repose sur le temps écoulé de bout en bout.
 - Le lanceur effectue trois passages avec des répertoires neufs et retient la projection la plus lente pour 60 000 photos. La cible est 12 heures, soit environ 1,39 photo/s. Si des passages se trouvent de part et d’autre du seuil, agrandir l’échantillon et reprendre les trois mesures. Conserver les rapports et répertoires de travail dans l’espace applicatif local.
 
+### Qualification des ouvertures sur la source
+
+Sur Windows, lancer `python -B -m qa.qualify_import_access DOSSIER_DE_QUALIFICATION` avec le dossier temporaire privé `photo-finder-idx005-*` créé par `src-tauri/tests/qualify-exiftool.ps1`. Le script compile hors ligne une copie du commit courant avec une sonde au point d’appel de `NtCreateFile` du module `source-access`. Il vérifie d’abord deux demandes d’accès en écriture sur un fichier texte témoin, l’une refusée pour incompatibilité de partage et l’autre accordée. Aucun octet n’est écrit via ces handles.
+
+Le second processus importe une copie synthétique JPEG et confirme sa publication en galerie. Pendant l’import, la sonde identifie par handles la racine de la copie et ses enfants directs. Elle rapporte la portée, le masque d’accès, la disposition d’ouverture, les options et le statut Windows de chaque groupe d’appels. Un droit hors de la liste de lecture, une disposition autre que `FILE_OPEN` ou l’option de suppression à la fermeture fait échouer la recette, même si Windows a refusé la demande. Les instantanés de la source encadrent l’exécution.
+
+La mesure couvre les ouvertures relatives de ce module dans le processus instrumenté, sur une arborescence synthétique plate. Les appels hors du module, les processus enfants et les opérations sur des handles déjà acquis demandent des contrôles complémentaires. Le système conserve sa configuration d’audit.
+
 ### Si la RTX 3090 manque la cible
 
 Traiter le goulot mesuré. Par exemple, si le NAS domine, essayer une zone de travail sur le SSD local pour les dérivés. Si le décodage domine, ajuster la concurrence CPU. Si la mémoire GPU sature, tester des lots plus petits. Refaire le test sur les supports mesurés après chaque modification significative.
