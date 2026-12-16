@@ -12,7 +12,7 @@ Windows lance le worker sous un jeton Less Privileged AppContainer (LPAC) propre
 
 Le point d’entrée Rust `start_worker` refuse toute ouverture de session dans ce déploiement. Le contrôle `worker_launch` vérifie le code, le message public, l’absence de relance et l’identifiant de corrélation. Le [test du protocole](../../worker/tests/test_protocol_transport.py) exerce `hello`, `VERSION_MISMATCH` et `INVALID_REQUEST` sur des flux binaires en mémoire. L’ancien test lançait Python avec le jeton du parent.
 
-La sonde suivante dérive un SID de test sans créer de profil. Elle appelle `CreateProcessW` avec le processus suspendu, sans capacité supplémentaire et avec un environnement réduit à `SystemRoot`. Elle compare la liste des trois handles à une création sans héritage. Lorsqu’une création réussit, elle termine le processus avant l’exécution du code Python.
+La première version de la sonde dérivait un SID de test sans créer de profil. Elle appelle `CreateProcessW` avec le processus suspendu, sans capacité supplémentaire et avec un environnement réduit à `SystemRoot`. Elle compare la liste des trois handles à une création sans héritage. Lorsqu’une création réussit, elle termine le processus avant l’exécution du code Python.
 
 ```powershell
 ./src-tauri/tests/probe-worker-lpac.ps1 -PythonPath (Get-Command python.exe).Source
@@ -23,3 +23,9 @@ Le 15 décembre 2026, sous le compte Windows de validation, les attributs natifs
 ## Conditions de reprise
 
 Provisionner un profil LPAC et les fichiers Python associés sur le poste de qualification, dans des emplacements applicatifs dont l’identité et les droits sont vérifiés. Qualifier la création sous un compte standard, puis contrôler le jeton et l’héritage des trois flux. Avec le lanceur de production, vérifier sur des dossiers synthétiques le flux autorisé, le refus par Windows de lire et d’écrire hors périmètre et l’échange de protocole de bout en bout. Comparer les noms, contenus, dates et permissions des fixtures avant et après essai. Les tâches dépendantes attendent la revue de ces preuves.
+
+## Qualification du 16 décembre 2026
+
+La sonde crée un profil AppContainer temporaire et demande LPAC. Avec SystemRoot seul, CreateProcessW a échoué avec Win32 203. Avec les variables Windows de profil et de système, la création suspendue réussit avec et sans héritage. La sonde reprend le thread Python dans le cas des trois tubes et exige le marqueur 6006 sur stdout ainsi qu’un code de sortie nul.
+
+CPython 3.13 du poste quitte avec 0xC0000135. Une copie temporaire de python.exe, des DLL Python et Visual C++, de Lib/os.py et de Lib/encodings, accessible en lecture et exécution au groupe des applications restreintes, quitte avec 0xC0000022. Identifier le module ou le chemin refusé avec une trace du chargement Windows sur ce runtime de qualification. Le protocole du worker et le refus d’accès aux fixtures restent à qualifier. Les essais ont utilisé uniquement des fichiers du runtime.

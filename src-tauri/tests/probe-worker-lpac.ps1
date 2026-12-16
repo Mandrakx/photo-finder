@@ -1,4 +1,4 @@
-﻿# Diagnostic de création LPAC. Le processus reste suspendu jusqu'à sa fermeture.
+# Diagnostic LPAC avec vérification de la sortie de Python sur un tube dédié.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
@@ -32,7 +32,8 @@ public static class Sec006Probe {
         public IntPtr Info, In, Out, Error, Attributes;
     }
     [StructLayout(LayoutKind.Sequential)] struct ProcessInfo { public IntPtr Process, Thread; public uint Pid, Tid; }
-    [DllImport("userenv.dll", CharSet=CharSet.Unicode)] static extern int DeriveAppContainerSidFromAppContainerName(String name, out IntPtr sid);
+    [DllImport("userenv.dll", CharSet=CharSet.Unicode, ExactSpelling=true)] static extern int CreateAppContainerProfile(string name, string display, string description, IntPtr capabilities, uint count, out IntPtr sid);
+    [DllImport("userenv.dll", CharSet=CharSet.Unicode, ExactSpelling=true)] static extern int DeleteAppContainerProfile(string name);
     [DllImport("advapi32.dll")] static extern IntPtr FreeSid(IntPtr sid);
     [DllImport("kernel32.dll", SetLastError=true)] static extern bool InitializeProcThreadAttributeList(IntPtr list, int count, int flags, ref IntPtr size);
     [DllImport("kernel32.dll", SetLastError=true)] static extern bool UpdateProcThreadAttribute(IntPtr list, int flags, IntPtr attr, IntPtr value, IntPtr size, IntPtr prior, IntPtr returned);
@@ -42,19 +43,29 @@ public static class Sec006Probe {
     [DllImport("kernel32.dll", EntryPoint="CreateProcessW", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateProcess(string app, StringBuilder cmd, IntPtr proc, IntPtr thread, bool inherit, uint flags, IntPtr env, string cwd, ref Startup startup, out ProcessInfo pi);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
     [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr process, uint code);
+    [DllImport("kernel32.dll", SetLastError=true)] static extern uint ResumeThread(IntPtr thread);
+    [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle,uint milliseconds);
+    [DllImport("kernel32.dll", SetLastError=true)] static extern bool GetExitCodeProcess(IntPtr process,out uint code);
+    [DllImport("kernel32.dll", SetLastError=true)] static extern bool ReadFile(IntPtr pipe,byte[] buffer,uint length,out uint read,IntPtr overlapped);
     static void Check(bool success, string stage) {
         if (!success) throw new InvalidOperationException(stage + " Win32=" + Marshal.GetLastWin32Error());
     }
     public static void Run(string app, string cwd, string systemRoot, bool inherit) {
         IntPtr sid = IntPtr.Zero, size = IntPtr.Zero;
-        int hr = DeriveAppContainerSidFromAppContainerName("PhotoFinderSec006" + Guid.NewGuid().ToString("N"), out sid);
-        if (hr < 0) throw new InvalidOperationException("Derive SID HRESULT=" + hr);
+        string profile = "PhotoFinderSec006" + Guid.NewGuid().ToString("N");
+        int hr = CreateAppContainerProfile(profile, profile, "SEC-006", IntPtr.Zero, 0, out sid);
+        if (hr < 0) throw new InvalidOperationException("CreateAppContainerProfile HRESULT=0x" + hr.ToString("X8"));
         InitializeProcThreadAttributeList(IntPtr.Zero, inherit ? 3 : 2, 0, ref size);
         var list = Marshal.AllocHGlobal(size);
         var caps = Marshal.AllocHGlobal(Marshal.SizeOf<SecurityCaps>());
         var policy = Marshal.AllocHGlobal(4);
         var allow = Marshal.AllocHGlobal(3 * IntPtr.Size);
-        var env = Marshal.StringToHGlobalUni("SystemRoot=" + systemRoot + "\0\0");
+        var environment = new StringBuilder();
+        foreach (var key in new[] {"LOCALAPPDATA", "SystemDrive", "SystemRoot", "USERPROFILE", "windir"}) {
+            string value = Environment.GetEnvironmentVariable(key);
+            if (!String.IsNullOrEmpty(value)) environment.Append(key).Append("=").Append(value).Append((char)0);
+        }
+        var env = Marshal.StringToHGlobalUni(environment.ToString() + (char)0);
         var handles = new IntPtr[6];
         bool initialized = false;
         try {
@@ -77,36 +88,43 @@ public static class Sec006Probe {
                 Check(UpdateProcThreadAttribute(list, 0, (IntPtr)HandleList, allow, (IntPtr)(3*IntPtr.Size), IntPtr.Zero, IntPtr.Zero), "Set handle list");
             }
             ProcessInfo pi;
-            var cmd = new StringBuilder("\"" + app + "\" -I -B -S -c pass");
+            var cmd = new StringBuilder("\"" + app + "\" -I -B -S -c print(6006)");
             uint flags = CreateSuspended | UnicodeEnvironment | ExtendedStartupInfo | NoWindow;
             Check(CreateProcess(app, cmd, IntPtr.Zero, IntPtr.Zero, inherit, flags, env, cwd, ref si, out pi),
                 "CreateProcessW LPAC inherit=" + inherit);
             try {
-                Check(TerminateProcess(pi.Process, 1), "Terminate suspended process");
+                if (inherit) {
+                    Check(ResumeThread(pi.Thread) != UInt32.MaxValue, "ResumeThread");
+                    if (WaitForSingleObject(pi.Process, 15000) != 0) throw new InvalidOperationException("Python timeout");
+                    uint code;
+                    Check(GetExitCodeProcess(pi.Process, out code), "GetExitCodeProcess");
+                    if (code != 0) throw new InvalidOperationException("Python exit 0x" + code.ToString("X8"));
+                    CloseHandle(handles[3]); handles[3] = IntPtr.Zero;
+                    var buffer = new byte[32];
+                    uint n;
+                    Check(ReadFile(handles[2], buffer, 32, out n, IntPtr.Zero), "Read Python stdout");
+                    if (Encoding.ASCII.GetString(buffer,0,(int)n).Trim() != "6006") throw new InvalidOperationException("Unexpected Python output");
+                    Console.WriteLine("Python stdout verified");
+                }
             } finally {
+                TerminateProcess(pi.Process, 1);
                 CloseHandle(pi.Thread);
                 CloseHandle(pi.Process);
             }
-            Console.WriteLine("Created and terminated suspended process: inherit=" + inherit);
+            Console.WriteLine("LPAC probe completed: inherit=" + inherit);
         } finally {
             foreach (var handle in handles) if (handle != IntPtr.Zero) CloseHandle(handle);
             if(initialized) DeleteProcThreadAttributeList(list);
             foreach(var ptr in new[]{list,caps,policy,allow,env}) Marshal.FreeHGlobal(ptr);
             FreeSid(sid);
+            int cleanup = DeleteAppContainerProfile(profile);
+            if (cleanup < 0) throw new InvalidOperationException("DeleteAppContainerProfile " + profile + " HRESULT=0x" + cleanup.ToString("X8"));
         }
     }
 }
 '@
 
 Add-Type -TypeDefinition $source
-foreach ($inherit in $true, $false) {
-    try {
-        [Sec006Probe]::Run($python.FullName, $PSScriptRoot, $env:SystemRoot, $inherit)
-    } catch {
-        if ($_.Exception.InnerException) {
-            Write-Output $_.Exception.InnerException.Message
-        } else {
-            throw
-        }
-    }
+foreach ($inherit in $false, $true) {
+    [Sec006Probe]::Run($python.FullName, $PSScriptRoot, $env:SystemRoot, $inherit)
 }
