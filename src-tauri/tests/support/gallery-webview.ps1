@@ -1,0 +1,250 @@
+# Private entry point for exercising an isolated executable built by qualify-gallery-webview.ps1.
+param(
+    [Parameter(Mandatory)][string]$Case,
+    [Parameter(Mandatory)][string]$RuntimeRoot,
+    [Parameter(Mandatory)][string]$Project
+)
+$ErrorActionPreference = 'Stop'
+if ($Case -cnotmatch '^int014[0-9a-f]{32}$') { throw 'Identifiant de recette invalide.' }
+$base = Join-Path ([IO.Path]::GetTempPath()) $Case
+$exe = Join-Path $base 'photo-finder.exe'
+$identifier = "io.github.mandrakx.$Case"
+$profile = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) $identifier
+if (Test-Path -LiteralPath $profile) { throw 'Le profil de recette existe déjà.' }
+Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public static class GalleryWindows {
+    private delegate bool Callback(IntPtr window, IntPtr param);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(Callback callback, IntPtr param);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, Callback callback, IntPtr param);
+    [DllImport("user32.dll")] private static extern int GetDlgCtrlID(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr window, System.Text.StringBuilder text, int length);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wparam, string value);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wparam, System.Text.StringBuilder text);
+    public static bool SetFolder(IntPtr parent, string folder) {
+        bool set = false;
+        EnumChildWindows(parent, (window, param) => {
+            var name = new System.Text.StringBuilder(100);
+            GetClassName(window, name, name.Capacity);
+            if (name.ToString() == "Edit" && GetDlgCtrlID(window) == 1152) {
+                SendMessage(window, 0x000C, IntPtr.Zero, folder);
+                var actual = new System.Text.StringBuilder(folder.Length + 2);
+                SendMessage(window, 0x000D, (IntPtr)actual.Capacity, actual);
+                set = actual.ToString() == folder;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return set;
+    }
+    public static bool ConfirmFolder(IntPtr parent) {
+        var matches = new List<IntPtr>();
+        EnumChildWindows(parent, (window, param) => {
+            if (GetDlgCtrlID(window) != 1 || !IsWindowEnabled(window)) return true;
+            var name = new System.Text.StringBuilder(100);
+            GetClassName(window, name, name.Capacity);
+            if (name.ToString() != "Button") return true;
+            var text = new System.Text.StringBuilder(128);
+            SendMessage(window, 0x000D, (IntPtr)text.Capacity, text);
+            var label = text.ToString().Replace("&", "").Trim();
+            if (label == "Select Folder" || label == "Sélectionner un dossier" || label == "Sélectionner le dossier") matches.Add(window);
+            return true;
+        }, IntPtr.Zero);
+        return matches.Count == 1 && PostMessage(matches[0], 0x00F5, IntPtr.Zero, IntPtr.Zero);
+    }
+    public static List<IntPtr> OwnedBy(int pid) {
+        var handles = new List<IntPtr>();
+        EnumWindows((window, param) => {
+            int owner;
+            GetWindowThreadProcessId(window, out owner);
+            if (owner == pid) handles.Add(window);
+            return true;
+        }, IntPtr.Zero);
+        return handles;
+    }
+}
+"@
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+
+function Assert-DirectPath([string]$path) {
+    $item = Get-Item -LiteralPath $path -Force
+    while ($item) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Chemin indirect : $path" }
+        $item = if ($item -is [IO.FileInfo]) { $item.Directory } else { $item.Parent }
+    }
+}
+
+Assert-DirectPath $exe
+if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains($identifier)) {
+    throw 'Identifiant isolé absent du binaire.'
+}
+Assert-DirectPath $RuntimeRoot
+if (Get-ChildItem -LiteralPath $RuntimeRoot -Recurse -Force -Attributes ReparsePoint) { throw 'Runtime indirect.' }
+$runtime = Join-Path $base 'worker-runtime'
+Copy-Item -LiteralPath $RuntimeRoot -Destination $runtime -Recurse
+icacls.exe $runtime /grant '*S-1-15-2-2:(OI)(CI)(RX)' | Out-Null
+if ($LASTEXITCODE) { throw 'Exécution confinée du runtime impossible.' }
+
+$source = New-Item -ItemType Directory -Path (Join-Path $base 'photos-recette')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'balise.jpg')
+$png = Join-Path $Project 'qa/corpus/reference-v1/sources/local/sans-gps.png'
+foreach ($i in 1..60) {
+    $name = if ($i -eq 1) { 'ete-temoin.png' } else { 'temoin-{0:d2}.png' -f $i }
+    [IO.File]::Copy($png, (Join-Path $source $name), $false)
+}
+function Get-SourceState {
+    foreach ($item in @((Get-Item -LiteralPath $source.FullName)) + @(Get-ChildItem -LiteralPath $source.FullName -Force | Sort-Object Name)) {
+        $hash = if (!$item.PSIsContainer) { (Get-FileHash -LiteralPath $item.FullName).Hash }
+        @($item.Name, $item.CreationTimeUtc.Ticks, $item.LastWriteTimeUtc.Ticks, $item.Attributes,
+            (Get-Acl -LiteralPath $item.FullName).Sddl, $hash) -join '|'
+    }
+}
+$before = @(Get-SourceState)
+function Assert-Source {
+    if (Compare-Object $before @(Get-SourceState) -SyncWindow 0) { throw 'Source synthétique modifiée.' }
+}
+
+$elementType = [Windows.Automation.AutomationElement]
+$scope = [Windows.Automation.TreeScope]::Descendants
+function Find-Control($parent, $property, $value, [int]$seconds = 15) {
+    $condition = [Windows.Automation.PropertyCondition]::new($property, $value)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $found = $parent.FindFirst($scope, $condition)
+        if ($found -and $found.Current.IsEnabled) { return $found }
+        Start-Sleep -Milliseconds 100
+    } while ($timer.Elapsed.TotalSeconds -lt $seconds)
+    throw "Contrôle introuvable : $value ($($parent.Current.ClassName))"
+}
+function Named($parent, [string]$name, [int]$seconds = 15) {
+    Find-Control $parent $elementType::NameProperty $name $seconds
+}
+function Get-Pattern($element, $pattern) {
+    $candidate = $element
+    while ($candidate) {
+        $supported = $null
+        if ($candidate.TryGetCurrentPattern($pattern, [ref]$supported)) { return $supported }
+        $candidate = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($candidate)
+        if ($candidate -and $candidate.Current.Name -ne $element.Current.Name) { break }
+    }
+    foreach ($candidate in $element.FindAll($scope, [Windows.Automation.Condition]::TrueCondition)) {
+        $supported = $null
+        if ($candidate.TryGetCurrentPattern($pattern, [ref]$supported)) { return $supported }
+    }
+    $sameName = [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $element.Current.Name)
+    foreach ($candidate in $app.FindAll($scope, $sameName)) {
+        $supported = $null
+        if ($candidate.TryGetCurrentPattern($pattern, [ref]$supported)) { return $supported }
+    }
+    throw "Action indisponible : $($pattern.ProgrammaticName), $($element.Current.Name), $($element.Current.AutomationId)"
+}
+function Click-Control($element) {
+    Write-Output "Activation : $($element.Current.Name)"
+    (Get-Pattern $element ([Windows.Automation.InvokePattern]::Pattern)).Invoke()
+}
+function Set-Field($field, [string]$value) { (Get-Pattern $field ([Windows.Automation.ValuePattern]::Pattern)).SetValue($value) }
+function Submit-Search([string]$text, [string]$exact, [string]$expected) {
+    Set-Field (Named $app 'Rechercher des photos') $text
+    Set-Field (Named $app 'Mot-clé exact') $exact
+    Click-Control (Named $app 'Rechercher')
+    $null = Named $app $expected
+}
+function Check-Gallery {
+    Submit-Search '' '' '60 photos trouvées.'
+    Click-Control (Named $app 'Afficher la suite')
+    $null = Named $app '61 photos trouvées.'
+    Submit-Search '!!!' '' 'Aucune photo ne correspond à la recherche.'
+    Submit-Search 'balise' '' '1 photo trouvée.'
+    $null = Named $app 'Miniature indisponible balise.jpg'
+    Submit-Search 'absentsansresultat' '' 'Aucune photo ne correspond à la recherche.'
+    Submit-Search 'Appareil' '' '1 photo trouvée.'
+    $null = Named $app 'Miniature indisponible balise.jpg'
+    Submit-Search 'ete' '' '2 photos trouvées.'
+    $tile = Named $app 'Miniature indisponible balise.jpg'
+    (Get-Pattern $tile ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+    $details = Find-Control $app $elementType::AutomationIdProperty 'photo-details'
+    $null = Named $details 'Appareil'
+    $null = Named $details 'balise.jpg'
+    Click-Control (Named $details 'Filtrer par le mot-clé exact Été')
+    $null = Named $app '1 photo trouvée.'
+    $null = Named $app 'Miniature indisponible balise.jpg'
+    Submit-Search 'ete' 'Ét' 'Aucune photo ne correspond à la recherche.'
+}
+
+$previousArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
+$previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
+$env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
+try {
+    foreach ($pass in 1..2) {
+        $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
+        try {
+            $app = Find-Control $elementType::RootElement $elementType::ProcessIdProperty $process.Id
+            if ($pass -eq 1) {
+                Click-Control (Named $app 'Paramètres')
+                $null = Named $app 'Sources et formats'
+                $null = Named $app 'Le moteur local répond.'
+                Click-Control (Named $app 'Ajouter un dossier')
+                $picker = $null
+                foreach ($attempt in 1..100) {
+                    $windows = [GalleryWindows]::OwnedBy($process.Id)
+                    foreach ($handle in $windows) {
+                        $candidate = $elementType::FromHandle($handle)
+                        if ($candidate.Current.Name -eq 'Choisir un dossier de photos') { $picker = $candidate; break }
+                    }
+                    if ($picker) { break }
+                    Start-Sleep -Milliseconds 100
+                }
+                if (!$picker) {
+                    $windowNames = foreach ($handle in $windows) { $elementType::FromHandle($handle).Current.Name }
+                    throw "Sélecteur absent des fenêtres du processus : $($windowNames -join ', ')"
+                }
+                $editCondition = [Windows.Automation.PropertyCondition]::new(
+                    $elementType::IsValuePatternAvailableProperty, $true)
+                $entered = $false
+                foreach ($attempt in 1..50) {
+                    $folderFields = @($picker.FindAll($scope, $editCondition) | Where-Object {
+                        $_.Current.Name -in @('Folder:', 'Dossier :', 'Dossier:') -or
+                            $_.Current.AutomationId -in @('1148', '1152', 'FileNameControlHost')
+                    })
+                    if ($folderFields.Count) {
+                        $pattern = Get-Pattern $folderFields[0] ([Windows.Automation.ValuePattern]::Pattern)
+                        $pattern.SetValue($source.FullName)
+                        $entered = $pattern.Current.Value -eq $source.FullName
+                    } else {
+                        $entered = [GalleryWindows]::SetFolder($handle, $source.FullName)
+                    }
+                    if ($entered) { break }
+                    Start-Sleep -Milliseconds 100
+                }
+                if (!$entered) { throw 'Chemin synthétique non confirmé dans le sélecteur.' }
+                $confirmed = $false
+                foreach ($attempt in 1..50) {
+                    if ([GalleryWindows]::ConfirmFolder($handle)) { $confirmed = $true; break }
+                    Start-Sleep -Milliseconds 100
+                }
+                if (!$confirmed) { throw 'Bouton natif de confirmation du sélecteur introuvable.' }
+                $null = Named $app 'Import terminé pour photos-recette.' 180
+                Assert-Source
+                Click-Control (Named $app 'Photothèque')
+            } else {
+                # The controls can appear while the initial catalog query is still loading.
+                $null = Named $app '60 photos trouvées.' 45
+            }
+            Check-Gallery
+            Write-Output "Passage $pass : nom, appareil, ete, filtre exact, fiche, ponctuation et pagination vérifiés."
+        } finally {
+            if (!$process.HasExited) {
+                $null = $process.CloseMainWindow()
+                if (!$process.WaitForExit(5000)) { $process.Kill(); if ($?) { Write-Warning 'Fenêtre de recette forcée à la fermeture.' } }
+            }
+            Assert-Source
+        }
+    }
+} finally { $env:WEBVIEW2_USER_DATA_FOLDER = $previousWebview; $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $previousArgs }
