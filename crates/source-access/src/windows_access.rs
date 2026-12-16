@@ -21,11 +21,11 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Storage::FileSystem::{
     FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, GetDriveTypeW,
     GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
-    GetVolumeInformationByHandleW, BY_HANDLE_FILE_INFORMATION, FILE_ACCESS_RIGHTS,
+    GetVolumeInformationByHandleW, BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ACCESS_RIGHTS,
     FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_REPARSE_POINT,
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_EXTD_DIR_INFO, FILE_ID_INFO,
-    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_TRAVERSE, SYNCHRONIZE,
-    VOLUME_NAME_GUID,
+    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_TRAVERSE,
+    SYNCHRONIZE, VOLUME_NAME_GUID,
 };
 use windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED;
 
@@ -167,6 +167,78 @@ impl DirectoryChain {
             &self.leaf().handle,
             name,
             GENERIC_WRITE,
+            FILE_CREATE,
+            FILE_NON_DIRECTORY_FILE,
+        )
+    }
+
+    pub(crate) fn create_catalog_member(&self, name: &OsStr) -> io::Result<File> {
+        open_relative(
+            &self.leaf().handle,
+            name,
+            GENERIC_READ | GENERIC_WRITE,
+            FILE_CREATE,
+            FILE_NON_DIRECTORY_FILE,
+        )
+    }
+
+    pub(crate) fn create_child_directory(&self, name: &OsStr) -> io::Result<()> {
+        open_relative(
+            &self.leaf().handle,
+            name,
+            FILE_READ_ATTRIBUTES | FILE_TRAVERSE,
+            FILE_CREATE,
+            FILE_DIRECTORY_FILE,
+        )
+        .map(drop)
+    }
+
+    pub(crate) fn own_catalog_marker(&self, name: &OsStr) -> io::Result<File> {
+        let file = open_relative_shared(
+            &self.leaf().handle,
+            name,
+            GENERIC_READ,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+            0,
+        )?;
+        catalog_file_key(&file)?;
+        Ok(file)
+    }
+
+    /// Inspect by handle before requesting write access. The inspection handle
+    /// denies delete sharing until the writable handle has taken over the pin.
+    pub(crate) fn reopen_catalog_member(&self, name: &OsStr, expected: &[u8]) -> io::Result<File> {
+        let parent = &self.leaf().handle;
+        let pin = open_relative_shared(
+            parent,
+            name,
+            GENERIC_READ,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+        )?;
+        if catalog_file_key(&pin)? != expected {
+            return Err(unproven());
+        }
+        let file = open_relative(
+            parent,
+            name,
+            GENERIC_READ | GENERIC_WRITE,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+        )?;
+        if catalog_file_key(&file)? != expected {
+            return Err(unproven());
+        }
+        Ok(file)
+    }
+
+    pub(crate) fn create_staging_file(&self, name: &OsStr) -> io::Result<File> {
+        open_relative(
+            &self.leaf().handle,
+            name,
+            GENERIC_WRITE | DELETE | FILE_READ_ATTRIBUTES,
             FILE_CREATE,
             FILE_NON_DIRECTORY_FILE,
         )
@@ -456,7 +528,25 @@ fn file_id_info(handle: &File) -> io::Result<FILE_ID_INFO> {
     Ok(info)
 }
 
-fn number_of_links(file: &File) -> io::Result<u32> {
+pub(crate) fn catalog_file_key(file: &File) -> io::Result<[u8; 24]> {
+    let metadata = file.metadata()?;
+    if !metadata.is_file()
+        || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        || number_of_links(file)? != 1
+    {
+        return Err(unproven());
+    }
+    let id = file_id_info(file)?;
+    if id.FileId.Identifier == [0; 16] {
+        return Err(unproven());
+    }
+    let mut key = [0; 24];
+    key[..8].copy_from_slice(&id.VolumeSerialNumber.to_le_bytes());
+    key[8..].copy_from_slice(&id.FileId.Identifier);
+    Ok(key)
+}
+
+pub(crate) fn number_of_links(file: &File) -> io::Result<u32> {
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: info is a writable result buffer and file owns the live handle.
     if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
@@ -471,6 +561,17 @@ fn open_relative(
     access: FILE_ACCESS_RIGHTS,
     disposition: NTCREATEFILE_CREATE_DISPOSITION,
     options: NTCREATEFILE_CREATE_OPTIONS,
+) -> io::Result<File> {
+    open_relative_shared(parent, name, access, disposition, options, FILE_SHARE_READ)
+}
+
+fn open_relative_shared(
+    parent: &File,
+    name: &OsStr,
+    access: FILE_ACCESS_RIGHTS,
+    disposition: NTCREATEFILE_CREATE_DISPOSITION,
+    options: NTCREATEFILE_CREATE_OPTIONS,
+    sharing: u32,
 ) -> io::Result<File> {
     if !name.to_str().is_some_and(is_simple_name) {
         return Err(unproven());
@@ -501,7 +602,7 @@ fn open_relative(
             &mut status_block,
             null(),
             FILE_ATTRIBUTE_NORMAL,
-            FILE_SHARE_READ,
+            sharing,
             disposition,
             options | FILE_OPEN_REPARSE_POINT | FILE_SYNCHRONOUS_IO_NONALERT,
             null(),

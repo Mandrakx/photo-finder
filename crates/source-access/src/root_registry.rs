@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::windows_access::{DirectoryChain, DirectoryIdentity};
-use crate::{SourceInventory, UnsafeDestination};
+use crate::{ApplicationRoot, SourceInventory, UnsafeDestination};
 
 struct RegisteredRoot {
     path: PathBuf,
@@ -47,6 +47,28 @@ impl RootRegistry {
         Ok(registry)
     }
 
+    /// Vérifie un dossier applicatif ou crée son dernier composant sous un parent vérifié.
+    pub fn ensure_application_directory(&self, path: &Path) -> Result<(), UnsafeDestination> {
+        let parent = path.parent().ok_or(UnsafeDestination)?;
+        let name = path.file_name().ok_or(UnsafeDestination)?;
+        // Existing directories undergo the same identity and source-overlap check.
+        match DirectoryChain::open(path) {
+            Ok(directory) => {
+                ensure_separate(&directory, &self.sources)?;
+                return Ok(());
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(_) => return Err(UnsafeDestination),
+        }
+        let pinned = self.writable_root(parent)?;
+        match pinned.directory.create_child_directory(name) {
+            Ok(()) => (),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => (),
+            Err(_) => return Err(UnsafeDestination),
+        }
+        self.writable_root(path).map(drop)
+    }
+
     /// Inscrit une source séparée des racines applicatives réservées.
     pub fn add_source(&mut self, path: &Path) -> Result<(), UnsafeDestination> {
         self.prepare_local_source(path)?.activate();
@@ -77,6 +99,19 @@ impl RootRegistry {
             _sources: sources,
             _registry: self,
         })
+    }
+
+    /// Épingle une racine applicative inscrite et toutes les sources.
+    pub fn application_root(&self, path: &Path) -> Result<ApplicationRoot<'_>, UnsafeDestination> {
+        let root = self.writable_root(path)?;
+        if !self
+            .reserved
+            .iter()
+            .any(|entry| entry.identity == *root.directory.identity())
+        {
+            return Err(UnsafeDestination);
+        }
+        Ok(ApplicationRoot(root))
     }
 
     /// Énumère une racine sous le chemin inscrit au catalogue par le moteur.
@@ -176,8 +211,8 @@ fn ensure_separate(
 /// let _ = WritableRoot { directory: unreachable!(), _sources: Vec::new(), _registry: &registry };
 /// ```
 pub struct WritableRoot<'a> {
-    directory: DirectoryChain,
-    _sources: Vec<DirectoryChain>,
+    pub(crate) directory: DirectoryChain,
+    pub(crate) _sources: Vec<DirectoryChain>,
     _registry: &'a RootRegistry,
 }
 
