@@ -567,7 +567,7 @@ pub(crate) fn read_photo(row: &rusqlite::Row<'_>) -> Result<PhotoEntry> {
     })
 }
 
-fn read_file(row: &rusqlite::Row<'_>) -> Result<FileLocation> {
+pub(crate) fn read_file(row: &rusqlite::Row<'_>) -> Result<FileLocation> {
     Ok(FileLocation {
         file_id: row.get(0)?,
         photo_id: row.get(1)?,

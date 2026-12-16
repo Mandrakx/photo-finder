@@ -7,6 +7,7 @@ mod connections;
 mod derived;
 mod exclusions;
 mod export;
+pub mod indexing;
 mod jobs;
 mod keywords;
 mod migrations;

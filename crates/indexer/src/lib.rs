@@ -9,3 +9,5 @@ mod selection;
 pub use fingerprint::{fingerprint_original, ExactFingerprint};
 pub use formats::PhotoFormat;
 pub use selection::{select_photos, PhotoSelection, SelectionEntry, SelectionIssue};
+mod reconcile;
+pub use reconcile::{reconcile_source, ScanReport};

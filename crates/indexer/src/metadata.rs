@@ -8,7 +8,7 @@ use std::fmt;
 
 type Tags = Map<String, Value>;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, serde::Serialize)]
 pub struct ExtractedMetadata {
     pub date: Option<PhotoDate>,
     pub make: Option<String>,
@@ -22,7 +22,7 @@ pub struct ExtractedMetadata {
     pub keywords: Vec<String>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, serde::Serialize)]
 pub struct PhotoDate {
     /// Date ISO locale, éventuellement suivie de l'heure et des fractions de seconde.
     pub local: String,
@@ -31,13 +31,13 @@ pub struct PhotoDate {
     pub source: DateSource,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, serde::Serialize)]
 pub enum DateSource {
     CaptureTag(&'static str),
     OriginalFileModified,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, serde::Serialize)]
 pub struct GpsMetadata {
     /// Groupe ExifTool d'origine des deux axes. Les groupes ne sont jamais mélangés.
     pub group: &'static str,
