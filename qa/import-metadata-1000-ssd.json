@@ -1,0 +1,38 @@
+{
+  "commit": "2b1d570",
+  "medium": "SSD local CT2000P5PSSD8",
+  "build": "Windows x64, debug",
+  "corpus": "1000 PNG synthétiques distincts de 48 x 32, même SSD pour source et catalogues",
+  "generator": "qa.reference_corpus._png('2026:12:16 12:00:00', ((i // 256, i % 256, 90), (35, 90, 144), (70, 140, 200))) pour i de 0 à 999",
+  "integrity": "Noms, tailles, dates de modification, attributs et SHA-256 comparés après chaque passage. ACL Windows du dossier et des 1000 fichiers comparées avant le premier et après le troisième.",
+  "limits": "Mesure de lecture et publication des métadonnées via ExifTool LPAC. Les miniatures, les modèles IA, le géocodage et le NAS relèvent du benchmark complet QA-003.",
+  "scope": "metadata_import",
+  "sample_size": 1000,
+  "runs": [
+    {
+      "catalogued_photos": 1000,
+      "first_visible_seconds": 8.480408,
+      "partial_gallery_observed": true,
+      "seconds": 274.6801047,
+      "photos_per_second": 3.640598583185264,
+      "projected_seconds": 16480.806282
+    },
+    {
+      "catalogued_photos": 1000,
+      "first_visible_seconds": 9.6767143,
+      "partial_gallery_observed": true,
+      "seconds": 272.2657453,
+      "photos_per_second": 3.6728821648060626,
+      "projected_seconds": 16335.944718
+    },
+    {
+      "catalogued_photos": 1000,
+      "first_visible_seconds": 6.9608892,
+      "partial_gallery_observed": true,
+      "seconds": 268.1668036,
+      "photos_per_second": 3.7290223345153826,
+      "projected_seconds": 16090.008215999998
+    }
+  ],
+  "slowest_projected_seconds": 16480.806282
+}
