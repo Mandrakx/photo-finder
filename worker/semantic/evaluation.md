@@ -1,0 +1,59 @@
+# SRC-001 — Évaluation de SigLIP 2 pour les requêtes françaises
+
+**Décision du 16 décembre 2026. Conserver SigLIP 2 Base patch16-224 comme candidat sémantique et différer son adoption dans le worker Windows.** Sur RTX 3090, le modèle place une vue pertinente au premier rang pour les 20 requêtes, contre 10 pour la recherche lexicale. Il retrouve la plage au coucher du soleil en l’absence de tags. La qualification native menée par A0 s’arrête pendant l’import de PyTorch sous LPAC, dans `_overlapped` avec le refus Winsock 10013. Aucune inférence SigLIP 2 de production sous Windows n’a donc été qualifiée. Le statut de l’ADR et le registre des modèles relèvent d’A0. [ADR-0007](../../docs/adr/0007-semantic-search.md) · [REQ-SRC-002](../../docs/requirements/03-search/semantic-search.md)
+
+## Corpus et méthode
+
+Sept copies des témoins scikit-image représentent une astronaute, un photographe avec son appareil, un chat, une tasse de café, un cheval de profil, des pièces de monnaie et une fusée sur son pas de tir. Trois scènes dessinées en mémoire ajoutent une plage au soleil couchant, une plage en plein jour et une montagne au soleil couchant. Les deux dernières permettent de contrôler séparément la composition de la scène et l’heure représentée. Chaque famille fournit la vue de base, un miroir horizontal et un recadrage central qui retire un douzième de chaque côté. Le corpus comprend ainsi **30 vues de 10 scènes**. Les sept fichiers copiés sont identifiés par SHA-256 dans les résultats. Les poids et les copies ont été montés en lecture seule. Aucune photographie de photothèque n’a été ouverte. [Témoins scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html) · [Empreintes et classements](results.json)
+
+Les tags français, les deux phrases par scène et les trois vues jugées pertinentes pour chacune ont été fixés dans le script avant l’inférence. Une phrase emploie le vocabulaire usuel du tag, l’autre reformule le même besoin. Par exemple, « des pièces de monnaie » devient « des disques métalliques qui servent à payer ». L’annotation correspond au sujet principal visible. Ce petit jeu de conception n’a pas fait l’objet d’une annotation indépendante. Les transformations d’une même scène sont corrélées. [Script et jugements de pertinence](evaluate.py)
+
+La référence BM25 recherche dans les tags français saisis pour chaque scène, avec normalisation des accents, suppression des mots outils, paramètres k1 = 1,2 et b = 0,75. Elle restitue les scores strictement positifs. Les noms des fichiers et des familles sont exclus. SigLIP 2 reçoit uniquement les pixels ou la phrase française. Le processeur du modèle convertit les entrées RGB en 224 × 224 et normalise chaque canal avec moyenne et écart type de 0,5. Le tokenizer utilise un remplissage à droite jusqu’à 64 jetons. Les deux encodeurs produisent des vecteurs de 768 valeurs, normalisés L2. Le classement porte sur le produit scalaire exhaustif des vecteurs compatibles, avec départage des égalités par identifiant.
+
+## Résultats de recherche
+
+P@1 désigne la proportion des requêtes dont la première vue est pertinente. P@10 divise le nombre de vues pertinentes dans les dix premières places par dix, même si BM25 rend moins de dix résultats. Avec trois vues pertinentes par question, sa valeur maximale ici est de **30 %**. Le rappel@10 divise ce même nombre par trois.
+
+| Requêtes | Méthode | P@1 | P@10 | Rappel@10 |
+|---|---|---:|---:|---:|
+| 10 formulations directes | SigLIP 2 | 100 % | 30 % | 100 % |
+| 10 formulations directes | BM25 | 100 % | 30 % | 100 % |
+| 10 reformulations | SigLIP 2 | 100 % | 30 % | 100 % |
+| 10 reformulations | BM25 | 0 % | 0 % | 0 % |
+| 20 requêtes | SigLIP 2 | 100 % | 30 % | 100 % |
+| 20 requêtes | BM25 | 50 % | 15 % | 50 % |
+
+Pour chaque phrase, SigLIP 2 place les trois variantes pertinentes aux rangs 1 à 3. En conservant uniquement les dix vues de base, le premier résultat reste pertinent dans les 20 cas. BM25 retrouve les dix formulations directes et ne retourne aucun document pour les dix reformulations. Celles-ci n’ont aucun terme indexé commun avec les tags disponibles après normalisation. Un vocabulaire enrichi de synonymes modifierait cette comparaison.
+
+| Requête | Premier résultat SigLIP 2 | Cosinus | Premier résultat non pertinent | Cosinus |
+|---|---|---:|---|---:|
+| plage au coucher du soleil | plage au crépuscule, miroir | 0,114850 | plage de jour, miroir | 0,109614 |
+| le disque orangé descend sur le rivage | plage au crépuscule, recadrage | 0,083663 | plage de jour, base | 0,074295 |
+| une fusée sur son pas de tir | fusée, recadrage | 0,098177 | photographe, miroir | 0,084972 |
+| un félin aux yeux clairs vu de près | chat, recadrage | 0,119326 | photographe, miroir | 0,027029 |
+
+Dans le test sans légende ni tag sur les trois vues de la plage au crépuscule, BM25 renvoie les trois vues de la montagne au coucher du soleil puis les trois de la plage de jour. SigLIP 2 conserve les trois vues attendues en tête. L’écart entre les meilleurs résultats des deux plages est de seulement 0,005236 pour la formulation directe. Ces scores justifient un ordre de consultation. Ils ne permettent pas d’établir un seuil de certitude ni d’évaluer les requêtes sans aucune image pertinente. [Vingt classements et scores](results.json)
+
+## Coût mesuré
+
+Exécution isolée hors ligne dans WSL Ubuntu avec NVIDIA GeForce RTX 3090, 24 Gio, pilote Windows 621.01, Python 3.12.3, PyTorch 2.8.0+cu128, CUDA 12.8, Transformers 4.57.0 et Pillow 11.3.0. Calcul en FP32, TF32 désactivé. L’initialisation du processeur, du modèle et son chargement sur le GPU ont pris **10,90 s** une fois les empreintes vérifiées.
+
+| Opération à chaud | Mesures | Médiane | P95 | Débit |
+|---|---:|---:|---:|---:|
+| Prétraitement et encodage, lots de 1 | 90 images, 90 appels | 10,45 ms/appel | 15,44 ms/appel | 89,0 images/s |
+| Prétraitement et encodage, lots de 4 | 90 images, 24 appels, dernier lot de 2 à chaque passage | 20,35 ms/appel | 23,26 ms/appel | 187,7 images/s |
+| Tokenisation, encodage et top 10 parmi 30 vecteurs | 100 appels, 20 phrases répétées 5 fois | 8,07 ms/appel | 17,38 ms/appel | — |
+
+Les images étaient décodées en RAM. Chaque mesure synchronise le GPU. Les temps incluent le prétraitement CPU et le transfert des entrées. La mesure texte comprend aussi le retour des indices sur CPU. Le pic d’allocation PyTorch sur GPU atteint **1,45 Gio** et le pic réservé **1,54 Gio**. Le maximum RSS du processus Linux atteint **2,33 Gio**. Les poids occupent 1 500 800 904 octets. Un vecteur FP32 occupe 3 072 octets, soit 175,8 Mio pour 60 000 vecteurs avant métadonnées et index. La mesure à 30 vues laisse à qualifier le coût de l’index réel, l’affichage du premier résultat et la contention pendant l’indexation. [Objectifs de performance](../../docs/requirements/11-non-functional/performance.md)
+
+## Version, licence et reproduction
+
+La fiche officielle publie `google/siglip2-base-patch16-224` sous **Apache-2.0**. La révision évaluée est `75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2` et le SHA-256 de `model.safetensors` est `612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b`. L’annexe conserve également les empreintes des fichiers du tokenizer et du processeur d’images. Toute redistribution devra accompagner les poids des mentions et de la licence applicables. [Fiche du modèle à la révision évaluée](https://huggingface.co/google/siglip2-base-patch16-224/blob/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2/README.md) · [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+
+Dans l’espace de qualification Linux isolé et sans réseau, monter le modèle dans `siglip2-base-patch16-224/`, les sept copies nommées dans le script dans `samples/` et le script en lecture seule. Le lanceur de cette recette utilise Bubblewrap, un répertoire temporaire en mémoire et le périphérique GPU fourni par WSL. Depuis ce répertoire de qualification, la commande suivante écrit le rapport JSON sur la sortie standard.
+
+```sh
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python3 -B evaluate.py
+```
+
+La qualification de production demande un backend qui charge ces poids sous le confinement Windows prévu ou un runtime compatible dont on vérifie la concordance des vecteurs et les classements. Une recette sur des scènes photographiques indépendantes, comportant des négatifs difficiles et des requêtes absentes, devra ensuite établir la généralisation des résultats. [Confinement du worker](../../docs/adr/0024-windows-worker-confinement.md)

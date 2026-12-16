@@ -1,0 +1,1497 @@
+{
+  "model": "google/siglip2-base-patch16-224",
+  "revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+  "weight_bytes": 1500800904,
+  "model_sha256": {
+    "config.json": "fe8b5fe6d5734360678fd71c11c21e1ea3364bd8598d34295d9206335973ffd7",
+    "model.safetensors": "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b",
+    "preprocessor_config.json": "9b36b57ebaf20f09bf4c22100ccc21877ea6bfe5aead0c00c59f8af8ccefacfc",
+    "special_tokens_map.json": "baec30ea10906f16adb8c18af7a34023002c1746542612b8b41c9f09e1351351",
+    "tokenizer.json": "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322",
+    "tokenizer.model": "61a7b147390c64585d6c3543dd6fc636906c9af3865a5548f27f31aee1d4c8e2",
+    "tokenizer_config.json": "14afe629fe4959b9e0d51e1852b8d9f7ad074f90a1a7125a4fcdd17f06e78fc8"
+  },
+  "samples_sha256": {
+    "astronaut.png": "88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5",
+    "camera.png": "b0793d2adda0fa6ae899c03989482bff9a42d3d5690fc7e3648f2795d730c23a",
+    "chelsea.png": "596aa1e7cb875eb79f437e310381d26b338a81c2da23439704a73c4651e8c4bb",
+    "coffee.png": "cc02f8ca188b167c775a7101b5d767d1e71792cf762c33d6fa15a4599b5a8de7",
+    "horse.png": "c7fb60789fe394c485f842291ea3b21e50d140f39d6dcb5fb9917cc178225455",
+    "coins.png": "f8d773fc9cfa6f4d8e5942dc34d0a0788fcaed2a4fefbbed0aef5398d7ef4cba",
+    "rocket.jpg": "c2dd0de7c538df8d111e479619b129464d0269d0ae5fd18ca91d33a7fdfea95c"
+  },
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "device_bytes": 25769279488,
+  "python": "3.12.3",
+  "torch": "2.8.0+cu128",
+  "cuda": "12.8",
+  "transformers": "4.57.0",
+  "pillow": "11.3.0",
+  "image_vectors": 30,
+  "dimension": 768,
+  "queries": 20,
+  "summary": {
+    "toutes": {
+      "cosine": {
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "p1": 0.5,
+        "p10": 0.15,
+        "recall10": 0.5,
+        "rr": 0.5
+      }
+    },
+    "directe": {
+      "cosine": {
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      }
+    },
+    "reformulée": {
+      "cosine": {
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "p1": 0,
+        "p10": 0.0,
+        "recall10": 0.0,
+        "rr": 0
+      }
+    }
+  },
+  "no_beach_sunset_tags": {
+    "lexical": {
+      "first_rank": null,
+      "p1": 0,
+      "p10": 0.0,
+      "recall10": 0.0,
+      "rr": 0
+    },
+    "top10": [
+      "mountain-sunset/base",
+      "mountain-sunset/crop",
+      "mountain-sunset/mirror",
+      "beach-day/base",
+      "beach-day/crop",
+      "beach-day/mirror"
+    ]
+  },
+  "rankings": [
+    {
+      "query": "portrait d’une astronaute",
+      "style": "directe",
+      "target": "astronaut",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "base_top1": {
+        "cosine": "astronaut/base",
+        "bm25": "astronaut/base"
+      },
+      "cosine_top10": [
+        [
+          "astronaut/crop",
+          0.112194
+        ],
+        [
+          "astronaut/mirror",
+          0.11102
+        ],
+        [
+          "astronaut/base",
+          0.110886
+        ],
+        [
+          "camera/mirror",
+          0.071864
+        ],
+        [
+          "camera/base",
+          0.06666
+        ],
+        [
+          "camera/crop",
+          0.061123
+        ],
+        [
+          "rocket/base",
+          0.053088
+        ],
+        [
+          "rocket/crop",
+          0.052049
+        ],
+        [
+          "rocket/mirror",
+          0.047623
+        ],
+        [
+          "chelsea/crop",
+          0.041333
+        ]
+      ],
+      "bm25_top10": [
+        "astronaut/base",
+        "astronaut/crop",
+        "astronaut/mirror"
+      ]
+    },
+    {
+      "query": "une femme en tenue pour aller dans l’espace",
+      "style": "reformulée",
+      "target": "astronaut",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": null,
+        "p1": 0,
+        "p10": 0.0,
+        "recall10": 0.0,
+        "rr": 0
+      },
+      "base_top1": {
+        "cosine": "astronaut/base",
+        "bm25": null
+      },
+      "cosine_top10": [
+        [
+          "astronaut/crop",
+          0.101171
+        ],
+        [
+          "astronaut/base",
+          0.093365
+        ],
+        [
+          "astronaut/mirror",
+          0.091857
+        ],
+        [
+          "rocket/crop",
+          0.044434
+        ],
+        [
+          "rocket/base",
+          0.04414
+        ],
+        [
+          "camera/mirror",
+          0.041345
+        ],
+        [
+          "rocket/mirror",
+          0.039067
+        ],
+        [
+          "camera/base",
+          0.038669
+        ],
+        [
+          "camera/crop",
+          0.028446
+        ],
+        [
+          "horse/base",
+          0.0227
+        ]
+      ],
+      "bm25_top10": []
+    },
+    {
+      "query": "un photographe avec son appareil",
+      "style": "directe",
+      "target": "camera",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "base_top1": {
+        "cosine": "camera/base",
+        "bm25": "camera/base"
+      },
+      "cosine_top10": [
+        [
+          "camera/mirror",
+          0.11871
+        ],
+        [
+          "camera/base",
+          0.115853
+        ],
+        [
+          "camera/crop",
+          0.115748
+        ],
+        [
+          "chelsea/crop",
+          0.023409
+        ],
+        [
+          "coins/base",
+          0.021805
+        ],
+        [
+          "coins/crop",
+          0.021261
+        ],
+        [
+          "coins/mirror",
+          0.020762
+        ],
+        [
+          "chelsea/base",
+          0.018943
+        ],
+        [
+          "chelsea/mirror",
+          0.017505
+        ],
+        [
+          "horse/base",
+          0.014182
+        ]
+      ],
+      "bm25_top10": [
+        "camera/base",
+        "camera/crop",
+        "camera/mirror"
+      ]
+    },
+    {
+      "query": "une personne qui s’apprête à prendre une photo",
+      "style": "reformulée",
+      "target": "camera",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": null,
+        "p1": 0,
+        "p10": 0.0,
+        "recall10": 0.0,
+        "rr": 0
+      },
+      "base_top1": {
+        "cosine": "camera/base",
+        "bm25": null
+      },
+      "cosine_top10": [
+        [
+          "camera/mirror",
+          0.113762
+        ],
+        [
+          "camera/base",
+          0.113099
+        ],
+        [
+          "camera/crop",
+          0.111175
+        ],
+        [
+          "chelsea/crop",
+          0.046266
+        ],
+        [
+          "chelsea/base",
+          0.043508
+        ],
+        [
+          "chelsea/mirror",
+          0.042869
+        ],
+        [
+          "beach-day/crop",
+          0.035562
+        ],
+        [
+          "beach-day/base",
+          0.033581
+        ],
+        [
+          "beach-sunset/crop",
+          0.032856
+        ],
+        [
+          "beach-sunset/mirror",
+          0.031581
+        ]
+      ],
+      "bm25_top10": []
+    },
+    {
+      "query": "le visage d’un chat",
+      "style": "directe",
+      "target": "chelsea",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "base_top1": {
+        "cosine": "chelsea/base",
+        "bm25": "chelsea/base"
+      },
+      "cosine_top10": [
+        [
+          "chelsea/crop",
+          0.122977
+        ],
+        [
+          "chelsea/base",
+          0.119099
+        ],
+        [
+          "chelsea/mirror",
+          0.116749
+        ],
+        [
+          "horse/mirror",
+          0.038565
+        ],
+        [
+          "coins/base",
+          0.03845
+        ],
+        [
+          "horse/base",
+          0.03841
+        ],
+        [
+          "coins/crop",
+          0.038014
+        ],
+        [
+          "coins/mirror",
+          0.037949
+        ],
+        [
+          "mountain-sunset/base",
+          0.032785
+        ],
+        [
+          "beach-day/base",
+          0.031123
+        ]
+      ],
+      "bm25_top10": [
+        "chelsea/base",
+        "chelsea/crop",
+        "chelsea/mirror"
+      ]
+    },
+    {
+      "query": "un félin aux yeux clairs vu de près",
+      "style": "reformulée",
+      "target": "chelsea",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": null,
+        "p1": 0,
+        "p10": 0.0,
+        "recall10": 0.0,
+        "rr": 0
+      },
+      "base_top1": {
+        "cosine": "chelsea/base",
+        "bm25": null
+      },
+      "cosine_top10": [
+        [
+          "chelsea/crop",
+          0.119326
+        ],
+        [
+          "chelsea/base",
+          0.114667
+        ],
+        [
+          "chelsea/mirror",
+          0.113899
+        ],
+        [
+          "camera/mirror",
+          0.027029
+        ],
+        [
+          "camera/base",
+          0.022722
+        ],
+        [
+          "camera/crop",
+          0.015746
+        ],
+        [
+          "horse/mirror",
+          0.012489
+        ],
+        [
+          "horse/base",
+          0.011286
+        ],
+        [
+          "coins/crop",
+          0.01027
+        ],
+        [
+          "coins/base",
+          0.003266
+        ]
+      ],
+      "bm25_top10": []
+    },
+    {
+      "query": "une tasse de café",
+      "style": "directe",
+      "target": "coffee",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "base_top1": {
+        "cosine": "coffee/base",
+        "bm25": "coffee/base"
+      },
+      "cosine_top10": [
+        [
+          "coffee/base",
+          0.126658
+        ],
+        [
+          "coffee/mirror",
+          0.123692
+        ],
+        [
+          "coffee/crop",
+          0.122713
+        ],
+        [
+          "chelsea/crop",
+          0.03119
+        ],
+        [
+          "chelsea/base",
+          0.028808
+        ],
+        [
+          "horse/base",
+          0.026859
+        ],
+        [
+          "chelsea/mirror",
+          0.026792
+        ],
+        [
+          "horse/mirror",
+          0.026677
+        ],
+        [
+          "beach-sunset/crop",
+          0.024451
+        ],
+        [
+          "beach-sunset/mirror",
+          0.022184
+        ]
+      ],
+      "bm25_top10": [
+        "coffee/base",
+        "coffee/crop",
+        "coffee/mirror"
+      ]
+    },
+    {
+      "query": "une boisson brune servie dans de la porcelaine",
+      "style": "reformulée",
+      "target": "coffee",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": null,
+        "p1": 0,
+        "p10": 0.0,
+        "recall10": 0.0,
+        "rr": 0
+      },
+      "base_top1": {
+        "cosine": "coffee/base",
+        "bm25": null
+      },
+      "cosine_top10": [
+        [
+          "coffee/base",
+          0.124045
+        ],
+        [
+          "coffee/mirror",
+          0.117721
+        ],
+        [
+          "coffee/crop",
+          0.117343
+        ],
+        [
+          "chelsea/crop",
+          0.015703
+        ],
+        [
+          "chelsea/base",
+          0.011819
+        ],
+        [
+          "chelsea/mirror",
+          0.008429
+        ],
+        [
+          "camera/mirror",
+          0.006425
+        ],
+        [
+          "horse/base",
+          0.003243
+        ],
+        [
+          "horse/mirror",
+          0.002801
+        ],
+        [
+          "beach-sunset/crop",
+          -0.001357
+        ]
+      ],
+      "bm25_top10": []
+    },
+    {
+      "query": "la silhouette d’un cheval",
+      "style": "directe",
+      "target": "horse",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "base_top1": {
+        "cosine": "horse/base",
+        "bm25": "horse/base"
+      },
+      "cosine_top10": [
+        [
+          "horse/mirror",
+          0.15301
+        ],
+        [
+          "horse/base",
+          0.152095
+        ],
+        [
+          "horse/crop",
+          0.134297
+        ],
+        [
+          "mountain-sunset/base",
+          0.029113
+        ],
+        [
+          "mountain-sunset/mirror",
+          0.026475
+        ],
+        [
+          "mountain-sunset/crop",
+          0.026334
+        ],
+        [
+          "beach-sunset/mirror",
+          0.023941
+        ],
+        [
+          "beach-sunset/base",
+          0.023528
+        ],
+        [
+          "beach-sunset/crop",
+          0.02284
+        ],
+        [
+          "beach-day/base",
+          0.021142
+        ]
+      ],
+      "bm25_top10": [
+        "horse/base",
+        "horse/crop",
+        "horse/mirror"
+      ]
+    },
+    {
+      "query": "un équidé vu de côté",
+      "style": "reformulée",
+      "target": "horse",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": null,
+        "p1": 0,
+        "p10": 0.0,
+        "recall10": 0.0,
+        "rr": 0
+      },
+      "base_top1": {
+        "cosine": "horse/base",
+        "bm25": null
+      },
+      "cosine_top10": [
+        [
+          "horse/base",
+          0.116603
+        ],
+        [
+          "horse/mirror",
+          0.116434
+        ],
+        [
+          "horse/crop",
+          0.097131
+        ],
+        [
+          "coins/crop",
+          0.030323
+        ],
+        [
+          "camera/mirror",
+          0.0267
+        ],
+        [
+          "coins/base",
+          0.025277
+        ],
+        [
+          "camera/base",
+          0.023106
+        ],
+        [
+          "coins/mirror",
+          0.021644
+        ],
+        [
+          "beach-day/base",
+          0.019271
+        ],
+        [
+          "beach-day/mirror",
+          0.01665
+        ]
+      ],
+      "bm25_top10": []
+    },
+    {
+      "query": "des pièces de monnaie",
+      "style": "directe",
+      "target": "coins",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "base_top1": {
+        "cosine": "coins/base",
+        "bm25": "coins/base"
+      },
+      "cosine_top10": [
+        [
+          "coins/crop",
+          0.151492
+        ],
+        [
+          "coins/base",
+          0.148762
+        ],
+        [
+          "coins/mirror",
+          0.146895
+        ],
+        [
+          "horse/mirror",
+          0.035254
+        ],
+        [
+          "horse/base",
+          0.034119
+        ],
+        [
+          "chelsea/crop",
+          0.022391
+        ],
+        [
+          "chelsea/base",
+          0.021555
+        ],
+        [
+          "chelsea/mirror",
+          0.018816
+        ],
+        [
+          "mountain-sunset/base",
+          0.01831
+        ],
+        [
+          "coffee/crop",
+          0.01802
+        ]
+      ],
+      "bm25_top10": [
+        "coins/base",
+        "coins/crop",
+        "coins/mirror"
+      ]
+    },
+    {
+      "query": "des disques métalliques qui servent à payer",
+      "style": "reformulée",
+      "target": "coins",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": null,
+        "p1": 0,
+        "p10": 0.0,
+        "recall10": 0.0,
+        "rr": 0
+      },
+      "base_top1": {
+        "cosine": "coins/base",
+        "bm25": null
+      },
+      "cosine_top10": [
+        [
+          "coins/crop",
+          0.102172
+        ],
+        [
+          "coins/base",
+          0.095684
+        ],
+        [
+          "coins/mirror",
+          0.093703
+        ],
+        [
+          "coffee/crop",
+          0.025336
+        ],
+        [
+          "coffee/base",
+          0.018424
+        ],
+        [
+          "camera/mirror",
+          0.015863
+        ],
+        [
+          "mountain-sunset/base",
+          0.013291
+        ],
+        [
+          "coffee/mirror",
+          0.013225
+        ],
+        [
+          "camera/base",
+          0.011148
+        ],
+        [
+          "mountain-sunset/mirror",
+          0.010306
+        ]
+      ],
+      "bm25_top10": []
+    },
+    {
+      "query": "une fusée sur son pas de tir",
+      "style": "directe",
+      "target": "rocket",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "base_top1": {
+        "cosine": "rocket/base",
+        "bm25": "rocket/base"
+      },
+      "cosine_top10": [
+        [
+          "rocket/crop",
+          0.098177
+        ],
+        [
+          "rocket/base",
+          0.087285
+        ],
+        [
+          "rocket/mirror",
+          0.086416
+        ],
+        [
+          "camera/mirror",
+          0.084972
+        ],
+        [
+          "camera/base",
+          0.080207
+        ],
+        [
+          "camera/crop",
+          0.074613
+        ],
+        [
+          "astronaut/crop",
+          0.038247
+        ],
+        [
+          "astronaut/base",
+          0.03687
+        ],
+        [
+          "beach-day/base",
+          0.034742
+        ],
+        [
+          "beach-day/mirror",
+          0.033418
+        ]
+      ],
+      "bm25_top10": [
+        "rocket/base",
+        "rocket/crop",
+        "rocket/mirror"
+      ]
+    },
+    {
+      "query": "un lanceur spatial debout sur une plateforme",
+      "style": "reformulée",
+      "target": "rocket",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": null,
+        "p1": 0,
+        "p10": 0.0,
+        "recall10": 0.0,
+        "rr": 0
+      },
+      "base_top1": {
+        "cosine": "rocket/base",
+        "bm25": null
+      },
+      "cosine_top10": [
+        [
+          "rocket/crop",
+          0.14526
+        ],
+        [
+          "rocket/mirror",
+          0.138779
+        ],
+        [
+          "rocket/base",
+          0.138036
+        ],
+        [
+          "camera/mirror",
+          0.061156
+        ],
+        [
+          "camera/crop",
+          0.059408
+        ],
+        [
+          "camera/base",
+          0.058448
+        ],
+        [
+          "astronaut/crop",
+          0.055094
+        ],
+        [
+          "astronaut/base",
+          0.052607
+        ],
+        [
+          "astronaut/mirror",
+          0.048061
+        ],
+        [
+          "mountain-sunset/base",
+          0.014269
+        ]
+      ],
+      "bm25_top10": []
+    },
+    {
+      "query": "plage au coucher du soleil",
+      "style": "directe",
+      "target": "beach-sunset",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "base_top1": {
+        "cosine": "beach-sunset/base",
+        "bm25": "beach-sunset/base"
+      },
+      "cosine_top10": [
+        [
+          "beach-sunset/mirror",
+          0.11485
+        ],
+        [
+          "beach-sunset/crop",
+          0.114815
+        ],
+        [
+          "beach-sunset/base",
+          0.11349
+        ],
+        [
+          "beach-day/mirror",
+          0.109614
+        ],
+        [
+          "beach-day/base",
+          0.107392
+        ],
+        [
+          "beach-day/crop",
+          0.105358
+        ],
+        [
+          "mountain-sunset/crop",
+          0.055233
+        ],
+        [
+          "mountain-sunset/mirror",
+          0.053544
+        ],
+        [
+          "mountain-sunset/base",
+          0.051574
+        ],
+        [
+          "horse/mirror",
+          0.009331
+        ]
+      ],
+      "bm25_top10": [
+        "beach-sunset/base",
+        "beach-sunset/crop",
+        "beach-sunset/mirror",
+        "mountain-sunset/base",
+        "mountain-sunset/crop",
+        "mountain-sunset/mirror",
+        "beach-day/base",
+        "beach-day/crop",
+        "beach-day/mirror"
+      ]
+    },
+    {
+      "query": "le disque orangé descend sur le rivage",
+      "style": "reformulée",
+      "target": "beach-sunset",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": null,
+        "p1": 0,
+        "p10": 0.0,
+        "recall10": 0.0,
+        "rr": 0
+      },
+      "base_top1": {
+        "cosine": "beach-sunset/base",
+        "bm25": null
+      },
+      "cosine_top10": [
+        [
+          "beach-sunset/crop",
+          0.083663
+        ],
+        [
+          "beach-sunset/mirror",
+          0.083502
+        ],
+        [
+          "beach-sunset/base",
+          0.081748
+        ],
+        [
+          "beach-day/base",
+          0.074295
+        ],
+        [
+          "beach-day/mirror",
+          0.071309
+        ],
+        [
+          "beach-day/crop",
+          0.069825
+        ],
+        [
+          "coins/crop",
+          0.056718
+        ],
+        [
+          "coins/base",
+          0.045971
+        ],
+        [
+          "coins/mirror",
+          0.044645
+        ],
+        [
+          "coffee/base",
+          0.034926
+        ]
+      ],
+      "bm25_top10": []
+    },
+    {
+      "query": "une plage de jour sous un ciel bleu",
+      "style": "directe",
+      "target": "beach-day",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "base_top1": {
+        "cosine": "beach-day/base",
+        "bm25": "beach-day/base"
+      },
+      "cosine_top10": [
+        [
+          "beach-day/crop",
+          0.123371
+        ],
+        [
+          "beach-day/base",
+          0.121893
+        ],
+        [
+          "beach-day/mirror",
+          0.119184
+        ],
+        [
+          "beach-sunset/mirror",
+          0.069034
+        ],
+        [
+          "beach-sunset/crop",
+          0.068549
+        ],
+        [
+          "beach-sunset/base",
+          0.068193
+        ],
+        [
+          "mountain-sunset/mirror",
+          0.008971
+        ],
+        [
+          "mountain-sunset/base",
+          0.007487
+        ],
+        [
+          "rocket/base",
+          0.006505
+        ],
+        [
+          "mountain-sunset/crop",
+          0.005392
+        ]
+      ],
+      "bm25_top10": [
+        "beach-day/base",
+        "beach-day/crop",
+        "beach-day/mirror",
+        "beach-sunset/base",
+        "beach-sunset/crop",
+        "beach-sunset/mirror",
+        "rocket/base",
+        "rocket/crop",
+        "rocket/mirror"
+      ]
+    },
+    {
+      "query": "du sable au bord de l’eau en pleine journée",
+      "style": "reformulée",
+      "target": "beach-day",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": null,
+        "p1": 0,
+        "p10": 0.0,
+        "recall10": 0.0,
+        "rr": 0
+      },
+      "base_top1": {
+        "cosine": "beach-day/base",
+        "bm25": null
+      },
+      "cosine_top10": [
+        [
+          "beach-day/base",
+          0.094131
+        ],
+        [
+          "beach-day/mirror",
+          0.091815
+        ],
+        [
+          "beach-day/crop",
+          0.089624
+        ],
+        [
+          "beach-sunset/base",
+          0.063673
+        ],
+        [
+          "beach-sunset/mirror",
+          0.063197
+        ],
+        [
+          "beach-sunset/crop",
+          0.059843
+        ],
+        [
+          "horse/mirror",
+          0.036119
+        ],
+        [
+          "coffee/crop",
+          0.035937
+        ],
+        [
+          "coffee/base",
+          0.034642
+        ],
+        [
+          "horse/base",
+          0.034382
+        ]
+      ],
+      "bm25_top10": []
+    },
+    {
+      "query": "le soleil se couche derrière la montagne",
+      "style": "directe",
+      "target": "mountain-sunset",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "base_top1": {
+        "cosine": "mountain-sunset/base",
+        "bm25": "mountain-sunset/base"
+      },
+      "cosine_top10": [
+        [
+          "mountain-sunset/crop",
+          0.126095
+        ],
+        [
+          "mountain-sunset/base",
+          0.123976
+        ],
+        [
+          "mountain-sunset/mirror",
+          0.121539
+        ],
+        [
+          "beach-sunset/mirror",
+          0.096349
+        ],
+        [
+          "beach-sunset/base",
+          0.096015
+        ],
+        [
+          "beach-sunset/crop",
+          0.093668
+        ],
+        [
+          "beach-day/base",
+          0.063362
+        ],
+        [
+          "beach-day/mirror",
+          0.061438
+        ],
+        [
+          "beach-day/crop",
+          0.05585
+        ],
+        [
+          "rocket/crop",
+          0.031035
+        ]
+      ],
+      "bm25_top10": [
+        "mountain-sunset/base",
+        "mountain-sunset/crop",
+        "mountain-sunset/mirror",
+        "beach-sunset/base",
+        "beach-sunset/crop",
+        "beach-sunset/mirror"
+      ]
+    },
+    {
+      "query": "des pics rocheux se détachent dans le crépuscule",
+      "style": "reformulée",
+      "target": "mountain-sunset",
+      "cosine": {
+        "first_rank": 1,
+        "p1": 1,
+        "p10": 0.3,
+        "recall10": 1.0,
+        "rr": 1.0
+      },
+      "bm25": {
+        "first_rank": null,
+        "p1": 0,
+        "p10": 0.0,
+        "recall10": 0.0,
+        "rr": 0
+      },
+      "base_top1": {
+        "cosine": "mountain-sunset/base",
+        "bm25": null
+      },
+      "cosine_top10": [
+        [
+          "mountain-sunset/base",
+          0.107748
+        ],
+        [
+          "mountain-sunset/mirror",
+          0.10553
+        ],
+        [
+          "mountain-sunset/crop",
+          0.104942
+        ],
+        [
+          "rocket/crop",
+          0.064672
+        ],
+        [
+          "rocket/mirror",
+          0.057235
+        ],
+        [
+          "rocket/base",
+          0.0563
+        ],
+        [
+          "beach-sunset/mirror",
+          0.051814
+        ],
+        [
+          "beach-sunset/base",
+          0.050406
+        ],
+        [
+          "beach-sunset/crop",
+          0.048432
+        ],
+        [
+          "coins/crop",
+          0.017322
+        ]
+      ],
+      "bm25_top10": []
+    }
+  ],
+  "performance": {
+    "1": {
+      "calls": 90,
+      "elapsed_s": 1.0113941239999988,
+      "median_ms": 10.453692999998765,
+      "p95_ms": 15.440370000000314,
+      "images_per_second": 88.98608155251662
+    },
+    "4": {
+      "calls": 24,
+      "elapsed_s": 0.479455092000002,
+      "median_ms": 20.352712000001105,
+      "p95_ms": 23.25518800000026,
+      "images_per_second": 187.71309660008706
+    },
+    "text_search": {
+      "calls": 100,
+      "elapsed_s": 0.9757166539999815,
+      "median_ms": 8.067804499997777,
+      "p95_ms": 17.377664000001403
+    }
+  },
+  "load_s": 10.900963321999999,
+  "peak_cuda_allocated_bytes": 1559545344,
+  "peak_cuda_reserved_bytes": 1652555776,
+  "peak_process_rss_bytes": 2500923392
+}
