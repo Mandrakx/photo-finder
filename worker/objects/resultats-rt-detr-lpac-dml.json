@@ -1,0 +1,727 @@
+{
+  "backend": "1.24.4",
+  "images": {
+    "astronaut.png": {
+      "comparison": {
+        "extra": 0,
+        "matched": 1,
+        "max_score_delta": 2.866983413696289E-05,
+        "min_iou": 0.9999659944753873,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 0,
+        "tp": 1
+      },
+      "detections": [
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.9680382609367372,
+          "xyxy_pixels": [
+            17.526397705078125,
+            15.08258056640625,
+            364.0579528808594,
+            510.13720703125
+          ]
+        }
+      ],
+      "seconds": 0.12654029999976046
+    },
+    "camera.png": {
+      "comparison": {
+        "extra": 0,
+        "matched": 1,
+        "max_score_delta": 6.735324859619141E-06,
+        "min_iou": 0.9999118128335336,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 0,
+        "tp": 1
+      },
+      "detections": [
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.9723653197288512,
+          "xyxy_pixels": [
+            0.1371612548828125,
+            64.83853149414062,
+            332.68360900878906,
+            509.7438049316406
+          ]
+        }
+      ],
+      "seconds": 0.10480979998828845
+    },
+    "chelsea.png": {
+      "comparison": {
+        "extra": 0,
+        "matched": 1,
+        "max_score_delta": 2.193450927734375E-05,
+        "min_iou": 0.9999579344033146,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 0,
+        "tp": 1
+      },
+      "detections": [
+        {
+          "class": "cat",
+          "class_id": 15,
+          "score": 0.971515417098999,
+          "xyxy_pixels": [
+            0.06506714224815369,
+            -0.039383769035339355,
+            411.9597280919552,
+            299.957612156868
+          ]
+        }
+      ],
+      "seconds": 0.10273939999751748
+    },
+    "coffee.png": {
+      "comparison": {
+        "extra": 0,
+        "matched": 3,
+        "max_score_delta": 4.76837158203125E-05,
+        "min_iou": 0.9999185030172282,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 1,
+        "tp": 2
+      },
+      "detections": [
+        {
+          "class": "cup",
+          "class_id": 41,
+          "score": 0.9589681029319764,
+          "xyxy_pixels": [
+            171.02318108081818,
+            17.156708240509033,
+            410.1966351270676,
+            311.4845633506775
+          ]
+        },
+        {
+          "class": "spoon",
+          "class_id": 44,
+          "score": 0.958888292312622,
+          "xyxy_pixels": [
+            323.98723661899567,
+            66.3511872291565,
+            424.49792325496674,
+            327.06156969070435
+          ]
+        },
+        {
+          "class": "diningtable",
+          "class_id": 60,
+          "score": 0.9131506085395812,
+          "xyxy_pixels": [
+            -0.0028967857360839844,
+            -0.05526542663574219,
+            599.9908804893494,
+            399.33862686157227
+          ]
+        }
+      ],
+      "seconds": 0.07401390001177788
+    },
+    "coins.png": {
+      "comparison": {
+        "extra": 0,
+        "matched": 0,
+        "max_score_delta": null,
+        "min_iou": null,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 0,
+        "tp": 0
+      },
+      "detections": [],
+      "seconds": 0.04236089999903925
+    },
+    "horse.png": {
+      "comparison": {
+        "extra": 0,
+        "matched": 1,
+        "max_score_delta": 9.357929229736328E-06,
+        "min_iou": 0.9999482920593556,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 0,
+        "tp": 1
+      },
+      "detections": [
+        {
+          "class": "horse",
+          "class_id": 17,
+          "score": 0.9798256754875184,
+          "xyxy_pixels": [
+            17.623066902160645,
+            8.570940017700195,
+            389.42601680755615,
+            313.47088384628296
+          ]
+        }
+      ],
+      "seconds": 0.040815999993355945
+    },
+    "mixed-three-species": {
+      "comparison": {
+        "extra": 0,
+        "matched": 3,
+        "max_score_delta": 5.841255187988281E-05,
+        "min_iou": 0.9999634558795484,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 0,
+        "tp": 3
+      },
+      "detections": [
+        {
+          "class": "horse",
+          "class_id": 17,
+          "score": 0.9620000720024108,
+          "xyxy_pixels": [
+            301.3854169845581,
+            149.9695873260498,
+            451.4965867996216,
+            273.58628273010254
+          ]
+        },
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.9381911158561708,
+          "xyxy_pixels": [
+            29.482312202453613,
+            30.05838394165039,
+            152.0982313156128,
+            204.8070526123047
+          ]
+        },
+        {
+          "class": "cat",
+          "class_id": 15,
+          "score": 0.9344273805618286,
+          "xyxy_pixels": [
+            89.04416084289551,
+            363.74242782592773,
+            333.7130641937256,
+            548.4807014465332
+          ]
+        }
+      ],
+      "seconds": 0.03202969999983907
+    },
+    "mixed-two-cats": {
+      "comparison": {
+        "extra": 0,
+        "matched": 5,
+        "max_score_delta": 7.462501525878906E-05,
+        "min_iou": 0.999928682626078,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 1,
+        "tp": 4
+      },
+      "detections": [
+        {
+          "class": "spoon",
+          "class_id": 44,
+          "score": 0.9524462819099426,
+          "xyxy_pixels": [
+            399.8092770576477,
+            383.9317369461059,
+            446.05170011520386,
+            501.2602949142456
+          ]
+        },
+        {
+          "class": "cup",
+          "class_id": 41,
+          "score": 0.9468408226966858,
+          "xyxy_pixels": [
+            331.53473377227783,
+            361.60690784454346,
+            444.4631147384643,
+            494.77492809295654
+          ]
+        },
+        {
+          "class": "cat",
+          "class_id": 15,
+          "score": 0.9384051561355592,
+          "xyxy_pixels": [
+            20.094823837280273,
+            71.709885597229,
+            222.11194038391113,
+            222.55086421966553
+          ]
+        },
+        {
+          "class": "cat",
+          "class_id": 15,
+          "score": 0.9189967513084412,
+          "xyxy_pixels": [
+            434.8705244064331,
+            114.84260559082033,
+            556.9329881668091,
+            205.63491821289065
+          ]
+        },
+        {
+          "class": "diningtable",
+          "class_id": 60,
+          "score": 0.897617518901825,
+          "xyxy_pixels": [
+            254.42910194396973,
+            353.6553192138672,
+            526.2789821624756,
+            535.9788513183594
+          ]
+        }
+      ],
+      "seconds": 0.033639799992670305
+    },
+    "mixed-two-people": {
+      "comparison": {
+        "extra": 0,
+        "matched": 5,
+        "max_score_delta": 2.7358531951904297E-05,
+        "min_iou": 0.9998770997291806,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 1,
+        "tp": 4
+      },
+      "detections": [
+        {
+          "class": "spoon",
+          "class_id": 44,
+          "score": 0.9644659757614136,
+          "xyxy_pixels": [
+            242.5957226753235,
+            341.90375328063965,
+            298.39361906051636,
+            485.9451389312744
+          ]
+        },
+        {
+          "class": "cup",
+          "class_id": 41,
+          "score": 0.9495302438735962,
+          "xyxy_pixels": [
+            158.5039758682251,
+            315.8453845977783,
+            297.940993309021,
+            477.1553325653076
+          ]
+        },
+        {
+          "class": "diningtable",
+          "class_id": 60,
+          "score": 0.9256432056427002,
+          "xyxy_pixels": [
+            64.33675765991211,
+            305.3759956359863,
+            395.2997398376465,
+            527.0053672790527
+          ]
+        },
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.9254657030105592,
+          "xyxy_pixels": [
+            40.50933361053467,
+            38.886656761169434,
+            136.82905673980713,
+            170.48973560333252
+          ]
+        },
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.9221358299255372,
+          "xyxy_pixels": [
+            394.7073459625244,
+            72.79002666473389,
+            502.37990379333496,
+            231.01904392242432
+          ]
+        }
+      ],
+      "seconds": 0.03455680000479333
+    },
+    "negative-checkerboard": {
+      "comparison": {
+        "extra": 0,
+        "matched": 1,
+        "max_score_delta": 0.00285261869430542,
+        "min_iou": 0.9998232510069583,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 1,
+        "tp": 0
+      },
+      "detections": [
+        {
+          "class": "bed",
+          "class_id": 59,
+          "score": 0.5052849650382996,
+          "xyxy_pixels": [
+            -0.3124427795410156,
+            -0.07917404174804688,
+            638.9261436462402,
+            639.9141883850098
+          ]
+        }
+      ],
+      "seconds": 0.03269989999535028
+    },
+    "negative-coin-detail": {
+      "comparison": {
+        "extra": 0,
+        "matched": 0,
+        "max_score_delta": null,
+        "min_iou": null,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 0,
+        "tp": 0
+      },
+      "detections": [],
+      "seconds": 0.033745200009434484
+    },
+    "negative-rocket-coins": {
+      "comparison": {
+        "extra": 0,
+        "matched": 0,
+        "max_score_delta": null,
+        "min_iou": null,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 0,
+        "tp": 0
+      },
+      "detections": [],
+      "seconds": 0.03220960000180639
+    },
+    "occluded-cat": {
+      "comparison": {
+        "extra": 0,
+        "matched": 2,
+        "max_score_delta": 6.42538070678711E-05,
+        "min_iou": 0.9997758331747376,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 1,
+        "fp": 2,
+        "outside_scope": 0,
+        "tp": 0
+      },
+      "detections": [
+        {
+          "class": "cat",
+          "class_id": 15,
+          "score": 0.9488769173622132,
+          "xyxy_pixels": [
+            -0.08452948927879333,
+            -0.07383227348327637,
+            158.34628716111183,
+            299.92305636405945
+          ]
+        },
+        {
+          "class": "cat",
+          "class_id": 15,
+          "score": 0.8563160300254822,
+          "xyxy_pixels": [
+            292.8100970983505,
+            0.03740787506103515,
+            416.0161623954773,
+            300.03440380096436
+          ]
+        }
+      ],
+      "seconds": 0.034775700012687594
+    },
+    "occluded-horse": {
+      "comparison": {
+        "extra": 0,
+        "matched": 2,
+        "max_score_delta": 9.143352508544922E-05,
+        "min_iou": 0.9998213189723508,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 1,
+        "fp": 2,
+        "outside_scope": 0,
+        "tp": 0
+      },
+      "detections": [
+        {
+          "class": "horse",
+          "class_id": 17,
+          "score": 0.9736965298652648,
+          "xyxy_pixels": [
+            268.0745601654053,
+            8.361722230911255,
+            389.5727634429931,
+            313.7800624370575
+          ]
+        },
+        {
+          "class": "horse",
+          "class_id": 17,
+          "score": 0.9692208170890808,
+          "xyxy_pixels": [
+            17.42454767227173,
+            81.60101699829102,
+            137.8973364830017,
+            312.06507873535156
+          ]
+        }
+      ],
+      "seconds": 0.03650129999732599
+    },
+    "occluded-person": {
+      "comparison": {
+        "extra": 0,
+        "matched": 2,
+        "max_score_delta": 0.0011994242668151855,
+        "min_iou": 0.999639876568401,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 1,
+        "fp": 2,
+        "outside_scope": 0,
+        "tp": 0
+      },
+      "detections": [
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.6542009115219116,
+          "xyxy_pixels": [
+            17.7779541015625,
+            340.4272232055664,
+            367.4268493652344,
+            510.8789291381836
+          ]
+        },
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.6155030727386475,
+          "xyxy_pixels": [
+            148.9778594970703,
+            15.6749267578125,
+            302.6623992919922,
+            185.1033477783203
+          ]
+        }
+      ],
+      "seconds": 0.03577580000273883
+    },
+    "rocket.jpg": {
+      "comparison": {
+        "extra": 0,
+        "matched": 0,
+        "max_score_delta": null,
+        "min_iou": null,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 0,
+        "tp": 0
+      },
+      "detections": [],
+      "seconds": 0.04140190000180155
+    },
+    "small-cat": {
+      "comparison": {
+        "extra": 0,
+        "matched": 1,
+        "max_score_delta": 0.0006198287010192871,
+        "min_iou": 0.999983912560849,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 1,
+        "fp": 0,
+        "outside_scope": 1,
+        "tp": 0
+      },
+      "detections": [
+        {
+          "class": "oven",
+          "class_id": 69,
+          "score": 0.5583987236022949,
+          "xyxy_pixels": [
+            -0.4903411865234375,
+            -0.2818489074707031,
+            639.5027923583984,
+            639.7067832946777
+          ]
+        }
+      ],
+      "seconds": 0.03430119999393355
+    },
+    "small-horses": {
+      "comparison": {
+        "extra": 0,
+        "matched": 1,
+        "max_score_delta": 0.00018018484115600583,
+        "min_iou": 0.9998773757388912,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 1,
+        "fp": 0,
+        "outside_scope": 0,
+        "tp": 1
+      },
+      "detections": [
+        {
+          "class": "horse",
+          "class_id": 17,
+          "score": 0.5193712115287781,
+          "xyxy_pixels": [
+            72.5025725364685,
+            55.85357189178467,
+            106.07364892959596,
+            82.33805179595947
+          ]
+        }
+      ],
+      "seconds": 0.03130030000465922
+    },
+    "small-people": {
+      "comparison": {
+        "extra": 0,
+        "matched": 1,
+        "max_score_delta": 0.00041490793228149414,
+        "min_iou": 0.999970203001144,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 2,
+        "fp": 0,
+        "outside_scope": 1,
+        "tp": 0
+      },
+      "detections": [
+        {
+          "class": "oven",
+          "class_id": 69,
+          "score": 0.5531324148178101,
+          "xyxy_pixels": [
+            -0.3366661071777344,
+            -0.2533149719238281,
+            639.6565437316895,
+            639.722728729248
+          ]
+        }
+      ],
+      "seconds": 0.032744299998739734
+    },
+    "two-cats": {
+      "comparison": {
+        "extra": 0,
+        "matched": 2,
+        "max_score_delta": 0.00010085105895996094,
+        "min_iou": 0.9999067384689984,
+        "missing": 0
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "outside_scope": 0,
+        "tp": 2
+      },
+      "detections": [
+        {
+          "class": "cat",
+          "class_id": 15,
+          "score": 0.950492024421692,
+          "xyxy_pixels": [
+            449.1115743815899,
+            -0.2144426107406616,
+            855.5934179127216,
+            299.77997839450836
+          ]
+        },
+        {
+          "class": "cat",
+          "class_id": 15,
+          "score": 0.948007881641388,
+          "xyxy_pixels": [
+            0.401746928691864,
+            -0.23734867572784424,
+            404.30829721689224,
+            299.75442588329315
+          ]
+        }
+      ],
+      "seconds": 0.04292080001323484
+    }
+  },
+  "images_per_second": 20.410608372489936,
+  "load_seconds": 1.3678620999999112,
+  "median_seconds": 0.035275750007713214,
+  "model": "onnx-community/rtdetr_r50vd",
+  "numpy": "2.5.5",
+  "ok": true,
+  "pillow": "13.0.0",
+  "providers": [
+    "DmlExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "requested": "DmlExecutionProvider",
+  "revision": "b5266597ef253407995497df94da34f244bbec05",
+  "sha256": "b1a6aa26c56b7838b02c2b5fa66d312deee1295095ea5e85f5679a6f41eee855"
+}
