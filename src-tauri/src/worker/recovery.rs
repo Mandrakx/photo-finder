@@ -1,7 +1,6 @@
 //! Reprise bornée d'un lot après saturation GPU. Une étape soumet au plus un lot.
-use super::{
-    photo_batches, AnalysisSpec, PhotoBatch, PhotoInput, PhotoResult, WorkerError, WorkerSession,
-};
+use super::scheduler::WorkerScheduler;
+use super::{photo_batches, AnalysisSpec, PhotoBatch, PhotoInput, PhotoResult, WorkerError};
 use std::num::NonZeroUsize;
 use std::time::Duration;
 
@@ -62,7 +61,7 @@ impl<'a> BatchRecovery<'a> {
     /// Après un échec d’écriture, la même transaction est représentée sans réinférence.
     pub fn process_next<E>(
         &mut self,
-        worker: &WorkerSession,
+        worker: &WorkerScheduler,
         timeout: Duration,
         checkpoint: impl FnOnce(&RecoveryCheckpoint<'a>) -> Result<(), E>,
     ) -> Result<RecoveryState, RecoveryError<E>> {
