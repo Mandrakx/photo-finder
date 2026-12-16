@@ -1,0 +1,198 @@
+{
+  "models": {
+    "blip": {
+      "model": "Salesforce/blip-image-captioning-base",
+      "revision": "82a37760796d32b1411fe092ab5d4e227313294b",
+      "license": "BSD-3-Clause",
+      "sha256": {
+        "config.json": "f7846f82f4e2c4a2ccbab9ae8b0e44873540a271a76a1288effd078180c13a82",
+        "preprocessor_config.json": "065c10ec97edc5081fbd9655b3d9d25e2647ea6d5dab873325e88eed12d80a7d",
+        "pytorch_model.bin": "d6638651a5526cc2ede56f2b5104d6851b0755816d220e5e046870430180c767",
+        "README.md": "eae8c14a066e611a51a803cccb35c892bbd78d1ca7db45fbb06f5fb79bff7ad1",
+        "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+        "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+        "tokenizer_config.json": "5c7f96096284c55e539eff95f4451c19efc34258ddb975a4400d052b77301e5e",
+        "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+      }
+    },
+    "marian": {
+      "model": "Helsinki-NLP/opus-mt-en-fr",
+      "revision": "dd7f6540a7a48a7f4db59e5c0b9c42c8eea67f18",
+      "license": "Apache-2.0",
+      "sha256": {
+        "config.json": "df92c371911b45282caac6101fe7e7f5d5e9af7f9a99356067ffe306278ce72b",
+        "generation_config.json": "4956fb9a7caaad7579cf8bb789c1e578b8a1cf48a0a8b779fda2f95dd10bbaa5",
+        "pytorch_model.bin": "cc1de10b49342ad2f33e06bc4474ddd6eaca278474903c4a8636ce15680d64de",
+        "README.md": "695f64a07925db14e3e2f9d0f2074ef8ac86e4d43939451fae5603683dba90a6",
+        "source.spm": "173e9f493a668fe396d599e28d414a201193094e6ffd7a4678e5aab0f6d3d838",
+        "target.spm": "78d0e717c77053f1c4b856d8661d9cb87c64f083a35418c087b9146300e4f585",
+        "tokenizer_config.json": "3492a8555368d21fc116cac84bdf551aee16783413be3afbfe4823de045960cf",
+        "vocab.json": "945c604346ce15ce4aff9001001e7f925e336d942c4087017f191871162cbdc4"
+      }
+    }
+  },
+  "recipe": "blip-marian-single-fp16-greedy24-40",
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "torch": "2.8.0+cu128",
+  "transformers": "4.57.0",
+  "load_s": 11.30572951100001,
+  "peak_cuda_allocated_mib": 619.62548828125,
+  "peak_cuda_reserved_mib": 654.0,
+  "peak_process_rss_mib": 2144.9609375,
+  "photos": [
+    {
+      "target": {
+        "photo_id": "astronaut.png",
+        "file_revision": 1,
+        "content_sha256": "88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5",
+        "model": "Salesforce/blip-image-captioning-base+Helsinki-NLP/opus-mt-en-fr",
+        "model_revision": "82a37760796d32b1411fe092ab5d4e227313294b+dd7f6540a7a48a7f4db59e5c0b9c42c8eea67f18",
+        "recipe": "blip-marian-single-fp16-greedy24-40"
+      },
+      "status": "generated",
+      "text": "un jeune homme en costume orange",
+      "error_code": null,
+      "english": "a young man in an orange space suit",
+      "blip_limit_reached": false,
+      "marian_limit_reached": false,
+      "category": "une astronaute",
+      "details": [
+        "combinaison orange",
+        "casque"
+      ],
+      "elapsed_s": 1.114451
+    },
+    {
+      "target": {
+        "photo_id": "camera.png",
+        "file_revision": 1,
+        "content_sha256": "b0793d2adda0fa6ae899c03989482bff9a42d3d5690fc7e3648f2795d730c23a",
+        "model": "Salesforce/blip-image-captioning-base+Helsinki-NLP/opus-mt-en-fr",
+        "model_revision": "82a37760796d32b1411fe092ab5d4e227313294b+dd7f6540a7a48a7f4db59e5c0b9c42c8eea67f18",
+        "recipe": "blip-marian-single-fp16-greedy24-40"
+      },
+      "status": "generated",
+      "text": "un homme en costume prenant une photo d'un b\u00e2timent",
+      "error_code": null,
+      "english": "a man in a suit taking a picture of a building",
+      "blip_limit_reached": false,
+      "marian_limit_reached": false,
+      "category": "un photographe",
+      "details": [
+        "appareil sur tr\u00e9pied",
+        "sc\u00e8ne ext\u00e9rieure"
+      ],
+      "elapsed_s": 0.346313
+    },
+    {
+      "target": {
+        "photo_id": "chelsea.png",
+        "file_revision": 1,
+        "content_sha256": "596aa1e7cb875eb79f437e310381d26b338a81c2da23439704a73c4651e8c4bb",
+        "model": "Salesforce/blip-image-captioning-base+Helsinki-NLP/opus-mt-en-fr",
+        "model_revision": "82a37760796d32b1411fe092ab5d4e227313294b+dd7f6540a7a48a7f4db59e5c0b9c42c8eea67f18",
+        "recipe": "blip-marian-single-fp16-greedy24-40"
+      },
+      "status": "generated",
+      "text": "un chat aux yeux verts",
+      "error_code": null,
+      "english": "a cat with green eyes",
+      "blip_limit_reached": false,
+      "marian_limit_reached": false,
+      "category": "un chat",
+      "details": [
+        "gros plan",
+        "yeux jaune-vert"
+      ],
+      "elapsed_s": 0.181621
+    },
+    {
+      "target": {
+        "photo_id": "coffee.png",
+        "file_revision": 1,
+        "content_sha256": "cc02f8ca188b167c775a7101b5d767d1e71792cf762c33d6fa15a4599b5a8de7",
+        "model": "Salesforce/blip-image-captioning-base+Helsinki-NLP/opus-mt-en-fr",
+        "model_revision": "82a37760796d32b1411fe092ab5d4e227313294b+dd7f6540a7a48a7f4db59e5c0b9c42c8eea67f18",
+        "recipe": "blip-marian-single-fp16-greedy24-40"
+      },
+      "status": "generated",
+      "text": "une tasse de caf\u00e9 sur une table en bois",
+      "error_code": null,
+      "english": "a cup of coffee on a wooden table",
+      "blip_limit_reached": false,
+      "marian_limit_reached": false,
+      "category": "une tasse de caf\u00e9",
+      "details": [
+        "soucoupe",
+        "cuill\u00e8re"
+      ],
+      "elapsed_s": 0.276141
+    },
+    {
+      "target": {
+        "photo_id": "coins.png",
+        "file_revision": 1,
+        "content_sha256": "f8d773fc9cfa6f4d8e5942dc34d0a0788fcaed2a4fefbbed0aef5398d7ef4cba",
+        "model": "Salesforce/blip-image-captioning-base+Helsinki-NLP/opus-mt-en-fr",
+        "model_revision": "82a37760796d32b1411fe092ab5d4e227313294b+dd7f6540a7a48a7f4db59e5c0b9c42c8eea67f18",
+        "recipe": "blip-marian-single-fp16-greedy24-40"
+      },
+      "status": "generated",
+      "text": "une photo en noir et blanc d'un groupe de pi\u00e8ces",
+      "error_code": null,
+      "english": "a black and white photo of a group of coins",
+      "blip_limit_reached": false,
+      "marian_limit_reached": false,
+      "category": "des pi\u00e8ces de monnaie",
+      "details": [
+        "disposition en rang\u00e9es",
+        "fond sombre"
+      ],
+      "elapsed_s": 0.322285
+    },
+    {
+      "target": {
+        "photo_id": "horse.png",
+        "file_revision": 1,
+        "content_sha256": "c7fb60789fe394c485f842291ea3b21e50d140f39d6dcb5fb9917cc178225455",
+        "model": "Salesforce/blip-image-captioning-base+Helsinki-NLP/opus-mt-en-fr",
+        "model_revision": "82a37760796d32b1411fe092ab5d4e227313294b+dd7f6540a7a48a7f4db59e5c0b9c42c8eea67f18",
+        "recipe": "blip-marian-single-fp16-greedy24-40"
+      },
+      "status": "generated",
+      "text": "un cheval sur fond blanc",
+      "error_code": null,
+      "english": "a horse silhouetted on a white background",
+      "blip_limit_reached": false,
+      "marian_limit_reached": false,
+      "category": "un cheval",
+      "details": [
+        "silhouette noire",
+        "fond blanc"
+      ],
+      "elapsed_s": 0.22933
+    },
+    {
+      "target": {
+        "photo_id": "rocket.jpg",
+        "file_revision": 1,
+        "content_sha256": "c2dd0de7c538df8d111e479619b129464d0269d0ae5fd18ca91d33a7fdfea95c",
+        "model": "Salesforce/blip-image-captioning-base+Helsinki-NLP/opus-mt-en-fr",
+        "model_revision": "82a37760796d32b1411fe092ab5d4e227313294b+dd7f6540a7a48a7f4db59e5c0b9c42c8eea67f18",
+        "recipe": "blip-marian-single-fp16-greedy24-40"
+      },
+      "status": "generated",
+      "text": "une fus\u00e9e sur un stand",
+      "error_code": null,
+      "english": "a rocket on a stand",
+      "blip_limit_reached": false,
+      "marian_limit_reached": false,
+      "category": "une fus\u00e9e",
+      "details": [
+        "structures m\u00e9talliques autour",
+        "\u00e9clairage au sol"
+      ],
+      "elapsed_s": 0.17506
+    }
+  ]
+}
