@@ -185,7 +185,19 @@ try {
     foreach ($pass in 1..2) {
         $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
         try {
-            $app = Find-Control $elementType::RootElement $elementType::ProcessIdProperty $process.Id
+            $app = $null
+            foreach ($attempt in 1..150) {
+                foreach ($window in [GalleryWindows]::OwnedBy($process.Id)) {
+                    $candidate = $elementType::FromHandle($window)
+                    if ($candidate.Current.ClassName -eq 'Tauri Window' -and $candidate.Current.Name -eq 'Photo Finder') {
+                        $app = $candidate
+                        break
+                    }
+                }
+                if ($app) { break }
+                Start-Sleep -Milliseconds 100
+            }
+            if (!$app) { throw 'Fenêtre Photo Finder introuvable pour ce processus.' }
             if ($pass -eq 1) {
                 Click-Control (Named $app 'Paramètres')
                 $null = Named $app 'Sources et formats'
@@ -230,9 +242,11 @@ try {
                     Start-Sleep -Milliseconds 100
                 }
                 if (!$confirmed) { throw 'Bouton natif de confirmation du sélecteur introuvable.' }
+                Click-Control (Named $app 'Photothèque')
+                $null = Named $app '32 photos trouvées.' 120
+                Submit-Search '' '' '32 photos trouvées.'
                 $null = Named $app 'Import terminé pour photos-recette.' 180
                 Assert-Source
-                Click-Control (Named $app 'Photothèque')
             } else {
                 # The controls can appear while the initial catalog query is still loading.
                 $null = Named $app '60 photos trouvées.' 45
