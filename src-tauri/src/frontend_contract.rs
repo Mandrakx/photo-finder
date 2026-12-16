@@ -71,7 +71,7 @@ pub struct EditedSearch {
     pub cursor: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Filters {
     pub person_ids: Vec<String>,
@@ -90,7 +90,7 @@ impl Filters {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dates {
     pub start: String,
@@ -117,7 +117,7 @@ impl SearchResponse {
             || !page
                 .items
                 .iter()
-                .all(|item| is_token(&item.photo_id, 64) && is_token(&item.thumbnail_ref, 64))
+                .all(|item| is_photo_id(&item.photo_id) && is_token(&item.thumbnail_ref, 64))
             || !page.suggestions.iter().all(|suggestion| {
                 suggestion
                     .candidates
@@ -196,6 +196,10 @@ fn require_version(version: u32) -> Result<(), PublicError> {
         return Err(PublicError::from_code("VERSION_MISMATCH"));
     }
     Ok(())
+}
+
+pub fn is_photo_id(value: &str) -> bool {
+    is_token(value, 64)
 }
 
 fn is_token(value: &str, max_length: usize) -> bool {

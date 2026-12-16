@@ -35,15 +35,24 @@ pub(crate) struct DisplayFolder {
 }
 
 impl SourceSelection {
+    pub(crate) fn resolve(&self, id: &str) -> Result<(PathBuf, Vec<u8>), PublicError> {
+        let id = Uuid::parse_str(id).map_err(|_| PublicError::from_code("INVALID_REQUEST"))?;
+        let folders = self.0.lock().map_err(|_| internal_error())?;
+        folders
+            .iter()
+            .find(|f| f.id == id)
+            .map(|f| (f.path.clone(), f.identity.clone()))
+            .ok_or_else(|| PublicError::from_code("INVALID_REQUEST"))
+    }
+
     fn snapshot(&self) -> Result<Vec<DisplayFolder>, PublicError> {
         let folders = self.0.lock().map_err(|_| internal_error())?;
         Ok(folders.iter().map(Folder::display).collect())
     }
 
-    fn add(&self, path: PathBuf, application_root: &Path) -> Result<(), PublicError> {
+    fn add(&self, path: PathBuf, reserved: &[&Path]) -> Result<(), PublicError> {
         let unsafe_destination = |_| PublicError::from_code("UNSAFE_DESTINATION");
-        let mut registry =
-            RootRegistry::new(&[application_root], &[]).map_err(unsafe_destination)?;
+        let mut registry = RootRegistry::new(reserved, &[]).map_err(unsafe_destination)?;
         let registration = registry
             .prepare_local_source(&path)
             .map_err(unsafe_destination)?;
@@ -96,7 +105,9 @@ pub(crate) async fn choose_folder(
         .map_err(|_| internal_error())?;
     let selection = window.state::<SourceSelection>();
     if let Some(path) = choice {
-        selection.add(path, &application_root)?;
+        let packages = photo_finder::library::worker_profile_parent()
+            .map_err(|_| PublicError::from_code("UNSAFE_DESTINATION"))?;
+        selection.add(path, &[&application_root, &packages])?;
     }
     selection.snapshot()
 }
@@ -161,6 +172,8 @@ mod tests {
         let selection = SourceSelection::default();
         let worktree = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let application_root = worktree.join("src-tauri");
+        let packages = worktree.join("contracts");
+        let reserved = [application_root.as_path(), packages.as_path()];
         let source = worktree
             .join("qa")
             .join("corpus")
@@ -168,18 +181,32 @@ mod tests {
             .join("sources")
             .join("local");
         assert!(selection
-            .add(application_root.join("src"), &application_root)
+            .add(application_root.join("src"), &reserved)
             .is_err());
         assert!(selection
             .snapshot()
             .unwrap_or_else(|_| panic!("selection is readable"))
             .is_empty());
-        assert!(selection.add(source.clone(), &application_root).is_ok());
-        assert!(selection.add(source, &application_root).is_ok());
+        assert!(selection.add(packages.clone(), &reserved).is_err());
+        assert!(selection.add(worktree.to_owned(), &reserved).is_err());
+        assert!(selection.add(source.clone(), &reserved).is_ok());
+        assert!(selection.add(source.clone(), &reserved).is_ok());
         let snapshot = selection
             .snapshot()
             .unwrap_or_else(|_| panic!("selection is readable"));
         assert_eq!(snapshot.len(), 1);
         assert_eq!(snapshot[0].label, "local");
+        let (resolved, identity) = selection
+            .resolve(&snapshot[0].id)
+            .unwrap_or_else(|_| panic!("known source"));
+        assert_eq!(resolved, source);
+        assert!(!identity.is_empty());
+        for unknown in [source.to_str().unwrap(), &Uuid::new_v4().to_string()] {
+            let error = selection.resolve(unknown).err().unwrap();
+            assert_eq!(
+                serde_json::to_value(error).unwrap()["code"],
+                "INVALID_REQUEST"
+            );
+        }
     }
 }

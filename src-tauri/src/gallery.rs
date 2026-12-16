@@ -1,0 +1,356 @@
+use crate::{error::PublicError, source_selection::SourceSelection};
+use photo_finder::frontend_contract::{Filters, Request, SearchParams};
+use photo_finder::library::Library;
+use photo_finder_catalog::GalleryPhoto;
+use photo_finder_indexer::ScanReport;
+use serde_json::{json, Value};
+use source_access::{open_original, RootRegistry, SourceRef};
+use std::io;
+use std::num::NonZeroU16;
+use std::path::{Component, Path};
+use std::sync::{Arc, Mutex};
+use tauri::{Manager, WebviewWindow};
+
+#[derive(Default)]
+pub(crate) struct Gallery(Mutex<Option<Arc<Library>>>);
+
+fn internal() -> PublicError {
+    PublicError::from_code("INTERNAL_ERROR")
+}
+
+fn io_error(error: io::Error) -> PublicError {
+    let code = match error.kind() {
+        io::ErrorKind::PermissionDenied => "UNSAFE_DESTINATION",
+        io::ErrorKind::InvalidInput => "INVALID_REQUEST",
+        io::ErrorKind::StorageFull => "DISK_FULL",
+        _ => "INTERNAL_ERROR",
+    };
+    PublicError::from_code(code)
+}
+
+impl Gallery {
+    fn library(&self, profile: &Path) -> Result<Arc<Library>, PublicError> {
+        let mut current = self.0.lock().map_err(|_| internal())?;
+        if let Some(library) = current.as_ref() {
+            return Ok(Arc::clone(library));
+        }
+        let library = Arc::new(Library::open(profile).map_err(io_error)?);
+        *current = Some(Arc::clone(&library));
+        Ok(library)
+    }
+}
+
+async fn with_library<T: Send + 'static>(
+    window: WebviewWindow,
+    task: impl FnOnce(&Library) -> Result<T, PublicError> + Send + 'static,
+) -> Result<T, PublicError> {
+    let profile = window.path().app_local_data_dir().map_err(|_| internal())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let library = window.state::<Gallery>().library(&profile)?;
+        task(&library)
+    })
+    .await
+    .map_err(|_| internal())?
+}
+
+#[tauri::command]
+pub(crate) async fn import_source(
+    window: WebviewWindow,
+    source_id: String,
+) -> Result<(), PublicError> {
+    let (path, identity) = window.state::<SourceSelection>().resolve(&source_id)?;
+    with_library(window, move |library| {
+        import_selected(library, &source_id, &path, &identity).map(drop)
+    })
+    .await
+}
+
+fn import_selected(
+    library: &Library,
+    source_id: &str,
+    path: &Path,
+    identity: &[u8],
+) -> Result<ScanReport, PublicError> {
+    let report = library
+        .import(source_id, path, identity)
+        .map_err(io_error)?;
+    if report.issues > 0 || report.interrupted {
+        return Err(internal());
+    }
+    Ok(report)
+}
+
+fn availability(location: Option<(String, Vec<u8>, String)>) -> &'static str {
+    let Some((root, identity, relative)) = location else {
+        return "source_offline";
+    };
+    let relative = Path::new(&relative);
+    if relative.as_os_str().is_empty()
+        || !relative
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
+    {
+        return "source_offline";
+    }
+    let root = Path::new(&root);
+    let Ok(mut registry) = RootRegistry::new(&[], &[]) else {
+        return "source_offline";
+    };
+    let Ok(pin) = registry.prepare_local_source(root) else {
+        return "source_offline";
+    };
+    if pin.catalog_key() != identity {
+        return "source_offline";
+    }
+    match SourceRef::from_path(root.join(relative)).and_then(|s| open_original(&s)) {
+        Ok(_) => "available",
+        Err(e) if e.kind() == io::ErrorKind::NotFound => "missing",
+        Err(_) => "source_offline",
+    }
+}
+
+fn search_page(library: &Library, params: SearchParams) -> Result<Value, PublicError> {
+    let (text, filters, limit, cursor) = match params {
+        SearchParams::Text(p) => (p.query, Filters::default(), p.limit, p.cursor),
+        SearchParams::Edited(p) => (p.visual_text, p.filters, p.limit, p.cursor),
+    };
+    if !filters.person_ids.is_empty()
+        || filters.place_id.is_some()
+        || filters.dates.is_some()
+        || filters.objects.len() > 1
+    {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    let size = NonZeroU16::new(u16::from(limit))
+        .ok_or_else(|| PublicError::from_code("INVALID_REQUEST"))?;
+    let mut reader = library.reader().map_err(|_| internal())?;
+    let page = reader
+        .search_gallery(
+            &text,
+            filters.objects.first().map(String::as_str),
+            cursor.as_deref(),
+            size,
+        )
+        .map_err(|_| internal())?;
+    let mut items = Vec::with_capacity(page.entries.len());
+    for photo in page.entries {
+        let location = reader
+            .gallery_location(&photo.photo_id)
+            .map_err(|_| internal())?;
+        items.push(json!({
+            "photo_id": photo.photo_id,
+            "thumbnail_ref": photo.photo_id,
+            "availability": availability(location),
+            "score": 1.0,
+        }));
+    }
+    Ok(json!({
+        "visual_text": text,
+        "filters": filters,
+        "items": items,
+        "next_cursor": page.next_after,
+        "suggestions": [],
+    }))
+}
+
+#[tauri::command]
+pub(crate) async fn search(window: WebviewWindow, request: Request) -> Value {
+    let id = request.id.clone();
+    let result = match request.search() {
+        Ok(params) => with_library(window, move |library| search_page(library, params)).await,
+        Err(error) => Err(error),
+    };
+    match result {
+        Ok(page) => json!({"version":1,"id":id,"result":page}),
+        Err(error) => json!({"version":1,"id":id,"error":error}),
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn photo_details(
+    window: WebviewWindow,
+    photo_id: String,
+) -> Result<GalleryPhoto, PublicError> {
+    with_library(window, move |library| lookup_photo(library, &photo_id)).await
+}
+
+fn lookup_photo(library: &Library, photo_id: &str) -> Result<GalleryPhoto, PublicError> {
+    if !photo_finder::frontend_contract::is_photo_id(photo_id) {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    library
+        .reader()
+        .map_err(io_error)?
+        .gallery_photo(photo_id)
+        .map_err(|_| internal())?
+        .ok_or_else(|| PublicError::from_code("INVALID_REQUEST"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use photo_finder::frontend_contract::SearchResponse;
+    use std::collections::BTreeSet;
+    use std::path::PathBuf;
+    use std::time::{Duration, Instant};
+
+    fn root() -> PathBuf {
+        std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .to_owned()
+    }
+
+    fn page(library: &Library, params: Value) -> Value {
+        let request: Request =
+            serde_json::from_value(json!({"version":1,"id":"recipe","params":params})).unwrap();
+        let result = search_page(
+            library,
+            request
+                .search()
+                .unwrap_or_else(|_| panic!("invalid recipe request")),
+        )
+        .unwrap_or_else(|_| panic!("search failed"));
+        assert!(SearchResponse::decode(
+            json!({"version":1,"id":"recipe","result":result}),
+            "recipe"
+        )
+        .is_ok());
+        result
+    }
+
+    #[test]
+    fn availability_requires_a_matching_local_root_and_a_safe_file() {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let mut registry = RootRegistry::new(&[], &[]).unwrap();
+        let identity = registry
+            .prepare_local_source(&fixtures)
+            .unwrap()
+            .catalog_key();
+        let locate = |key: Vec<u8>, name: &str| {
+            Some((fixtures.to_str().unwrap().to_owned(), key, name.to_owned()))
+        };
+        assert_eq!(availability(None), "source_offline");
+        assert_eq!(
+            availability(locate(vec![0], "exiftool-qualification.jpg")),
+            "source_offline"
+        );
+        assert_eq!(
+            availability(locate(
+                identity.clone(),
+                "../fixtures/exiftool-qualification.jpg"
+            )),
+            "source_offline"
+        );
+        assert_eq!(
+            availability(locate(identity.clone(), "absent.jpg")),
+            "missing"
+        );
+        assert_eq!(
+            availability(locate(identity, "exiftool-qualification.jpg")),
+            "available"
+        );
+    }
+
+    #[test]
+    fn command_errors_redact_private_paths_and_keep_the_safety_code() {
+        let unsafe_path = io::Error::new(io::ErrorKind::PermissionDenied, "chemin-prive");
+        let error = json!(io_error(unsafe_path));
+        assert_eq!(error["code"], "UNSAFE_DESTINATION");
+        assert_eq!(error["retryable"], false);
+        assert!(!error.to_string().contains("chemin-prive"));
+    }
+
+    #[test]
+    #[ignore = "qualify-exiftool.ps1 -Gallery, fresh synthetic profile and isolated worker runtime"]
+    fn qualify_local_import() {
+        let source = root().join("source");
+        let profile = root().join("profile");
+        assert!(!profile.exists());
+        let library = Library::open(&profile).unwrap();
+        let mut registry = RootRegistry::new(&[&profile], &[]).unwrap();
+        let identity = registry
+            .prepare_local_source(&source)
+            .unwrap()
+            .catalog_key();
+        let started = Instant::now();
+        std::thread::scope(|scope| {
+            let scan = scope.spawn(|| import_selected(&library, "synthetic", &source, &identity));
+            let mut first = None;
+            while !scan.is_finished() {
+                let result = page(&library, json!({"query":"Appareil","limit":100}));
+                let count = result["items"].as_array().unwrap().len();
+                if count > 0 && count < 36 && first.is_none() {
+                    first = Some(started.elapsed());
+                    eprintln!(
+                        "Premier lot consultable {count}/36 à {:.3} s",
+                        started.elapsed().as_secs_f64()
+                    );
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let report = scan
+                .join()
+                .unwrap()
+                .unwrap_or_else(|error| panic!("{}", json!(error)));
+            assert_eq!((report.created, report.issues), (36, 0));
+            assert!(
+                first.is_some(),
+                "first batch must be searchable during import"
+            );
+        });
+        eprintln!(
+            "Import natif 36 copies consultables en {:.3} s",
+            started.elapsed().as_secs_f64()
+        );
+        verify_catalog(&library);
+    }
+
+    #[test]
+    #[ignore = "qualify-exiftool.ps1 -Gallery after the import process exits"]
+    fn qualify_restarted_catalog() {
+        assert!(root().join("profile").join("catalog-files-v1").is_file());
+        let library = Library::open(&root().join("profile")).unwrap();
+        verify_catalog(&library);
+    }
+
+    fn verify_catalog(library: &Library) {
+        for (text, count) in [("", 36), ("Appareil", 36), ("ete", 36), ("fixture.jpg", 1)] {
+            let result = page(library, json!({"query":text,"limit":100}));
+            assert_eq!(result["items"].as_array().unwrap().len(), count);
+        }
+        let punctuation = page(library, json!({"query":"! ? *","limit":100}));
+        assert!(punctuation["items"].as_array().unwrap().is_empty());
+        let filtered = page(
+            library,
+            json!({"visual_text":"fixture","filters":{"person_ids":[],"place_id":null,"dates":null,"objects":["Été"]},"limit":10}),
+        );
+        assert_eq!(filtered["items"].as_array().unwrap().len(), 1);
+        let prefix = page(
+            library,
+            json!({"visual_text":"","filters":{"person_ids":[],"objects":["Ét"]},"limit":10}),
+        );
+        assert!(prefix["items"].as_array().unwrap().is_empty());
+        let item = &filtered["items"][0];
+        assert_eq!(item["availability"], "available");
+        let details = lookup_photo(library, item["photo_id"].as_str().unwrap())
+            .unwrap_or_else(|_| panic!("missing recipe photo"));
+        assert_eq!(details.name, "fixture.jpg");
+        assert_eq!(details.model.as_deref(), Some("Appareil"));
+        assert!(details.keywords.contains(&"Été".to_string()));
+        let mut ids = BTreeSet::new();
+        let mut cursor = Value::Null;
+        loop {
+            let result = page(library, json!({"query":"","limit":7,"cursor":cursor}));
+            for item in result["items"].as_array().unwrap() {
+                assert!(ids.insert(item["photo_id"].as_str().unwrap().to_owned()));
+            }
+            cursor = result["next_cursor"].clone();
+            if cursor.is_null() {
+                break;
+            }
+        }
+        assert_eq!(ids.len(), 36);
+    }
+}
