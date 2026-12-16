@@ -1,5 +1,6 @@
 //! Sélection et identification des fichiers candidats à l’indexation.
 
+pub mod decode;
 mod fingerprint;
 mod formats;
 pub mod metadata;
