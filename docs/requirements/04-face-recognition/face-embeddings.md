@@ -12,6 +12,6 @@ Calculer localement avec SFace une empreinte par visage aligné. Conserver sa ve
 
 ## Traçabilité
 
-- [Tâches](../../action-plan/implementation-plan.md) · FAC-003, FAC-004, FAC-005
+- [Tâches](../../action-plan/implementation-plan.md) · FAC-003, FAC-004, FAC-005, FAC-011, FAC-012
 - ADR · [ADR-0006](../../adr/0006-vector-search.md), [ADR-0008](../../adr/0008-face-recognition.md), [ADR-0016](../../adr/0016-model-versioning.md)
 - [REQ-SEC-001 — Intégrité des originaux](../11-non-functional/original-files-immutability.md)

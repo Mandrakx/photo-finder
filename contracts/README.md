@@ -24,3 +24,23 @@ Le [schéma d’erreur V1](v1/error.schema.json) décrit le champ `error` des en
 ## Worker Python
 
 Le [schéma des messages V1](v1/worker.schema.json) décrit le dialogue `hello` et `infer` en JSON sur les flux standard. Le worker lit le même registre d’erreurs que Rust. Les jetons `input_ref` désignent des dérivés de travail. [Protocole du worker](../docs/requirements/12-interfaces/rust-python-contract.md)
+
+## Corpus synthétique pour le développement
+
+Le [corpus JSON](v1/examples/agent-corpus.json) fournit un catalogue, des requêtes et réponses enregistrées, des événements de progression et deux miniatures dessinées. Il se charge comme un fichier de données depuis les tests, les prototypes d’interface et les stubs des commandes. Il ne contient aucun chemin de source, aucune photographie et aucune dépendance GPU ou réseau.
+
+| Cas | Données à rejouer | Résultat attendu |
+|---|---|---|
+| Marie est ambiguë | Les deux échanges `frontend.search` | La première réponse suggère les deux Marie et conserve Paul comme seul filtre de personne. La seconde fixe Marie A. et Paul et retire la date. |
+| Photo sans GPS | `frontend.get_photo` pour `p-sans-gps` | La fiche et sa miniature restent visibles. Le GPS et le lieu valent `null`. |
+| NAS absent | `p-nas`, les événements `indexing_progress` et le diagnostic `SOURCE_OFFLINE` | La fiche conserve le lieu corrigé et sa miniature en cache. L’original apparaît indisponible. Le travail NAS attend la source et le travail local se termine. |
+| Worker sans GPU | L’échange `worker` | `hello` annonce le protocole V1 avec des listes vides de modèles et de périphériques. |
+
+`catalog` suit le [schéma des entités](v1/entities.schema.json). `frontend.search` et `frontend.get_photo` contiennent les enveloppes de commandes, et chaque entrée de `indexing_progress` est directement utilisable comme charge utile d’événement. Les entrées `sources`, `people`, `thumbnails` et `diagnostics` alimentent les stubs. Les chemins `asset` sont relatifs au dossier [`examples`](v1/examples/) et désignent uniquement les SVG synthétiques. Le contenu de `metadata` sert aux scénarios de ce corpus. [Commandes de l’interface](../docs/requirements/12-interfaces/frontend-backend-contract.md) · [Événements de progression](../docs/requirements/12-interfaces/indexing-events.md)
+
+```powershell
+node --experimental-strip-types --test contracts/v1/agent-corpus.test.mjs
+python -B -m unittest discover -s contracts/v1 -p test_agent_corpus_worker.py
+```
+
+Le [corpus de référence QA-001](../docs/action-plan/implementation-plan.md#qa-001) couvre les essais sur des fichiers image et les mesures de qualité.

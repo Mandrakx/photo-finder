@@ -1,10 +1,36 @@
 //! Catalogue SQLite local de Photo Finder.
 
+mod albums;
+mod annotations;
+mod batch;
 mod connections;
+mod derived;
+mod exclusions;
+mod export;
+mod jobs;
+mod keywords;
 mod migrations;
+mod preferences;
+mod region_notes;
+mod repository;
+mod sources;
 mod statements;
 #[cfg(test)]
 mod test_support;
 
+pub use albums::Album;
+pub use annotations::{AnnotationEditError, TextEdit, TextEdits};
+pub use batch::{BatchEdits, SelectionEdit};
 pub use connections::{CatalogConnectionError, CatalogReader, CatalogWriter};
+pub use derived::{DerivedDatabase, DerivedDatabaseError};
+pub use export::{AnnotationExport, AnnotationExportError, AnnotationFormat};
+pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};
+pub use keywords::{KeywordEdit, KeywordListEdit, PhotoKeywords};
 pub use migrations::{migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION};
+pub use preferences::{PhotoPreferences, PreferenceEdits, PreferenceFilter, RatingEdit};
+pub use region_notes::RegionNote;
+pub use repository::{
+    Analysis, CatalogChange, Correction, FileLocation, FileMetadata, PhotoDetails, PhotoEntry,
+    PhotoPage, SourceKind,
+};
+pub use sources::SourceRegistrationError;

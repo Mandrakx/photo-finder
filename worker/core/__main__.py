@@ -9,6 +9,7 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Vérifier le démarrage")
     mode.add_argument("--stdio", action="store_true", help="Négocier le protocole JSON sur les flux standard")
+    mode.add_argument("--diagnose-cuda", action="store_true", help="Vérifier les capacités CUDA")
     args = parser.parse_args()
 
     if args.check:
@@ -18,6 +19,12 @@ def main() -> int:
         from . import stdio
 
         return stdio.run()
+    elif args.diagnose_cuda:
+        import json
+
+        from .cuda_diagnostics import diagnose_cuda
+
+        print(json.dumps(diagnose_cuda(), ensure_ascii=True))
     else:
         parser.print_help(file=sys.stderr)
     return 0

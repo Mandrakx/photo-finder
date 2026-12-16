@@ -1,14 +1,25 @@
 # Photo Finder • Plan d’implémentation
 
-[Coordination](agent-coordination.md) · [Dépendances](dependencies.md) · [Matrice](../requirements/traceability-matrix.md) · [ADR](../adr/README.md)
+[Coordination](agent-coordination.md) · [Dépendances](dependencies.md) · [Matrice](../requirements/traceability-matrix.md) · [ADR](../adr/README.md) · [Passation](passation.md) · [Exécution V1](execution-v1.md)
 
 **Règle permanente** — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) et [ADR-0020](../adr/0020-original-files-immutability.md) s’appliquent à chaque tâche. Les originaux et leurs dossiers restent strictement en lecture seule. Tout doute bloque l’écriture.
 
 **Confidentialité et benchmark précoce** — [REQ-NFR-003](../requirements/11-non-functional/privacy.md) et [ADR-0001](../adr/0001-local-first.md) s’appliquent à chaque tâche. La photothèque réelle et tous ses dérivés restent sur le poste et le NAS. Exécuter le [benchmark sans interface](../../qa/README.md) dès que le pipeline d’indexation V1 publie ses résultats au catalogue, avant de développer la galerie complète. Le passage précoce de [QA-003](#qa-003) utilise l’adaptateur local sans attendre la recette de l’interface.
 
-## Point de reprise · 13 décembre 2026
+## Point de reprise · 15 décembre 2026
 
-Repartir du dernier `origin/main`. **16 tâches V1 sur 153** sont validées et intégrées. [Registre des réservations](agent-coordination.md#réservation)
+**65 tâches V1 sur 161** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+
+| Travaux ouverts | Statut | Condition de reprise |
+|---|---|---|
+| [UI-010](#ui-010) | BLOCKED · persistance testée sur `task/ui-010` | Vérifier le sélecteur WebView2 et les consommateurs des réglages. |
+| [SEC-006](#sec-006) | BLOCKED · garde-fou testé sur `task/sec-006` | Prouver un lancement confiné de production avant AI-004, IDX-005, IDX-006 et SEC-014. |
+| [CAT-010](#cat-010) | BLOCKED · contrôles de lecture intégrés | Raccorder la reconstruction et vérifier la publication de la base dérivée et la sauvegarde. |
+| [DIST-001](#dist-001) | REVIEW · archive et échéance quotidienne testées | Raccorder le catalogue applicatif, les réglages, le déclenchement et la relance dans Tauri. |
+| [DIST-003](#dist-003) | REVIEW · diagnostic expurgé et segment borné testés | Raccorder les états réels et démontrer la rotation de cinq journaux sur des fichiers applicatifs identifiés. |
+| [IDX-002](#idx-002) | REVIEW · identité UNC et lecteur mappé comparées sous Windows | Raccorder l’inventaire et l’inscription au catalogue après preuve de séparation entre sources réseau et destinations. |
+
+Le commit `7bad9bb` a confirmé l’écriture Git et le push du post-mortem sur `main`. La reprise longue doit vérifier ces opérations sur son propre environnement et ses worktrees. [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
 
 | Livré sur `main` | État vérifié |
 |---|---|
@@ -26,35 +37,71 @@ Repartir du dernier `origin/main`. **16 tâches V1 sur 153** sont validées et i
 | CAT-001 | Le schéma SQLite sépare les emplacements et les fiches logiques, et mutualise les analyses par contenu. [Preuve CAT-001](#cat-001) |
 | CAT-002 | Les migrations SQLite sont versionnées et transactionnelles. Un catalogue existant est sauvegardé avant sa migration. [Preuve CAT-002](#cat-002) |
 | CAT-003 | Deux connexions WAL sur un catalogue synthétique vérifient l’isolation des lectures pendant un import et la reprise après annulation. [Preuve CAT-003](#cat-003) |
+| CAT-004 | Les dépôts SQLite publient les lots atomiquement et paginent les fiches par identifiant. [Preuve CAT-004](#cat-004) |
+| CAT-005 | Un déplacement reconnu conserve la fiche et ses annotations sans fusionner les copies. [Preuve CAT-005](#cat-005) |
+| ARCH-006 et ARCH-008 | Contrats V1 testés sur des exemples partagés. [Commandes](#arch-006) · [Progression](#arch-008) |
+| CAT-006 | L’index FTS5 du catalogue suit les éditions et les annulations de transaction. [Preuve CAT-006](#cat-006) |
+| ARCH-012 | Les contrôles Windows sont exécutés en parallèle par GitHub Actions. [Preuve ARCH-012](#arch-012) |
+| ARCH-011 | Le corpus de contrats couvre les homonymes, le GPS absent et le NAS indisponible. [Preuve ARCH-011](#arch-011) |
+| CAT-007 | Les résultats d’inférence sont publiés par version de modèle avec contrôle de la révision du fichier. [Preuve CAT-007](#cat-007) |
+| AI-001 | L’environnement d’inférence CPU est vérifié sous Windows et la variante CUDA dispose d’un verrou dédié. [Preuve AI-001](#ai-001) |
+| CAT-008 | Les travaux reprennent au dernier lot validé après réouverture du catalogue. [Preuve CAT-008](#cat-008) |
+| AI-002 | Le diagnostic PyTorch mesure la VRAM et les précisions utilisables sur la RTX 3090 réelle. [Preuve AI-002](#ai-002) |
+| QA-001 | Trois PNG synthétiques et un manifeste fournissent le corpus de référence. [Preuve QA-001](#qa-001) |
+| UI-001 | Les premiers contrôles partagés exposent le focus, les erreurs et l’indisponibilité. [Preuve UI-001](#ui-001) |
+| IDX-001 | Les sources locales s’inscrivent une seule fois après comparaison des identités du volume. [Preuve IDX-001](#idx-001) |
+| UI-002 | Les couleurs, le focus et les états des contrôles sont définis par le thème sombre. [Preuve UI-002](#ui-002) |
+| AI-003 | Le worker valide les demandes et isole les échecs par élément avec un backend d’essai. [Preuve AI-003](#ai-003) |
+| IDX-003 | Le parcours récursif évite les jonctions et continue après un dossier inaccessible. [Preuve IDX-003](#idx-003) |
+| UI-003 | Les onze rubriques disposent d’une navigation clavier et conservent leur contexte. [Preuve UI-003](#ui-003) |
+| SRC-007 | Les dates et périodes françaises produisent des filtres éditables. [Preuve SRC-007](#src-007) |
+| ANN-001 | Les titres et descriptions manuels persistent indépendamment des données importées. [Preuve ANN-001](#ann-001) |
+| IDX-004 | L’indexeur présélectionne les formats compatibles en lecture seule. [Preuve IDX-004](#idx-004) |
+| UI-004 | La galerie virtualise même 500 000 entrées synthétiques. [Preuve UI-004](#ui-004) |
+| AI-005 | Les acquisitions de modèles partielles restent inactives et le cache fonctionne hors ligne. [Preuve AI-005](#ai-005) |
+| ANN-002 | Les mots-clés personnels sont dédupliqués et mis à jour dans FTS5. [Preuve ANN-002](#ann-002) |
+| SRC-008 | Les personnes citées sont résolues localement avec confirmation des homonymes. [Preuve SRC-008](#src-008) |
+| UI-005 | La visionneuse propose le zoom, le plein écran et la miniature hors ligne. [Preuve UI-005](#ui-005) |
+| AI-007 | Le pool VRAM protège les modèles utilisés et décharge les modèles inactifs. [Preuve AI-007](#ai-007) |
+| ANN-003 | Les notes et favoris sont indépendants et filtrables. [Preuve ANN-003](#ann-003) |
+| SRC-009 | Le parseur conserve le texte résiduel et propose région et pays pour les localités homonymes. [Preuve SRC-009](#src-009) |
+| ANN-004 | Les albums conservent les fiches et les annotations quand on retire une association ou un album. [Preuve ANN-004](#ann-004) |
+| UI-006 | Le panneau de la visionneuse indique la provenance des valeurs et les champs absents. [Preuve UI-006](#ui-006) |
 
 ### Ordre proposé pour la reprise
 
-1. Réserver [SEC-006](#sec-006) pour vérifier le confinement des outils externes et du worker Python. Les prérequis sont validés et le lancement d’inférence dépend encore d’une preuve d’isolation sur Windows. [CAT-004](#cat-004) peut avancer indépendamment sur les dépôts de données du catalogue.
-2. Réutiliser le registre d’erreurs d’[ARCH-009](#arch-009) dans [ARCH-006](#arch-006) et [ARCH-008](#arch-008) avant le corpus partagé [ARCH-011](#arch-011). Les prérequis officiels restent ceux de chaque fiche.
-3. [ARCH-012](#arch-012) et [AI-001](#ai-001) sont disponibles. L’environnement Python verrouillé sert de base pour AI-001, qui doit encore installer et vérifier les bibliothèques d’inférence.
+1. Les lots [ANN-005](#ann-005), [AI-006](#ai-006) et [GEO-002](#geo-002) ont été revus et intégrés.
+2. Reprendre [SEC-006](#sec-006) pour débloquer [AI-004](#ai-004), [IDX-005](#idx-005), [IDX-006](#idx-006) et [SEC-014](#sec-014). Sur la priorité produit [UI-010](#ui-010), compléter les préférences et la recette native. [INT-001](#int-001) applique ensuite la sélection à l’import dès que ses prérequis sont validés.
+3. Selon les chemins et moyens de validation disponibles, poursuivre les tâches indépendantes. [Vérifications de lancement et ordre de reprise](execution-v1.md)
 
 Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
+
+### Repères pour l’interface
+
+Garder les dossiers et collections accessibles à gauche, la grille au centre et les détails de la sélection à droite. Placer les filtres de consultation au-dessus de la grille, près de la recherche. Les mots-clés, notes et dates servent à retrouver les fiches dans le catalogue. Le volet « Sources et formats » définit, lui, le périmètre des prochains imports. Cette direction reprend la navigation de photothèque de Picasa et les filtres locaux de LiveGallery. [LiveGallery](https://livegalleryapp.com/features/)
+
+Depuis la photo sélectionnée dans la galerie, le panneau de détails propose « Analyser la photo ». La visionneuse donne accès à la même action. L’analyse locale compare les visages détectés aux références nommées manuellement et marque les associations automatiques comme « À vérifier ». Dans la vue Personnes, on peut sélectionner les photos associées pour valider ou corriger les visages concernés. La fiche affiche les mots-clés des objets et scènes principaux et permet d’ajouter des mots-clés personnels. [Personnes](#int-005) · [Objets et mots-clés](#int-006)
 
 ## Tableau de bord
 
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
-| [Fondations et contrats](#lot-arch) | A0 | 8 / 12 | 67 % |
-| [Protection des originaux](#lot-sec) | A12 | 5 / 15 | 33 % |
-| [Catalogue](#lot-cat) | A1 | 3 / 8 | 38 % |
-| [Indexation](#lot-idx) | A2 | 0 / 14 | 0 % |
-| [Infrastructure IA](#lot-ai) | A3 | 0 / 10 | 0 % |
-| [Interface](#lot-ui) | A8 | 0 / 10 | 0 % |
-| [Recherche](#lot-src) | A4 | 0 / 12 | 0 % |
-| [Visages](#lot-fac) | A5 | 0 / 10 | 0 % |
+| [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
+| [Protection des originaux](#lot-sec) | A12 | 9 / 15 | 60 % |
+| [Catalogue](#lot-cat) | A1 | 9 / 10 | 90 % |
+| [Indexation](#lot-idx) | A2 | 4 / 16 | 25 % |
+| [Infrastructure IA](#lot-ai) | A3 | 6 / 10 | 60 % |
+| [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
+| [Recherche](#lot-src) | A4 | 4 / 12 | 33 % |
+| [Visages](#lot-fac) | A5 | 0 / 13 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
-| [Géographie](#lot-geo) | A7 | 0 / 10 | 0 % |
-| [Annotations](#lot-ann) | A9 | 0 / 8 | 0 % |
-| [Intégration](#lot-int) | A0 | 0 / 12 | 0 % |
-| [Validation](#lot-qa) | A10 | 0 / 15 | 0 % |
+| [Géographie](#lot-geo) | A7 | 3 / 10 | 30 % |
+| [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
+| [Intégration](#lot-int) | A0 | 0 / 13 | 0 % |
+| [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **16 / 153** | **10 %** |
+| **V1 uniquement** | A0 | **65 / 161** | **40 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -107,11 +154,11 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-006
 
-- [ ] **Spécifier les commandes de l’interface** · A0 · P0 · M · TODO
+- [x] **Spécifier les commandes de l’interface** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-005](#arch-005)
   - Références — [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md), [REQ-API-004](../requirements/12-interfaces/search-contract.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Le client TypeScript et Rust acceptent les mêmes exemples paginés et rejettent une version inconnue.
-  - Preuve — À renseigner.
+  - Preuve — Les mêmes [exemples paginés](../../contracts/v1/examples/frontend-search.json) passent dans les décodeurs Rust et TypeScript. Les tests refusent une version inconnue et les réponses mal corrélées. Le [contrat des commandes](../requirements/12-interfaces/frontend-backend-contract.md) décrit les huit appels.
 
 ### ARCH-007
 
@@ -119,15 +166,15 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [ARCH-005](#arch-005)
   - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0004](../adr/0004-interprocess-communication.md)
   - Résultat attendu — Une demande, sa réponse et une erreur sont corrélées par identifiant sur les flux standard.
-  - Preuve — [Schéma du worker V1](../../contracts/v1/worker.schema.json) et ancien test Rust/Python à la base `dbb0d40`. Sous Windows avec CPython 3.12.9, le test Rust reçoit sur le même flux une réponse `hello`, `VERSION_MISMATCH` et `INVALID_REQUEST` avec les identifiants attendus. Le schéma refuse les chemins transmis comme références, et les essais de cadrage confirment les refus UTF-8, les limites de taille et les diagnostics expurgés. Les tests utilisent des requêtes synthétiques. AI-003 et AI-004 réaliseront l’inférence et le raccordement au moteur.
+  - Preuve — [Schéma du worker V1](../../contracts/v1/worker.schema.json) et [test Rust/Python](../../src-tauri/tests/worker_protocol.rs). Sous Windows avec CPython 3.12.9, le test Rust reçoit sur le même flux une réponse `hello`, `VERSION_MISMATCH` et `INVALID_REQUEST` avec les identifiants attendus. Le schéma refuse les chemins transmis comme références, et les essais de cadrage confirment les refus UTF-8, les limites de taille et les diagnostics expurgés. Les tests utilisent des requêtes synthétiques. AI-003 et AI-004 réaliseront l’inférence et le raccordement au moteur.
 
 ### ARCH-008
 
-- [ ] **Définir les événements de progression** · A0 · P0 · M · TODO
+- [x] **Définir les événements de progression** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-005](#arch-005)
   - Références — [REQ-API-003](../requirements/12-interfaces/indexing-events.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md) · [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Un consommateur distingue progression, pause, reprise et fin de deux travaux simultanés.
-  - Preuve — À renseigner.
+  - Preuve — Le [schéma V1](../../contracts/v1/indexing-progress.schema.json), les exemples et quatre tests Node vérifient deux travaux entrelacés, la pause, la reprise, la fin et la récupération après un saut de séquence.
 
 ### ARCH-009
 
@@ -147,19 +194,19 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 ### ARCH-011
 
-- [ ] **Fournir des données fictives aux agents** · A0 · P0 · L · TODO
+- [x] **Fournir des données fictives aux agents** · A0 · P0 · L · DONE
   - Prérequis — [ARCH-006](#arch-006), [ARCH-007](#arch-007), [ARCH-008](#arch-008), [ARCH-009](#arch-009)
   - Références — [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0004](../adr/0004-interprocess-communication.md)
   - Résultat attendu — Les exemples couvrent une personne ambiguë, une photo sans GPS et un NAS absent, sans dépendance au GPU.
-  - Preuve — À renseigner.
+  - Preuve — Le [corpus synthétique](../../contracts/v1/examples/agent-corpus.json) couvre les homonymes, le GPS absent, le NAS indisponible avec miniature en cache et le démarrage du worker sans GPU. Les tests Node, le test Python et les quatre schémas V1 valident ces scénarios.
 
 ### ARCH-012
 
-- [ ] **Configurer l’intégration continue** · A0 · P0 · M · TODO
+- [x] **Configurer l’intégration continue** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-002](#arch-002), [ARCH-003](#arch-003)
   - Références — [REQ-NFR-005](../requirements/11-non-functional/reliability.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0019](../adr/0019-windows-distribution.md)
   - Résultat attendu — Une branche Windows défectueuse est signalée par les contrôles de typage, compilation et format.
-  - Preuve — À renseigner.
+  - Preuve — Le contrôle des branches et des PR exécute en parallèle les tests Windows des crates Rust, de Tauri et de Python. Les commandes de formatage, lint, compilation, tests TypeScript et protocole Rust/Python passent sur GitHub Actions. [Exécution Windows](https://github.com/Mandrakx/photo-finder/actions/runs/49159806428).
 
 <a id="lot-sec"></a>
 
@@ -213,39 +260,40 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [SEC-005](#sec-005), [ARCH-007](#arch-007)
   - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Les processus reçoivent des flux ou copies temporaires confinés au cache, jamais un droit de mutation des sources.
-  - Preuve — `start_worker` refuse l’ouverture avec `UNSAFE_DESTINATION` avant tout lancement. Le protocole `hello` et ses réponses d’erreur sont vérifiés sur flux synthétiques en mémoire. La sonde Windows ne crée pas le processus LPAC suspendu (`CreateProcessW`, Win32 2 avec et sans héritage de handles). Reprendre avec un environnement LPAC provisionné pour qualifier le lanceur et les refus d’accès sur dossiers synthétiques. [ADR-0023](../adr/0023-windows-worker-confinement.md)
+  - Preuve — Le test ARCH-007 ouvre Python avec les droits du parent. Hyper-V refuse l’accès au compte courant et le moteur Docker Desktop est indisponible sur le poste de validation. Reprendre avec un lanceur Windows isolé et prouver, sur des sources synthétiques inscriptibles, que seul le flux ou le dérivé transmis est accessible et que les mutations des sources sont refusées.
+  - Reprise locale — `ec811c9` sur `task/sec-006`. Le nouveau point d’entrée refuse le lancement avec `UNSAFE_DESTINATION` faute de confinement vérifié. Le test Rust du refus et le test Python du protocole en mémoire ont été rejoués. La sonde LPAC n’a pas lancé Python. Le provisionnement et la recette du lanceur restent à réaliser.
 
 ### SEC-007
 
-- [ ] **Confiner les annotations au catalogue** · A12 · P0 · L · TODO
+- [x] **Confiner les annotations au catalogue** · A12 · P0 · L · DONE
   - Prérequis — [ANN-001](#ann-001), [ANN-002](#ann-002), [ANN-006](#ann-006)
   - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md), [REQ-GEO-005](../requirements/06-geolocation/manual-geolocation.md), [REQ-ANN-002](../requirements/07-annotations/tags.md), [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md), [REQ-ANN-005](../requirements/07-annotations/batch-editing.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Toute correction persiste en base, aucun fichier annexe n’apparaît dans les sources.
-  - Preuve — À renseigner.
+  - Preuve — Audit A0 sur `0a44d04`. Les corrections, dates, mots-clés, préférences, zones et associations passent par les connexions SQLite. Le test combiné écrit uniquement dans le catalogue et vérifie octets, dates, permissions et liste de fichiers sur une source synthétique inscriptible. Les modules qui ajouteront d’autres corrections restent soumis au même invariant. QA-012 contrôle les parcours intégrés.
 
 ### SEC-008
 
-- [ ] **Protéger les exports** · A12 · P0 · M · TODO
+- [x] **Protéger les exports** · A12 · P0 · M · DONE
   - Prérequis — [ANN-008](#ann-008)
   - Références — [REQ-ANN-006](../requirements/07-annotations/annotation-export.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Un export échoue avant écriture vers un alias source ou un fichier existant et réussit dans une destination distincte.
-  - Preuve — À renseigner.
+  - Preuve — Audit A0 sur `6810f3d`. 25 tests d’accès source et le test d’export catalogue rejoués. La validation refuse les jonctions, recouvrements et identités incertaines. Chaque export crée exclusivement un fichier par le handle épinglé, refuse un nom occupé et préserve le contenu, les dates, les permissions et la liste des fichiers synthétiques.
 
 ### SEC-009
 
-- [ ] **Empêcher toute suppression des doublons** · A12 · P0 · M · TODO
+- [x] **Empêcher toute suppression des doublons** · A12 · P0 · M · DONE
   - Prérequis — [IDX-010](#idx-010), [ARCH-006](#arch-006)
   - Références — [REQ-IDX-006](../requirements/01-indexing/duplicate-detection.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Ni commande Tauri ni action de galerie ne peut effacer ou déplacer une copie physique.
-  - Preuve — À renseigner.
+  - Preuve — Audit A0 sur `91f0e14`. Le gestionnaire Tauri expose la vérification moteur et la sélection de sources, sans plugin d’accès aux fichiers ni capacité de mutation des originaux. Les actions de galerie et visionneuse sont des opérations de consultation. Le retrait d’une source agit sur la liste locale de sélection et les opérations sur les fiches touchent SQLite. Trois tests indexeur et le test catalogue des copies distinctes rejoués. INT-010 doit refaire le contrôle sur le parcours Doublons raccordé.
 
 ### SEC-010
 
-- [ ] **Séparer retrait du catalogue et suppression** · A12 · P0 · L · TODO
+- [x] **Séparer retrait du catalogue et suppression** · A12 · P0 · L · DONE
   - Prérequis — [CAT-005](#cat-005), [CAT-004](#cat-004), [SEC-005](#sec-005)
   - Références — [REQ-CAT-002](../requirements/02-catalog/photo-lifecycle.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md), [REQ-ANN-004](../requirements/07-annotations/albums.md), [REQ-ADM-002](../requirements/10-administration/restore.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Retirer un élément masque sa référence sans toucher au fichier ni aux copies restantes.
-  - Preuve — À renseigner.
+  - Preuve — `47e54e9`. 27 tests Rust, cinq tests de schéma, format et Clippy strict validés. Une exclusion persistante masque la fiche dans la galerie, la recherche, les albums et les doublons après réouverture et mise à jour. La réintégration rend les annotations d’origine. Octets, dates, permissions et liste des fichiers synthétiques contrôlés. Le pipeline d’import peut consulter l’exclusion par source et clé d’emplacement.
 
 ### SEC-011
 
@@ -319,43 +367,60 @@ A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
 
 ### CAT-004
 
-- [ ] **Implémenter les dépôts de données** · A1 · P0 · L · TODO
+- [x] **Implémenter les dépôts de données** · A1 · P0 · L · DONE
   - Prérequis — [CAT-003](#cat-003), [ARCH-009](#arch-009)
   - Références — [REQ-CAT-001](../requirements/02-catalog/data-model.md), [REQ-CAT-004](../requirements/02-catalog/data-integrity.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
   - Résultat attendu — Les écritures groupées sont atomiques et les lectures paginées ont un ordre stable.
-  - Preuve — À renseigner.
+  - Preuve — Tests Rust `repository_pages_and_keeps_each_provenance_distinct` et `repository_rolls_back_a_failed_batch_and_preserves_a_file_revision` sur catalogues synthétiques Windows. Ils vérifient le curseur stable, le partage des analyses, la séparation des corrections et l’annulation du lot après une violation de clé étrangère. [Dépôts SQLite](../../crates/catalog/README.md#dépôts-de-données)
 
 ### CAT-005
 
-- [ ] **Conserver les identifiants des photos** · A1 · P0 · M · TODO
+- [x] **Conserver les identifiants des photos** · A1 · P0 · M · DONE
   - Prérequis — [CAT-004](#cat-004)
   - Références — [REQ-CAT-002](../requirements/02-catalog/photo-lifecycle.md), [REQ-CAT-001](../requirements/02-catalog/data-model.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0011](../adr/0011-incremental-indexing.md)
   - Résultat attendu — Une source déplacée puis reconnue retrouve ses annotations sans fusionner deux copies distinctes.
-  - Preuve — À renseigner.
+  - Preuve — `CatalogChange::MoveFile` et `CatalogReader::files_by_content` ([dépôts](../../crates/catalog/src/repository.rs)). Test Rust `moved_file_keeps_its_photo_and_never_merges_copies` sur catalogue synthétique Windows : deux copies d’un même contenu restent deux fiches. Le déplacement garde `file_id`, fiche et corrections. Les essais couvrent un emplacement de départ périmé, une révision ou un contenu différent et une destination occupée. Plusieurs candidats par contenu relèvent de l’indexeur (IDX-011), qui ne doit rien réaffecter sans lever l’ambiguïté. Aucun original n’a été utilisé.
 
 ### CAT-006
 
-- [ ] **Créer l’index FTS5** · A1 · P0 · M · TODO
+- [x] **Créer l’index FTS5** · A1 · P0 · M · DONE
   - Prérequis — [CAT-004](#cat-004)
   - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
   - Résultat attendu — Créer, renommer puis retirer un mot-clé met à jour immédiatement les résultats.
-  - Preuve — À renseigner.
+  - Preuve — La [migration FTS5 v3](../../crates/catalog/migrations/0003_annotation_fts.sql) initialise l’index depuis un catalogue existant. Les tests couvrent la création, le renommage, le retrait, les accents et l’annulation de transaction. SRC-006 étend la recherche aux autres champs et à la galerie.
 
 ### CAT-007
 
-- [ ] **Versionner les analyses** · A1 · P0 · M · TODO
+- [x] **Versionner les analyses** · A1 · P0 · M · DONE
   - Prérequis — [CAT-004](#cat-004)
   - Références — [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md), [REQ-CAT-001](../requirements/02-catalog/data-model.md) · [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Une analyse périmée peut être recalculée sans écraser une validation manuelle.
-  - Preuve — À renseigner.
+  - Preuve — Le dépôt lit la version exacte du modèle et vérifie la révision du fichier avant de publier le résultat. Deux tests synthétiques vérifient le refus des résultats tardifs, la répétition idempotente et la conservation des corrections. [Dépôts SQLite](../../crates/catalog/README.md#dépôts-de-données)
 
 ### CAT-008
 
-- [ ] **Persister les traitements** · A1 · P0 · M · TODO
+- [x] **Persister les traitements** · A1 · P0 · M · DONE
   - Prérequis — [CAT-004](#cat-004), [ARCH-008](#arch-008)
   - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-NFR-005](../requirements/11-non-functional/reliability.md), [REQ-CAT-004](../requirements/02-catalog/data-integrity.md) · [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Un redémarrage récupère les travaux interrompus sans doubler les résultats.
-  - Preuve — À renseigner.
+  - Preuve — La [migration SQLite v4](../../crates/catalog/migrations/0004_background_jobs.sql) persiste les travaux. Après réouverture d’un fichier SQLite synthétique, les tests retrouvent le dernier lot validé, sans doublon. Résultats, avancement et suivi sont atomiques. Les pauses et attentes de source sont préservées.
+
+### CAT-009
+
+- [x] **Isoler les bases dérivées du catalogue** · A1 · P1 · M · DONE
+  - Prérequis — [CAT-002](#cat-002)
+  - Références — [REQ-CAT-005](../requirements/02-catalog/derived-databases.md) · [ADR-0022](../adr/0022-derived-databases.md), [ADR-0005](../adr/0005-sqlite-catalog.md)
+  - Résultat attendu — Un fichier par fonction (empreintes perceptuelles, index sérialisés) vit dans le stockage applicatif, séparé du catalogue de référence. Aucune décision humaine n’y est stockée seule. Les liens passent par des identifiants stables.
+  - Preuve — Commit `c7a5bb6`. Le moteur peut créer deux fichiers SQLite distincts sous une racine validée. Les empreintes référencent le contenu et les membres des index référencent leur entité et sa révision. Sur données synthétiques, le test Rust vérifie les schémas, le refus de remplacement et la conservation du catalogue octet pour octet. Les 21 tests Rust et les 5 tests Python du catalogue passent. La reconstruction relève de CAT-010.
+
+### CAT-010
+
+- [ ] **Versionner, refuser et reconstruire une base dérivée** · A1 · P1 · M · BLOCKED
+  - Prérequis — [CAT-009](#cat-009)
+  - Références — [REQ-CAT-005](../requirements/02-catalog/derived-databases.md), [REQ-CAT-003](../requirements/02-catalog/database-migrations.md) · [ADR-0022](../adr/0022-derived-databases.md), [ADR-0015](../adr/0015-background-jobs.md), [ADR-0017](../adr/0017-backup-and-recovery.md)
+  - Résultat attendu — Chaque base dérivée porte version de schéma et version minimale requise. Un schéma plus récent est refusé sans écriture avec un message explicite. Une base absente ou illisible se reconstruit en tâche de fond sans toucher au catalogue. La sauvegarde exclut ces bases.
+  - Preuve partielle — Commit `fd79535`. Le catalogue vérifie les versions et le schéma dans la transaction de lecture remise au consommateur. Les essais synthétiques couvrent les deux versions trop récentes, le mauvais type de base et un fichier tronqué, avec comparaison des octets. Les 24 tests Rust et les 5 tests Python passent, ainsi que Clippy.
+  - Reprise — Raccorder le recalcul aux producteurs IDX-015 et SRC-004 et publier la base reconstruite avec remplacement sécurisé du fichier applicatif endommagé. Le stockage actuel permet uniquement la création exclusive. Vérifier la sauvegarde et la restauration avec DIST-001 et DIST-002.
 
 <a id="lot-idx"></a>
 
@@ -365,35 +430,35 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 ### IDX-001
 
-- [ ] **Enregistrer les sources locales** · A2 · P1 · M · TODO
+- [x] **Enregistrer les sources locales** · A2 · P1 · M · DONE
   - Prérequis — [SEC-005](#sec-005), [CAT-004](#cat-004)
   - Références — [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Un dossier autorisé est enregistré une seule fois, sans créer de fichier dans ce dossier.
-  - Preuve — À renseigner.
+  - Preuve — Le dépôt [inscrit les sources locales par identité réelle](../../crates/catalog/README.md) et réutilise le même identifiant lors d’une seconde inscription. Les essais Windows refusent les racines qui se recouvrent, les identités incertaines et les chemins UNC. Après un échec SQLite, le registre et les dossiers témoins sont intacts.
 
 ### IDX-002
 
-- [ ] **Accepter SMB et UNC** · A2 · P1 · M · TODO
+- [ ] **Accepter SMB et UNC** · A2 · P1 · M · REVIEW
   - Prérequis — [IDX-001](#idx-001)
   - Références — [REQ-IDX-007](../requirements/01-indexing/network-storage.md), [REQ-UI-008](../requirements/08-user-interface/settings.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md) · [ADR-0012](../adr/0012-network-storage.md)
   - Résultat attendu — Un chemin UNC et son lecteur mappé ne produisent pas deux imports.
-  - Preuve — À renseigner.
+  - Preuve partielle — `6b99b27` sur `task/idx-002`. 27 contrôles d’accès source et Clippy strict validés. Un mappage de test temporaire et son chemin UNC ont produit la même identité SMB Windows par handles de lecture sur un dossier synthétique. Le mappage a été retiré. Reste à prouver la séparation avec les destinations avant d’activer l’inscription et de vérifier une seule entrée dans le catalogue.
 
 ### IDX-003
 
-- [ ] **Parcourir les dossiers récursivement** · A2 · P1 · M · TODO
+- [x] **Parcourir les dossiers récursivement** · A2 · P1 · M · DONE
   - Prérequis — [IDX-001](#idx-001)
   - Références — [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md) · [ADR-0011](../adr/0011-incremental-indexing.md)
   - Résultat attendu — Un cycle de jonctions ne boucle pas et un accès refusé n’interrompt pas le reste du parcours.
-  - Preuve — À renseigner.
+  - Preuve — L’inventaire par handles part d’une racine inscrite et continue après une jonction ou un dossier inaccessible. Les essais Windows vérifient 800 fichiers parcourus sans doublon et préservent les contenus et attributs synthétiques. [Parcours](../../crates/source-access/src/inventory.rs)
 
 ### IDX-004
 
-- [ ] **Sélectionner les formats compatibles** · A2 · P1 · M · TODO
+- [x] **Sélectionner les formats compatibles** · A2 · P1 · M · DONE
   - Prérequis — [IDX-003](#idx-003)
   - Références — [REQ-IDX-002](../requirements/01-indexing/supported-formats.md), [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md) · [ADR-0011](../adr/0011-incremental-indexing.md)
   - Résultat attendu — Les extensions en majuscules sont reconnues et les contenus incompatibles sont signalés.
-  - Preuve — À renseigner.
+  - Preuve — L’[indexeur](../../crates/indexer/README.md) vérifie les extensions sans distinction de casse et lit au plus 4 Kio par handle contrôlé. Les tests Windows couvrent les variantes de formats, les contenus incompatibles et les fichiers temporaires ou exclus. La validation complète des RAW et le décodage relèvent des décodeurs.
 
 ### IDX-005
 
@@ -437,11 +502,11 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 ### IDX-010
 
-- [ ] **Détecter les doublons exacts** · A2 · P1 · L · TODO
+- [x] **Détecter les doublons exacts** · A2 · P1 · L · DONE
   - Prérequis — [IDX-004](#idx-004), [CAT-005](#cat-005)
   - Références — [REQ-IDX-006](../requirements/01-indexing/duplicate-detection.md) · [ADR-0011](../adr/0011-incremental-indexing.md)
   - Résultat attendu — Deux fichiers de même taille mais de contenus distincts restent séparés après calcul BLAKE3.
-  - Preuve — À renseigner.
+  - Preuve — `9f147b3`. Trois tests indexeur, 26 tests catalogue, 25 tests d’accès source et cinq tests de schéma sous Rust 1.90 et Python. Lecture complète sur handle en lecture seule, rejet des lectures interrompues, préservation des fiches et des chemins et vérification des octets, dates et permissions des sources synthétiques. Le parcours de consultation relève d’INT-010.
 
 ### IDX-011
 
@@ -475,6 +540,22 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
   - Résultat attendu — Les événements locaux sont regroupés et le NAS est réconcilié périodiquement avec concurrence limitée.
   - Preuve — À renseigner.
 
+### IDX-015
+
+- [ ] **Calculer l’empreinte perceptuelle** · A2 · P1 · M · TODO
+  - Prérequis — [IDX-006](#idx-006), [CAT-009](#cat-009)
+  - Références — [REQ-IDX-009](../requirements/01-indexing/near-duplicate-detection.md) · [ADR-0021](../adr/0021-near-duplicates.md)
+  - Résultat attendu — Chaque contenu décodé et orienté reçoit une empreinte compacte stockée dans la base dérivée. Une copie redimensionnée ou recompressée donne une distance faible. Un échec de décodage se distingue d’une empreinte absente.
+  - Preuve — À renseigner.
+
+### IDX-016
+
+- [ ] **Regrouper les quasi-doublons** · A2 · P1 · L · TODO
+  - Prérequis — [IDX-015](#idx-015), [IDX-010](#idx-010)
+  - Références — [REQ-IDX-009](../requirements/01-indexing/near-duplicate-detection.md) · [ADR-0021](../adr/0021-near-duplicates.md), [ADR-0006](../adr/0006-vector-search.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Les candidats par distance de Hamming sont confirmés par la similarité des vecteurs d’image. Les groupes distincts des doublons exacts portent score, raison et photo conseillée. « Pas des doublons » et la photo de référence choisis par l’utilisateur survivent au recalcul. Rappel et fausses fusions mesurés sur le corpus.
+  - Preuve — À renseigner.
+
 <a id="lot-ai"></a>
 
 ## Infrastructure IA
@@ -483,27 +564,27 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 ### AI-001
 
-- [ ] **Préparer l’environnement d’inférence** · A3 · P1 · M · TODO
+- [x] **Préparer l’environnement d’inférence** · A3 · P1 · M · DONE
   - Prérequis — [ARCH-003](#arch-003)
   - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
   - Résultat attendu — Les bibliothèques nécessaires se chargent dans l’environnement verrouillé.
-  - Preuve — À renseigner.
+  - Preuve — Sous Windows avec CPython 3.12.9, les imports Torch 2.9.1 et NumPy 2.5.5 et un calcul synthétique passent sans réseau dans le groupe CPU. Le verrou sélectionne Torch CUDA 12.8 sous Windows x64. La vérification matérielle relève de AI-002. [Environnements verrouillés](../../worker/README.md#environnements-dinférence)
 
 ### AI-002
 
-- [ ] **Détecter CUDA et la RTX 3090** · A3 · P1 · L · TODO
+- [x] **Détecter CUDA et la RTX 3090** · A3 · P1 · L · DONE
   - Prérequis — [AI-001](#ai-001)
   - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
   - Résultat attendu — Le diagnostic indique périphérique et mémoire disponibles ou permet de poursuivre la consultation sans GPU.
-  - Preuve — À renseigner.
+  - Preuve — Sous Windows, le diagnostic local détecte la RTX 3090 avec CUDA 12.8 et mesure la mémoire disponible. Des calculs synthétiques passent en float32, float16 et bfloat16. Les tests couvrent aussi l’absence de CUDA et le démarrage minimal. [Diagnostic](../../worker/README.md#diagnostic-cuda)
 
 ### AI-003
 
-- [ ] **Créer le processus d’inférence** · A3 · P1 · M · TODO
+- [x] **Créer le processus d’inférence** · A3 · P1 · M · DONE
   - Prérequis — [AI-001](#ai-001), [ARCH-007](#arch-007)
   - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
   - Résultat attendu — Le processus démarre, annonce ses capacités et s’arrête proprement sur demande.
-  - Preuve — À renseigner.
+  - Preuve — Le [worker V1](../../worker/README.md#protocole-rustpython) valide les demandes, corrèle les éléments, isole les erreurs et respecte la limite de trame de 64 Kio. Les essais utilisent un backend synthétique. Le raccordement au moteur et les modèles sont suivis par AI-004 à AI-006.
 
 ### AI-004
 
@@ -515,27 +596,27 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 ### AI-005
 
-- [ ] **Télécharger les modèles versionnés** · A3 · P1 · M · TODO
+- [x] **Télécharger les modèles versionnés** · A3 · P1 · M · DONE
   - Prérequis — [ARCH-010](#arch-010), [SEC-005](#sec-005)
   - Références — [REQ-AI-003](../requirements/09-ai-engine/model-management.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Un modèle déjà disponible est réutilisé hors ligne et un téléchargement partiel reste inactif.
-  - Preuve — À renseigner.
+  - Preuve — Le [stockage des modèles](../../crates/models/src/lib.rs) contrôle les hôtes HTTPS et valide taille et SHA-256 avant publication. Les tests synthétiques vérifient la réutilisation hors ligne, l’inactivation des sessions partielles et la conservation des versions précédentes. Le registre de poids et licences relève d’AI-006.
 
 ### AI-006
 
-- [ ] **Contrôler licences et intégrité des modèles** · A3 · P1 · M · TODO
+- [x] **Contrôler licences et intégrité des modèles** · A3 · P1 · M · DONE
   - Prérequis — [AI-005](#ai-005)
   - Références — [REQ-AI-003](../requirements/09-ai-engine/model-management.md) · [ADR-0016](../adr/0016-model-versioning.md), [ADR-0019](../adr/0019-windows-distribution.md)
   - Résultat attendu — Le manifeste associe source, licence, version et empreinte. Un poids altéré est refusé.
-  - Preuve — À renseigner.
+  - Preuve — `5cf953d`. Cinq tests Rust, format et Clippy strict validés. Rejet hors ligne d’un poids synthétique altéré à taille constante. Licences des modèles vérifiées à la révision épinglée. [Références des modèles](passation.md#reprise-du-registre-de-modèles)
 
 ### AI-007
 
-- [ ] **Réguler la mémoire vidéo** · A3 · P1 · M · TODO
+- [x] **Réguler la mémoire vidéo** · A3 · P1 · M · DONE
   - Prérequis — [AI-002](#ai-002), [AI-003](#ai-003)
   - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
   - Résultat attendu — Le budget configurable entraîne le déchargement des modèles inactifs avant saturation.
-  - Preuve — À renseigner.
+  - Preuve — Le [pool VRAM](../../worker/core/vram.py) tient compte du budget et de la réserve physique, décharge les modèles inactifs et protège les réservations en cours. Les neuf tests synthétiques du module et l’ensemble des 21 tests du worker passent sous Windows.
 
 ### AI-008
 
@@ -569,83 +650,86 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
 
 ### UI-001
 
-- [ ] **Créer les composants graphiques** · A8 · P1 · M · TODO
+- [x] **Créer les composants graphiques** · A8 · P1 · M · DONE
   - Prérequis — [ARCH-002](#arch-002)
   - Références — [REQ-UI-001](../requirements/08-user-interface/application-layout.md), [REQ-NFR-006](../requirements/11-non-functional/accessibility.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
   - Résultat attendu — Les contrôles communs ont des états de focus, erreur et indisponibilité visibles.
-  - Preuve — À renseigner.
+  - Preuve — Les [contrôles partagés](../../src/components/) sont utilisés par l’écran de démarrage. Le build TypeScript et un essai Chromium à 320 pixels vérifient le focus visible au clavier, le message d’erreur, l’état indisponible pendant le contrôle et le retour à l’état prêt.
 
 ### UI-002
 
-- [ ] **Appliquer le thème sombre** · A8 · P1 · M · TODO
+- [x] **Appliquer le thème sombre** · A8 · P1 · M · DONE
   - Prérequis — [UI-001](#ui-001)
   - Références — [REQ-UI-001](../requirements/08-user-interface/application-layout.md), [REQ-NFR-006](../requirements/11-non-functional/accessibility.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
   - Résultat attendu — Le contraste et les états de sélection restent lisibles au clavier et à fort grossissement.
-  - Preuve — À renseigner.
+  - Preuve — [Le thème sombre](../../src/index.css) centralise la palette. Un essai Chromium vérifie la navigation clavier, les couleurs forcées, les états d’erreur et une mise à l’échelle de 200 % émulée. Le texte et les contours testés restent lisibles. La mise à l’échelle Windows native sera vérifiée avec INT-011.
 
 ### UI-003
 
-- [ ] **Construire la navigation** · A8 · P1 · M · TODO
+- [x] **Construire la navigation** · A8 · P1 · M · DONE
   - Prérequis — [UI-002](#ui-002), [ARCH-011](#arch-011)
   - Références — [REQ-UI-001](../requirements/08-user-interface/application-layout.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
   - Résultat attendu — Chaque rubrique est accessible au clavier et le retour conserve le contexte.
-  - Preuve — À renseigner.
+  - Preuve — Les onze rubriques sont accessibles au clavier, avec recherche commune et panneau de détails repliable. Chromium vérifie la restitution de la recherche, du filtre, de la sélection visible et du défilement au retour sur données synthétiques. Le catalogue réel sera relié dans INT-002.
 
 ### UI-004
 
-- [ ] **Virtualiser la galerie** · A8 · P1 · L · TODO
+- [x] **Virtualiser la galerie** · A8 · P1 · L · DONE
   - Prérequis — [UI-003](#ui-003)
   - Références — [REQ-UI-002](../requirements/08-user-interface/photo-gallery.md), [REQ-IDX-008](../requirements/01-indexing/thumbnail-generation.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0013](../adr/0013-thumbnail-cache.md)
   - Résultat attendu — Le nombre de cellules montées dépend de la fenêtre et les images absentes utilisent un état de remplacement.
-  - Preuve — À renseigner.
+  - Preuve — La [grille virtualisée](../../src/components/VirtualPhotoGrid.tsx) monte uniquement les cellules de la fenêtre et de sa marge. Sur 500 000 entrées synthétiques dans Chromium, 30 cellules étaient montées au début et 24 à la fin à 1280 pixels. Les essais couvrent le clavier, la sélection et les miniatures absentes. Le canal local de miniatures relève d’INT-002.
 
 ### UI-005
 
-- [ ] **Développer la visionneuse** · A8 · P1 · M · TODO
+- [x] **Développer la visionneuse** · A8 · P1 · M · DONE
   - Prérequis — [UI-004](#ui-004)
   - Références — [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md) · [ADR-0002](../adr/0002-rust-tauri-react.md)
   - Résultat attendu — Zoom, plein écran et navigation fonctionnent avec repli sur la miniature hors ligne.
-  - Preuve — À renseigner.
+  - Preuve — La [visionneuse](../../src/components/PhotoViewer.tsx) s’ouvre depuis la grille et suit l’ordre filtré. Chromium vérifie zoom, déplacement, plein écran, miniature hors ligne et retour du focus vers la photo courante même hors de la fenêtre initiale. Le branchement des aperçus locaux relève d’INT-002.
 
 ### UI-006
 
-- [ ] **Présenter les métadonnées** · A8 · P1 · M · TODO
+- [x] **Présenter les métadonnées** · A8 · P1 · M · DONE
   - Prérequis — [UI-005](#ui-005)
   - Références — [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Le panneau distingue valeurs extraites, suggérées, corrigées et absentes.
-  - Preuve — À renseigner.
+  - Preuve — Commit `ac52f9f`. Build TypeScript/Vite et 10 tests Node réussis. À 320 pixels dans Chromium, deux fiches synthétiques vérifient les provenances, la date de fichier en secours, les valeurs absentes, le défilement, le changement de photo et la fermeture par Échap. Le catalogue et l’extraction réelle restent à raccorder.
 
 ### UI-007
 
-- [ ] **Créer la recherche unifiée** · A8 · P1 · M · TODO
+- [x] **Créer la recherche unifiée** · A8 · P1 · M · DONE
   - Prérequis — [UI-003](#ui-003)
   - Références — [REQ-UI-004](../requirements/08-user-interface/search-interface.md) · [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Une phrase française lance une requête et une réponse tardive ne remplace jamais la plus récente.
-  - Preuve — À renseigner.
+  - Preuve — `099ffcb`. Build TypeScript/Vite, 18 tests Node et recette Chromium avec IPC synthétique. La seconde recherche reste affichée après la réponse tardive de la première. Vérifications de l’état d’attente, de la réinitialisation et de la pagination. Le moteur de production est raccordé dans INT-004.
 
 ### UI-008
 
-- [ ] **Rendre les filtres modifiables** · A8 · P1 · M · TODO
+- [x] **Rendre les filtres modifiables** · A8 · P1 · M · DONE
   - Prérequis — [UI-007](#ui-007)
   - Références — [REQ-UI-004](../requirements/08-user-interface/search-interface.md), [REQ-SRC-004](../requirements/03-search/combined-filters.md) · [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Chaque filtre détecté peut être corrigé ou retiré sans perdre les autres.
-  - Preuve — À renseigner.
+  - Preuve — `8d74215`. Build TypeScript/Vite, 22 tests Node et recette Chromium avec IPC synthétique. Le retrait des dates conserve le lieu et la suggestion de personne, dont la confirmation préserve les autres filtres. La requête éditée repart sans curseur et les restrictions restent visibles sans résultat. Les libellés des identités déjà résolues doivent être fournis lors du raccordement au moteur dans INT-004.
 
 ### UI-009
 
-- [ ] **Afficher le suivi de l’indexation** · A8 · P1 · M · TODO
+- [x] **Afficher le suivi de l’indexation** · A8 · P1 · M · DONE
   - Prérequis — [UI-003](#ui-003)
   - Références — [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md), [REQ-API-003](../requirements/12-interfaces/indexing-events.md) · [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Progression, erreurs, pause et reprise sont lisibles par source.
-  - Preuve — À renseigner.
+  - Preuve — `6fe6cc3`. Build TypeScript/Vite, 21 tests Node, huit tests Rust et recette Chromium avec événements et IPC synthétiques. Le suivi affiche la découverte sans total, distingue l’attente réseau et vérifie pause, reprise, reconnexion et séquences tardives. Tauri autorise uniquement l’abonnement et le désabonnement aux événements dans la fenêtre principale. Les commandes et événements de production relèvent d’INT-003.
 
 ### UI-010
 
-- [ ] **Créer les paramètres** · A8 · P1 · M · TODO
+- [ ] **Créer les paramètres et le volet Sources et formats** · A8 · P0 · M · BLOCKED
   - Prérequis — [UI-003](#ui-003)
-  - Références — [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0020](../adr/0020-original-files-immutability.md)
-  - Résultat attendu — Sources, cache et GPU sont configurables, sans option de désactivation des protections.
-  - Preuve — À renseigner.
+  - Références — [REQ-UI-008](../requirements/08-user-interface/settings.md), [REQ-IDX-001](../requirements/01-indexing/source-management.md), [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — L’utilisateur ajoute ou retire des dossiers, choisit les formats photo à indexer parmi ceux pris en charge et retrouve ses choix après redémarrage. Le cache et le GPU restent configurables. Les sources sont en lecture seule.
+  - Premier parcours — Sélecteur de dossier, liste des sources et cases à cocher pour JPEG, PNG, WebP, TIFF, HEIC et RAW. Signaler les formats dont le décodage est indisponible sur le poste. Utiliser des exemples synthétiques pour la recette du volet.
+  - Preuve partielle — Commit `d652918` sur `task/ui-010`. Le sélecteur Windows alimente une liste de dossiers de session. Rust vérifie leur identité locale, leur séparation avec le profil applicatif et élimine les inscriptions en double. Les formats restent sélectionnés pendant la navigation. Les tests Rust sur le corpus synthétique, TypeScript, Node et le parcours Chromium avec IPC simulé passent.
+  - Reprise locale — `7512656` sur `task/ui-010` publie des révisions de réglages sans écrasement. Le build frontend, neuf tests Tauri et 25 tests d’accès source ont été rejoués. Le test isolé vérifie la persistance du dossier, des formats, du quota et du périphérique ainsi que le refus d’un lien physique.
+  - Reste à valider — Le sélecteur dans WebView2, la persistance sécurisée des sources et préférences, la disponibilité des décodeurs et la prise en compte du quota et du périphérique par leurs moteurs. L’application du périmètre à l’import relève d’INT-001.
 
 <a id="lot-src"></a>
 
@@ -695,35 +779,35 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 
 ### SRC-006
 
-- [ ] **Rechercher dans les textes** · A4 · P1 · M · TODO
+- [x] **Rechercher dans les textes** · A4 · P1 · M · DONE
   - Prérequis — [CAT-006](#cat-006)
   - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md) · [ADR-0005](../adr/0005-sqlite-catalog.md)
   - Résultat attendu — Les noms, titres et annotations accentués sont retrouvés par une saisie française sans accent.
-  - Preuve — À renseigner.
+  - Preuve — `8b163f0`. 28 tests Rust, cinq tests de schéma, format et Clippy strict validés. FTS5 retrouve sans accents les noms de fichiers, albums, personnes, lieux et métadonnées. Les corrections remplacent les termes obsolètes dans la transaction et la requête vide retourne une première page. Le raccordement au moteur et aux filtres combinés relève d’INT-004.
 
 ### SRC-007
 
-- [ ] **Interpréter les dates et périodes** · A4 · P1 · M · TODO
+- [x] **Interpréter les dates et périodes** · A4 · P1 · M · DONE
   - Prérequis — [ARCH-011](#arch-011)
   - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-UI-006](../requirements/08-user-interface/timeline.md) · [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Une année, un intervalle et « été 2022 » produisent des filtres éditables avec bornes explicites.
-  - Preuve — À renseigner.
+  - Preuve — Le [parseur français](../../crates/search/src/dates.rs) convertit dates, périodes et saisons en bornes inclusives et exclusives. Les cinq groupes de tests couvrent notamment été 2022, les années bissextiles et les expressions ambiguës conservées dans le texte.
 
 ### SRC-008
 
-- [ ] **Reconnaître les personnes citées** · A4 · P1 · M · TODO
+- [x] **Reconnaître les personnes citées** · A4 · P1 · M · DONE
   - Prérequis — [ARCH-011](#arch-011), [CAT-004](#cat-004)
   - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md) · [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Deux noms distincts sont conservés et un homonyme déclenche un choix.
-  - Preuve — À renseigner.
+  - Preuve — Le [parseur local](../../crates/search/src/people.rs) reconnaît les noms et alias normalisés, conserve chaque personne distincte et propose les candidats lorsque le nom est ambigu. Les tests incluent accents, apostrophes, homonymes et noms de fichiers.
 
 ### SRC-009
 
-- [ ] **Reconnaître les lieux cités** · A4 · P1 · M · TODO
+- [x] **Reconnaître les lieux cités** · A4 · P1 · M · DONE
   - Prérequis — [ARCH-011](#arch-011), [CAT-004](#cat-004)
   - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-GEO-003](../requirements/06-geolocation/geographic-search.md) · [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Une localité ambiguë propose plusieurs candidats et le texte résiduel reste disponible.
-  - Preuve — À renseigner.
+  - Preuve — Commit `29d915d`. Les 12 tests Rust de recherche passent sous Windows. Les essais synthétiques couvrent les alias, les lieux sans coordonnées, le chaînage avec les dates et les personnes, ainsi que les homonymes avec région, pays et conservation du texte libre. Le dictionnaire est fourni par l’appelant. Le raccordement au moteur relève d’INT-004.
 
 ### SRC-010
 
@@ -797,10 +881,10 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-006
 
-- [ ] **Regrouper les visages proches** · A5 · P1 · M · TODO
+- [ ] **Regrouper les visages proches et proposer les personnes connues** · A5 · P1 · M · TODO
   - Prérequis — [FAC-005](#fac-005)
   - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Les cas douteux restent à valider et les visages isolés demeurent consultables.
+  - Résultat attendu — Comparer chaque visage détecté aux empreintes compatibles des visages nommés manuellement. Une correspondance suffisamment fiable et non ambiguë produit une association automatique « À vérifier ». Les cas incertains restent sans identité et les visages isolés demeurent consultables. Seules les références nommées manuellement alimentent ces rapprochements.
   - Preuve — À renseigner.
 
 ### FAC-007
@@ -808,15 +892,16 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Nommer un groupe** · A5 · P1 · M · TODO
   - Prérequis — [FAC-006](#fac-006)
   - Références — [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Une personne nommée devient recherchable et son identifiant résiste au renommage.
+  - Résultat attendu — Une personne nommée devient recherchable et son identifiant résiste au renommage. Les zones de visage que l’utilisateur nomme dans le logiciel peuvent servir de références pour les analyses suivantes si leur empreinte est exploitable.
   - Preuve — À renseigner.
 
 ### FAC-008
 
-- [ ] **Fusionner et scinder les groupes** · A5 · P1 · M · TODO
+- [ ] **Fusionner deux identités et scinder les groupes** · A5 · P1 · M · TODO
   - Prérequis — [FAC-007](#fac-007)
   - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Déplacer un sous-ensemble ne réaffecte pas les visages non sélectionnés.
+  - Résultat attendu — Deux fiches correspondant à la même personne peuvent être réunies sous l’identité choisie. La fusion conserve les zones, les références nommées manuellement et le statut des associations à vérifier. La galerie résultante affiche chaque photo une fois. La scission continue de porter sur les seuls visages sélectionnés.
+  - Recette — Fusionner deux identités dont les galeries se recoupent, puis vérifier les photos distinctes, les zones et la conservation des annotations. Vérifier aussi qu’une annulation conserve les deux identités d’origine.
   - Preuve — À renseigner.
 
 ### FAC-009
@@ -833,6 +918,30 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [FAC-009](#fac-009)
   - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Une zone tracée à la main peut être liée à une personne sans modifier le fichier.
+  - Preuve — À renseigner.
+
+### FAC-011
+
+- [ ] **Isoler le moteur de visages derrière une interface interchangeable** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-002](#fac-002)
+  - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
+  - Résultat attendu — `detect` et `embed` sont appelés via une interface unique. Les moteurs `opencv` (YuNet et SFace, défaut) et `insightface` (usage non commercial) se choisissent par configuration. Chaque empreinte porte son moteur et sa version. Un changement de moteur relance le calcul sans perdre noms, séparations, exclusions ni zones manuelles. Le moteur `insightface` est exclu des distributions commerciales.
+  - Preuve — À renseigner.
+
+### FAC-012
+
+- [ ] **Modéliser le visage et filtrer la qualité** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-002](#fac-002)
+  - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md), [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Résultat attendu — Une ligne par visage conserve zone normalisée, origine (auto ou manuel), score, qualité, empreinte optionnelle, statut et clé de personne. Un visage sous les seuils de flou, de taille ou de confiance reste visible et nommable sans empreinte. Deux visages d’une même photo ne fusionnent jamais automatiquement. Seuils mesurés sur le corpus QA-007.
+  - Preuve — À renseigner.
+
+### FAC-013
+
+- [ ] **Proposer les modes d’analyse des visages** · A5 · P1 · M · TODO
+  - Prérequis — [FAC-006](#fac-006), [FAC-011](#fac-011)
+  - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — Trois modes : nouvelles photos, rescanner le périmètre choisi, rapprocher sans redétecter. Une action reconstruit les références depuis les visages confirmés. Aucun mode n’efface une identité confirmée, un rejet ni une zone manuelle.
   - Preuve — À renseigner.
 
 <a id="lot-obj"></a>
@@ -886,7 +995,8 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 - [ ] **Générer des mots-clés** · A6 · P1 · L · TODO
   - Prérequis — [OBJ-003](#obj-003), [OBJ-004](#obj-004), [OBJ-005](#obj-005)
   - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md)
-  - Résultat attendu — Les suggestions sont dédupliquées et distinguées des saisies humaines.
+  - Résultat attendu — Les principaux objets et scènes reconnus avec un score suffisant reçoivent automatiquement des mots-clés français. Les libellés sont dédupliqués par photo, restent reliés à leur provenance et sont distingués des saisies humaines.
+  - Approche — Le détecteur d’objets et le classificateur de scènes fournissent les libellés. Un modèle de segmentation de type SAM peut être évalué pour affiner les régions à étiqueter.
   - Preuve — À renseigner.
 
 ### OBJ-007
@@ -913,27 +1023,27 @@ A7 · `crates/geo/` · [Tableau de bord](#tableau-de-bord)
 
 ### GEO-002
 
-- [ ] **Importer GeoNames localement** · A7 · P1 · M · TODO
+- [x] **Importer GeoNames localement** · A7 · P1 · M · DONE
   - Prérequis — [ARCH-010](#arch-010), [SEC-005](#sec-005)
   - Références — [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md) · [ADR-0010](../adr/0010-local-geocoding.md)
   - Résultat attendu — Une base versionnée avec attribution est consultable sans réseau.
-  - Preuve — À renseigner.
+  - Preuve — `d4814b3`, CI `030f81a`. Deux tests Rust, format et Clippy strict validés. Import et réouverture d’une base synthétique versionnée et attribuée et création exclusive dans l’espace applicatif.
 
 ### GEO-003
 
-- [ ] **Importer les limites administratives** · A7 · P1 · M · TODO
+- [x] **Importer les limites administratives** · A7 · P1 · M · DONE
   - Prérequis — [GEO-002](#geo-002)
   - Références — [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md) · [ADR-0010](../adr/0010-local-geocoding.md)
   - Résultat attendu — La provenance et la licence des polygones de pays et régions sont enregistrées.
-  - Preuve — À renseigner.
+  - Preuve — `da6ea76`. Quatre tests Rust, format et Clippy strict validés. Import ADM0 et ADM1 au format geoBoundaries à partir de couches synthétiques, réouverture hors ligne des géométries et crédits, rejet d’une licence manquante, d’un niveau incohérent et d’un anneau ouvert. Écriture exclusive en espace applicatif, avec contrôle du refus d’écrasement.
 
 ### GEO-004
 
-- [ ] **Construire l’index spatial** · A7 · P1 · M · TODO
+- [x] **Construire l’index spatial** · A7 · P1 · M · DONE
   - Prérequis — [GEO-003](#geo-003), [CAT-004](#cat-004)
   - Références — [REQ-GEO-002](../requirements/06-geolocation/offline-reverse-geocoding.md) · [ADR-0010](../adr/0010-local-geocoding.md)
   - Résultat attendu — L’index permet les requêtes de proximité et d’inclusion sans parcourir toute la base.
-  - Preuve — À renseigner.
+  - Preuve — `bdcd0b1`. Cinq tests Rust, format et Clippy strict validés. Deux index R-tree en mémoire filtrent localités et enveloppes polygonales. Les plans de requête SQLite utilisent les quatre contraintes spatiales, y compris pour les recherches de part et d’autre de l’antiméridien. Les vérifications géométriques exactes relèvent de GEO-005 et GEO-007.
 
 ### GEO-005
 
@@ -991,67 +1101,67 @@ A9 · `crates/annotations/` · [Tableau de bord](#tableau-de-bord)
 
 ### ANN-001
 
-- [ ] **Enregistrer titres et descriptions** · A9 · P1 · M · TODO
+- [x] **Enregistrer titres et descriptions** · A9 · P1 · M · DONE
   - Prérequis — [CAT-004](#cat-004)
   - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Une modification survit au redémarrage et n’écrase pas la valeur importée.
-  - Preuve — À renseigner.
+  - Preuve — Le [dépôt d’annotations](../../crates/catalog/src/annotations.rs) refuse une révision périmée. Une édition de titre et de description conserve les accents, retours à la ligne et données importées lors de la réouverture d’un catalogue dont la source est fictive et hors ligne.
 
 ### ANN-002
 
-- [ ] **Gérer les mots-clés** · A9 · P1 · M · TODO
+- [x] **Gérer les mots-clés** · A9 · P1 · M · DONE
   - Prérequis — [ANN-001](#ann-001), [CAT-006](#cat-006)
   - Références — [REQ-ANN-002](../requirements/07-annotations/tags.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Ajouter puis retirer un mot-clé modifie la recherche sans doublon.
-  - Preuve — À renseigner.
+  - Preuve — Le [dépôt de mots-clés](../../crates/catalog/src/keywords.rs) vérifie la révision, déduplique la casse et les espaces et met à jour FTS5 à chaque ajout ou retrait. Les tests couvrent le réimport, les suggestions et les exclusions sans modification des métadonnées. SRC-006 exploitera la vue effective des libellés importés.
 
 ### ANN-003
 
-- [ ] **Gérer les notes et favoris** · A9 · P1 · M · TODO
+- [x] **Gérer les notes et favoris** · A9 · P1 · M · DONE
   - Prérequis — [CAT-004](#cat-004)
   - Références — [REQ-ANN-003](../requirements/07-annotations/ratings-and-favorites.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Les notes de 0 à 5 et les favoris sont indépendants et filtrables.
-  - Preuve — À renseigner.
+  - Preuve — Le [dépôt de préférences](../../crates/catalog/src/preferences.rs) conserve le zéro comme note, refuse les valeurs hors plage et applique les favoris indépendamment. Les tests Windows vérifient le conflit de révision et le filtre combiné paginé.
 
 ### ANN-004
 
-- [ ] **Composer les albums** · A9 · P1 · M · TODO
+- [x] **Composer les albums** · A9 · P1 · M · DONE
   - Prérequis — [CAT-004](#cat-004)
   - Références — [REQ-ANN-004](../requirements/07-annotations/albums.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Retirer un élément d’un album ne le retire ni de la photothèque ni des autres albums.
-  - Preuve — À renseigner.
+  - Preuve — Commit `e19a6d0`. Les 20 tests Rust du catalogue passent sous Windows. Un catalogue synthétique vérifie l’ajout idempotent, l’appartenance à plusieurs albums, la conservation de cette appartenance après un déplacement reconnu et la préservation des fiches et des annotations après un retrait. Les écritures ciblent exclusivement SQLite dans l’espace applicatif.
 
 ### ANN-005
 
-- [ ] **Éditer une sélection** · A9 · P1 · L · TODO
+- [x] **Éditer une sélection** · A9 · P1 · L · DONE
   - Prérequis — [ANN-002](#ann-002), [ANN-003](#ann-003), [ANN-004](#ann-004)
   - Références — [REQ-ANN-005](../requirements/07-annotations/batch-editing.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Seuls les champs choisis sont appliqués et une erreur annule le lot.
-  - Preuve — À renseigner.
+  - Preuve — `6d9cdb7`. 25 tests Rust, cinq tests Python, format et Clippy strict validés. Récapitulatif sur plusieurs pages, annulation et retour arrière sur conflit de révision dans le catalogue synthétique.
 
 ### ANN-006
 
-- [ ] **Annoter une zone et corriger une date** · A9 · P1 · M · TODO
+- [x] **Annoter une zone et corriger une date** · A9 · P1 · M · DONE
   - Prérequis — [ANN-001](#ann-001)
   - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Les zones restent alignées au zoom et une date corrigée est réversible.
-  - Preuve — À renseigner.
+  - Preuve — `59fd96a`. 29 tests Rust, cinq tests de schéma, 22 tests Node et build frontend validés. Chromium vérifie la superposition au repos, après zoom et déplacement sur une image synthétique. Le catalogue refuse une date impossible, rétablit la valeur extraite et conserve les notes de zone d’un contenu inchangé. Le raccordement des commandes d’édition et des filtres de dates relève d’INT-008 et INT-004.
 
 ### ANN-007
 
-- [ ] **Conserver les annotations au réimport** · A9 · P1 · L · TODO
+- [x] **Conserver les annotations au réimport** · A9 · P1 · L · DONE
   - Prérequis — [ANN-005](#ann-005), [ANN-006](#ann-006), [CAT-005](#cat-005)
   - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md), [REQ-CAT-002](../requirements/02-catalog/photo-lifecycle.md), [REQ-ANN-002](../requirements/07-annotations/tags.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Un déplacement reconnu ou une nouvelle analyse conserve toutes les valeurs manuelles.
-  - Preuve — À renseigner.
+  - Preuve — `0a44d04`. 30 tests Rust, cinq tests de schéma, format et Clippy strict validés. Un déplacement reconnu, une nouvelle extraction et une analyse versionnée préservent les corrections, notes de zone, albums et identités. L’exclusion d’un mot-clé importé survit au réimport et reste effective dans FTS5, tandis que le texte importé reste en base.
 
 ### ANN-008
 
-- [ ] **Exporter JSON, CSV et XMP** · A9 · P1 · M · TODO
+- [x] **Exporter JSON, CSV et XMP** · A9 · P1 · M · DONE
   - Prérequis — [ANN-007](#ann-007), [SEC-005](#sec-005)
   - Références — [REQ-ANN-006](../requirements/07-annotations/annotation-export.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Les trois formats préservent les caractères accentués et sont créés uniquement hors sources.
-  - Preuve — À renseigner.
+  - Preuve — `6810f3d`. 31 tests Rust, format et Clippy strict validés. JSON avec régions et provenances, CSV UTF-8 avec accents, guillemets et retours à la ligne, XMP échappé avec champs omis signalés. Homonymes séparés, refus d’écrasement et préservation de la source synthétique vérifiés. INT-011 raccorde l’action dans l’application.
 
 <a id="lot-int"></a>
 
@@ -1061,10 +1171,11 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 
 ### INT-001
 
-- [ ] **Relier le catalogue à l’import** · A0 · P1 · L · TODO
+- [ ] **Relier le catalogue à l’import** · A0 · P0 · L · TODO
   - Prérequis — [IDX-009](#idx-009), [IDX-013](#idx-013), [IDX-014](#idx-014), [UI-009](#ui-009), [UI-010](#ui-010)
-  - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0012](../adr/0012-network-storage.md)
-  - Résultat attendu — Ajouter un dossier affiche les premiers éléments avant la fin et permet la reprise.
+  - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md), [REQ-UI-008](../requirements/08-user-interface/settings.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0012](../adr/0012-network-storage.md)
+  - Résultat attendu — L’import applique les dossiers et formats sélectionnés. Les premières fiches apparaissent avant la fin et le travail peut être repris. Les originaux et leurs dossiers restent en lecture seule.
+  - Recette prioritaire — Sur deux dossiers synthétiques contenant plusieurs formats, sélectionner un dossier et un format. Vérifier que seules les fiches du périmètre choisi sont créées, que les réglages persistent après redémarrage et que les noms, contenus, dates et permissions des fichiers sources sont préservés.
   - Preuve — À renseigner.
 
 ### INT-002
@@ -1095,16 +1206,18 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 
 - [ ] **Finaliser la vue Personnes** · A0 · P1 · M · TODO
   - Prérequis — [INT-004](#int-004), [FAC-010](#fac-010), [INT-002](#int-002)
-  - Références — [REQ-UI-005](../requirements/08-user-interface/people-browser.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-PRD-004](../requirements/00-product/user-stories.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Nommer, fusionner et corriger depuis la galerie actualise la recherche.
+  - Références — [REQ-UI-005](../requirements/08-user-interface/people-browser.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-PRD-004](../requirements/00-product/user-stories.md) · [ADR-0008](../adr/0008-face-recognition.md)
+  - Résultat attendu — « Analyser la photo » détecte les visages de la fiche active et les rapproche des personnes connues. Dans « Personnes », l’utilisateur ouvre une personne, filtre les associations automatiques et sélectionne une ou plusieurs photos. Il voit les zones concernées et peut confirmer, rejeter ou réattribuer les visages sélectionnés. Si deux fiches désignent la même personne, il peut les sélectionner, prévisualiser leur fusion et choisir l’identité à conserver.
+  - Recette — Nommer un visage de référence, puis analyser des photos de recette avec cette personne, un sosie et un inconnu. Sélectionner des photos dans les associations automatiques et vérifier que la correction porte sur les seuls visages concernés. Rejouer l’analyse et vérifier la persistance des décisions et la conservation des originaux.
   - Preuve — À renseigner.
 
 ### INT-006
 
 - [ ] **Finaliser la vue Objets** · A0 · P1 · M · TODO
   - Prérequis — [INT-004](#int-004), [OBJ-007](#obj-007), [INT-002](#int-002)
-  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md), [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md) · [ADR-0009](../adr/0009-object-detection.md)
-  - Résultat attendu — Une catégorie ouvre ses photos et permet de corriger les suggestions.
+  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md), [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md), [REQ-ANN-002](../requirements/07-annotations/tags.md) · [ADR-0009](../adr/0009-object-detection.md)
+  - Résultat attendu — Le volet de la photo analysée affiche les mots-clés ajoutés automatiquement pour ses objets et scènes principaux. L’utilisateur peut corriger ou rejeter une suggestion et ajouter ses propres mots-clés à la même fiche. Une catégorie ouvre les photos associées.
+  - Recette — Analyser une photo de test avec plusieurs catégories, ajouter un mot-clé manuel puis relancer l’analyse. Vérifier la déduplication et la conservation des mots-clés manuels, des rejets et du fichier source.
   - Preuve — À renseigner.
 
 ### INT-007
@@ -1155,6 +1268,14 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
   - Résultat attendu — Après réouverture, galerie, filtres, profils et compteur d’analyses concordent.
   - Preuve — À renseigner.
 
+### INT-013
+
+- [ ] **Comparer les quasi-doublons en lecture seule** · A0 · P1 · L · TODO
+  - Prérequis — [IDX-016](#idx-016), [SEC-009](#sec-009), [INT-010](#int-010)
+  - Références — [REQ-IDX-009](../requirements/01-indexing/near-duplicate-detection.md) · [ADR-0021](../adr/0021-near-duplicates.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Résultat attendu — Une vue affiche les groupes, compare deux photos côte à côte et enregistre « pas des doublons » ou la référence. Aucune commande de suppression, de déplacement ni de corbeille n’existe.
+  - Preuve — À renseigner.
+
 <a id="lot-qa"></a>
 
 ## Validation
@@ -1163,11 +1284,12 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
 
 ### QA-001
 
-- [ ] **Constituer le corpus de référence** · A10 · P0 · M · TODO
+- [x] **Constituer le corpus de référence** · A10 · P0 · M · DONE
   - Prérequis — [ARCH-011](#arch-011), [SEC-005](#sec-005)
   - Références — [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-NFR-004](../requirements/11-non-functional/security.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Le corpus isolé de fichiers synthétiques ou copies autorisées contient des réponses attendues, sans originaux de production.
-  - Preuve — À renseigner.
+  - Preuve — Le [corpus reproductible](../../qa/README.md) comprend trois PNG synthétiques, des données EXIF vérifiées et des réponses attendues pour les homonymes, le GPS et le NAS indisponible. Les sept tests QA passent sous Python 3.12.9.
+  - Stabilisation CI — `c037318` fixe l’horodatage et les métadonnées des membres ZIP. Les sept tests QA ont été rejoués sous Python 3.12.9.
 
 ### QA-002
 
@@ -1290,11 +1412,11 @@ A11 · `crates/admin/ et packaging/` · [Tableau de bord](#tableau-de-bord)
 
 ### DIST-001
 
-- [ ] **Sauvegarder le catalogue quotidiennement** · A11 · P0 · M · TODO
+- [ ] **Sauvegarder le catalogue quotidiennement** · A11 · P0 · M · REVIEW
   - Prérequis — [CAT-008](#cat-008), [SEC-005](#sec-005)
   - Références — [REQ-ADM-001](../requirements/10-administration/backup.md), [REQ-CAT-003](../requirements/02-catalog/database-migrations.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0017](../adr/0017-backup-and-recovery.md)
   - Résultat attendu — Une sauvegarde cohérente inclut les corrections pendant une écriture et ne copie pas les originaux.
-  - Preuve — À renseigner.
+  - Preuve partielle — `febe3e4` sur `task/dist-001`. 28 tests Rust, cinq tests de schéma, format et Clippy strict validés. Archive SQLite cohérente en WAL, manifeste SHA-256, corruption et conflit de nom refusés, relance sous un nom libre et état quotidien restauré à partir d’une archive vérifiée. Le déclenchement au démarrage puis périodiquement, la découverte de la dernière archive et la relance depuis l’interface attendent le raccordement au catalogue et au profil applicatifs.
 
 ### DIST-002
 
@@ -1306,11 +1428,11 @@ A11 · `crates/admin/ et packaging/` · [Tableau de bord](#tableau-de-bord)
 
 ### DIST-003
 
-- [ ] **Fournir journaux et diagnostics** · A11 · P0 · L · TODO
+- [ ] **Fournir journaux et diagnostics** · A11 · P0 · L · REVIEW
   - Prérequis — [ARCH-009](#arch-009), [ARCH-010](#arch-010), [SEC-005](#sec-005)
   - Références — [REQ-ADM-003](../requirements/10-administration/logging.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md), [REQ-API-005](../requirements/12-interfaces/error-handling.md) · [ADR-0001](../adr/0001-local-first.md), [ADR-0019](../adr/0019-windows-distribution.md)
   - Résultat attendu — Le bilan expose versions, état du GPU et erreurs utiles sans contenu privé ni chemin source brut.
-  - Preuve — À renseigner.
+  - Preuve partielle — `202712e` sur `task/dist-003`. Aperçu sérialisé expurgé, codes publics agrégés, UUID des sources, état du worker et segments JSONL de 5 Mio maximum. Test Windows et Clippy strict validés. Aucun chemin UNC, nom, coordonnées ni identifiant de connexion injecté ne ressort. Reste à raccorder le diagnostic réel dans Tauri et à vérifier la rotation sûre de cinq fichiers.
 
 ### DIST-004
 

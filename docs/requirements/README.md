@@ -2,7 +2,7 @@
 
 [Vision](00-product/product-vision.md) · [Glossaire](glossary.md) · [Matrice](traceability-matrix.md) · [Plan](../action-plan/implementation-plan.md)
 
-Les 74 fiches ont des identifiants stables. MUST est impératif, SHOULD est prioritaire, COULD est optionnel et WON’T V1 est différé. Les cases des critères décrivent les vérifications à effectuer. Le plan mesure la réalisation. [REQ-SEC-001](11-non-functional/original-files-immutability.md) est impérative dans toutes les versions.
+Les 76 fiches ont des identifiants stables. MUST est impératif, SHOULD est prioritaire, COULD est optionnel et WON’T V1 est différé. Les cases des critères décrivent les vérifications à effectuer. Le plan mesure la réalisation. [REQ-SEC-001](11-non-functional/original-files-immutability.md) est impérative dans toutes les versions.
 
 
 ## Produit
@@ -15,6 +15,7 @@ Les 74 fiches ont des identifiants stables. MUST est impératif, SHOULD est prio
 ## Indexation
 
 - [REQ-IDX-006 — Doublons exacts](01-indexing/duplicate-detection.md)
+- [REQ-IDX-009 — Quasi-doublons visuels](01-indexing/near-duplicate-detection.md)
 - [REQ-IDX-003 — Parcours récursif des sources](01-indexing/filesystem-scanning.md)
 - [REQ-IDX-004 — Actualisation du catalogue](01-indexing/incremental-indexing.md)
 - [REQ-IDX-005 — Lecture des métadonnées](01-indexing/metadata-extraction.md)
@@ -28,6 +29,7 @@ Les 74 fiches ont des identifiants stables. MUST est impératif, SHOULD est prio
 - [REQ-CAT-004 — Cohérence et reprise](02-catalog/data-integrity.md)
 - [REQ-CAT-001 — Identité des données](02-catalog/data-model.md)
 - [REQ-CAT-003 — Évolution du schéma](02-catalog/database-migrations.md)
+- [REQ-CAT-005 — Bases dérivées reconstructibles](02-catalog/derived-databases.md)
 - [REQ-CAT-002 — Cycle de vie d’une photographie](02-catalog/photo-lifecycle.md)
 
 ## Recherche

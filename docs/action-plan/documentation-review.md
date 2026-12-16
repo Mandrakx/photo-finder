@@ -9,7 +9,7 @@
 | Référentiel | 74 exigences dans 13 domaines, dont 2 fiches V2 |
 | Architecture | 20 ADR, dont 16 acceptés et 4 propositions expérimentales |
 | Traçabilité | Chaque fiche est reliée à au moins une tâche et chaque tâche à une exigence et une décision |
-| Avancement | 153 cases V1 et 6 cases V2, toutes ouvertes |
+| Avancement | 161 cases V1 et 6 cases V2, toutes ouvertes |
 | Ordonnancement | Graphe sans cycle. DIST-010 dépend directement ou indirectement des 152 autres tâches V1 et d’aucune tâche V2 |
 | Démarrage | ARCH-001, ARCH-003 et SEC-001 sont indépendantes |
 | Coût de la géographie | Traitement local prévu, 0 € de services visés. Le plafond strict de moins de 50 € sur 60 000 photos est contrôlé par GEO-010 et QA-008 |

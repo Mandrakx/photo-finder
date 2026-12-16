@@ -4,7 +4,7 @@
 
 **[ADR-0020](0020-original-files-immutability.md) s’applique à toutes les décisions.** Les originaux et leurs dossiers restent strictement en lecture seule. Toute ambiguïté bloque la mutation.
 
-Les 16 décisions `Accepted` fixent les règles de conception. Les 5 décisions `Proposed` désignent des technologies candidates à valider sur la machine cible. Le statut indique le choix technique, indépendamment de l’avancement du code.
+Les 17 décisions `Accepted` fixent les règles de conception. Les 5 décisions `Proposed` désignent des technologies candidates à valider sur la machine cible. Le statut indique le choix technique, indépendamment de l’avancement du code.
 
 | Référence | Décision | Statut |
 |---|---|---|
@@ -15,7 +15,7 @@ Les 16 décisions `Accepted` fixent les règles de conception. Les 5 décisions 
 | [ADR-0005](0005-sqlite-catalog.md) | Conserver le catalogue de référence dans SQLite | Accepted |
 | [ADR-0006](0006-vector-search.md) | Accélérer la recherche par similarité | Proposed |
 | [ADR-0007](0007-semantic-search.md) | Aligner les images et les requêtes françaises | Proposed |
-| [ADR-0008](0008-face-recognition.md) | Proposer des groupes de visages à nommer | Proposed |
+| [ADR-0008](0008-face-recognition.md) | Proposer des groupes de visages à nommer | Accepted |
 | [ADR-0009](0009-object-detection.md) | Localiser les objets et classer les scènes | Proposed |
 | [ADR-0010](0010-local-geocoding.md) | Résoudre les coordonnées GPS hors connexion | Accepted |
 | [ADR-0011](0011-incremental-indexing.md) | Indexer les changements par révision de fichier | Accepted |
@@ -28,7 +28,8 @@ Les 16 décisions `Accepted` fixent les règles de conception. Les 5 décisions 
 | [ADR-0018](0018-natural-language-search.md) | Extraire des filtres français modifiables | Accepted |
 | [ADR-0019](0019-windows-distribution.md) | Distribuer une application Windows autonome | Accepted |
 | [ADR-0020](0020-original-files-immutability.md) | Garantir la lecture seule absolue des originaux | Accepted |
-| [ADR-0023](0023-windows-worker-confinement.md) | Confiner le worker Windows avec LPAC | Proposed |
+| [ADR-0021](0021-near-duplicates.md) | Proposer les quasi-doublons visuels sans jamais les supprimer | Proposed |
+| [ADR-0022](0022-derived-databases.md) | Séparer le catalogue de référence des bases dérivées reconstructibles | Proposed |
 
 ## Faire évoluer une décision
 

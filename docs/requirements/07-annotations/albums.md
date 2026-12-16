@@ -6,9 +6,9 @@ Créer, renommer et retirer des albums dont les membres sont des références au
 
 ## Critères d’acceptation
 
-- [ ] Ajouter deux fois la même photo à un album ne crée pas de doublon. Une photo peut être membre de plusieurs albums.
-- [ ] Retirer un album conserve les photos du catalogue, les annotations et les autres albums.
-- [ ] Le déplacement externe reconnu d’un fichier conserve son appartenance aux albums.
+- [x] Ajouter deux fois la même photo à un album ne crée pas de doublon. Une photo peut être membre de plusieurs albums.
+- [x] Retirer un album conserve les photos du catalogue, les annotations et les autres albums.
+- [x] Le déplacement externe reconnu d’un fichier conserve son appartenance aux albums.
 
 ## Traçabilité
 

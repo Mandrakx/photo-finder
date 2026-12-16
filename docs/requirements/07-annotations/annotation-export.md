@@ -4,6 +4,8 @@
 
 Exporter à la demande vers un répertoire extérieur à toutes les sources. Fournir un JSON complet, un CSV tabulaire et des fichiers XMP séparés pour les champs compatibles.
 
+Le nom d’export dérive de l’identifiant catalogue. Le JSON V1 et le CSV UTF-8 contiennent les annotations de la fiche et leurs provenances. Le XMP représente les titres, descriptions, mots-clés, dates et notes compatibles et renvoie la liste des champs omis. Les trois formats créent un fichier distinct dans la destination validée. [Espaces de noms XMP](https://developer.adobe.com/xmp/docs/xmp-namespaces/)
+
 ## Critères d’acceptation
 
 - [ ] Le JSON identifie photos, régions, corrections et provenances. Le CSV conserve les accents, guillemets et textes multilignes. Les champs non représentés en XMP sont signalés.

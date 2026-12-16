@@ -4,11 +4,16 @@
 
 Présenter les groupes nommés, les inconnus et les suggestions à vérifier avec couvertures, noms et effectifs.
 
+Pour chaque personne connue, afficher les photos associées automatiquement dans une vue « À vérifier ». Montrer la zone de visage à l’origine du rapprochement et permettre la sélection d’une ou plusieurs photos.
+
 ## Critères d’acceptation
 
 - [ ] Distinguer le nombre de visages du nombre de photos distinctes. Ouvrir un groupe affiche les visages dans leur contexte.
 - [ ] Avant fusion ou séparation, l’utilisateur voit les groupes et le nombre de visages concernés et peut annuler.
+- [ ] Sélectionner deux fiches de personnes donne accès à « Fusionner ». L’aperçu indique les deux noms et le nombre de photos distinctes après fusion. L’utilisateur choisit l’identité à conserver avant de confirmer.
 - [ ] Sélectionner plusieurs personnes propose de retrouver leurs photos communes.
+- [ ] Dans « À vérifier », confirmer, rejeter ou réattribuer les associations des photos sélectionnées agit uniquement sur les visages concernés. Les autres personnes sur les mêmes photos conservent leurs identifications.
+- [ ] Après confirmation, l’association apparaît parmi les identifications validées. Après rejet ou réattribution, la vue reflète la correction. Les fichiers sources restent en lecture seule.
 
 ## Traçabilité
 

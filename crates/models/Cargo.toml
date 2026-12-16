@@ -1,0 +1,15 @@
+[package]
+name = "photo-finder-models"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+publish = false
+
+[dependencies]
+reqwest = { version = "0.12.28", default-features = false, features = ["blocking", "native-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10.9"
+source-access = { path = "../source-access" }
+url = "2"
+uuid = { version = "1", features = ["v4"] }

@@ -24,14 +24,14 @@ class IndexingBenchmarkTest(unittest.TestCase):
         self.run_dirs.append(run_dir)
         return IndexingResult(1_000, 0, dict.fromkeys(PHASES, 0.1))
 
-    def measure(self, seconds):
+    def measure(self, seconds, medium="ssd"):
         times = [value for duration in seconds for value in (0, duration)]
         with patch("qa.indexing_benchmark.perf_counter", side_effect=times):
             return benchmark(
                 self.index_sample,
                 source=self.source,
                 workspace=self.workspace,
-                medium="ssd",
+                medium=medium,
                 sample_size=1_000,
             )
 
@@ -46,6 +46,14 @@ class IndexingBenchmarkTest(unittest.TestCase):
                 self.assertEqual(report["verdict"], verdict)
                 self.assertEqual(report["slowest_projected_seconds"], max(seconds) * 60)
         self.assertEqual(len(set(self.run_dirs)), 9)
+
+    def test_hdd_reports_the_slowest_of_three_fresh_runs(self):
+        report = self.measure((650, 750, 700), medium="hdd")
+
+        self.assertEqual(report["medium"], "hdd")
+        self.assertEqual([run["seconds"] for run in report["runs"]], [650, 750, 700])
+        self.assertEqual(report["slowest_projected_seconds"], 750 * 60)
+        self.assertEqual(len(set(self.run_dirs)), 3)
 
     def test_rejects_an_incomplete_catalogue(self):
         with self.assertRaisesRegex(ValueError, "complete sample"):

@@ -11,6 +11,14 @@ pub(crate) const APPLICATION_ID: i32 = 0x5046_4341;
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_initial.sql"),
     include_str!("../migrations/0002_catalog_indexes.sql"),
+    include_str!("../migrations/0003_annotation_fts.sql"),
+    include_str!("../migrations/0004_background_jobs.sql"),
+    include_str!("../migrations/0005_local_source_identities.sql"),
+    include_str!("../migrations/0006_virtual_albums.sql"),
+    include_str!("../migrations/0007_catalog_exclusions.sql"),
+    include_str!("../migrations/0008_catalog_text.sql"),
+    include_str!("../migrations/0009_region_notes.sql"),
+    include_str!("../migrations/0010_search_keyword_exclusions.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
@@ -83,6 +91,7 @@ fn migrate(
     migrations: &[&str],
     backup: impl FnOnce(&Connection) -> Result<(), MigrationError>,
 ) -> Result<(), MigrationError> {
+    crate::keywords::register_keyword_key(connection)?;
     let (application_id, version) = catalog_version(connection)?;
     let supported = migrations.len() as i32;
     if version < 0
@@ -327,6 +336,28 @@ mod tests {
             migrate_snapshot(Some(b"not a catalog"), None),
             Err(MigrationError::InvalidCatalog)
         ));
+    }
+
+    #[test]
+    fn creates_the_search_index_for_a_populated_version_two_catalog() {
+        let mut previous = prototype();
+        migrate(&mut previous, &MIGRATIONS[..2], |_| Ok(())).unwrap();
+        migrate(&mut previous, MIGRATIONS, |backup| {
+            assert_eq!(version(backup), 2);
+            assert_eq!(correction(backup).1, "Titre à préserver");
+            Ok(())
+        })
+        .unwrap();
+        let photo_id: String = previous
+            .query_row(
+                "SELECT d.photo_id FROM photo_annotation_fts AS f
+                 JOIN photo_annotation_text AS d ON d.document_id = f.rowid
+                 WHERE f.text_value MATCH ?1",
+                ["preserver"],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(photo_id, "p1");
     }
 
     #[test]

@@ -4,6 +4,8 @@
 
 Indexer localement avec FTS5 titres, descriptions, mots-clés, noms de fichiers, albums et libellés validés des personnes et lieux.
 
+Le catalogue alimente l’index de texte dans la même transaction que les modifications de fiches, de métadonnées et d’associations. Les recherches combinent des termes littéraux et ignorent les diacritiques. Les titres et descriptions manuels priment sur les valeurs extraites. Le nom de fichier est indexé sans ses dossiers, et un lieu corrigé prime sur le lieu associé au fichier.
+
 ## Critères d’acceptation
 
 - [ ] La saisie « ete » retrouve une légende « Été ». La ponctuation saisie ne provoque aucune erreur de syntaxe.

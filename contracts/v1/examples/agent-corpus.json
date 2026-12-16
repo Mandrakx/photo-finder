@@ -1,0 +1,152 @@
+{
+  "catalog": {
+    "version": 1,
+    "sources": [{ "source_id": "s-local" }, { "source_id": "s-nas" }],
+    "photos": [
+      { "photo_id": "p-sans-gps", "annotation_revision": 0 },
+      { "photo_id": "p-nas", "annotation_revision": 1 }
+    ],
+    "files": [
+      { "file_id": "f-sans-gps", "photo_id": "p-sans-gps", "source_id": "s-local", "content_id": "c-sans-gps", "file_revision": 1 },
+      { "file_id": "f-nas", "photo_id": "p-nas", "source_id": "s-nas", "content_id": "c-nas", "file_revision": 1 }
+    ],
+    "contents": [{ "content_id": "c-sans-gps" }, { "content_id": "c-nas" }],
+    "analyses": [
+      { "analysis_id": "a-sans-gps", "content_id": "c-sans-gps", "kind": "object", "model_id": "synthetic-object-model", "model_version": "1" },
+      { "analysis_id": "a-nas", "content_id": "c-nas", "kind": "object", "model_id": "synthetic-object-model", "model_version": "1" }
+    ],
+    "corrections": [
+      { "correction_id": "u-nas", "photo_id": "p-nas", "field": "place", "value": "place-saint-malo" }
+    ]
+  },
+  "sources": [
+    { "source_id": "s-local", "kind": "local", "state": "online" },
+    { "source_id": "s-nas", "kind": "unc", "state": "offline" }
+  ],
+  "people": [
+    { "id": "person-marie-a", "label": "Marie A.", "photo_ids": ["p-nas"] },
+    { "id": "person-marie-b", "label": "Marie B.", "photo_ids": ["p-sans-gps"] },
+    { "id": "person-paul", "label": "Paul", "photo_ids": ["p-sans-gps", "p-nas"] }
+  ],
+  "thumbnails": [
+    { "thumbnail_ref": "t-local", "asset": "agent-thumbnail-local.svg" },
+    { "thumbnail_ref": "t-nas", "asset": "agent-thumbnail-nas.svg" }
+  ],
+  "frontend": {
+    "search": [
+      {
+        "request": {
+          "version": 1,
+          "id": "search-ambiguous",
+          "params": { "query": "Marie et Paul en 2022 avec un chien sous un ciel bleu", "limit": 10 }
+        },
+        "response": {
+          "version": 1,
+          "id": "search-ambiguous",
+          "result": {
+            "visual_text": "sous un ciel bleu",
+            "filters": {
+              "person_ids": ["person-paul"],
+              "place_id": null,
+              "dates": { "start": "2022-01-01", "end": "2023-01-01" },
+              "objects": ["chien"]
+            },
+            "suggestions": [
+              {
+                "kind": "person",
+                "label": "Marie",
+                "candidates": [
+                  { "id": "person-marie-a", "label": "Marie A." },
+                  { "id": "person-marie-b", "label": "Marie B." }
+                ]
+              }
+            ],
+            "items": [
+              { "photo_id": "p-sans-gps", "thumbnail_ref": "t-local", "availability": "available", "score": 0.81 },
+              { "photo_id": "p-nas", "thumbnail_ref": "t-nas", "availability": "source_offline", "score": 0.72 }
+            ],
+            "next_cursor": null
+          }
+        }
+      },
+      {
+        "request": {
+          "version": 1,
+          "id": "search-edited",
+          "params": {
+            "filters": { "person_ids": ["person-marie-a", "person-paul"], "place_id": null, "dates": null, "objects": ["chien"] },
+            "visual_text": "sous un ciel bleu",
+            "limit": 10
+          }
+        },
+        "response": {
+          "version": 1,
+          "id": "search-edited",
+          "result": {
+            "visual_text": "sous un ciel bleu",
+            "filters": { "person_ids": ["person-marie-a", "person-paul"], "place_id": null, "dates": null, "objects": ["chien"] },
+            "suggestions": [],
+            "items": [
+              { "photo_id": "p-nas", "thumbnail_ref": "t-nas", "availability": "source_offline", "score": 0.72 }
+            ],
+            "next_cursor": null
+          }
+        }
+      }
+    ],
+    "get_photo": [
+      {
+        "request": { "version": 1, "id": "photo-local", "params": { "photo_id": "p-sans-gps" } },
+        "response": {
+          "version": 1,
+          "id": "photo-local",
+          "result": {
+            "photo_id": "p-sans-gps",
+            "annotation_revision": 0,
+            "metadata": { "capture_date": "2022-05-04", "gps": null, "place_id": null },
+            "thumbnail_ref": "t-local",
+            "preview_ref": null
+          }
+        }
+      },
+      {
+        "request": { "version": 1, "id": "photo-nas", "params": { "photo_id": "p-nas" } },
+        "response": {
+          "version": 1,
+          "id": "photo-nas",
+          "result": {
+            "photo_id": "p-nas",
+            "annotation_revision": 1,
+            "metadata": {
+              "capture_date": "2022-08-03",
+              "gps": { "latitude": 48.111, "longitude": -1.679 },
+              "place_id": "place-saint-malo"
+            },
+            "thumbnail_ref": "t-nas",
+            "preview_ref": null
+          }
+        }
+      }
+    ]
+  },
+  "indexing_progress": [
+    { "version": 1, "job_id": "j-local", "source_id": "s-local", "sequence": 1, "state": "running", "stage": "thumbnails", "completed": 1, "failed": 0, "total": 1 },
+    { "version": 1, "job_id": "j-nas", "source_id": "s-nas", "sequence": 1, "state": "waiting_source", "stage": "discovery", "completed": 0, "failed": 0, "total": null },
+    { "version": 1, "job_id": "j-local", "source_id": "s-local", "sequence": 2, "state": "completed", "stage": "analysis", "completed": 1, "failed": 0, "total": 1 }
+  ],
+  "diagnostics": [
+    {
+      "job_id": "j-nas",
+      "error": {
+        "code": "SOURCE_OFFLINE",
+        "message": "La source est indisponible. Le traitement peut reprendre à son retour.",
+        "retryable": true,
+        "correlation_id": "06954325-6f6c-451a-b4f3-6c8c0c226a68"
+      }
+    }
+  ],
+  "worker": {
+    "request": { "version": 1, "id": "worker-ready", "method": "hello", "params": {} },
+    "response": { "version": 1, "id": "worker-ready", "result": { "versions": [1], "models": [], "devices": [] } }
+  }
+}

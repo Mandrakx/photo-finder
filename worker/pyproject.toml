@@ -4,5 +4,29 @@ version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = []
 
+[dependency-groups]
+inference-cpu = ["numpy>=2,<3", "torch==2.9.1"]
+inference-cuda = [
+    "numpy>=2,<3; sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "torch==2.9.1; sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
+
 [tool.uv]
 package = false
+conflicts = [[{ group = "inference-cpu" }, { group = "inference-cuda" }]]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", group = "inference-cpu" },
+    { index = "pytorch-cu128", group = "inference-cuda" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

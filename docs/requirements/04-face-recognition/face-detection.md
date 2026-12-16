@@ -12,6 +12,6 @@ Repérer chaque visage avec YuNet sur l’image orientée et conserver une boît
 
 ## Traçabilité
 
-- [Tâches](../../action-plan/implementation-plan.md) · FAC-001, FAC-002
+- [Tâches](../../action-plan/implementation-plan.md) · FAC-001, FAC-002, FAC-012
 - ADR · [ADR-0008](../../adr/0008-face-recognition.md), [ADR-0013](../../adr/0013-thumbnail-cache.md), [ADR-0020](../../adr/0020-original-files-immutability.md)
 - [REQ-SEC-001 — Intégrité des originaux](../11-non-functional/original-files-immutability.md)

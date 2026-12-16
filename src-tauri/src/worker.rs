@@ -1,11 +1,22 @@
 use crate::PublicError;
 
-/// Session du worker. Sa création exige un lancement dont le confinement est établi.
+#[cfg(windows)]
+mod windows;
+
+#[cfg(windows)]
+pub use windows::WorkerSession;
+
+#[cfg(not(windows))]
 pub enum WorkerSession {}
 
-/// Ouvre la session du worker de production.
-///
-/// Le déploiement actuel ne fournit aucun environnement Windows confiné vérifié.
+/// Only the runtime installed next to this executable is eligible.
 pub fn start_worker() -> Result<WorkerSession, PublicError> {
+    #[cfg(windows)]
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(|p| p.join("worker-runtime")))
+    {
+        return windows::start(&dir).map_err(|_| PublicError::from_code("UNSAFE_DESTINATION"));
+    }
     Err(PublicError::from_code("UNSAFE_DESTINATION"))
 }
