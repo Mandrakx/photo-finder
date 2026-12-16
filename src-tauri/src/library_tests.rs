@@ -116,6 +116,29 @@ fn restores_identity_reuses_alias_and_preserves_original() {
 }
 
 #[test]
+fn worker_profile_overlap_blocks_both_import_and_catalog_restore() {
+    let f = Fixture::new();
+    let library = Library::open_with_worker_profiles(&f.profile, f.source.clone()).unwrap();
+    let error = library
+        .import_with("one", &f.source, &f.identity, |_, _, _| {
+            panic!("extractor reached a reserved directory")
+        })
+        .unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(count(&mut library.reader().unwrap(), "sources"), 0);
+    drop(library);
+
+    // Simulate an existing catalog created before the worker root was reserved.
+    let previous = Library::open(&f.profile).unwrap();
+    previous
+        .import_with("one", &f.source, &f.identity, extract)
+        .unwrap();
+    drop(previous);
+    assert!(Library::open_with_worker_profiles(&f.profile, f.source.clone()).is_err());
+    assert_eq!(std::fs::read_dir(f.source).unwrap().count(), 1);
+}
+
+#[test]
 fn reader_sees_committed_state_while_extractor_waits() {
     let f = Fixture::new();
     let library = Library::open(&f.profile).unwrap();

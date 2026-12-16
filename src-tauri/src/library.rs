@@ -66,19 +66,42 @@ fn source_error(error: SourceRegistrationError) -> io::Error {
     io::Error::new(kind, error)
 }
 
+/// Windows creates per-run LPAC worker profiles beneath this known folder.
+pub fn worker_profile_parent() -> io::Result<PathBuf> {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+
+    // The shell allocates a terminated wide string which the caller must free.
+    unsafe {
+        let value = SHGetKnownFolderPath(&FOLDERID_LocalAppData, KF_FLAG_DEFAULT, None)
+            .map_err(io::Error::other)?;
+        let path = PathBuf::from(OsString::from_wide(value.as_wide()));
+        CoTaskMemFree(Some(value.0.cast()));
+        Ok(path.join("Packages"))
+    }
+}
+
 pub struct Library {
     profile: PathBuf,
+    worker_profiles: PathBuf,
     storage: CatalogStorage,
     registry: Mutex<RootRegistry>,
 }
 
 impl Library {
     pub fn open(profile: &Path) -> io::Result<Self> {
+        Self::open_with_worker_profiles(profile, worker_profile_parent()?)
+    }
+
+    fn open_with_worker_profiles(profile: &Path, worker_profiles: PathBuf) -> io::Result<Self> {
         let empty = RootRegistry::new(&[], &[]).map_err(denied)?;
         empty
             .ensure_application_directory(profile)
             .map_err(denied)?;
-        let registry = RootRegistry::new(&[profile], &[]).map_err(denied)?;
+        let reserved = [profile, worker_profiles.as_path()];
+        let registry = RootRegistry::new(&reserved, &[]).map_err(denied)?;
         let mut initial = migrate_snapshot(None, None).map_err(io::Error::other)?;
         // SQLite format 3: bytes 18 and 19 select WAL for writes and reads.
         // Publish the clean, fully checkpointed image already in WAL mode so a
@@ -86,13 +109,14 @@ impl Library {
         initial[18..20].copy_from_slice(&[2, 2]);
         let (files, restored) = CatalogFiles::bootstrap(registry, profile, &initial, |files| {
             reader(&storage(files)?)?
-                .load_source_registry(&[profile])
+                .load_source_registry(&reserved)
                 .map_err(source_error)
         })?;
         let storage = storage(files)?;
         reader(&storage)?;
         Ok(Self {
             profile: profile.to_owned(),
+            worker_profiles,
             storage,
             registry: Mutex::new(restored),
         })
@@ -121,11 +145,12 @@ impl Library {
             .lock()
             .map_err(|_| io::Error::other("Import indisponible."))?;
         let mut reader = self.reader()?;
+        let reserved = [self.profile.as_path(), self.worker_profiles.as_path()];
         let existing = reader
-            .load_source_registry(&[&self.profile])
+            .load_source_registry(&reserved)
             .map_err(source_error)?;
         let _previous_pins = existing.application_root(&self.profile).map_err(denied)?;
-        let mut selected = RootRegistry::new(&[&self.profile], &[]).map_err(denied)?;
+        let mut selected = RootRegistry::new(&reserved, &[]).map_err(denied)?;
         let selection = selected.prepare_local_source(path).map_err(denied)?;
         if selection.catalog_key() != identity {
             return Err(io::ErrorKind::PermissionDenied.into());
