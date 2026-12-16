@@ -2,6 +2,7 @@
 
 mod fingerprint;
 mod formats;
+pub mod metadata;
 mod selection;
 
 pub use fingerprint::{fingerprint_original, ExactFingerprint};
