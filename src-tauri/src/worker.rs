@@ -68,3 +68,5 @@ pub fn start_worker() -> Result<WorkerSession, PublicError> {
 }
 
 pub mod recovery;
+#[cfg(windows)]
+pub use windows::exiftool::extract_metadata;

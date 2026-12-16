@@ -9,6 +9,8 @@ resolver = "3"
 tauri-build = "2"
 
 [dependencies]
+photo-finder-indexer = { path = "../crates/indexer" }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 source-access = { path = "../crates/source-access" }
@@ -17,4 +19,4 @@ uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Isolation", "Win32_Security_Authorization", "Win32_System_Pipes", "Win32_System_Threading"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Isolation", "Win32_Security_Authorization", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Threading"] }

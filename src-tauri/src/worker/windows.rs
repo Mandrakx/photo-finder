@@ -263,19 +263,26 @@ fn verify_token(process: HANDLE, expected: PSID) -> io::Result<()> {
     Ok(())
 }
 
+pub(super) mod exiftool;
+
+struct Process {
+    handle: OwnedHandle,
+    _profile: Profile,
+    _job: Option<OwnedHandle>,
+}
+
 pub(super) struct Child {
-    process: OwnedHandle,
+    process: Process,
     input: File,
     output: File,
     _diagnostics: File,
-    _profile: Profile,
 }
 
-impl Drop for Child {
+impl Drop for Process {
     fn drop(&mut self) {
         unsafe {
-            TerminateProcess(self.process.as_raw_handle(), 1);
-            WaitForSingleObject(self.process.as_raw_handle(), 5000);
+            TerminateProcess(self.handle.as_raw_handle(), 1);
+            WaitForSingleObject(self.handle.as_raw_handle(), 5000);
         }
     }
 }
@@ -283,14 +290,29 @@ impl Drop for Child {
 const WORKER: &str = r#"-I -B -S -u -c "import sys,runpy;sys.path.insert(0,'worker');runpy.run_module('core',run_name='__main__')" --stdio"#;
 
 fn launch(root: &Path, args: &str) -> io::Result<Child> {
-    let python = root.join("python.exe");
-    if !root.is_absolute() || !python.is_file() || root.symlink_metadata()?.file_type().is_symlink()
+    launch_program(root, Runtime::Python, args)
+}
+
+enum Runtime {
+    Python,
+    ExifTool,
+}
+
+fn launch_program(root: &Path, runtime: Runtime, args: &str) -> io::Result<Child> {
+    let relative_exe = match runtime {
+        Runtime::Python => "python.exe",
+        Runtime::ExifTool => r"strawberry\perl\bin\perl.exe",
+    };
+    let program = root.join(relative_exe);
+    if !root.is_absolute()
+        || !program.is_file()
+        || root.symlink_metadata()?.file_type().is_symlink()
     {
         return Err(io::Error::other("missing runtime"));
     }
-    let exe = wide(&python);
+    let exe = wide(&program);
     let cwd = wide(root);
-    let mut cmd = wide(format!("python.exe {args}"));
+    let mut cmd = wide(format!("{relative_exe} {args}"));
     let mut env = Vec::new();
     for key in [
         "LOCALAPPDATA",
@@ -362,14 +384,20 @@ fn launch(root: &Path, args: &str) -> io::Result<Child> {
         ))?;
         drop(attrs);
         let thread = OwnedHandle::from_raw_handle(pi.hThread);
-        let session = Child {
-            process: OwnedHandle::from_raw_handle(pi.hProcess),
+        let mut session = Child {
+            process: Process {
+                handle: OwnedHandle::from_raw_handle(pi.hProcess),
+                _profile: profile,
+                _job: None,
+            },
             input,
             output,
             _diagnostics: diagnostics,
-            _profile: profile,
         };
-        verify_token(pi.hProcess, session._profile.sid)?;
+        verify_token(pi.hProcess, session.process._profile.sid)?;
+        if let Runtime::ExifTool = runtime {
+            session.process._job = Some(exiftool::limit_process(pi.hProcess)?);
+        }
         if ResumeThread(thread.as_raw_handle()) != 1 {
             return Err(io::Error::other("resume failed"));
         }
