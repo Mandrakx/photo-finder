@@ -32,6 +32,22 @@ class IndexingResult:
 IndexSample = Callable[[Path, Path], IndexingResult]
 
 
+def measure_three_passes(measure, sample_size):
+    """Apply the same throughput projection to three independently timed runs."""
+    if type(sample_size) is not int or sample_size < 1:
+        raise ValueError("sample_size must be a positive integer")
+    runs = []
+    for _ in range(REPETITIONS):
+        run = measure()
+        elapsed = run["seconds"]
+        if not math.isfinite(elapsed) or elapsed <= 0:
+            raise ValueError("invalid elapsed time")
+        run["photos_per_second"] = sample_size / elapsed
+        run["projected_seconds"] = elapsed * TARGET_PHOTOS / sample_size
+        runs.append(run)
+    return runs
+
+
 def benchmark(
     index_sample: IndexSample,
     *,
@@ -58,8 +74,7 @@ def benchmark(
     if source.is_relative_to(workspace) or workspace.is_relative_to(source):
         raise ValueError("source and workspace must be separate")
 
-    runs = []
-    for _ in range(REPETITIONS):
+    def measure():
         run_dir = Path(mkdtemp(prefix="photo-finder-bench-", dir=workspace))
         started = perf_counter()
         result = index_sample(source, run_dir)
@@ -71,15 +86,9 @@ def benchmark(
             for value in result.phase_seconds.values()
         ):
             raise ValueError("indexer must report valid durations for all phases")
-        runs.append(
-            {
-                "seconds": elapsed,
-                "photos_per_second": sample_size / elapsed,
-                "projected_seconds": elapsed * TARGET_PHOTOS / sample_size,
-                "phase_seconds": dict(result.phase_seconds),
-            }
-        )
+        return {"seconds": elapsed, "phase_seconds": dict(result.phase_seconds)}
 
+    runs = measure_three_passes(measure, sample_size)
     projections = [run["projected_seconds"] for run in runs]
     slowest = max(projections)
     verdict = "target_met"
