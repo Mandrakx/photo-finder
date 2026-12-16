@@ -343,6 +343,14 @@ fn advance_annotation_revision(connection: &Connection, photo_id: &str) -> Resul
     Ok(())
 }
 
+pub(crate) fn literal_fts_query(text: &str) -> String {
+    text.split(|character: char| character.is_whitespace() || character == '\0')
+        .filter(|term| !term.is_empty())
+        .map(|term| format!("\"{}\"", term.replace('"', "\"\"")))
+        .collect::<Vec<_>>()
+        .join(" AND ")
+}
+
 impl CatalogReader {
     /// Charge le résultat compatible avec la version de modèle demandée.
     /// Un résultat absent pour cette clé doit être calculé, même si d’autres versions existent.
@@ -384,12 +392,7 @@ impl CatalogReader {
         limit: NonZeroU16,
         annotations_only: bool,
     ) -> Result<Vec<PhotoEntry>> {
-        let query = text
-            .split(|character: char| character.is_whitespace() || character == '\0')
-            .filter(|term| !term.is_empty())
-            .map(|term| format!("\"{}\"", term.replace('"', "\"\"")))
-            .collect::<Vec<_>>()
-            .join(" AND ");
+        let query = literal_fts_query(text);
         if query.is_empty() {
             return if annotations_only {
                 Ok(Vec::new())

@@ -1862,4 +1862,150 @@ mod tests {
         }).unwrap();
         assert!(plan.contains("files_by_content"), "{plan}");
     }
+    #[test]
+    fn gallery_combines_literal_text_exact_labels_and_stable_pages_across_reopen() {
+        let directory = test_directory();
+        let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+        let root = registry.writable_root(&directory).unwrap();
+        let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+        writer.write(|tx| {
+            tx.execute_batch(r#"
+                INSERT INTO photos(photo_id) VALUES('p1'),('p2'),('p3'),('p4');
+                INSERT INTO files VALUES
+                    ('a','p1','s1','c1','personnel/Vacances.JPG','A',1),
+                    ('b','p1','s1','c1','second.jpg','B',1),
+                    ('c','p2','s1','c1','temoin.jpg','C',1),
+                    ('d','p3','s1','c1','autre.jpg','D',1),
+                    ('e','p4','s1','c1','retire.jpg','E',1);
+                INSERT INTO file_metadata(file_id,file_revision,extracted_json) VALUES
+                    ('a',1,'{"model":"Éclair 5","make":"Optique","keywords":["Été","Mer"]}'),
+                    ('b',1,'{"model":"Second","keywords":["ÉTÉ","  Mer   du Nord "]}'),
+                    ('c',1,'{"description":"Soirée en été","keywords":["Été indien"],"make":"Optique"}'),
+                    ('d',1,'{"model":"Optique","keywords":"Été"}'),
+                    ('e',1,'{"model":"Optique","keywords":["Été"]}');
+                INSERT INTO catalog_exclusions VALUES('p4');
+            "#)
+        }).unwrap();
+        let cap = NonZeroU16::new(10).unwrap();
+        let one = NonZeroU16::new(1).unwrap();
+        let ids = |page: crate::GalleryPage| {
+            page.entries
+                .into_iter()
+                .map(|p| p.photo_id)
+                .collect::<Vec<_>>()
+        };
+        let card = reader.gallery_photo("p1").unwrap().unwrap();
+        assert_eq!(card.name, "Vacances.JPG");
+        assert_eq!(card.model.as_deref(), Some("Éclair 5"));
+        assert_eq!(card.keywords, ["Été", "Mer", "Mer du Nord"]);
+        assert_eq!(
+            serde_json::to_value(&card).unwrap(),
+            serde_json::json!({
+                "name":"Vacances.JPG","photo_id":"p1","model":"Éclair 5","keywords":["Été","Mer","Mer du Nord"]
+            })
+        );
+        assert!(reader.gallery_location("p1").unwrap().is_none());
+        writer
+            .write(|tx| {
+                tx.execute(
+                    "INSERT INTO local_source_identities VALUES ('s1',?1)",
+                    [&[7u8, 8, 9][..]],
+                )
+            })
+            .unwrap();
+        assert_eq!(
+            reader.gallery_location("p1").unwrap(),
+            Some((
+                "D:/Source-fictive".into(),
+                vec![7, 8, 9],
+                "personnel/Vacances.JPG".into()
+            ))
+        );
+        assert!(reader.gallery_location("p4").unwrap().is_none());
+        assert!(reader.gallery_photo("p4").unwrap().is_none());
+        assert!(reader.gallery_photo("inconnu").unwrap().is_none());
+        assert_eq!(
+            ids(reader
+                .search_gallery("vacances.jpg", None, None, cap)
+                .unwrap()),
+            ["p1"]
+        );
+        assert!(ids(reader.search_gallery("personnel", None, None, cap).unwrap()).is_empty());
+        assert_eq!(
+            ids(reader.search_gallery("eclair 5", None, None, cap).unwrap()),
+            ["p1"]
+        );
+        assert_eq!(
+            ids(reader.search_gallery("ete", None, None, cap).unwrap()),
+            ["p1", "p2", "p3"]
+        );
+        assert_eq!(
+            ids(reader
+                .search_gallery("optique ete", Some("ÉTÉ"), None, cap)
+                .unwrap()),
+            ["p1", "p3"]
+        );
+        assert_eq!(
+            ids(reader
+                .search_gallery("", Some("été indien"), None, cap)
+                .unwrap()),
+            ["p2"]
+        );
+        assert!(ids(reader.search_gallery("", Some("ét"), None, cap).unwrap()).is_empty());
+        assert_eq!(
+            ids(reader.search_gallery("  ", None, None, cap).unwrap()),
+            ["p1", "p2", "p3"]
+        );
+        for literal in ["!:(*)", r#""""#, "OR", "NEAR()", "\0"] {
+            reader.search_gallery(literal, None, None, cap).unwrap();
+        }
+        let first = reader.search_gallery("", Some(" été "), None, one).unwrap();
+        assert_eq!(first.next_after.as_deref(), Some("p1"));
+        assert_eq!(first.entries, [card]);
+        drop(reader);
+        let reopened = Connection::open_with_flags(
+            directory.join("catalogue-synthetique.sqlite3"),
+            OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .unwrap();
+        let mut reader = CatalogReader::configure(reopened).unwrap();
+        let last = reader
+            .search_gallery("", Some("Été"), first.next_after.as_deref(), one)
+            .unwrap();
+        assert!(last.next_after.is_none());
+        assert_eq!(ids(last), ["p3"]);
+        // Mutations de mots-clés, de métadonnées et de visibilité après redémarrage.
+        writer
+            .edit_photo_keyword("p1", 0, crate::KeywordEdit::ExcludeImported("Été"))
+            .unwrap();
+        assert_eq!(
+            ids(reader.search_gallery("", Some("Été"), None, cap).unwrap()),
+            ["p3"]
+        );
+        writer
+            .edit_photo_keyword("p1", 1, crate::KeywordEdit::Add("ÉTÉ"))
+            .unwrap();
+        let effective = reader.photo_keywords("p1").unwrap().unwrap();
+        let card = reader.gallery_photo("p1").unwrap().unwrap();
+        assert_eq!(card.keywords, effective.effective());
+        assert_eq!(card.keywords[0], "ÉTÉ");
+        writer
+            .write(|tx| {
+                tx.execute(
+                    "UPDATE file_metadata SET extracted_json='{}' WHERE file_id='a'",
+                    [],
+                )
+            })
+            .unwrap();
+        assert!(reader
+            .search_gallery("eclair", None, None, cap)
+            .unwrap()
+            .entries
+            .is_empty());
+        writer.exclude_photo("p1").unwrap();
+        assert_eq!(
+            ids(reader.search_gallery("", Some("Été"), None, cap).unwrap()),
+            ["p3"]
+        );
+    }
 }

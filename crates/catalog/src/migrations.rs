@@ -19,6 +19,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0008_catalog_text.sql"),
     include_str!("../migrations/0009_region_notes.sql"),
     include_str!("../migrations/0010_search_keyword_exclusions.sql"),
+    include_str!("../migrations/0011_gallery_search.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
@@ -388,5 +389,53 @@ mod tests {
             assert!(previous.prepare("SELECT * FROM partial").is_err());
             assert_eq!(correction(&backup.unwrap()), expected);
         }
+    }
+    #[test]
+    fn v10_upgrade_indexes_existing_camera_and_confirmed_keywords() {
+        let mut connection = prototype();
+        migrate(&mut connection, &MIGRATIONS[..10], |_| Ok(())).unwrap();
+        connection
+            .execute(
+                "INSERT INTO file_metadata(file_id,file_revision,extracted_json)
+            VALUES('f1',1,?1)",
+                [r#"{"model":"Éclair","keywords":["Été","Rejeté"]}"#],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO corrections VALUES('ex','p1','keyword_exclusions',?1)",
+                [r#"["Rejeté"]"#],
+            )
+            .unwrap();
+        let original = connection.serialize(MAIN_DB).unwrap().to_vec();
+        let dir = test_directory();
+        let registry = RootRegistry::new(&[], &[]).unwrap();
+        let root = registry.writable_root(&dir).unwrap();
+        assert!(matches!(
+            migrate_snapshot(Some(&original), None),
+            Err(MigrationError::BackupRequired)
+        ));
+        let upgraded = migrate_snapshot(
+            Some(&original),
+            Some(BackupDestination {
+                root: &root,
+                name: "v10.sqlite",
+            }),
+        )
+        .unwrap();
+        let backup = reopen(&fs::read(dir.join("v10.sqlite")).unwrap());
+        assert_eq!(version(&backup), 10);
+        let current = reopen(&upgraded);
+        assert_eq!(correction(&current), correction(&backup));
+        let found:i64=current.query_row("SELECT count(*) FROM photo_annotation_fts WHERE photo_annotation_fts MATCH 'eclair'",[],|r|r.get(0)).unwrap();
+        assert_eq!(found, 1);
+        let labels: Vec<String> = current
+            .prepare("SELECT label FROM gallery_keywords WHERE photo_id='p1'")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(labels, ["Été"]);
     }
 }
