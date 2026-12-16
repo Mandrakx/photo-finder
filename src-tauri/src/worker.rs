@@ -5,6 +5,7 @@ mod windows;
 
 mod batches;
 mod protocol;
+pub mod scheduler;
 mod transport;
 
 pub use batches::{

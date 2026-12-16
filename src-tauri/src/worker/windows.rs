@@ -567,7 +567,7 @@ mod tests {
             results[4].output.as_ref().unwrap()["vector"],
             serde_json::json!([1, 3])
         );
-        drop(inference);
+        super::super::scheduler::tests::confined_order(inference, photos[0], spec);
         let mut probe = launch(&runtime, r#"-I -B -S -u security_probe.py"#).unwrap();
         let frame = probe.request("synthetic:6006").unwrap();
         assert_eq!(frame, b"6006:synthetic:denied\n");
