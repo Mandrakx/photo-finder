@@ -13,7 +13,7 @@ GRAPHS = {
 }
 
 
-def run():
+def run(*, optimize=True):
     import numpy as np
     import onnxruntime as ort
     from PIL import Image
@@ -32,6 +32,10 @@ def run():
     ort.disable_telemetry_events()
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
+    options.graph_optimization_level = (
+        ort.GraphOptimizationLevel.ORT_ENABLE_ALL if optimize
+        else ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+    )
     provider = "CPUExecutionProvider"
 
     def session(name):
@@ -57,7 +61,8 @@ def run():
         return text.run(["embedding"], {"input_ids": ids})[0][0]
 
     report = compare(corpus(ROOT / "samples"), reference, image_vector, text_vector)
-    return {**report, "onnxruntime": ort.__version__, "provider": provider}
+    return {**report, "onnxruntime": ort.__version__, "provider": provider,
+            "graph_optimizations": optimize}
 
 
 if __name__ == "__main__":

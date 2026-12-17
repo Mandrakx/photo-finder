@@ -141,3 +141,19 @@ Pour reproduire, préparer une nouvelle racine de qualification selon SRC-001-B 
 ```powershell
 pwsh -NoProfile -File worker/semantic/measure-windows-memory.ps1 -QualificationRoot <racine-SRC-001-E> -Onnx
 ```
+
+## SRC-001-F · Effet des optimisations de graphe sur la mémoire CPU
+
+Le 17 décembre 2026, deux processus neufs ont chargé les mêmes graphes FP32 et le même tokenizer sous Windows LPAC avec ONNX Runtime 1.23.0 CPU et deux threads intra-op. Seul le niveau d’optimisation de graphe a varié. Chaque passage a reproduit dans l’ordre les vingt top 10 de SRC-001-E sur trente vues. L’écart absolu maximal avec les 200 scores de référence est inférieur à 0,000000797 dans les deux cas.
+
+| Mesure du processus Python | ORT_ENABLE_ALL | ORT_DISABLE_ALL |
+|---|---:|---:|
+| Observations | 228 | 195 |
+| Pic résident observé (octets) | 2 353 893 376 | 2 353 750 016 |
+| Pic de mémoire paginée observé (octets) | 2 910 441 472 | 2 909 667 328 |
+| Médiane par vue décodée (ms) | 172,24 | 167,15 |
+| Médiane par requête (ms) | 61,93 | 57,42 |
+
+L’écart entre les pics reste inférieur à 1 Mio sur chacun des deux compteurs. Désactiver les optimisations ne procure donc pas d’économie substantielle sur ce passage. Les mesures couvrent tout le processus, du contrôle des empreintes à la fin du classement. Un passage par mode ne suffit pas pour conclure sur la latence. AI-007 régit la VRAM. Aucun plafond de RAM du processus Python sur le poste cible n’a été identifié dans les exigences V1. La décision d’adoption pour la distribution reste ouverte.
+
+Pour reproduire, utiliser une copie isolée de la racine SRC-001-E. Placer la version courante de `windows_onnx_corpus.py` dans le runtime sous son nom et sous `evaluation.py`, puis exécuter la commande SRC-001-E. Dans cette même copie, remplacer uniquement `evaluation.py` par `windows_onnx_unoptimized.py` et relancer la commande avec `-Onnx -DisableGraphOptimizations`. Le script vérifie les empreintes des sondes et le mode rapporté avant de restituer les mesures.

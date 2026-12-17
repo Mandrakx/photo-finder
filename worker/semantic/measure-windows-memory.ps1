@@ -1,7 +1,8 @@
 # Mesure du témoin SRC-001-B dans une racine LPAC préparée selon evaluation.md.
-param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$Onnx)
+param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$Onnx, [switch]$DisableGraphOptimizations)
 
 $ErrorActionPreference = 'Stop'
+if ($DisableGraphOptimizations -and -not $Onnx) { throw 'Cette option exige -Onnx.' }
 $root = (Resolve-Path -LiteralPath $QualificationRoot).Path
 $runtime = Join-Path $root 'worker-runtime'
 $python = (Get-Item -LiteralPath (Join-Path $runtime 'python.exe')).FullName
@@ -15,6 +16,10 @@ if ($Onnx) {
     $inputs.Remove('windows_cpu_probe.py')
     $inputs['evaluation.py'] = 'windows_onnx_corpus.py'
     $inputs['windows_full_corpus.py'] = 'windows_full_corpus.py'
+    if ($DisableGraphOptimizations) {
+        $inputs['windows_onnx_corpus.py'] = 'windows_onnx_corpus.py'
+        $inputs['evaluation.py'] = 'windows_onnx_unoptimized.py'
+    }
 }
 foreach ($file in $inputs.Keys) {
     $actual = Get-FileHash -LiteralPath (Join-Path $runtime $file)
@@ -54,11 +59,15 @@ try {
     $lines = $output.GetAwaiter().GetResult() -split '\r?\n'
     if ($runner.ExitCode -ne 0) { throw ($lines -join [Environment]::NewLine) }
     $report = ($lines | Where-Object { $_.StartsWith('{') }) | ConvertFrom-Json
+    if ($Onnx -and $report.graph_optimizations -ne (-not $DisableGraphOptimizations)) {
+        throw 'Mode ONNX inattendu.'
+    }
     if ($report.ok -ne $true -or $report.images -ne 30 -or $report.results.Count -ne 20 -or
         $peakWorkingSet -le 0 -or $peakPaged -le 0) { throw 'Qualification ou mesure incomplète.' }
     [ordered]@{
         max_abs_error = ($report.results.max_abs_error | Measure-Object -Maximum).Maximum
         onnxruntime = $report.onnxruntime
+        graph_optimizations = $report.graph_optimizations
         observations = $samples
         peak_working_set_bytes = $peakWorkingSet
         peak_paged_memory_bytes = $peakPaged
