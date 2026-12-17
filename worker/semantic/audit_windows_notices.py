@@ -53,6 +53,37 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def cargo_notice_inventory(tree, native_paths):
+    packages = set()
+    for line in tree.read_text(encoding="utf-8").splitlines():
+        entry = line.lstrip(" |`-")
+        match = re.fullmatch(r"([\w-]+) v([^| ]+)\|.*", entry)
+        if not match:
+            raise ValueError(f"Unrecognized Cargo tree entry: {line}")
+        packages.add(f"{match[1]}-{match[2]}")
+
+    # Both local packages come from the same Apache-2.0 tokenizers repository.
+    by_package = {"tokenizers-0.22.1": ["LICENSE"], "tokenizers-python-0.22.1": ["LICENSE"]}
+    for notice in TOKENIZERS_NOTICES:
+        if notice == "LICENSE":
+            continue
+        owners = [package for package in packages if notice.startswith(package + "-")]
+        if len(owners) != 1:
+            raise ValueError(f"Expected one Cargo package for notice: {notice}")
+        by_package.setdefault(owners[0], []).append(notice)
+    if not by_package.keys() <= packages:
+        raise ValueError("Missing local tokenizers package in Cargo tree")
+    pending = packages - by_package.keys()
+    observed = set(native_paths)
+    return {
+        "graph_package_count": len(packages),
+        "packages_with_notice_files": by_package,
+        "pending_with_binary_path": sorted(pending & observed),
+        "pending_without_binary_path": sorted(pending - observed),
+        "binary_paths_outside_graph": sorted(observed - packages),
+    }
+
+
 def audit(root):
     runtime = root / "worker-runtime"
     reference = json.loads((HERE / "results.json").read_bytes())
@@ -127,6 +158,9 @@ def audit(root):
         "installed_notice_files": report,
         "tokenizers_native_path_evidence": native_paths,
         "supplemental_tokenizers_notices": TOKENIZERS_NOTICES,
+        "cargo_notice_inventory": cargo_notice_inventory(
+            HERE / "notices" / "tokenizers-0.22.1" / "windows-cargo-tree.txt", native_paths
+        ),
     }
 
 

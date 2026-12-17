@@ -435,3 +435,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `git log --follow` puis `git show` identifient l’import 39c5a44. Python vérifie son ascendance dans v1.21.3, les 174 octets communs de Waiter et l’identité du LICENSE-MIT. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve once_cell et valide 10 notices installées et 33 pièces supplémentaires. Aucun original ouvert.
 - Limites — La révision Rust exacte copiée reste inconnue. SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Confronter l’inventaire des notices au graphe Cargo Windows de SRC-001-K pour identifier les dépendances restantes, y compris celles sans chemin visible dans tokenizers.pyd.
+
+- [x] **SRC-001-AM** Rapprocher les 101 paquets du graphe Cargo Windows des notices vérifiées et identifier les dépendances restant à examiner.
+
+### Reprise après SRC-001-AM
+
+- Fichiers — A0 en série sur main depuis cb15583. Réservation du 17 décembre 2026 de 03:16 à 03:36 UTC, budget de 20 minutes dont cinq de revue, libérée après contrôle. Ce suivi, worker/semantic/audit_windows_notices.py et worker/semantic/evaluation.md.
+- Tests — Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` vérifie les empreintes et produit l’inventaire. Un contrôle PowerShell indépendant avec `Compare-Object` confirme la partition des 101 couples et le rattachement des 33 pièces. Pour 73 couples sans pièce, 17 ont un chemin visible et 56 restent sans chemin repéré. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. Deux composants de la chaîne Rust apparaissent hors graphe. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian).
+- Suite — Vérifier l’archive anstream 0.6.20 contre le verrou des bindings, examiner ses licences et rattacher les pièces applicables. INT-014 est livré. INT-015 attend OBJ-007, OBJ-008 et SEC-007.
