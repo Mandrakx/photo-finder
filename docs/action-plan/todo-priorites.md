@@ -175,3 +175,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` vérifie huit empreintes et dix notices installées identiques aux wheels. Une substitution simulée en mémoire de ThirdPartyNotices.txt est refusée. Révision du modèle et licence amont du tag tokenizers vérifiées par HTTPS. Aucun original ouvert.
 - Limites — La wheel tokenizers omet le texte Apache-2.0. Les mentions des dépendances natives et le lot final restent à qualifier. SRC-001 demeure en REVIEW. OBJ-001 attend un export traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian restitue deux détails sur quatorze.
 - Suite — Rassembler la licence amont épinglée de tokenizers et les mentions des composants effectivement liés dans son extension Windows. Finaliser le lot des modèles et wheels avant décision dans ADR-0007 et le registre. INT-014 est livré. INT-015 attend notamment OBJ-007, OBJ-008 et SEC-007.
+
+- [x] **SRC-001-J** Rassembler et vérifier la licence épinglée de tokenizers et les notices de la chaîne onig pour la wheel Windows qualifiée.
+
+### Reprise après SRC-001-J
+
+- Fichiers — A0 en série sur main depuis 5cfe8c5. Réservation du 17 décembre 2026 de 01:53 à 02:13 UTC (15 minutes de qualification, 5 de revue), libérée après validation. Ce suivi, worker/semantic/audit_windows_notices.py, worker/semantic/evaluation.md et worker/semantic/notices/tokenizers-0.22.1/ (quatre textes amont et attributs Git).
+- Tests — `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` réussit hors ligne sur la copie isolée. Dix notices installées, extension identique à la wheel, 42 noms avec version observés, quatre notices supplémentaires vérifiées. Une empreinte de licence altérée en mémoire est refusée. Aucun original ouvert.
+- Limites — La liste des chemins compilés est partielle. SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré et INT-015 attend encore OBJ-007, OBJ-008 et SEC-007.
+- Suite — Reconstituer depuis les sources épinglées le graphe des dépendances de production des bindings Windows avec leurs fonctionnalités de compilation, le confronter aux 42 indices et réunir les mentions manquantes avant la décision dans ADR-0007 et le registre.

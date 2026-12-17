@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
@@ -10,6 +11,12 @@ from windows_onnx_corpus import GRAPHS
 
 
 HERE = Path(__file__).resolve().parent
+TOKENIZERS_NOTICES = {
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "onig-6.5.1-LICENSE.md": "e9c1238c5beb73c6cc130160418968058b21d486a7a445f0ceff27d51fbfdc44",
+    "onig_sys-69.9.1-LICENSE.md": "71f321038b088358004bee991635ac09e4c703bec467d3c30c06992c0595f189",
+    "onig_sys-69.9.1-oniguruma-COPYING": "70ba5469ea0bab6e18a32d7009068f996503168d27be57747e08da34337ff26f",
+}
 
 
 def sha256(path):
@@ -26,6 +33,7 @@ def audit(root):
             raise ValueError(f"SHA-256 mismatch: {name}")
 
     report = {}
+    native_paths = []
     lock = HERE / "requirements-windows-cpu-qualification.txt"
     for line in lock.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
@@ -38,6 +46,13 @@ def audit(root):
 
         notices = []
         with ZipFile(wheels[0]) as wheel:
+            if requirement == "tokenizers==0.22.1":
+                extension = "tokenizers/tokenizers.pyd"
+                binary = wheel.read(extension)
+                if (runtime / "packages" / extension).read_bytes() != binary:
+                    raise ValueError(f"Installed extension differs: {extension}")
+                paths = re.findall(rb"[\\/]([a-z][a-z0-9_-]+-\d+\.\d+\.\d+(?:\+[a-z0-9.-]+)?)[\\/]", binary)
+                native_paths = sorted({path.decode("ascii") for path in paths})
             for name in sorted(wheel.namelist()):
                 basename = PurePosixPath(name).name.lower()
                 if not basename.startswith(("license", "licence", "thirdpartynotice", "notice", "copying", "copyright")):
@@ -49,7 +64,17 @@ def audit(root):
                     raise ValueError(f"Installed notice differs: {name}")
                 notices.append(name)
         report[requirement] = notices
-    return {"verified_model_artifacts": artifacts, "installed_notice_files": report}
+    if "onig-6.5.1" not in native_paths:
+        raise ValueError("Missing expected onig-6.5.1 source path in qualified tokenizers extension")
+    for name, expected in TOKENIZERS_NOTICES.items():
+        if sha256(HERE / "notices" / "tokenizers-0.22.1" / name) != expected:
+            raise ValueError(f"Upstream notice differs: {name}")
+    return {
+        "verified_model_artifacts": artifacts,
+        "installed_notice_files": report,
+        "tokenizers_native_path_evidence": native_paths,
+        "supplemental_tokenizers_notices": TOKENIZERS_NOTICES,
+    }
 
 
 if __name__ == "__main__":
