@@ -122,3 +122,22 @@ Le 17 décembre 2026, le vérificateur ONNX a accepté les deux graphes. ONNX Ru
 | input_ids.onnx | 1 129 345 663 | `7a12dde4eec97824d3063625fce30bbafd3479eddc28e6196fdbe8c2111a06b1` | 5,97 × 10⁻⁸ |
 
 Les mesures sous LPAC du corpus complet, de la latence et de la mémoire restent à réaliser pour ces artefacts.
+
+## SRC-001-E · Qualification des graphes ONNX sur CPU sous Windows LPAC
+
+Le 17 décembre 2026, ONNX Runtime 1.23.0 avec CPUExecutionProvider et deux threads intra-op a reproduit dans l’ordre les vingt top 10 de la référence CUDA sur trente vues. Le plus grand écart absolu sur les 200 cosinus publiés est inférieur à 0,000000797. Les mêmes sept copies publiques et trois scènes dessinées ont servi aux deux mesures.
+
+| Mesure sur un passage | NumPy FP32 (SRC-001-C) | ONNX CPU FP32 |
+|---|---:|---:|
+| Médiane par vue décodée, prétraitement inclus | 451,18 ms | 169,95 ms |
+| Médiane par requête, classement inclus | 143,51 ms | 58,85 ms |
+| Pic résident observé | 845 185 024 octets | 2 354 327 552 octets |
+| Pic de mémoire paginée observé | 488 759 296 octets | 2 911 072 256 octets |
+
+Les 227 observations du processus ONNX couvrent aussi la vérification des empreintes et le chargement des deux graphes en mémoire. Les deux pics Windows se lisent séparément. Le résultat qualifie ces artefacts sur le CPU de cet hôte. L’adoption dans le worker distribué reste à décider au regard de la mémoire nécessaire.
+
+Pour reproduire, préparer une nouvelle racine de qualification selon SRC-001-B avec le même lanceur et les mêmes droits LPAC de lecture et d’exécution. Copier le paquet Windows x64 ONNX Runtime 1.23.0 pour CPython 3.13 dans la bibliothèque site-packages du runtime isolé. Dans worker-runtime, placer les deux graphes de SRC-001-D, tokenizer.json, results.json, les sept copies dans samples/, evaluation_corpus.py, windows_full_corpus.py et windows_onnx_corpus.py sous le nom evaluation.py. La sonde vérifie les empreintes des graphes, du tokenizer et des sept fichiers avant toute inférence. Exécuter depuis le dépôt sur l’hôte Windows.
+
+```powershell
+pwsh -NoProfile -File worker/semantic/measure-windows-memory.ps1 -QualificationRoot <racine-SRC-001-E> -Onnx
+```

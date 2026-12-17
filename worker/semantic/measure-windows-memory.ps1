@@ -1,5 +1,5 @@
 # Mesure du témoin SRC-001-B dans une racine LPAC préparée selon evaluation.md.
-param([Parameter(Mandatory)][string]$QualificationRoot)
+param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$Onnx)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $QualificationRoot).Path
@@ -10,6 +10,11 @@ $inputs = @{
     'windows_cpu_probe.py' = 'windows_cpu_probe.py'
     'evaluation_corpus.py' = 'evaluation_corpus.py'
     'results.json' = 'results.json'
+}
+if ($Onnx) {
+    $inputs.Remove('windows_cpu_probe.py')
+    $inputs['evaluation.py'] = 'windows_onnx_corpus.py'
+    $inputs['windows_full_corpus.py'] = 'windows_full_corpus.py'
 }
 foreach ($file in $inputs.Keys) {
     $actual = Get-FileHash -LiteralPath (Join-Path $runtime $file)
@@ -52,6 +57,8 @@ try {
     if ($report.ok -ne $true -or $report.images -ne 30 -or $report.results.Count -ne 20 -or
         $peakWorkingSet -le 0 -or $peakPaged -le 0) { throw 'Qualification ou mesure incomplète.' }
     [ordered]@{
+        max_abs_error = ($report.results.max_abs_error | Measure-Object -Maximum).Maximum
+        onnxruntime = $report.onnxruntime
         observations = $samples
         peak_working_set_bytes = $peakWorkingSet
         peak_paged_memory_bytes = $peakPaged
