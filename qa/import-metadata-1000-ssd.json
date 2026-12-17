@@ -34,5 +34,75 @@
       "projected_seconds": 16090.008215999998
     }
   ],
-  "slowest_projected_seconds": 16480.806282
+  "slowest_projected_seconds": 16480.806282,
+  "search": {
+    "commit": "540b19c",
+    "query": "0000",
+    "scope": "Trois nouveaux processus, un par catalogue, après la fin des trois imports. Temps d’ouverture du catalogue et du lecteur, puis FTS5 seule. Le cache Windows reste en place.",
+    "runs": [
+      {
+        "first_query_seconds": 0.0009088,
+        "open_seconds": 0.0411374,
+        "os_cache": "uncontrolled",
+        "result_count": 1,
+        "result_names": [
+          "qa-0000.png"
+        ],
+        "warm_query_seconds": [
+          0.0002866,
+          0.0003052,
+          0.0003509,
+          0.0002647,
+          0.000296,
+          0.0003791,
+          0.0003864,
+          0.0003752,
+          0.0003811,
+          0.0002709
+        ]
+      },
+      {
+        "first_query_seconds": 0.0011021,
+        "open_seconds": 0.0415614,
+        "os_cache": "uncontrolled",
+        "result_count": 1,
+        "result_names": [
+          "qa-0000.png"
+        ],
+        "warm_query_seconds": [
+          0.0003647,
+          0.0003593,
+          0.0003794,
+          0.0003735,
+          0.0003481,
+          0.0003836,
+          0.0003774,
+          0.0003448,
+          0.0003422,
+          0.0003987
+        ]
+      },
+      {
+        "first_query_seconds": 0.00123,
+        "open_seconds": 0.0466225,
+        "os_cache": "uncontrolled",
+        "result_count": 1,
+        "result_names": [
+          "qa-0000.png"
+        ],
+        "warm_query_seconds": [
+          0.0004454,
+          0.0004032,
+          0.0003375,
+          0.0004432,
+          0.0004102,
+          0.000365,
+          0.0002856,
+          0.000267,
+          0.0003278,
+          0.000316
+        ]
+      }
+    ]
+  }
 }
