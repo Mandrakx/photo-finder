@@ -31,37 +31,8 @@ def compare(rows, expected, iou):
                 min_iou=min(overlaps, default=None), max_score_delta=max(scores, default=None))
 
 
-def evaluate():
-    root = Path(__file__).resolve().parent
-    packages = root / "eval-packages"
-    sys.path[:0] = [str(root), str(packages)]
-    dlls = os.add_dll_directory(str(packages / "onnxruntime" / "capi"))
-    import numpy as np
-    import onnxruntime as ort
-    from PIL import Image, __version__ as pillow_version
-    import reference
-
-    requested = (root / "provider.txt").read_text(encoding="ascii").strip()
-    if requested not in {"CPUExecutionProvider", "DmlExecutionProvider"}:
-        raise ValueError("Fournisseur inconnu.")
-    reference.verify_files(root, {"model.onnx": MODEL_SHA256, "config.json": reference.MODEL_FILES["config.json"],
-                                  "preprocessor_config.json": reference.MODEL_FILES["preprocessor_config.json"]})
+def parity_cases(root, Image, reference):
     reference.verify_files(root / "samples", reference.SAMPLES)
-    if requested not in ort.get_available_providers():
-        raise RuntimeError(f"Fournisseur indisponible : {requested}")
-    ort.disable_telemetry_events()
-    opts = ort.SessionOptions()
-    opts.enable_mem_pattern = False
-    opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-    opts.intra_op_num_threads = 4
-    start = time.perf_counter()
-    session = ort.InferenceSession(str(root / "model.onnx"), sess_options=opts, providers=[requested])
-    session.disable_fallback()
-    load_s = time.perf_counter() - start
-    active = session.get_providers()
-    if active[0] != requested:
-        raise RuntimeError(f"Fournisseur principal inattendu : {active}")
-    label_map = json.loads((root / "config.json").read_text())["id2label"]
     images = {}
     for name in reference.SAMPLES:
         with Image.open(root / "samples" / name) as im:
@@ -77,6 +48,44 @@ def evaluate():
     expected = {}
     for filename in ["resultats-rt-detr.json", "resultats-rt-detr-difficiles.json"]:
         expected.update(json.loads((root / filename).read_text(encoding="utf-8"))["detections"])
+    return images, truth, expected
+
+
+def evaluate(make_cases=None):
+    root = Path(__file__).resolve().parent
+    packages = root / "eval-packages"
+    sys.path[:0] = [str(root), str(packages)]
+    dlls = os.add_dll_directory(str(packages / "onnxruntime" / "capi"))
+    import numpy as np
+    import onnxruntime as ort
+    from PIL import Image, __version__ as pillow_version
+    import reference
+
+    requested = (root / "provider.txt").read_text(encoding="ascii").strip()
+    if requested not in {"CPUExecutionProvider", "DmlExecutionProvider"}:
+        raise ValueError("Fournisseur inconnu.")
+    reference.verify_files(root, {"model.onnx": MODEL_SHA256, "config.json": reference.MODEL_FILES["config.json"],
+                                  "preprocessor_config.json": reference.MODEL_FILES["preprocessor_config.json"]})
+    if make_cases is None:
+        images, truth, expected = parity_cases(root, Image, reference)
+    else:
+        images, truth = make_cases(root, Image, reference)
+        expected = None
+    if requested not in ort.get_available_providers():
+        raise RuntimeError(f"Fournisseur indisponible : {requested}")
+    ort.disable_telemetry_events()
+    opts = ort.SessionOptions()
+    opts.enable_mem_pattern = False
+    opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    opts.intra_op_num_threads = 4
+    start = time.perf_counter()
+    session = ort.InferenceSession(str(root / "model.onnx"), sess_options=opts, providers=[requested])
+    session.disable_fallback()
+    load_s = time.perf_counter() - start
+    active = session.get_providers()
+    if active[0] != requested:
+        raise RuntimeError(f"Fournisseur principal inattendu : {active}")
+    label_map = json.loads((root / "config.json").read_text())["id2label"]
 
     def infer(image):
         data = np.asarray(image.resize((640, 640), Image.Resampling.BILINEAR), dtype=np.float32)
@@ -97,7 +106,7 @@ def evaluate():
                          "score": score, "xyxy_pixels": box})
         return rows
 
-    infer(images["astronaut.png"])
+    infer(next(iter(images.values())))
     results = {}
     elapsed = []
     for name, image in images.items():
@@ -105,8 +114,9 @@ def evaluate():
         detections = infer(image)
         elapsed.append(time.perf_counter() - start)
         results[name] = {"detections": detections, "seconds": elapsed[-1],
-                         "counts": reference.score_image(detections, truth[name]),
-                         "comparison": compare(detections, expected[name], reference.iou)}
+                         "counts": reference.score_image(detections, truth[name])}
+        if expected is not None:
+            results[name]["comparison"] = compare(detections, expected[name], reference.iou)
     dlls.close()
     return dict(ok=True, model=MODEL, revision=REVISION, sha256=MODEL_SHA256, backend=ort.__version__,
                 numpy=np.__version__, pillow=pillow_version, requested=requested, providers=active,

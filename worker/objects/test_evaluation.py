@@ -8,7 +8,8 @@ from pathlib import Path
 from PIL import Image
 
 from evaluation import difficult_cases, iou, score_image, summarize
-from evaluation_native import compare
+from evaluation_independent import MASKS, SAMPLES, TRUTH as INDEPENDENT_TRUTH
+from evaluation_native import MODEL_SHA256, compare
 
 
 class DifficultCasesTests(unittest.TestCase):
@@ -84,6 +85,26 @@ class DifficultCasesTests(unittest.TestCase):
                     else:
                         self.assertAlmostEqual(actual[key], row["comparison"][key], places=12)
                 self.assertEqual(row["counts"], counts[name])
+
+
+class IndependentCorpusTests(unittest.TestCase):
+    def test_cpu_archive_matches_frozen_annotations(self):
+        archive = Path(__file__).with_name("resultats-rt-detr-independants-cpu.json")
+        report = json.loads(archive.read_text(encoding="utf-8"))
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["sha256"], MODEL_SHA256)
+        self.assertEqual(report["providers"], ["CPUExecutionProvider"])
+        truth = {**INDEPENDENT_TRUTH, **{"masked-" + k: INDEPENDENT_TRUTH[k] for k in MASKS}}
+        self.assertEqual(set(SAMPLES), set(INDEPENDENT_TRUTH))
+        self.assertEqual(set(report["images"]), set(truth))
+        for name, boxes in truth.items():
+            with self.subTest(name=name):
+                row = report["images"][name]
+                self.assertEqual(score_image(row["detections"], boxes), row["counts"])
+        totals = summarize([row["counts"] for row in report["images"].values()])
+        self.assertEqual((totals["tp"], totals["fp"], totals["fn"]), (14, 3, 0))
+        seconds = sum(row["seconds"] for row in report["images"].values())
+        self.assertAlmostEqual(len(truth) / seconds, report["images_per_second"])
 
 
 if __name__ == "__main__":

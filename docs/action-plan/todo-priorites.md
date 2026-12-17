@@ -132,6 +132,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 
 ## Jalons de reprise
 
+- [x] **OBJ-001-B** Mesurer les erreurs et les ressources de RT-DETR sur cinq scènes indépendantes et trois variantes occultées sous Windows LPAC sur CPU.
+
+### Reprise après OBJ-001-B
+
+- Fichiers — A0 en série depuis `9fb68c3`, dans le worktree `obj-001-b`. Sous `worker/objects/`, sonde indépendante, évaluateur natif partagé, résultats CPU par vue, test de recalcul et recette. Réservation du registre et de ce suivi, budget de 12 000 tokens jusqu’à 14:00 UTC, libérée après vérification.
+- Tests — Deux passages de `qualify.exe --ignored --exact worker::windows::tests::confined_model_evaluation --nocapture`. Le témoin reproduit 32/32 régions sur 20 vues. Le corpus indépendant donne 14 appariements, trois faux positifs et zéro omission sur huit vues, dont deux témoins négatifs vides. Débit de 1,30 image/s, pic résident de 415 715 328 octets. Quatre tests réussis avec `python -X utf8 -B -m unittest discover -s worker/objects -v`. Noms, empreintes, dates de modification, attributs et ACL des copies identiques.
+- Limites — OBJ-001 reste en REVIEW. Les trois scènes positives représentent une seule catégorie annotée, les trois variantes réutilisent ces instances. Mesure CPU sur un hôte. Le worker standard interrogé par `hello` annonce zéro modèle. Sources photo préservées.
+- Suite — Rejouer ces huit vues avec DirectML, comparer les boîtes et les coûts au CPU, puis qualifier le raccordement RT-DETR au worker de production avant adoption.
+
 ### Reprise après INT-014-GRILLE
 
 - Fichiers — À 07:40 UTC, le catalogue, le décodeur IDX-006, Library et l’IPC Tauri étaient raccordés à la grille React. Les changements couvrent aussi la CSP, le CSS, le test des chargements asynchrones en CI, la sonde d’accès, le JPEG EXIF 6 et les deux scripts de recette. [Réservations](agent-coordination.md#réservation-int-014-grille-du-17-décembre-2026)
