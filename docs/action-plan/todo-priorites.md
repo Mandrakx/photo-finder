@@ -76,3 +76,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Lecture des deux historiques, des deux inventaires, des deux fiches et des quatre pointeurs LFS par HTTPS. Taille et SHA-256 concordent entre les deux révisions de chaque fichier. `python -B -m unittest discover -s worker/objects -v` réussit les trois tests sur les données de qualification. Aucun accès aux originaux.
 - Limites — OBJ-001 reste en REVIEW. Le dépôt de l’export désigne la famille de poids sans préciser la révision convertie ni les mentions applicables. Le corpus indépendant reste à qualifier. SRC-001 attend le backend de production sur corpus complet et OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian).
 - Suite — Pour OBJ-001, produire un export traçable depuis les poids PekingU épinglés, consigner les versions du convertisseur et les mentions applicables, puis rejouer la parité sous LPAC avant la mesure indépendante. INT-015 attend ses prérequis.
+
+- [x] **DIST-004-A** Assembler le runtime CPython Windows x64 hors ligne et négocier le protocole V1 avec le Python embarqué.
+
+### Reprise après DIST-004-A
+
+- Fichiers — A0 en série sur main depuis `1b3facd`, réservation 01:07–01:27 UTC le 17 décembre 2026, 10 minutes de développement puis revue. `worker/distribution/prepare-runtime.ps1`, `worker/README.md` et ce suivi. Réservation libérée après vérification.
+- Tests — `pwsh -NoProfile -File worker/distribution/prepare-runtime.ps1 -Archive <zip officiel>` réussit sur Windows x64 avec CPython 3.12.10 épinglé, le registre d’erreurs embarqué et une réponse hello V1 corrélée sur PATH vide. Avec `-Archive AGENTS.md`, rejet pour empreinte incorrecte. Sorties sous target, aucun accès aux sources photo.
+- Limites — DIST-004 reste ouverte. La négociation porte sur un dossier de préparation, hors installateur et hors LPAC. INT-014 est livré. OBJ-001 attend un export traçable et un corpus indépendant, SRC-001 la qualification du backend distribué sur tout le corpus et OBJ-008 une meilleure fidélité des légendes.
+- Suite — Placer le runtime préparé à côté du binaire de qualification, lui attribuer les droits RX du profil restreint et rejouer le transport sous LPAC avant le raccordement au paquet Windows. INT-015 attend toujours ses prérequis.

@@ -80,3 +80,13 @@ $pythonHome = (Get-Content worker/.venv/pyvenv.cfg | Select-String "^home = ").L
 ```
 
 En production, installer `worker-runtime` à côté de l’exécutable avec CPython, `worker/core` et `contracts/v1/error-codes.json`. Le profil restreint doit pouvoir lire et exécuter ce runtime. Le lanceur refuse une session non vérifiée avec `UNSAFE_DESTINATION`. [SEC-006](../docs/action-plan/implementation-plan.md#sec-006)
+
+### Préparer le Python embarqué pour Windows x64
+
+Depuis la racine du dépôt, sous PowerShell 7.4 ou ultérieur, passer au script une copie locale du ZIP officiel CPython 3.12.10 pour AMD64. Le script compare le SHA-256 aux métadonnées publiées, extrait la distribution avec sa licence dans un nouveau dossier sous `target`, puis y copie le worker et le registre d’erreurs. La préparation et la vérification fonctionnent hors ligne. [Archive embarquée](https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip) · [Condensat publié](https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip.sigstore)
+
+```powershell
+./worker/distribution/prepare-runtime.ps1 -Archive C:/build-inputs/python-3.12.10-embed-amd64.zip
+```
+
+Le script affiche le chemin de `worker-runtime` après une réponse corrélée à `hello` V1. Il lance le `python.exe` du dossier avec les arguments du lanceur Rust et un PATH vide. Le raccordement au paquet Windows et la qualification de cet artefact sous LPAC restent à réaliser.

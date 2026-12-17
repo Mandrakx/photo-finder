@@ -1,0 +1,67 @@
+#requires -Version 7.4
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Archive)
+
+$ErrorActionPreference = 'Stop'
+if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
+    throw 'La qualification du runtime exige Windows x64.'
+}
+$repo = (Get-Item -LiteralPath $PSScriptRoot).Parent.Parent
+$target = Join-Path $repo.FullName 'target'
+for ($directory = [IO.DirectoryInfo]::new($target); $null -ne $directory; $directory = $directory.Parent) {
+    if ($directory.Exists -and ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Destination indirecte : $directory"
+    }
+}
+
+# Verify the same bytes that will be extracted, before creating any output.
+$bytes = [IO.File]::ReadAllBytes((Get-Item -LiteralPath $Archive).FullName)
+$digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+if ($digest -ne '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3') {
+    throw 'Empreinte incorrecte pour CPython 3.12.10 embarqué AMD64.'
+}
+[void][IO.Directory]::CreateDirectory($target)
+$stage = New-Item -ItemType Directory -Path (Join-Path $target ('dist004-' + [guid]::NewGuid().ToString('N')))
+$runtime = Join-Path $stage.FullName 'worker-runtime'
+$stream = [IO.MemoryStream]::new($bytes, $false)
+try {
+    [IO.Compression.ZipFile]::ExtractToDirectory($stream, $runtime)
+} finally {
+    $stream.Dispose()
+}
+$core = New-Item -ItemType Directory -Path (Join-Path $runtime 'worker/core')
+Get-ChildItem -LiteralPath (Join-Path $repo.FullName 'worker/core') -File -Filter '*.py' |
+    Copy-Item -Destination $core.FullName
+$contract = New-Item -ItemType Directory -Path (Join-Path $runtime 'contracts/v1')
+Copy-Item -LiteralPath (Join-Path $repo.FullName 'contracts/v1/error-codes.json') -Destination $contract.FullName
+
+# Exercise the command used by the Rust launcher with only the staged interpreter.
+$start = [Diagnostics.ProcessStartInfo]::new((Join-Path $runtime 'python.exe'))
+$start.UseShellExecute = $false
+$start.WorkingDirectory = $runtime
+$start.Environment['PATH'] = ''
+$start.Environment.Remove('PYTHONHOME') | Out-Null
+$start.Environment.Remove('PYTHONPATH') | Out-Null
+$start.RedirectStandardInput = $true
+$start.RedirectStandardOutput = $true
+foreach ($arg in '-I','-B','-S','-u','-c',"import sys,runpy;sys.path.insert(0,'worker');runpy.run_module('core',run_name='__main__')",'--stdio') {
+    $start.ArgumentList.Add($arg)
+}
+$process = [Diagnostics.Process]::Start($start)
+try {
+    $reply = $process.StandardOutput.ReadToEndAsync()
+    $process.StandardInput.WriteLine('{"version":1,"id":"dist004","method":"hello","params":{}}')
+    $process.StandardInput.Close()
+    if (!$process.WaitForExit(15000)) {
+        $process.Kill()
+        throw 'Délai de négociation V1 dépassé.'
+    }
+    if ($process.ExitCode -ne 0) { throw "Échec du worker ($($process.ExitCode))." }
+    $hello = $reply.GetAwaiter().GetResult() | ConvertFrom-Json
+    if ($hello.version -ne 1 -or $hello.id -cne 'dist004' -or 1 -notin $hello.result.versions) {
+        throw 'Réponse de négociation V1 inattendue.'
+    }
+} finally {
+    $process.Dispose()
+}
+$runtime
