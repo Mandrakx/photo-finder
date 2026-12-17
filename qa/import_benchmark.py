@@ -4,6 +4,7 @@ import hashlib
 import json
 import stat
 import subprocess
+import uuid
 from pathlib import Path
 
 from qa.indexing_benchmark import measure_three_passes
@@ -35,7 +36,15 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("sample_size", type=int)
+    parser.add_argument("--search", help="measure a selective FTS query in a new process after each import")
+    parser.add_argument("--expect-name", action="append", default=[], help="one expected matching filename per occurrence")
     args = parser.parse_args()
+    if len(args.expect_name) > 64:
+        parser.error("select up to 64 expected names for this query")
+    if args.search is None and args.expect_name:
+        parser.error("--expect-name requires --search")
+    if args.search is not None and not args.search.strip():
+        parser.error("--search must contain text")
     if args.sample_size < 1:
         parser.error("sample_size must be positive")
     source = args.source.absolute()
@@ -44,13 +53,20 @@ def main():
 
     def measure():
         try:
-            output = subprocess.check_output([args.binary.absolute(), source, workspace])
+            command = [args.binary.absolute(), source, workspace]
+            if args.search is not None:
+                command.append(str(uuid.uuid4()))
+            run = json.loads(subprocess.check_output(command))
+            if run["catalogued_photos"] != args.sample_size:
+                raise ValueError("incomplete gallery")
+            if args.search is not None:
+                search = json.loads(subprocess.check_output([*command, "--search", args.search]))
+                if sorted(search["result_names"]) != sorted(args.expect_name):
+                    raise ValueError("unexpected gallery search results")
+                run["search"] = {"query": args.search, **search}
         finally:
             if snapshot(source) != baseline:
                 raise RuntimeError("source changed during import")
-        run = json.loads(output)
-        if run["catalogued_photos"] != args.sample_size:
-            raise ValueError("incomplete gallery")
         return run
 
     runs = measure_three_passes(measure, args.sample_size)
