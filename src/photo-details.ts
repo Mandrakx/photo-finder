@@ -5,9 +5,11 @@ export type PhotoDetails = {
   keywords: string[];
   imported_keywords: string[];
   personal_keywords: string[];
+  personal_text: string | null;
   annotation_revision: number;
 };
 export type DetailLookup = (photoId: string) => Promise<PhotoDetails>;
+export type UpdatePersonalText = (photoId: string, expectedRevision: number, text: string) => Promise<PhotoDetails>;
 export type UpdatePersonalTag = (photoId: string, expectedRevision: number, tag: string, add: boolean) => Promise<PhotoDetails>;
 
 function decodeDetails(id: string, value: unknown): PhotoDetails {
@@ -16,6 +18,7 @@ function decodeDetails(id: string, value: unknown): PhotoDetails {
   if (!row || row.photo_id !== id || typeof row.name !== 'string'
       || !(row.model === null || typeof row.model === 'string') || !strings(row.keywords)
       || !strings(row.imported_keywords) || !strings(row.personal_keywords)
+      || !(row.personal_text === null || typeof row.personal_text === 'string')
       || typeof row.annotation_revision !== 'number' || !Number.isSafeInteger(row.annotation_revision)
       || row.annotation_revision < 0) {
     throw new Error('Invalid photo details');

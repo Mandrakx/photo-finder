@@ -31,9 +31,10 @@ export type ReaderMetadata = Readonly<
   }
 >;
 
-export function PhotoMetadata({ metadata, personalKeywords, regions }: {
+export function PhotoMetadata({ metadata, personalKeywords, personalText, regions }: {
   metadata?: ReaderMetadata;
   personalKeywords?: readonly string[];
+  personalText?: string | null;
   regions?: readonly Readonly<{ note: string }>[];
 }) {
   return (
@@ -68,6 +69,12 @@ export function PhotoMetadata({ metadata, personalKeywords, regions }: {
           <>
             <dt>Tags personnels</dt>
             <dd>{personalKeywords.length ? personalKeywords.join(', ') : 'Aucun'}</dd>
+          </>
+        )}
+        {personalText !== undefined && (
+          <>
+            <dt>Texte personnel</dt>
+            <dd className="whitespace-pre-wrap break-words">{personalText || 'Aucun'}</dd>
           </>
         )}
       </dl>

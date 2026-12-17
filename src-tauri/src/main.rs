@@ -46,6 +46,7 @@ fn main() -> tauri::Result<()> {
             gallery::search,
             gallery::photo_details,
             gallery::edit_personal_tag,
+            gallery::set_personal_text,
             gallery::photo_thumbnail,
             gallery::photo_preview,
             gallery::import_source,

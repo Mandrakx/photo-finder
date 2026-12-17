@@ -2,7 +2,7 @@
 use catalog_storage::{CatalogStorage, LogicalFile};
 use photo_finder_catalog::{
     migrate_snapshot, AnnotationEditError, CatalogReader, CatalogWriter, GalleryPhotoDetails,
-    KeywordEdit, SourceRegistrationError,
+    KeywordEdit, SourceRegistrationError, TextEdit, TextEdits,
 };
 use photo_finder_indexer::{
     decode::{render_original, DisplaySize},
@@ -140,6 +140,44 @@ impl Library {
         tag: &str,
         add: bool,
     ) -> io::Result<GalleryPhotoDetails> {
+        let edit = if add {
+            KeywordEdit::Add(tag)
+        } else {
+            KeywordEdit::Remove(tag)
+        };
+        self.edit_annotation(photo_id, |writer| {
+            writer.edit_photo_keyword(photo_id, expected_revision, edit)
+        })
+    }
+
+    pub fn set_personal_text(
+        &self,
+        photo_id: &str,
+        expected_revision: i64,
+        text: &str,
+    ) -> io::Result<GalleryPhotoDetails> {
+        let description = if text.is_empty() {
+            TextEdit::Reset
+        } else {
+            TextEdit::Set(text)
+        };
+        self.edit_annotation(photo_id, |writer| {
+            writer.edit_photo_text(
+                photo_id,
+                expected_revision,
+                TextEdits {
+                    title: TextEdit::Keep,
+                    description,
+                },
+            )
+        })
+    }
+
+    fn edit_annotation(
+        &self,
+        photo_id: &str,
+        edit: impl FnOnce(&mut CatalogWriter) -> Result<i64, AnnotationEditError>,
+    ) -> io::Result<GalleryPhotoDetails> {
         // Imports and edits share the writer lock. Pin the verified application
         // destination and registered sources through the final WAL checkpoint.
         let registry = self
@@ -158,22 +196,15 @@ impl Library {
         let mut writer =
             CatalogWriter::configure(self.storage.open_writer().map_err(io::Error::other)?)
                 .map_err(io::Error::other)?;
-        let edit = if add {
-            KeywordEdit::Add(tag)
-        } else {
-            KeywordEdit::Remove(tag)
-        };
-        writer
-            .edit_photo_keyword(photo_id, expected_revision, edit)
-            .map_err(|error| {
-                let kind = match error {
-                    AnnotationEditError::RevisionConflict { .. } => io::ErrorKind::WouldBlock,
-                    AnnotationEditError::UnknownPhoto => io::ErrorKind::NotFound,
-                    AnnotationEditError::InvalidKeyword => io::ErrorKind::InvalidInput,
-                    _ => io::ErrorKind::Other,
-                };
-                io::Error::new(kind, error)
-            })?;
+        edit(&mut writer).map_err(|error| {
+            let kind = match error {
+                AnnotationEditError::RevisionConflict { .. } => io::ErrorKind::WouldBlock,
+                AnnotationEditError::UnknownPhoto => io::ErrorKind::NotFound,
+                AnnotationEditError::InvalidKeyword => io::ErrorKind::InvalidInput,
+                _ => io::ErrorKind::Other,
+            };
+            io::Error::new(kind, error)
+        })?;
         reader
             .gallery_photo_details(photo_id)
             .map_err(io::Error::other)?

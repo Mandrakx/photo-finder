@@ -22,6 +22,7 @@ pub struct GalleryPhotoDetails {
     #[serde(flatten)]
     pub photo: GalleryPhoto,
     pub annotation_revision: i64,
+    pub personal_text: Option<String>,
     pub personal_keywords: Vec<String>,
     pub imported_keywords: Vec<String>,
 }
@@ -159,14 +160,19 @@ impl CatalogReader {
             let Some(photo) = gallery_photo(tx, photo_id)? else {
                 return Ok(None);
             };
-            let annotation_revision = tx.query_row(
-                "SELECT annotation_revision FROM main.photos WHERE photo_id=?1",
+            let (annotation_revision, personal_text) = tx.query_row(
+                "SELECT p.annotation_revision, json_extract(c.value_json, '$')
+                 FROM main.photos p LEFT JOIN main.corrections c
+                   ON c.photo_id=p.photo_id AND c.field='description'
+                  AND json_type(c.value_json)='text'
+                 WHERE p.photo_id=?1",
                 [photo_id],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )?;
             Ok(Some(GalleryPhotoDetails {
                 photo,
                 annotation_revision,
+                personal_text,
                 personal_keywords: correction_labels(tx, photo_id, "keywords")?,
                 imported_keywords: imported_labels(tx, photo_id)?,
             }))

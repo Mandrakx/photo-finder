@@ -179,6 +179,7 @@ function Submit-Search([string]$text, [string]$exact, [string]$expected) {
 . (Join-Path $PSScriptRoot 'gallery-grid.ps1')
 . (Join-Path $PSScriptRoot 'gallery-viewer.ps1')
 . (Join-Path $PSScriptRoot 'gallery-tags.ps1')
+. (Join-Path $PSScriptRoot 'gallery-text.ps1')
 function Check-Gallery {
     Check-FilteredViewer
     Submit-Search '' '' '60 photos trouvées.'
@@ -283,6 +284,7 @@ try {
             }
             Check-Gallery
             Check-PersonalTags $pass
+            Check-PersonalText $pass
             if ($pass -eq 1) {
                 # The fresh catalog is open and the import has released its temporary directory pins.
                 $sourceLock = [GalleryWindows]::BlockSourceReads($source.FullName)

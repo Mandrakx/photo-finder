@@ -226,17 +226,40 @@ pub(crate) async fn edit_personal_tag(
     tag: String,
     add: bool,
 ) -> Result<GalleryPhotoDetails, PublicError> {
+    edit_annotation(window, photo_id, expected_revision, move |library, id| {
+        library.edit_personal_tag(id, expected_revision, &tag, add)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_personal_text(
+    window: WebviewWindow,
+    photo_id: String,
+    expected_revision: i64,
+    text: String,
+) -> Result<GalleryPhotoDetails, PublicError> {
+    edit_annotation(window, photo_id, expected_revision, move |library, id| {
+        library.set_personal_text(id, expected_revision, &text)
+    })
+    .await
+}
+
+async fn edit_annotation(
+    window: WebviewWindow,
+    photo_id: String,
+    expected_revision: i64,
+    edit: impl FnOnce(&Library, &str) -> io::Result<GalleryPhotoDetails> + Send + 'static,
+) -> Result<GalleryPhotoDetails, PublicError> {
     if !photo_finder::frontend_contract::is_photo_id(&photo_id) || expected_revision < 0 {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }
     with_library(window, move |library| {
-        library
-            .edit_personal_tag(&photo_id, expected_revision, &tag, add)
-            .map_err(|error| match error.kind() {
-                io::ErrorKind::WouldBlock => PublicError::from_code("REVISION_CONFLICT"),
-                io::ErrorKind::NotFound => PublicError::from_code("INVALID_REQUEST"),
-                _ => io_error(error),
-            })
+        edit(library, &photo_id).map_err(|error| match error.kind() {
+            io::ErrorKind::WouldBlock => PublicError::from_code("REVISION_CONFLICT"),
+            io::ErrorKind::NotFound => PublicError::from_code("INVALID_REQUEST"),
+            _ => io_error(error),
+        })
     })
     .await
 }

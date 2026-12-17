@@ -207,6 +207,104 @@ fn personal_tags_update_both_searches_and_preserve_imported_keywords() {
 }
 
 #[test]
+fn personal_text_replaces_search_terms_and_preserves_imported_fields() {
+    let f = Fixture::new();
+    let original = f.source.join("fixture.jpg");
+    let bytes = fs::read(&original).unwrap();
+    let before = fs::metadata(&original).unwrap();
+    let library = Library::open(&f.profile).unwrap();
+    library
+        .import_with("one", &f.source, &f.identity, |_, _, _| {
+            Ok(normalize_exiftool(r#"[{"IPTC:Keywords":["Été"]}]"#.as_bytes(), None).unwrap())
+        })
+        .unwrap();
+    let mut reader = library.reader().unwrap();
+    let size = std::num::NonZeroU16::new(10).unwrap();
+    let matches = |reader: &mut CatalogReader, text: &str| {
+        reader
+            .search_gallery(text, None, None, size)
+            .unwrap()
+            .entries
+            .into_iter()
+            .map(|card| card.photo_id)
+            .collect::<Vec<_>>()
+    };
+    let id = matches(&mut reader, "ete").pop().unwrap();
+    let metadata = reader.photo_details(&id).unwrap().unwrap().metadata;
+    let initial = reader.gallery_photo_details(&id).unwrap().unwrap();
+    assert_eq!(initial.personal_text, None);
+    let tag = library
+        .edit_personal_tag(&id, initial.annotation_revision, "Rivière", true)
+        .unwrap();
+    let phrase = "Promenade sur le sable";
+    let saved = library
+        .set_personal_text(&id, tag.annotation_revision, phrase)
+        .unwrap();
+    assert_eq!(saved.annotation_revision, tag.annotation_revision + 1);
+    assert_eq!(saved.personal_text.as_deref(), Some(phrase));
+    assert_eq!(saved.personal_keywords, tag.personal_keywords);
+    assert_eq!(saved.imported_keywords, ["Été"]);
+    assert_eq!(
+        library
+            .set_personal_text(&id, saved.annotation_revision, phrase)
+            .unwrap(),
+        saved
+    );
+    assert_eq!(matches(&mut reader, "ete sable"), [id.as_str()]);
+    assert_eq!(
+        library
+            .set_personal_text(&id, tag.annotation_revision, "")
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::WouldBlock
+    );
+    let revised = "Balade à vélo\nprès du lac";
+    let changed = library
+        .set_personal_text(&id, saved.annotation_revision, revised)
+        .unwrap();
+    assert_eq!(changed.annotation_revision, saved.annotation_revision + 1);
+    assert!(matches(&mut reader, "ete sable").is_empty());
+    assert_eq!(matches(&mut reader, "ete velo"), [id.as_str()]);
+    drop(reader);
+    drop(library);
+
+    let library = Library::open(&f.profile).unwrap();
+    let mut reader = library.reader().unwrap();
+    let restored = reader.gallery_photo_details(&id).unwrap().unwrap();
+    assert_eq!(restored.personal_text.as_deref(), Some(revised));
+    assert_eq!(restored, changed);
+    assert!(matches(&mut reader, "sable").is_empty());
+    assert_eq!(matches(&mut reader, "ete velo"), [id.as_str()]);
+    let cleared = library
+        .set_personal_text(&id, restored.annotation_revision, "")
+        .unwrap();
+    assert_eq!(cleared.personal_text, None);
+    assert_eq!(
+        cleared.annotation_revision,
+        restored.annotation_revision + 1
+    );
+    assert_eq!(cleared.personal_keywords, ["Rivière"]);
+    assert_eq!(cleared.imported_keywords, ["Été"]);
+    assert_eq!(
+        library
+            .set_personal_text(&id, cleared.annotation_revision, "")
+            .unwrap(),
+        cleared
+    );
+    assert!(matches(&mut reader, "velo").is_empty());
+    assert_eq!(matches(&mut reader, "ete riviere"), [id.as_str()]);
+    assert_eq!(
+        reader.photo_details(&id).unwrap().unwrap().metadata,
+        metadata
+    );
+    let after = fs::metadata(&original).unwrap();
+    assert_eq!(fs::read(original).unwrap(), bytes);
+    assert_eq!(before.modified().unwrap(), after.modified().unwrap());
+    assert_eq!(before.permissions(), after.permissions());
+    assert_eq!(fs::read_dir(f.source).unwrap().count(), 1);
+}
+
+#[test]
 fn worker_profile_overlap_blocks_both_import_and_catalog_restore() {
     let f = Fixture::new();
     let library = Library::open_with_worker_profiles(&f.profile, f.source.clone()).unwrap();

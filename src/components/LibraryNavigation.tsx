@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createLibrarySearch, type SearchState, type SearchTransport } from '../library-search';
-import type { DetailLookup, PhotoDetails, UpdatePersonalTag } from '../photo-details';
+import type { DetailLookup, PhotoDetails, UpdatePersonalTag, UpdatePersonalText } from '../photo-details';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import { usePhotoDetails } from '../use-photo-details';
 import { ActionButton } from './ActionButton';
 import { PersonalTags } from './PersonalTags';
+import { PersonalText } from './PersonalText';
 import { PhotoViewer } from './PhotoViewer';
 import { SearchFilters } from './SearchFilters';
 import { StatusMessage } from './StatusMessage';
@@ -43,6 +44,7 @@ export function LibraryNavigation({
   indexing,
   readDetails,
   updatePersonalTag,
+  updatePersonalText,
   loadThumbnail,
   loadPreview,
   importing,
@@ -55,6 +57,7 @@ export function LibraryNavigation({
   indexing: ReactNode;
   readDetails: DetailLookup;
   updatePersonalTag: UpdatePersonalTag;
+  updatePersonalText: UpdatePersonalText;
   loadThumbnail?: LoadPhotoImage;
   loadPreview?: LoadPhotoImage;
   importing: boolean;
@@ -167,9 +170,9 @@ export function LibraryNavigation({
     submitSearch(query, word);
   }
 
-  async function changePersonalTag(photo: PhotoDetails, tag: string, add: boolean) {
+  async function saveAnnotation(request: Promise<PhotoDetails>) {
     try {
-      const updated = await updatePersonalTag(photo.photo_id, photo.annotation_revision, tag, add);
+      const updated = await request;
       setSheetUpdate({ read: readDetails, details: updated });
       void search.refresh(true);
     } catch (error) {
@@ -370,8 +373,10 @@ export function LibraryNavigation({
                       </dd>
                     </dl>
                     <PersonalTags key={details.photo_id} tags={details.personal_keywords}
-                      onChange={(tag, add) => changePersonalTag(details, tag, add)}
+                      onChange={(tag, add) => saveAnnotation(updatePersonalTag(details.photo_id, details.annotation_revision, tag, add))}
                       onFilter={filterByKeyword} />
+                    <PersonalText key={details.photo_id + '-text'} text={details.personal_text}
+                      onSave={(value) => saveAnnotation(updatePersonalText(details.photo_id, details.annotation_revision, value))} />
                   </>
                 ) : searching && !viewer && (
                   <p role="status">{detailState ? 'Fiche indisponible.' : 'Chargement de la fiche…'}</p>
@@ -389,6 +394,7 @@ export function LibraryNavigation({
           loadPreview={searching ? loadPreview : undefined}
           importRevision={importRevision}
           personalKeywords={details?.photo_id === viewedPhoto.id ? details.personal_keywords : undefined}
+          personalText={details?.photo_id === viewedPhoto.id ? details.personal_text : undefined}
           photo={details?.photo_id === viewedPhoto.id ? {
             ...viewedPhoto,
             title: details.name,

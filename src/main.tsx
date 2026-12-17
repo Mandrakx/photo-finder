@@ -7,7 +7,7 @@ import { IndexingDashboard } from './components/IndexingDashboard';
 import { LibraryNavigation } from './components/LibraryNavigation';
 import { indexFormats, SourceSettings, type IndexFormat, type Folder } from './components/SourceSettings';
 import { StatusMessage } from './components/StatusMessage';
-import { createDetailLookup, type UpdatePersonalTag } from './photo-details';
+import { createDetailLookup, type UpdatePersonalTag, type UpdatePersonalText } from './photo-details';
 import { createPhotoImageLoader } from './photo-image-loader';
 import type { SearchTransport } from './library-search';
 import { createIndexingMonitor, type IndexingTransport, type IndexingView } from './indexing-monitor';
@@ -73,10 +73,9 @@ function App() {
   const readDetails = useMemo(() => createDetailLookup((photoId) => invoke('photo_details', { photoId })), [importRevision]);
   const activeLookup = useRef(readDetails);
   useEffect(() => { activeLookup.current = readDetails; }, [readDetails]);
-  const updatePersonalTag: UpdatePersonalTag = async (photoId, expectedRevision, tag, add) => {
+  async function acceptEdit(photoId: string, pending: Promise<unknown>) {
     try {
-      const value = await invoke('edit_personal_tag', { photoId, expectedRevision, tag, add });
-      return readDetails.accept(photoId, value);
+      return readDetails.accept(photoId, await pending);
     } catch (error) {
       readDetails.invalidate(photoId);
       throw error;
@@ -84,7 +83,11 @@ function App() {
       // An import can replace the cache while the annotation is being saved.
       if (activeLookup.current !== readDetails) activeLookup.current.invalidate(photoId);
     }
-  };
+  }
+  const updatePersonalTag: UpdatePersonalTag = (photoId, expectedRevision, tag, add) =>
+    acceptEdit(photoId, invoke('edit_personal_tag', { photoId, expectedRevision, tag, add }));
+  const updatePersonalText: UpdatePersonalText = (photoId, expectedRevision, text) =>
+    acceptEdit(photoId, invoke('set_personal_text', { photoId, expectedRevision, text }));
 
   async function importFolder({ id, label }: Folder) {
     if (busySources.current.has(id)) return;
@@ -138,6 +141,7 @@ function App() {
       searchPhotos={searchPhotos}
       readDetails={readDetails}
       updatePersonalTag={updatePersonalTag}
+      updatePersonalText={updatePersonalText}
       loadThumbnail={loadThumbnail}
       loadPreview={loadPreview}
       importing={importing.size > 0}
