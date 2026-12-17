@@ -516,3 +516,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a vérifié les SHA-256 du Cargo.lock et de l’archive Cargo puis comparé les deux copies aux octets amont. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve le paquet dans tokenizers.pyd, lui rattache les deux notices et valide 42 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en revue pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Comparer l’archive Cargo d’indicatif 0.17.11 au verrou des bindings et examiner ses mentions. C’est le premier des dix paquets encore sans pièce dont le chemin est visible dans l’extension.
+
+- [x] **SRC-001-AV** Rattacher la notice MIT d’indicatif 0.17.11 à l’extension tokenizers du lot Windows qualifié.
+
+### Reprise après SRC-001-AV
+
+- Fichiers — A0 en série sur main depuis f7b1f9c. Réservation du 17 décembre 2026 de 03:40 à 03:48 UTC, budget de huit minutes, libérée après contrôle. Ce suivi et, sous worker/semantic, evaluation.md, audit_windows_notices.py et notices/tokenizers-0.22.1/indicatif-0.17.11-LICENSE-NOTICE.
+- Tests — Python a contrôlé les SHA-256 du Cargo.lock et de l’archive Cargo, puis comparé la notice octet pour octet au LICENSE. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve indicatif dans tokenizers.pyd, lui rattache sa notice et vérifie 10 notices installées et 43 pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en revue pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Comparer l’archive Cargo de jiff 0.2.15 au verrou des bindings et examiner ses mentions. Son chemin est visible dans l’extension et sa notice reste à documenter.
