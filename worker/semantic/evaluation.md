@@ -57,3 +57,23 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python3 -B evaluate.py
 ```
 
 La qualification de production demande un backend qui charge ces poids sous le confinement Windows prévu ou un runtime compatible dont on vérifie la concordance des vecteurs et les classements. Une recette sur des scènes photographiques indépendantes, comportant des négatifs difficiles et des requêtes absentes, devra ensuite établir la généralisation des résultats. [Confinement du worker](../../docs/adr/0024-windows-worker-confinement.md)
+
+## Qualification numérique Windows LPAC du 17 décembre 2026
+
+Le test natif `worker::windows::tests::confined_model_evaluation` a exécuté les deux encodeurs sur CPU en FP32, avec les poids d’origine, les trois copies publiques et le tokenizer contrôlés par les empreintes de `results.json`. Le script reproduit le calcul du modèle avec NumPy 2.1.3, Pillow 11.1.0 et tokenizers 0.22.1 sous CPython 3.13.4. Il charge les tenseurs par projection mémoire en lecture seule. La durée totale du test est de 11,09 secondes, vérification des empreintes comprise. [Recette CPU](windows_cpu_probe.py)
+
+| Requête | Premier témoin sur trois | Cosinus CPU LPAC | Référence CUDA, vue de base |
+|---|---|---:|---:|
+| portrait d’une astronaute | astronaut | 0,110886171 | 0,110886 |
+| le visage d’un chat | chelsea | 0,119099349 | 0,119099 |
+| une tasse de café | coffee | 0,126658246 | 0,126658 |
+
+Les trois premiers rangs correspondent au témoin attendu. L’écart maximal aux scores CUDA publiés à six décimales est de 0,000000349. Cette qualification couvre les trois vues de base et trois formulations directes. L’intégration du backend de production reste ouverte, ainsi que l’exécution sur tout le corpus et la mesure du débit. Aucun runtime ONNX, GPU Windows ou modèle distribué avec le produit n’a été qualifié dans cet essai.
+
+Pour reproduire, utiliser le lanceur du worktree local `qualification-modeles`, dont le fichier `src-tauri/src/worker/windows.rs` contient le test ignoré ci-dessus. Ce test local reste à intégrer au dépôt. L’exécutable de référence porte l’empreinte SHA-256 `285b04add624a5a879f17165cf8419991852f663f908e912af47d9f1bfb46b11`. Dans une racine de test locale neuve, placer ce binaire sous `qualify.exe` et préparer son `worker-runtime` adjacent avec CPython, sa bibliothèque standard et les trois paquets aux versions indiquées. Copier dans ce runtime le script sous `evaluation.py`, le manifeste `results.json`, les fichiers `model.safetensors` et `tokenizer.json` de la révision identifiée dans le manifeste, ainsi que `astronaut.png`, `chelsea.png` et `coffee.png` issus des copies publiques du corpus. Accorder au groupe LPAC les seuls droits RX sur ce runtime. Dans la racine de test, lancer la commande suivante.
+
+```powershell
+./qualify.exe --ignored --exact worker::windows::tests::confined_model_evaluation --nocapture
+```
+
+Le test attend un rapport JSON avec `ok: true`, vérifie les trois premiers rangs et impose un écart inférieur à 0,0001 pour chaque score de référence. Les entrées sont fixes et locales au runtime. Aucun dossier de photothèque ne participe à cet essai.
