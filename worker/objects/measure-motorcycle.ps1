@@ -1,7 +1,7 @@
 # Renvoie le rapport LPAC et les pics du processus sur une copie de recette préparée.
 param(
     [Parameter(Mandatory)][string]$QualificationRoot,
-    [ValidateSet('motorcycle-samples', 'airplane-samples')]
+    [ValidateSet('motorcycle-samples', 'airplane-samples', 'formation-samples')]
     [string]$SampleDirectory = 'motorcycle-samples'
 )
 

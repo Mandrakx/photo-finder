@@ -1,0 +1,223 @@
+[
+  {
+    "inference": {
+      "backend": "1.24.4",
+      "images": {
+        "empty-sky": {
+          "counts": {
+            "fn": 0,
+            "fp": 0,
+            "outside_scope": 0,
+            "tp": 0
+          },
+          "detections": [],
+          "seconds": 0.8362386000226252
+        },
+        "formation": {
+          "counts": {
+            "fn": 0,
+            "fp": 0,
+            "outside_scope": 0,
+            "tp": 2
+          },
+          "detections": [
+            {
+              "class": "aeroplane",
+              "class_id": 4,
+              "score": 0.956010639667511,
+              "xyxy_pixels": [
+                295.06662368774414,
+                631.8009185791016,
+                876.7018699645996,
+                826.7813568115234
+              ]
+            },
+            {
+              "class": "aeroplane",
+              "class_id": 4,
+              "score": 0.9558338522911072,
+              "xyxy_pixels": [
+                280.21989822387695,
+                269.96678161621094,
+                909.2448234558104,
+                505.21315002441406
+              ]
+            }
+          ],
+          "seconds": 0.8683089999831282
+        },
+        "masked-lower": {
+          "counts": {
+            "fn": 1,
+            "fp": 2,
+            "outside_scope": 0,
+            "tp": 1
+          },
+          "detections": [
+            {
+              "class": "aeroplane",
+              "class_id": 4,
+              "score": 0.9566738605499268,
+              "xyxy_pixels": [
+                280.0001335144043,
+                269.74546813964844,
+                909.1628456115724,
+                505.13624572753906
+              ]
+            },
+            {
+              "class": "aeroplane",
+              "class_id": 4,
+              "score": 0.8647131323814392,
+              "xyxy_pixels": [
+                295.33992767333984,
+                666.1056976318359,
+                579.9231338500977,
+                827.2334136962891
+              ]
+            },
+            {
+              "class": "aeroplane",
+              "class_id": 4,
+              "score": 0.8338780403137207,
+              "xyxy_pixels": [
+                684.9877548217773,
+                632.5611114501953,
+                875.2212905883789,
+                781.3162078857422
+              ]
+            }
+          ],
+          "seconds": 0.7976808000239544
+        }
+      },
+      "images_per_second": 1.1989313205638552,
+      "load_seconds": 1.0175876999855973,
+      "median_seconds": 0.8362386000226252,
+      "model": "onnx-community/rtdetr_r50vd",
+      "numpy": "2.5.5",
+      "ok": true,
+      "pillow": "13.0.0",
+      "providers": [
+        "CPUExecutionProvider"
+      ],
+      "requested": "CPUExecutionProvider",
+      "revision": "b5266597ef253407995497df94da34f244bbec05",
+      "sha256": "b1a6aa26c56b7838b02c2b5fa66d312deee1295095ea5e85f5679a6f41eee855"
+    },
+    "process_samples": 135,
+    "peak_working_set_bytes": 396324864,
+    "peak_paged_memory_bytes": 899039232
+  },
+  {
+    "inference": {
+      "backend": "1.24.4",
+      "images": {
+        "empty-sky": {
+          "counts": {
+            "fn": 0,
+            "fp": 0,
+            "outside_scope": 0,
+            "tp": 0
+          },
+          "detections": [],
+          "seconds": 0.04145560000324622
+        },
+        "formation": {
+          "counts": {
+            "fn": 0,
+            "fp": 0,
+            "outside_scope": 0,
+            "tp": 2
+          },
+          "detections": [
+            {
+              "class": "aeroplane",
+              "class_id": 4,
+              "score": 0.9560107588768004,
+              "xyxy_pixels": [
+                295.0665855407715,
+                631.8009643554688,
+                876.7019081115723,
+                826.7814331054688
+              ]
+            },
+            {
+              "class": "aeroplane",
+              "class_id": 4,
+              "score": 0.9558339715003968,
+              "xyxy_pixels": [
+                280.2197265625,
+                269.96681213378906,
+                909.2449951171876,
+                505.2132415771485
+              ]
+            }
+          ],
+          "seconds": 0.13057199999457225
+        },
+        "masked-lower": {
+          "counts": {
+            "fn": 1,
+            "fp": 2,
+            "outside_scope": 0,
+            "tp": 1
+          },
+          "detections": [
+            {
+              "class": "aeroplane",
+              "class_id": 4,
+              "score": 0.9566739797592164,
+              "xyxy_pixels": [
+                279.99996185302734,
+                269.7455139160156,
+                909.162940979004,
+                505.1363830566406
+              ]
+            },
+            {
+              "class": "aeroplane",
+              "class_id": 4,
+              "score": 0.8647156953811646,
+              "xyxy_pixels": [
+                295.3399848937988,
+                666.1058578491211,
+                579.923152923584,
+                827.2336196899414
+              ]
+            },
+            {
+              "class": "aeroplane",
+              "class_id": 4,
+              "score": 0.8338790535926819,
+              "xyxy_pixels": [
+                684.9878311157227,
+                632.5611343383789,
+                875.2215194702148,
+                781.3163070678711
+              ]
+            }
+          ],
+          "seconds": 0.10023519999231212
+        }
+      },
+      "images_per_second": 11.018765692958231,
+      "load_seconds": 1.2810798000136856,
+      "median_seconds": 0.10023519999231212,
+      "model": "onnx-community/rtdetr_r50vd",
+      "numpy": "2.5.5",
+      "ok": true,
+      "pillow": "13.0.0",
+      "providers": [
+        "DmlExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "requested": "DmlExecutionProvider",
+      "revision": "b5266597ef253407995497df94da34f244bbec05",
+      "sha256": "b1a6aa26c56b7838b02c2b5fa66d312deee1295095ea5e85f5679a6f41eee855"
+    },
+    "process_samples": 104,
+    "peak_working_set_bytes": 473772032,
+    "peak_paged_memory_bytes": 1510793216
+  }
+]

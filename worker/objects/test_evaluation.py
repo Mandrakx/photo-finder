@@ -9,6 +9,7 @@ from PIL import Image
 
 from evaluation import difficult_cases, iou, score_image, summarize
 from evaluation_airplane import TRUTH as AIRPLANE_TRUTH
+from evaluation_formation import TRUTH as FORMATION_TRUTH
 from evaluation_independent import MASKS, SAMPLES, TRUTH as INDEPENDENT_TRUTH
 from evaluation_motorcycle import TRUTH as MOTORCYCLE_TRUTH
 from evaluation_native import MODEL_SHA256, compare
@@ -90,6 +91,37 @@ class DifficultCasesTests(unittest.TestCase):
 
 
 class IndependentCorpusTests(unittest.TestCase):
+    def test_formation_counts_and_provider_parity(self):
+        archive = Path(__file__).with_name("resultats-rt-detr-formation.json")
+        runs = json.loads(archive.read_text(encoding="utf-8"))
+        providers = ["CPUExecutionProvider", "DmlExecutionProvider"]
+        self.assertEqual([run["inference"]["requested"] for run in runs], providers)
+        expected = {"formation": (2, 0, 0), "masked-lower": (1, 2, 1), "empty-sky": (0, 0, 0)}
+        for run in runs:
+            report = run["inference"]
+            self.assertTrue(report["ok"])
+            self.assertEqual(report["requested"], report["providers"][0])
+            self.assertEqual(report["sha256"], MODEL_SHA256)
+            for key in ("process_samples", "peak_working_set_bytes", "peak_paged_memory_bytes"):
+                self.assertGreater(run[key], 0)
+            images = report["images"]
+            self.assertEqual(images.keys(), FORMATION_TRUTH.keys())
+            seconds = sum(row["seconds"] for row in images.values())
+            self.assertAlmostEqual(report["images_per_second"], len(images) / seconds)
+            for name, row in images.items():
+                with self.subTest(provider=report["requested"], view=name):
+                    rows = row["detections"]
+                    self.assertTrue(all(d["class_id"] == 4 and d["score"] > 0.5 for d in rows))
+                    counts = score_image(rows, FORMATION_TRUTH[name], classes={"aeroplane"})
+                    self.assertEqual(row["counts"], counts)
+                    self.assertEqual(tuple(counts[k] for k in ("tp", "fp", "fn")), expected[name])
+                    cpu = runs[0]["inference"]["images"][name]["detections"]
+                    parity = compare(rows, cpu, iou)
+                    self.assertEqual((parity["extra"], parity["missing"]), (0, 0))
+                    if cpu:
+                        self.assertGreaterEqual(parity["min_iou"], 0.999)
+                        self.assertLessEqual(parity["max_score_delta"], 0.0001)
+
     def test_airplane_counts_and_resource_measurements(self):
         archive = Path(__file__).with_name("resultats-rt-detr-avion.json")
         measurements = json.loads(archive.read_text(encoding="utf-8"))

@@ -186,6 +186,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — La transition entre deux contenus de la même fiche est simulée dans le catalogue après préparation des aperçus. Les copies restent en lecture seule. La création du profil LPAC requiert ici l’exécution sur l’hôte. L’adoption locale, le lancement automatique et le parcours Tauri restent ouverts.
 - Suite — Annoter un nouveau véhicule sur une scène indépendante du bus et de la moto, fixer sa boîte et celle de sa variante occultée avant inférence, puis mesurer faux positifs et omissions face au témoin négatif existant.
 
+- [x] **OBJ-001-L** Mesurer RT-DETR sous Windows LPAC sur deux avions en formation, une occultation partielle et un témoin sans avion, avec les fournisseurs CPU et DirectML.
+
+### Reprise après OBJ-001-L
+
+- Fichiers — A0 en série depuis `029faf9`. Registre, ce suivi et, dans `worker/objects`, `evaluation_formation.py`, `measure-motorcycle.ps1`, `qualification-rt-detr.md`, `resultats-rt-detr-formation.json` et `test_evaluation.py`. Réservations du worktree, de la copie et du GPU libérées.
+- Tests — Deux passages de `measure-motorcycle.ps1 -QualificationRoot <copie> -SampleDirectory formation-samples` sur l’hôte. Pour chaque fournisseur, 3 vrais positifs, 2 faux positifs et 1 omission sur trois vues. Ciel seul sans détection. CPU 1,20 image/s et 396 324 864 octets résidents au pic, DirectML 11,02 images/s et 473 772 032 octets. Intégrité de la copie vérifiée aux deux passages. `python -X utf8 -B -m unittest discover -s worker/objects -v` passe 13 tests.
+- Limites — Une formation indépendante de J, avec deux avions distincts. L’avion partiellement occulté est fragmenté sur les deux fournisseurs. Qualification locale du détecteur sous LPAC sur copie isolée. Aucun original utilisé. OBJ-001 reste en revue et INT-015 reste ouvert.
+- Suite — Rejouer ces trois vues via les aperçus du moteur Rust et le point d’entrée standard du worker. Comparer les régions et les scores avec l’archive DirectML, puis vérifier le déclenchement dans Tauri avant adoption.
+
 - [x] **OBJ-001-K** Comparer aux sorties DirectML de J les régions de l’avion intact et occulté, après préparation des aperçus orientés par Rust et passage par le worker sous Windows LPAC.
 
 ### Reprise après OBJ-001-K
