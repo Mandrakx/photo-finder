@@ -1,0 +1,314 @@
+{
+  "calibration": [
+    {
+      "image_id": "2f6b32ae9fadf12d",
+      "sha256": "4b1cf7580c86584730a37ec4270fc05b51a253936a121e07b2bac406107bf446",
+      "expected": [
+        "landscape"
+      ],
+      "observation": "Vue large d'une vallée rurale"
+    },
+    {
+      "image_id": "679cbfe638affc99",
+      "sha256": "37216cf22ae23f147778c33b301814f509d89abf38f399972e9141f747796472",
+      "expected": [
+        "landscape"
+      ],
+      "observation": "Dunes avec une piste de pas"
+    },
+    {
+      "image_id": "2c5d6048db320c83",
+      "sha256": "8938bd1dad9cd61279c98bc055731fcf433b34aa5c88f90471c249da8c872249",
+      "expected": [
+        "beach"
+      ],
+      "observation": "Hamac sur le sable devant la mer"
+    },
+    {
+      "image_id": "1b150af36d87a735",
+      "sha256": "4d53700829a48914befd332bb4a1abad5eeb51c1565fc987257cdcf0be0f8ba4",
+      "expected": [
+        "beach"
+      ],
+      "observation": "Chaises et parasols sur le sable"
+    },
+    {
+      "image_id": "09e82d54206ab034",
+      "sha256": "5777db21a0b3d2c70c571841d76acae96bad33a364aac76587502722c7e4f86a",
+      "expected": [
+        "landscape",
+        "mountain"
+      ],
+      "observation": "Vue large de sommets enneigés et de pierriers"
+    },
+    {
+      "image_id": "0958b13d06fce47e",
+      "sha256": "fca4e99342073ca7e3dc535031ad615f1ffefb6c1c5545d4ced3459cf7109ea6",
+      "expected": [
+        "landscape",
+        "mountain"
+      ],
+      "observation": "Montagne nuageuse dominant un lac"
+    },
+    {
+      "image_id": "0a08a4711c728078",
+      "sha256": "0ddd38e56f9b1a3dd3fc5ce397b663ab104afe4b51551eeb1c5f856e20bc1756",
+      "expected": [
+        "garden"
+      ],
+      "observation": "Pelouse et massifs aménagés"
+    },
+    {
+      "image_id": "8bd703ef23b1fad7",
+      "sha256": "b3b3df692b7bac4d01a796b9c07000476931f3fb81b6d61547309edab5f0cc93",
+      "expected": [
+        "garden"
+      ],
+      "observation": "Jardin de buis taillés"
+    },
+    {
+      "image_id": "6396b1036035bc8a",
+      "sha256": "64125031940ae537f95c635f6543ec640bddc4ccc7b422dc402b590f7abdfdbb",
+      "expected": [
+        "building"
+      ],
+      "observation": "Extérieur éclairé d'une pagode"
+    },
+    {
+      "image_id": "a9a8f50c4bcef54a",
+      "sha256": "065660f70f5864682cc9f19c19b35b2192c11f43bcc121b24b2e00c81b1fd007",
+      "expected": [
+        "building"
+      ],
+      "observation": "Façade d'une cabane en bois"
+    },
+    {
+      "image_id": "2d9449bca6cc75a2",
+      "sha256": "42a4835ade6c7310e344adc103734689f0a50705963a14b7d1ef124119c2618d",
+      "expected": [
+        "meal"
+      ],
+      "observation": "Salade composée servie dans une assiette"
+    },
+    {
+      "image_id": "350f5ba8f33a8a9e",
+      "sha256": "5cf585ce863f01d8b7462e45b6b1c65c1ceb2243032aeb0fa818f76ab48a06db",
+      "expected": [
+        "meal"
+      ],
+      "observation": "Bol de soupe garni servi sur une table"
+    },
+    {
+      "image_id": "8998c502196e6e51",
+      "sha256": "6c779dc907f1f51725ab476756d142f63a7b8989c32bbba1ffaaa643c19b4c33",
+      "expected": [
+        "event"
+      ],
+      "observation": "Anniversaire autour d'un gâteau et de bougies"
+    },
+    {
+      "image_id": "00c9616a917be867",
+      "sha256": "8b6cf15b3c838bdd3cdbe5d1d1d4b6019f55cb774681856c6bd2960dad89a20d",
+      "expected": [
+        "event"
+      ],
+      "observation": "Parade costumée en plein air"
+    },
+    {
+      "image_id": "cef4977e5f34377b",
+      "sha256": "192872b0d265e0ef050bdb91c6fff497a46088f5239a8bf9c80ddb4fcfa1b3e9",
+      "expected": [
+        "activity"
+      ],
+      "observation": "Joueuse de tennis en mouvement"
+    },
+    {
+      "image_id": "0f2358e793950ca0",
+      "sha256": "f022605280632725081d1da849cc6bd5e2715d6a49c9ed7d80a81dbea41419ba",
+      "expected": [
+        "activity"
+      ],
+      "observation": "Cycliste roulant sur un sentier"
+    },
+    {
+      "image_id": "1f6e6409102429c4",
+      "sha256": "99db4d2feaeb59b46b9e934c294c61e6b0b44c084786073ac32bc7d2c78ba729",
+      "expected": [],
+      "observation": "Gros plan sur un insecte posé sur une fleur"
+    },
+    {
+      "image_id": "bbce5486f1720328",
+      "sha256": "d60760e16a7a89f32bd05be3c04e5803bb682161893990aa00d0707f2701b13f",
+      "expected": [],
+      "observation": "Gros plan sur le guidon d'un vélo immobile"
+    },
+    {
+      "image_id": "0cf265147fdbc7aa",
+      "sha256": "e70589ffd4fa6bd950acd8cb18bf29f405bbabac0b893276a6b29efabf07c49d",
+      "expected": [],
+      "observation": "Gros plan sur une vitre fissurée"
+    },
+    {
+      "image_id": "c65d2caef4b798d3",
+      "sha256": "6c01f84042ac65a9736bd4670295a38e32d55c3a8337e8de31d338dab8e1a91e",
+      "expected": [],
+      "observation": "Coin de salon avec téléviseur et enceintes"
+    }
+  ],
+  "validation": [
+    {
+      "image_id": "213a43d222c13926",
+      "sha256": "f37e725651e6709565e7b4e71ec8b78e1d5c0a7148f2e5270ab23a60ffe6408e",
+      "expected": [
+        "landscape"
+      ],
+      "observation": "Panorama rocheux au sol craquelé"
+    },
+    {
+      "image_id": "c319242f101fbe92",
+      "sha256": "c6e2b0333e07c15dff8e61601eb29ab9debf8b82fea5d25fc7a33d77d4c48a73",
+      "expected": [
+        "landscape"
+      ],
+      "observation": "Ruisseau et berge dans un cadre naturel"
+    },
+    {
+      "image_id": "c6ad32dcd4c00f47",
+      "sha256": "21f00156b274dfc39b9653a9c59749bc6318f0e78f160d8f7b910374d41b7ea0",
+      "expected": [
+        "beach"
+      ],
+      "observation": "Tronc échoué sur une plage tropicale"
+    },
+    {
+      "image_id": "175ef697cb84c875",
+      "sha256": "c4030144c5325a67e25f060ea2f456fc5fc15f1710cf09ebf88bea0b19b6b18b",
+      "expected": [
+        "activity",
+        "beach"
+      ],
+      "observation": "Pagaie debout dans les vagues devant la plage"
+    },
+    {
+      "image_id": "baafe333266e9fb8",
+      "sha256": "08f48f3bf2cf42d62bd06a0b75f425490dcfd3422ba8ff7f3b9b570528e7572d",
+      "expected": [
+        "landscape",
+        "mountain"
+      ],
+      "observation": "Volcan en éruption vu de loin"
+    },
+    {
+      "image_id": "166e0247aedb4042",
+      "sha256": "bd24f03dca2dfc468c73e21d4a343896354e27648c49f4f6cdde082c4a113ebe",
+      "expected": [
+        "landscape",
+        "mountain"
+      ],
+      "observation": "Panorama d'une vallée alpine"
+    },
+    {
+      "image_id": "8afff19d220d7953",
+      "sha256": "6fe91686a53f6e0c6df1c554332bddceb3dfe8a629c583354ac742544ff69f77",
+      "expected": [
+        "garden"
+      ],
+      "observation": "Bassin et fontaine dans un jardin aménagé"
+    },
+    {
+      "image_id": "79b09f1821e48bd0",
+      "sha256": "3e42638928319c761c01335478955c462841c154b8c6c07e3089a724c7534987",
+      "expected": [
+        "building",
+        "garden"
+      ],
+      "observation": "Jardin aménagé avec façade en arrière-plan"
+    },
+    {
+      "image_id": "01439856e567bc4e",
+      "sha256": "e94ebc333d57a17350a6efb2572117364c7d03be4685839f301adb8fae800671",
+      "expected": [
+        "building"
+      ],
+      "observation": "Façade extérieure des arènes"
+    },
+    {
+      "image_id": "03f788657b8d305f",
+      "sha256": "0d42673562f17d14a2367d7118b6fe38b8ad089a0fcdc3c5ecfc47e544d2e8a6",
+      "expected": [],
+      "observation": "Intérieur cadré sur les tuyaux d'un orgue"
+    },
+    {
+      "image_id": "f9a75d05d5c1296b",
+      "sha256": "2140b24d0fb370d1bc380be97bf579dde127a2e56414a0935c6766902475f990",
+      "expected": [
+        "meal"
+      ],
+      "observation": "Plat de falafels avec garniture et fourchette"
+    },
+    {
+      "image_id": "e14e265736a72f47",
+      "sha256": "def15ff260a2c897de8832e1e688d4725c127a7618901996fa94a1aaece5f066",
+      "expected": [
+        "meal"
+      ],
+      "observation": "Plateau avec burger et frites"
+    },
+    {
+      "image_id": "3722904d5b45c676",
+      "sha256": "f0073f34fa504068a889cf058c635f26d0e9e52739171c5bad7bc1510bca6698",
+      "expected": [
+        "event"
+      ],
+      "observation": "Réception de mariage en intérieur"
+    },
+    {
+      "image_id": "e44cac73a1409fc5",
+      "sha256": "01b411eea7c30cdd8a2a70a91ba8bd59c1367608779345defe1496a6c7bffd07",
+      "expected": [
+        "event"
+      ],
+      "observation": "Foule et feux d'artifice de nuit"
+    },
+    {
+      "image_id": "9c9417e24b422e47",
+      "sha256": "d8bfae758c9e6d4f81d8977a760eedd636c5d20269f77322a222c93c2a3e4e2e",
+      "expected": [
+        "activity"
+      ],
+      "observation": "Cycliste en plein effort"
+    },
+    {
+      "image_id": "35e2ec3e4f2e2243",
+      "sha256": "b56047c1d40be18c784d81cd3299f6171b137585ac36e1ff9d180d88cc16045e",
+      "expected": [
+        "activity"
+      ],
+      "observation": "Skieur de fond en plein effort"
+    },
+    {
+      "image_id": "da392c5472279e42",
+      "sha256": "fe35ed8a52687c8fd2cf045a888ecbd26714af3f1d496ac8ff6a87d922b801f7",
+      "expected": [],
+      "observation": "Gros plan sur une grappe de fleurs"
+    },
+    {
+      "image_id": "0ac52440f73b5c80",
+      "sha256": "58c2c5c1c5d620af00d79cdc3d926c80fc3fcc4e5f0c7b000c3ba5936a332dc8",
+      "expected": [],
+      "observation": "Poulpe cru dans un récipient"
+    },
+    {
+      "image_id": "e99e8ade01c6eb1a",
+      "sha256": "67c0822cfff8f6d8ade8be6fe5d8947ec6563a1e43f2a96ec229b7b1c47cfbcd",
+      "expected": [],
+      "observation": "Voiture miniature en studio"
+    },
+    {
+      "image_id": "555067f983daee81",
+      "sha256": "77a19ae2b7370c94863967d8ec9790e835faf6b86e4cc3bcea9f679f7fa0beec",
+      "expected": [],
+      "observation": "Portrait extérieur en gros plan, visage maquillé"
+    }
+  ]
+}

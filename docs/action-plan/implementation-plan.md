@@ -1013,6 +1013,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
   - Références — [REQ-OBJ-002](../requirements/05-object-recognition/scene-classification.md) · [ADR-0007](../adr/0007-semantic-search.md), [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Les scènes sont proposées à partir du vocabulaire versionné et les scores faibles ne sont pas imposés.
   - Preuve partielle — [OBJ-005-A](../../worker/semantic/evaluation.md#obj-005-a--libellés-de-scène-et-abstention). Huit libellés français versionnés, calcul multilibellé et abstention vérifiés avec le worker SigLIP 2 Windows CPU. Le seuil expérimental produit quatre faux positifs et une omission sur neuf vues indépendantes. Étendre le corpus avant de qualifier un seuil et de publier les scènes.
+  - Qualification complémentaire — [OBJ-005-B](../../worker/semantic/evaluation.md#obj-005-b--abstention-sur-des-scènes-photographiques). Deux lots de vingt copies photographiques couvrent chacun les huit catégories. Sur la validation, le seuil recalibré à 0,08 donne sept vrais positifs, un faux positif et douze omissions. Ce seuil est écarté pour la publication locale. Comparer les formulations ou les seuils par catégorie sur la calibration avant une nouvelle validation indépendante.
 
 ### OBJ-006
 

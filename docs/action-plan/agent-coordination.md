@@ -241,3 +241,9 @@ Trois réservations interrompues reprises pour INT-014 en cours. A3 dans int-014
 - 16 h 20 UTC · Vague 1, base d9cc143. Voie 1 : OBJ-002 dans `.worktrees/obj-002`, chemins `worker/objects/` (hors fichiers de qualification existants), jeton GPU : OBJ-002 seul, fin 16 h 38 UTC. Voie 3 : IDX-013 dans `.worktrees/idx-013`, chemins `crates/indexer/`, sans GPU, fin 16 h 38 UTC.
 
 - 16 h 31 UTC · Réservations OBJ-002 et IDX-013 libérées après intégration des sous-jalons OBJ-002-A et IDX-013-A. Jeton GPU libre.
+
+## Réservation OBJ-005-B du 17 décembre 2026
+
+| Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
+|---|---|---|---|---|---:|---|
+| OBJ-005-B | A0 | `e9a18c9` | `.worktrees/obj-005-b` (recette et preuves `worker/semantic`, suivi A0), `target/priorites/obj-005-b-e9a18c9` (copies et exécution CPU) | Réserve 21:13:20, fin avant 21:28:20 | 12 000 | DONE · réservé à 20:53 UTC, libéré après le rejeu de 21:06 UTC, SRC-002 livré, aucun jeton GPU |

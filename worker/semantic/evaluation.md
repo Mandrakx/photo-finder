@@ -236,6 +236,35 @@ Le [rapport par vue](scene_results.json) contient les entrées attendues, les li
 
 La crique rend bien les trois catégories attendues. La plaine reçoit aussi « montagne » et la vue du bus reçoit aussi « événement ». L'aplat reçoit « paysage » et le mur recadré « bâtiment ». La vue du terrain de sport reste sans catégorie. Le seuil 0,06 est écarté pour l'activation dans Photo Finder. Jardin, repas et événement n'ont aucun exemple positif dans ces deux jeux. La prochaine mesure doit séparer la calibration et la validation sur des copies de scènes photographiques pour chaque catégorie, avec des témoins sans catégorie. Le classement du témoin SRC-001-AZ reste reproductible sur les 20 requêtes, avec un écart maximal de 7,8623 × 10⁻⁷ sur les 200 cosinus de référence.
 
+## OBJ-005-B · Abstention sur des scènes photographiques
+
+Deux lots de 20 copies issues du jeu de validation Open Images couvrent chacun les huit catégories de `scenes-fr-v1`. Le lot de calibration comprend quatre témoins sans catégorie, celui de validation cinq. Les étiquettes Open Images servent à présélectionner des vues. A0 a annoté visuellement les 40 vues avant le calcul des scores, en retenant les scènes suffisamment visibles et en étiquetant les combinaisons. Un gros plan sur une fleur sert de témoin, un jardin avec façade reçoit les deux catégories et une vue de paddle reçoit « activité » et « plage ». Les lots sont disjoints et distincts des corpus des recettes précédentes. L'identifiant Open Images, le SHA-256, l'observation et les catégories attendues sont conservés par vue. [Manifeste](scene_photo_corpus.json)
+
+La recette reprend la règle d'OBJ-005-A. Sur les seules vues de calibration, elle minimise les faux positifs, puis les omissions, puis la valeur du seuil sur la grille au centième. Elle applique ensuite ce seuil à la validation. Le seuil 0,06 est rejoué sur les mêmes scores comme témoin. Le rapport conserve les huit cosinus par vue, les mesures par catégorie et les versions utilisées. [Résultats](scene_photo_results.json)
+
+Reprendre le runtime de SRC-001-AZ. Renseigner `$runtime` avec son chemin absolu et `$copies` avec un dossier de copies isolé, neuf et distinct des sources photo. Depuis la racine du dépôt, ces commandes récupèrent les JPEG du manifeste et lancent la recette.
+
+```powershell
+$corpus = Get-Content -LiteralPath worker/semantic/scene_photo_corpus.json -Raw -Encoding utf8 | ConvertFrom-Json
+foreach ($sample in @($corpus.calibration) + @($corpus.validation)) {
+    $name = "$($sample.image_id).jpg"
+    Invoke-WebRequest "https://open-images-dataset.s3.amazonaws.com/validation/$name" -OutFile (Join-Path $copies $name)
+}
+$env:PHOTO_FINDER_SCENES_WORKER = (Resolve-Path worker).Path
+& "$runtime/python.exe" -I -B -S -u -c "import os,runpy,sys;sys.path.insert(0,os.environ['PHOTO_FINDER_SCENES_WORKER']);runpy.run_module('semantic.qualify_scene_photos',run_name='__main__')" $copies
+```
+
+Le script vérifie les empreintes des copies et l'intégrité de leur dossier avant et après le traitement. Le worker reçoit les aperçus JPEG et les phrases par flux. Les graphes FP32 et le tokenizer restent ceux de SRC-001-AZ.
+
+| Lot | Seuil | Vrais positifs | Faux positifs | Omissions | Abstentions | Témoins étiquetés |
+|---|---:|---:|---:|---:|---:|---:|
+| Calibration | 0,06 | 13 | 3 | 5 | 8 | 0 sur 4 |
+| Calibration | 0,08 | 8 | 0 | 10 | 12 | 0 sur 4 |
+| Validation | 0,06 | 15 | 4 | 4 | 7 | 2 sur 5 |
+| Validation | 0,08 | 7 | 1 | 12 | 14 | 0 sur 5 |
+
+Le seuil 0,08 est écarté pour l'activation locale. Sur la validation, il omet 12 des 19 libellés attendus, dont tous les exemples de jardin, repas et activité. Un panorama rocheux reçoit « plage », ce qui créerait une correspondance erronée sur un filtre exact. La vallée alpine reçoit « paysage » et « montagne ». Les 40 vues ont été choisies et annotées par une seule personne, sans prétention de représentativité. La suite consiste à comparer des formulations ou des seuils par catégorie sur la calibration, puis à confirmer sur des copies nouvelles et distinctes. Les résultats actuels servent de référence de régression.
+
 ## SRC-001-I · Notices de la copie Windows qualifiée
 
 Le 17 décembre 2026, `python -B worker/semantic/audit_windows_notices.py <racine-SRC-001-H>` a vérifié les SHA-256 des deux graphes ONNX, du tokenizer JSON et des cinq wheels. Le contrôle compare octet par octet les fichiers de licence et de mentions repérés par leur nom dans les wheels avec les fichiers installés dans `worker-runtime/packages`. La sortie JSON donne les chemins à conserver. Une liste vide signale une pièce à rechercher en amont.
