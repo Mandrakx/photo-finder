@@ -26,7 +26,7 @@ pub use batch::{BatchEdits, SelectionEdit};
 pub use connections::{CatalogConnectionError, CatalogReader, CatalogWriter};
 pub use derived::{DerivedDatabase, DerivedDatabaseError};
 pub use export::{AnnotationExport, AnnotationExportError, AnnotationFormat};
-pub use gallery::{GalleryPage, GalleryPhoto};
+pub use gallery::{GalleryOriginal, GalleryPage, GalleryPhoto};
 pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};
 pub use keywords::{KeywordEdit, KeywordListEdit, PhotoKeywords};
 pub use migrations::{migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION};

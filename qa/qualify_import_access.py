@@ -1,4 +1,4 @@
-"""Qualify relative file opens during a real INT-014 import on Windows."""
+"""Qualify relative file opens during import and thumbnail display on Windows."""
 import argparse
 import io
 import json
@@ -49,6 +49,15 @@ def instrument(scratch):
     text = example.read_text(encoding="utf-8")
     marker = "    let args: Vec<PathBuf>"
     text = replace_once(text, marker, "    if source_access::install_import_probe()? { return Ok(()); }\n" + marker)
+    marker = "        count += page.entries.len();"
+    text = replace_once(text, marker, """
+        for photo in &page.entries {
+            let jpeg = library.thumbnail(&photo.photo_id)?;
+            if !jpeg.starts_with(&[0xff, 0xd8]) {
+                return Err("expected a gallery thumbnail".into());
+            }
+        }
+""" + marker)
     example.with_name("qualify_import_access.rs").write_text(text, encoding="utf-8")
 
 
@@ -124,7 +133,7 @@ def main():
     print("Witness write opens: 1 successful, 1 rejected (sharing violation)")
     for (target, access, disposition, options, status), count in sorted(events.items()):
         print(f"{target}: access={access:#x} disposition={disposition} options={options:#x} status={status:#x} count={count}")
-    print("1 photo published, 0 mutation requests observed, source snapshot identical")
+    print("1 photo published, JPEG thumbnail read, 0 mutation requests observed, source snapshot identical")
 
 
 if __name__ == "__main__":

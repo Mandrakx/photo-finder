@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createLibrarySearch, type SearchState, type SearchTransport } from '../library-search';
 import type { DetailLookup } from '../photo-details';
+import type { LoadThumbnail } from '../grid-thumbnails';
 import { usePhotoDetails } from '../use-photo-details';
 import { ActionButton } from './ActionButton';
 import { PhotoViewer } from './PhotoViewer';
@@ -40,6 +41,7 @@ export function LibraryNavigation({
   collections = {},
   indexing,
   readDetails,
+  loadThumbnail,
   importing,
   importRevision,
   importStatus,
@@ -49,6 +51,7 @@ export function LibraryNavigation({
   collections?: Partial<Record<GallerySection, readonly PhotoSummary[]>>;
   indexing: ReactNode;
   readDetails: DetailLookup;
+  loadThumbnail?: LoadThumbnail;
   importing: boolean;
   importRevision: number;
   importStatus: ReactNode;
@@ -120,9 +123,10 @@ export function LibraryNavigation({
     if (!searching) return sectionPhotos;
     if (!page) return emptyPhotos;
     const known = new Map(sectionPhotos.map((photo) => [photo.id, photo]));
-    return page.items.map(({ photo_id, availability }) => ({
+    return page.items.map(({ photo_id, thumbnail_ref, availability }) => ({
       ...known.get(photo_id),
       id: photo_id,
+      thumbnailRef: thumbnail_ref,
       title: known.get(photo_id)?.title ?? 'Photo',
       availability,
     }));
@@ -294,6 +298,8 @@ export function LibraryNavigation({
                 {visible.length > 0 ? (
                   <VirtualPhotoGrid
                     lookup={searching ? readDetails : undefined}
+                    loadThumbnail={searching ? loadThumbnail : undefined}
+                    importRevision={importRevision}
                     key={gallery}
                     photos={visible}
                     selectedIds={context.selection}

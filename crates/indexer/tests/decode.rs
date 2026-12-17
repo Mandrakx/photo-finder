@@ -5,8 +5,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use image::codecs::{jpeg::JpegEncoder, png::PngEncoder, webp::WebPEncoder};
 use image::{ExtendedColorType, ImageEncoder};
-use photo_finder_indexer::decode::{decode_original, DecodeError};
-use photo_finder_indexer::PhotoFormat;
+use photo_finder_indexer::decode::{decode_original, thumbnail_original, DecodeError};
+use photo_finder_indexer::{ExactFingerprint, PhotoFormat};
 use source_access::{create_output, RootRegistry, SourceRef};
 
 fn gray(x: u32, y: u32) -> u8 {
@@ -162,4 +162,45 @@ fn refuses_large_dimensions_and_large_pixel_buffers_before_decoding() {
             DecodeError::LimitExceeded
         );
     }
+}
+
+#[test]
+fn thumbnails_check_the_entire_file_and_render_oriented_jpeg_within_the_grid_bound() {
+    // Une large image verticale après rotation EXIF.
+    let mut bytes = Vec::new();
+    let mut encoder = PngEncoder::new(&mut bytes);
+    encoder.set_exif_metadata(exif()).unwrap();
+    encoder
+        .write_image(&vec![128; 800 * 400], 800, 400, ExtendedColorType::L8)
+        .unwrap();
+    let source = fixture(&[("panorama.png", &bytes)]);
+    let source_ref = SourceRef::from_path(source.join("panorama.png")).unwrap();
+    let fingerprint = ExactFingerprint {
+        byte_size: bytes.len() as u64,
+        blake3: *blake3::hash(&bytes).as_bytes(),
+    };
+    let wrong_size = ExactFingerprint {
+        byte_size: fingerprint.byte_size - 1,
+        ..fingerprint
+    };
+    assert_eq!(
+        thumbnail_original(&source_ref, PhotoFormat::Png, wrong_size),
+        Err(DecodeError::Read)
+    );
+    let jpeg = thumbnail_original(&source_ref, PhotoFormat::Png, fingerprint).unwrap();
+    let image = image::load_from_memory_with_format(&jpeg, image::ImageFormat::Jpeg).unwrap();
+    assert_eq!((image.width(), image.height()), (160, 320));
+    // Même taille, autre contenu, y compris si un seul octet final diffère.
+    let mut substituted = bytes.clone();
+    *substituted.last_mut().unwrap() ^= 1;
+    let wrong = ExactFingerprint {
+        blake3: *blake3::hash(&substituted).as_bytes(),
+        ..fingerprint
+    };
+    assert_eq!(
+        thumbnail_original(&source_ref, PhotoFormat::Png, wrong),
+        Err(DecodeError::Read)
+    );
+    assert_eq!(fs::read(source.join("panorama.png")).unwrap(), bytes);
+    assert_eq!(fs::read_dir(source).unwrap().count(), 1);
 }

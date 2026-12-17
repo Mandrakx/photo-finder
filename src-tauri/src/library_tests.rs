@@ -15,6 +15,10 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        Self::with_image(&[255, 216, 255, 224, 1])
+    }
+
+    fn with_image(bytes: &[u8]) -> Self {
         let base =
             std::env::temp_dir().join(format!("photo-finder-int014-{}", uuid::Uuid::new_v4()));
         let mut registry = RootRegistry::new(&[], &[]).unwrap();
@@ -25,7 +29,7 @@ impl Fixture {
         {
             let root = registry.writable_root(&source).unwrap();
             let mut file = create_output(&root, "fixture.jpg").unwrap();
-            file.write_all(&[255, 216, 255, 224, 1]).unwrap();
+            file.write_all(bytes).unwrap();
             file.sync_all().unwrap();
         }
         let identity = registry
@@ -199,4 +203,50 @@ fn replaced_registered_directory_blocks_restore_without_touching_the_profile() {
         .unwrap();
     assert!(Library::open(&f.profile).is_err());
     assert_eq!(snapshot(), before);
+}
+
+#[test]
+fn thumbnails_resolve_only_catalogued_photos_and_match_their_fingerprint() {
+    let bytes = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");
+    let f = Fixture::with_image(bytes);
+    let path = f.source.join("fixture.jpg");
+    let before = fs::metadata(&path).unwrap();
+    let library = Library::open(&f.profile).unwrap();
+    library
+        .import_with("one", &f.source, &f.identity, extract)
+        .unwrap();
+    let photo = library
+        .reader()
+        .unwrap()
+        .indexed_files("one", f.source.to_str().unwrap())
+        .unwrap()
+        .pop()
+        .unwrap()
+        .file
+        .photo_id;
+    assert!(library
+        .thumbnail(&photo)
+        .unwrap()
+        .starts_with(&[0xff, 0xd8]));
+    assert_eq!(
+        library
+            .thumbnail(path.to_str().unwrap())
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::NotFound
+    );
+    // Simuler une ancienne révision de catalogue sans toucher à la copie source.
+    let mut writer = CatalogWriter::configure(library.storage.open_writer().unwrap()).unwrap();
+    writer
+        .write(|tx| {
+            tx.execute("UPDATE contents SET blake3=zeroblob(32)", [])?;
+            Ok(())
+        })
+        .unwrap();
+    assert!(library.thumbnail(&photo).is_err());
+    let after = fs::metadata(&path).unwrap();
+    assert_eq!(before.modified().unwrap(), after.modified().unwrap());
+    assert_eq!(before.permissions(), after.permissions());
+    assert_eq!(fs::read(path).unwrap(), bytes);
+    assert_eq!(fs::read_dir(f.source).unwrap().count(), 1);
 }

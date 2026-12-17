@@ -19,6 +19,15 @@ pub struct GalleryPage {
     pub next_after: Option<String>,
 }
 
+/// Référence interne au moteur, jamais sérialisée dans les réponses de galerie.
+pub struct GalleryOriginal {
+    pub root: String,
+    pub root_identity: Vec<u8>,
+    pub relative_path: String,
+    pub byte_size: u64,
+    pub blake3: [u8; 32],
+}
+
 // Représentant stable pour une fiche ayant plusieurs fichiers. Aucun chemin absolu
 // n'est lu par la requête ; les répertoires relatifs sont retirés avant sérialisation.
 const CARD_SELECT: &str = "
@@ -81,6 +90,30 @@ impl CatalogReader {
                 entries,
                 next_after,
             })
+        })
+    }
+
+    pub fn gallery_original(&mut self, photo_id: &str) -> Result<Option<GalleryOriginal>> {
+        self.snapshot(|tx| {
+            tx.prepare_cached(
+                "SELECT s.root_path,i.root_identity,p.relative_path,c.byte_size,c.blake3
+                 FROM main.gallery_primary_file p
+                 JOIN main.sources s USING(source_id)
+                 JOIN main.local_source_identities i USING(source_id)
+                 JOIN main.files f USING(file_id)
+                 JOIN main.contents c USING(content_id)
+                 WHERE p.photo_id=?1 AND s.kind='local' AND c.blake3 IS NOT NULL",
+            )?
+            .query_row([photo_id], |row| {
+                Ok(GalleryOriginal {
+                    root: row.get(0)?,
+                    root_identity: row.get(1)?,
+                    relative_path: row.get(2)?,
+                    byte_size: row.get(3)?,
+                    blake3: row.get(4)?,
+                })
+            })
+            .optional()
         })
     }
 

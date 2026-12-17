@@ -167,6 +167,23 @@ pub(crate) async fn search(window: WebviewWindow, request: Request) -> Value {
 }
 
 #[tauri::command]
+pub(crate) async fn photo_thumbnail(
+    window: WebviewWindow,
+    photo_id: String,
+) -> Result<tauri::ipc::Response, PublicError> {
+    if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    with_library(window, move |library| {
+        library
+            .thumbnail(&photo_id)
+            .map(tauri::ipc::Response::new)
+            .map_err(io_error)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn photo_details(
     window: WebviewWindow,
     photo_id: String,

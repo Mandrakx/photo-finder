@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { galleryLayout, galleryWindow, physicalOffset, ROW_STRIDE, TILE_GAP } from '../gallery-layout';
 import type { DetailLookup } from '../photo-details';
+import type { LoadThumbnail } from '../grid-thumbnails';
 import { usePhotoDetails } from '../use-photo-details';
 import { ActionButton } from './ActionButton';
 import type { ReaderMetadata } from './PhotoMetadata';
@@ -15,6 +16,7 @@ export type PhotoSummary = Readonly<{
   id: string;
   title: string;
   availability: keyof typeof availabilityLabels;
+  thumbnailRef?: string;
   thumbnailUrl?: string | null;
   previewUrl?: string | null;
   metadata?: ReaderMetadata;
@@ -23,13 +25,20 @@ export type PhotoSummary = Readonly<{
 
 type Measurements = { width: number; height: number; top: number };
 
-function Thumbnail({ photo }: { photo: PhotoSummary }) {
+function Thumbnail({ photo, load }: { photo: PhotoSummary; load?: LoadThumbnail }) {
+  const [loaded, setLoaded] = useState<string | null>();
   const [unavailable, setUnavailable] = useState(false);
+  const canLoad = photo.availability === 'available' && Boolean(photo.thumbnailRef);
+  useEffect(() => {
+    if (load && canLoad) return load(photo.id, setLoaded);
+  }, [load, photo.id, canLoad]);
+  const fromCatalog = load && photo.thumbnailRef;
+  const url = fromCatalog ? loaded : photo.thumbnailUrl;
   return (
     <span className="photo-grid-thumbnail">
-      {photo.thumbnailUrl && !unavailable ? (
-        <img alt="" src={photo.thumbnailUrl} draggable={false} onError={() => setUnavailable(true)} />
-      ) : <span>Miniature indisponible</span>}
+      {url && !unavailable ? (
+        <img alt="" src={url} draggable={false} onError={() => setUnavailable(true)} />
+      ) : <span>{load && canLoad && loaded === undefined ? 'Chargement…' : 'Miniature indisponible'}</span>}
     </span>
   );
 }
@@ -51,6 +60,8 @@ export function VirtualPhotoGrid({
   photos,
   selectedIds,
   lookup,
+  loadThumbnail,
+  importRevision,
   onSelect,
   onOpen,
   focusRequest,
@@ -59,6 +70,8 @@ export function VirtualPhotoGrid({
   photos: readonly PhotoSummary[];
   selectedIds: ReadonlySet<string>;
   lookup?: DetailLookup;
+  loadThumbnail?: LoadThumbnail;
+  importRevision?: number;
   onSelect: (id: string, additive: boolean) => void;
   onOpen: (index: number) => void;
   focusRequest: { index: number } | null;
@@ -259,7 +272,11 @@ export function VirtualPhotoGrid({
                         if (!event.ctrlKey && !event.metaKey) onOpen(index);
                       }}
                     >
-                      <Thumbnail key={photo.thumbnailUrl} photo={photo} />
+                      <Thumbnail
+                        key={JSON.stringify([photo.thumbnailRef, photo.thumbnailUrl, photo.availability, importRevision])}
+                        photo={photo}
+                        load={loadThumbnail}
+                      />
                       <TileTitle photo={photo} lookup={lookup} />
                       {photo.availability !== 'available' && (
                         <span className="photo-grid-availability">{availabilityLabels[photo.availability]}</span>

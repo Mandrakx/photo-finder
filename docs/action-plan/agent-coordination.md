@@ -112,6 +112,18 @@ Les lignes de réservation conservent l’historique des reprises. Le statut cou
 
 A0 réserve aussi les fichiers partagés tels que manifestes, verrous, contrats, migrations communes et fichiers de navigation. Un seul auteur par fichier. Si deux tâches touchent la même zone, les séquencer ou fournir une interface fictive. A1 reste responsable des migrations. A7 reprend la géographie en V2 uniquement sur demande.
 
+## Réservation INT-014-GRILLE du 17 décembre 2026
+
+Base `07e2f3d`, début 07:31 UTC. A0 réserve sur `main` l’IPC Tauri, le raccordement des lots, la sonde d’intégrité et le suivi. Budget global de 180 minutes depuis 07:30:57 UTC, dont 15 minutes de réserve à partir de 10:15:57 UTC.
+
+| Intervenant | Worktree | Chemins | Échéance UTC | Budget tokens |
+|---|---|---|---|---:|
+| Moteur | `visible-grid-engine` | Catalogue, indexeur, Library Rust et tests associés | 08:15 | 20 000 |
+| Grille | `visible-grid-ui` | Galerie React, test des chargements et CI, reprise CSS à 07:43 | 08:15, puis 08:10 pour la reprise CSS | 16 000 |
+| Recette | `visible-grid-qa` | Scripts WebView2 et JPEG synthétique | 08:15 | 20 000 |
+
+Réservations libérées le 17 décembre à 07:52 UTC après restitution des trois lots et validation native par A0. [Geste et résultats](todo-priorites.md#reprise-après-int-014-grille)
+
 ## Limites d’exécution
 
 - Avant chaque lancement, fournir une heure de fin absolue UTC et un nombre maximal de tokens. Par défaut pour une tâche M, demander 6 000 tokens et 6 minutes. Pour une tâche L, 10 000 tokens et 10 minutes. Pour une revue, 5 000 tokens et 4 minutes.

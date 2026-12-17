@@ -12,7 +12,7 @@
 
 ## Prochaines fonctionnalités visibles · LON-003
 
-Le [parcours à exécuter](todo-priorites.md#parcours-visibles) prime sur les anciennes consignes de reprise. L’import local, la fiche et la recherche par nom, appareil et mot-clé importé fonctionnent déjà. Les résultats de recherche ne fournissent pas encore d’image à la grille ni à la visionneuse.
+Le [parcours à exécuter](todo-priorites.md#parcours-visibles) prime sur les anciennes consignes de reprise. L’import local, la fiche et la recherche par nom, appareil et mot-clé importé fonctionnent déjà. La grille affiche les miniatures orientées dans la photothèque et les résultats filtrés. L’aperçu agrandi dans la visionneuse relève d’INT-014-VUE. [Recette INT-014-GRILLE](todo-priorites.md#reprise-après-int-014-grille)
 
 1. **Reconnaître la photo** dans les résultats, l’ouvrir en grand et revenir à la même sélection.
 2. **Compléter la fiche** avec un mot-clé personnel et une description, puis retrouver la photo immédiatement et après redémarrage.

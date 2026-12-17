@@ -3,10 +3,13 @@ use catalog_storage::{CatalogStorage, LogicalFile};
 use photo_finder_catalog::{
     migrate_snapshot, CatalogReader, CatalogWriter, SourceRegistrationError,
 };
-use photo_finder_indexer::{metadata::ExtractedMetadata, reconcile_source, ScanReport};
+use photo_finder_indexer::{
+    decode::thumbnail_original, metadata::ExtractedMetadata, reconcile_source, ExactFingerprint,
+    PhotoFormat, ScanReport,
+};
 use source_access::{CatalogFile, CatalogFiles, RootRegistry, SourceRef};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
 
@@ -88,6 +91,7 @@ pub struct Library {
     worker_profiles: PathBuf,
     storage: CatalogStorage,
     registry: Mutex<RootRegistry>,
+    thumbnail_decoder: Mutex<()>,
 }
 
 impl Library {
@@ -119,11 +123,51 @@ impl Library {
             worker_profiles,
             storage,
             registry: Mutex::new(restored),
+            thumbnail_decoder: Mutex::new(()),
         })
     }
 
     pub fn reader(&self) -> io::Result<CatalogReader> {
         reader(&self.storage)
+    }
+
+    /// Décode un seul original à la fois, sans bloquer les imports ou les recherches.
+    pub fn thumbnail(&self, photo_id: &str) -> io::Result<Vec<u8>> {
+        let _decoder = self
+            .thumbnail_decoder
+            .lock()
+            .map_err(|_| io::Error::other("Miniature indisponible."))?;
+        let location = self
+            .reader()?
+            .gallery_original(photo_id)
+            .map_err(io::Error::other)?
+            .ok_or(io::ErrorKind::NotFound)?;
+        let relative = Path::new(&location.relative_path);
+        if relative.as_os_str().is_empty()
+            || !relative
+                .components()
+                .all(|c| matches!(c, Component::Normal(_)))
+        {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let format = PhotoFormat::from_path(relative).ok_or(io::ErrorKind::Unsupported)?;
+        let reserved = [self.profile.as_path(), self.worker_profiles.as_path()];
+        let mut registry = RootRegistry::new(&reserved, &[]).map_err(denied)?;
+        let root = Path::new(&location.root);
+        let pin = registry.prepare_local_source(root).map_err(denied)?;
+        if pin.catalog_key() != location.root_identity {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let source = SourceRef::from_path(root.join(relative))?;
+        thumbnail_original(
+            &source,
+            format,
+            ExactFingerprint {
+                byte_size: location.byte_size,
+                blake3: location.blake3,
+            },
+        )
+        .map_err(io::Error::other)
     }
 
     pub fn import(&self, id: &str, path: &Path, identity: &[u8]) -> io::Result<ScanReport> {

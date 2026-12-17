@@ -17,6 +17,15 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 public static class GalleryWindows {
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    private static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(
+        string path, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+    public static Microsoft.Win32.SafeHandles.SafeFileHandle BlockSourceReads(string folder) {
+        // FILE_LIST_DIRECTORY, no sharing, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS.
+        var handle = CreateFileW(folder, 1, 0, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero);
+        if (handle.IsInvalid) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        return handle;
+    }
     private delegate bool Callback(IntPtr window, IntPtr param);
     [DllImport("user32.dll")] private static extern bool EnumWindows(Callback callback, IntPtr param);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
@@ -95,9 +104,15 @@ if ($LASTEXITCODE) { throw 'Exécution confinée du runtime impossible.' }
 $source = New-Item -ItemType Directory -Path (Join-Path $base 'photos-recette')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'balise.jpg')
 $png = Join-Path $Project 'qa/corpus/reference-v1/sources/local/sans-gps.png'
-foreach ($i in 1..60) {
-    $name = if ($i -eq 1) { 'ete-temoin.png' } else { 'temoin-{0:d2}.png' -f $i }
-    [IO.File]::Copy($png, (Join-Path $source $name), $false)
+[IO.File]::Copy($png, (Join-Path $source 'grille-ete-temoin.png'), $false)
+$oriented = Join-Path $PSScriptRoot '../fixtures/grid-orientation-6.jpg'
+[IO.File]::Copy($oriented, (Join-Path $source 'grille-tournee.jpg'), $false)
+# Keep all metadata but omit EOI. Only the pixel decoder should reject this JPEG.
+$jpeg = [IO.File]::ReadAllBytes($oriented)
+$broken = [IO.File]::Open((Join-Path $source 'grille-illisible.jpg'), 'CreateNew', 'Write', 'None')
+try { $broken.Write($jpeg, 0, $jpeg.Length - 2) } finally { $broken.Dispose() }
+foreach ($i in 4..60) {
+    [IO.File]::Copy($png, (Join-Path $source ('temoin-{0:d2}.png' -f $i)), $false)
 }
 function Get-SourceState {
     foreach ($item in @((Get-Item -LiteralPath $source.FullName)) + @(Get-ChildItem -LiteralPath $source.FullName -Force | Sort-Object Name)) {
@@ -156,28 +171,33 @@ function Submit-Search([string]$text, [string]$exact, [string]$expected) {
     Click-Control (Named $app 'Rechercher')
     $null = Named $app $expected
 }
+. (Join-Path $PSScriptRoot 'gallery-grid.ps1')
 function Check-Gallery {
     Submit-Search '' '' '60 photos trouvées.'
     Click-Control (Named $app 'Afficher la suite')
     $null = Named $app '61 photos trouvées.'
+    Check-GridPixels 'gallery'
+    Submit-Search 'grille' '' '3 photos trouvées.'
+    Check-GridPixels 'filtered'
     Submit-Search '!!!' '' 'Aucune photo ne correspond à la recherche.'
     Submit-Search 'balise' '' '1 photo trouvée.'
-    $null = Named $app 'Miniature indisponible balise.jpg'
+    $null = Named $app 'balise.jpg'
     Submit-Search 'absentsansresultat' '' 'Aucune photo ne correspond à la recherche.'
     Submit-Search 'Appareil' '' '1 photo trouvée.'
-    $null = Named $app 'Miniature indisponible balise.jpg'
+    $null = Named $app 'balise.jpg'
     Submit-Search 'ete' '' '2 photos trouvées.'
-    $tile = Named $app 'Miniature indisponible balise.jpg'
+    $tile = Named $app 'balise.jpg'
     (Get-Pattern $tile ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
     $details = Find-Control $app $elementType::AutomationIdProperty 'photo-details'
     $null = Named $details 'Appareil'
     $null = Named $details 'balise.jpg'
     Click-Control (Named $details 'Filtrer par le mot-clé exact Été')
     $null = Named $app '1 photo trouvée.'
-    $null = Named $app 'Miniature indisponible balise.jpg'
+    $null = Named $app 'balise.jpg'
     Submit-Search 'ete' 'Ét' 'Aucune photo ne correspond à la recherche.'
 }
 
+$previousDpi = [GalleryPixels]::SetThreadDpiAwarenessContext(-4)
 $previousArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
 $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
@@ -245,7 +265,8 @@ try {
                 if (!$confirmed) { throw 'Bouton natif de confirmation du sélecteur introuvable.' }
                 Click-Control (Named $app 'Photothèque')
                 $null = Named $app '32 photos trouvées.' 120
-                Submit-Search '' '' '32 photos trouvées.'
+                # The final batch may publish while the native search button is being invoked.
+                Click-Control (Named $app 'Rechercher')
                 $null = Named $app 'Import terminé pour photos-recette.' 180
                 Assert-Source
             } else {
@@ -253,6 +274,18 @@ try {
                 $null = Named $app '60 photos trouvées.' 45
             }
             Check-Gallery
+            if ($pass -eq 1) {
+                # The fresh catalog is open and the import has released its temporary directory pins.
+                $sourceLock = [GalleryWindows]::BlockSourceReads($source.FullName)
+                try {
+                    Submit-Search 'grille' '' '3 photos trouvées.'
+                    Check-GridPixels 'offline'
+                } finally { $sourceLock.Dispose() }
+                Submit-Search 'absentsansresultat' '' 'Aucune photo ne correspond à la recherche.'
+                Submit-Search 'grille' '' '3 photos trouvées.'
+                Check-GridPixels 'filtered'
+                Assert-Source
+            }
             if ($pass -eq 2 -and $SemanticQualificationRoot) {
                 $memory = Get-CimInstance Win32_PerfRawData_PerfOS_Memory
                 $available = [long]$memory.AvailableBytes
@@ -278,4 +311,8 @@ try {
             Assert-Source
         }
     }
-} finally { $env:WEBVIEW2_USER_DATA_FOLDER = $previousWebview; $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $previousArgs }
+} finally {
+    $env:WEBVIEW2_USER_DATA_FOLDER = $previousWebview
+    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $previousArgs
+    if ($previousDpi -ne [IntPtr]::Zero) { [void][GalleryPixels]::SetThreadDpiAwarenessContext($previousDpi) }
+}

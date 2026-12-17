@@ -1,11 +1,14 @@
 use std::fmt;
 use std::io::{Cursor, Read};
 
+use image::codecs::jpeg::JpegEncoder;
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
 use source_access::{open_original, SourceRef};
 
-use crate::PhotoFormat;
+use crate::{ExactFingerprint, PhotoFormat};
+
+const THUMBNAIL_EDGE: u32 = 320;
 
 const MAX_INPUT: u64 = 128 * 1024 * 1024;
 const MAX_DIMENSION: u32 = 32_768;
@@ -47,6 +50,31 @@ pub fn decode_original(
     source: &SourceRef,
     format: PhotoFormat,
 ) -> Result<DynamicImage, DecodeError> {
+    decode(source, format, None)
+}
+
+/// Produit une vignette JPEG sans métadonnées à partir des octets exacts catalogués.
+pub fn thumbnail_original(
+    source: &SourceRef,
+    format: PhotoFormat,
+    fingerprint: ExactFingerprint,
+) -> Result<Vec<u8>, DecodeError> {
+    let image = decode(source, format, Some(fingerprint))?;
+    let image = if image.width().max(image.height()) > THUMBNAIL_EDGE {
+        image.thumbnail(THUMBNAIL_EDGE, THUMBNAIL_EDGE)
+    } else {
+        image
+    };
+    let mut jpeg = Vec::new();
+    JpegEncoder::new_with_quality(&mut jpeg, 82).encode_image(&image.to_rgb8())?;
+    Ok(jpeg)
+}
+
+fn decode(
+    source: &SourceRef,
+    format: PhotoFormat,
+    fingerprint: Option<ExactFingerprint>,
+) -> Result<DynamicImage, DecodeError> {
     let codec = match format {
         PhotoFormat::Jpeg => ImageFormat::Jpeg,
         PhotoFormat::Png => ImageFormat::Png,
@@ -58,12 +86,18 @@ pub fn decode_original(
     if metadata.len() > MAX_INPUT {
         return Err(DecodeError::LimitExceeded);
     }
+    if fingerprint.is_some_and(|expected| expected.byte_size != metadata.len()) {
+        return Err(DecodeError::Read);
+    }
     // Le même handle Windows exclut les écritures concurrentes pendant la lecture.
     let mut bytes = vec![0; metadata.len() as usize];
     original
         .read_exact(&mut bytes)
         .map_err(|_| DecodeError::Read)?;
     drop(original);
+    if fingerprint.is_some_and(|expected| expected.blake3 != *blake3::hash(&bytes).as_bytes()) {
+        return Err(DecodeError::Read);
+    }
     let png_orientation = match codec {
         ImageFormat::Jpeg if !complete_jpeg(&bytes) => return Err(DecodeError::InvalidImage),
         ImageFormat::Png => Some(png_orientation(&bytes).ok_or(DecodeError::InvalidImage)?),

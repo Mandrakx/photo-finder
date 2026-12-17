@@ -16,7 +16,7 @@ pub enum PhotoFormat {
 }
 
 impl PhotoFormat {
-    pub(crate) fn from_path(path: &Path) -> Option<Self> {
+    pub fn from_path(path: &Path) -> Option<Self> {
         let name = path.file_name()?.to_str()?;
         if name.starts_with(".~") || name.starts_with("~$") || name.ends_with('~') {
             return None;

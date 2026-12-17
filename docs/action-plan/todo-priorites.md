@@ -8,7 +8,7 @@ L’audit des licences et notices est en pause jusqu’à demande explicite, y c
 
 ## Parcours visibles
 
-- [ ] **INT-014-GRILLE** Importer deux images distinctes et les reconnaître dans la grille, puis dans les résultats filtrés. Relier les identifiants aux miniatures orientées via IDX-006 et UI-004. Tester le défilement, une source indisponible et une image illisible sans mélanger les vignettes.
+- [x] **INT-014-GRILLE** Importer deux images distinctes et les reconnaître dans la grille, puis dans les résultats filtrés. Relier les identifiants aux miniatures orientées via IDX-006 et UI-004. Tester le défilement, une source indisponible et une image illisible sans mélanger les vignettes.
 - [ ] **INT-014-VUE** Après GRILLE, ouvrir la sélection au clic et au clavier, voir un aperçu agrandi, naviguer puis revenir au même résultat avec le focus restauré. Vérifier la correspondance entre l’image, le nom, l’appareil et les mots-clés dans UI-005 et UI-006.
 - [ ] **INT-014-TAGS** Dans la fiche, ajouter « Rivière », retrouver la photo par « riviere » et par filtre exact, puis retirer le tag. Vérifier que le mot-clé IPTC « Été » reste intact et distinct des ajouts personnels (ANN-002, SRC-006).
 - [ ] **INT-014-TEXTE** Saisir « Promenade sur le sable », retrouver la fiche par « ete sable », modifier la phrase et vérifier que l’ancien terme disparaît. Conserver les champs importés et les ajouts personnels séparés (ANN-001, SRC-006).
@@ -85,6 +85,13 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - [x] À l’heure de clôture, terminer les revues en cours et réserver le temps restant à la passation. Consigner dans [passation.md](passation.md) les branches, worktrees, preuves, tâches partielles et prochaines commandes. Rendre un bilan court avec le parcours réellement utilisable et les blocages restants.
 
 ## Jalons de reprise
+
+### Reprise après INT-014-GRILLE
+
+- Fichiers — À 07:40 UTC, le catalogue, le décodeur IDX-006, Library et l’IPC Tauri étaient raccordés à la grille React. Les changements couvrent aussi la CSP, le CSS, le test des chargements asynchrones en CI, la sonde d’accès, le JPEG EXIF 6 et les deux scripts de recette. [Réservations](agent-coordination.md#réservation-int-014-grille-du-17-décembre-2026)
+- Tests — `npm run build`, 26 tests Node, `cargo fmt --check`, Clippy strict et tests Cargo sur catalog, indexer et src-tauri réussis. `qualify-exiftool.ps1 -Gallery` a importé 36 copies et rouvert le catalogue. La sonde de `python -B -m qa.qualify_import_access <déploiement-idx005>` sur le moteur candidat a observé une miniature JPEG et zéro demande de mutation. À 07:52 UTC, `./src-tauri/tests/qualify-gallery-webview.ps1 -RuntimeRoot <worker-runtime qualifié>` a réussi sur le profil neuf `int014d24e95c9cfcc4335989e9992648bb55e`. Importer, défiler et rechercher « grille » a montré le paysage et les quatre plages de couleur du portrait au bon endroit, avec un substitut pour le JPEG tronqué. Les 61 tuiles ont été contrôlées avant et après redémarrage. Les trois fiches filtrées ont signalé la source indisponible sous verrou, puis retrouvé leur état après déverrouillage. Noms, empreintes, dates, attributs et ACL des copies identiques.
+- Limites — À 07:49 UTC, la capture native avait permis de corriger un débordement du portrait et d’écarter le port de diagnostic indisponible. Le script retrouve le conteneur à chaque défilement et avance par petits pas pour mesurer chaque tuile entière. Les miniatures sont bornées à 320 px en mémoire pour JPEG, PNG, WebP et TIFF sur racine locale vérifiée. Le cache persistant relève d’IDX-009.
+- Suite — INT-014-VUE. Ouvrir la sélection au clic et au clavier, afficher l’aperçu agrandi, naviguer puis vérifier le retour au même résultat avec restauration du focus.
 
 - [x] **OBJ-001-A** Vérifier la provenance publiée et les mentions de redistribution de l’export RT-DETR qualifié sur Windows.
 
