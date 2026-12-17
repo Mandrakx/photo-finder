@@ -1,4 +1,5 @@
 mod heic;
+mod raw;
 pub use heic::heic_available;
 use std::fmt;
 use std::io::{Cursor, Read};
@@ -120,6 +121,15 @@ fn decode(
         PhotoFormat::Tiff => ImageFormat::Tiff,
         PhotoFormat::Heic if format.matches_header(&bytes) => return heic::decode(&bytes, edge),
         PhotoFormat::Heic => return Err(DecodeError::InvalidImage),
+        // Aperçu intégré : lecture seule des octets déjà chargés, puis chemin JPEG habituel.
+        PhotoFormat::Cr2
+        | PhotoFormat::Nef
+        | PhotoFormat::Arw
+        | PhotoFormat::Dng
+        | PhotoFormat::Raf => {
+            bytes = raw::preview(&bytes)?;
+            ImageFormat::Jpeg
+        }
         _ => return Err(DecodeError::Unsupported),
     };
     let png_orientation = match codec {

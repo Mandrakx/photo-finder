@@ -1,0 +1,160 @@
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use image::codecs::jpeg::JpegEncoder;
+use image::{ExtendedColorType, ImageEncoder};
+use photo_finder_indexer::decode::{decode_original, DecodeError};
+use photo_finder_indexer::PhotoFormat;
+use source_access::{create_output, RootRegistry, SourceRef};
+
+fn fixture(files: &[(&str, &[u8])]) -> PathBuf {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let target = manifest.join("target");
+    let setup = RootRegistry::new(&[], &[]).unwrap();
+    let _manifest_guard = setup.writable_root(manifest).unwrap();
+    match fs::create_dir(&target) {
+        Ok(()) => (),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),
+        Err(error) => panic!("{error}"),
+    }
+    let _guard = setup.writable_root(&target).unwrap();
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let source = target.join(format!("idx-008-{}-{nonce}", std::process::id()));
+    fs::create_dir(&source).unwrap();
+    let root = setup.writable_root(&source).unwrap();
+    for (name, bytes) in files {
+        create_output(&root, name)
+            .unwrap()
+            .write_all(bytes)
+            .unwrap();
+    }
+    source
+}
+
+fn jpeg(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let pixels = vec![120; (width * height) as usize];
+    JpegEncoder::new_with_quality(&mut bytes, 90)
+        .write_image(&pixels, width, height, ExtendedColorType::L8)
+        .unwrap();
+    bytes
+}
+
+fn ifd(entries: &[(u16, u32)], next: u32) -> Vec<u8> {
+    let mut out = (entries.len() as u16).to_le_bytes().to_vec();
+    for (tag, value) in entries {
+        out.extend(tag.to_le_bytes());
+        out.extend(4u16.to_le_bytes());
+        out.extend(1u32.to_le_bytes());
+        out.extend(value.to_le_bytes());
+    }
+    out.extend(next.to_le_bytes());
+    out
+}
+
+/// TIFF little-endian : IFD0 (miniature + pointeur SubIFD) -> SubIFD (grand aperçu).
+fn raw(small: &[u8], large: Option<&[u8]>) -> Vec<u8> {
+    let (sub_at, small_at) = (8 + 42, 8 + 42 + 30);
+    let large_at = small_at + small.len() as u32;
+    let sub = if large.is_some() { sub_at } else { 0 };
+    let mut out = b"II*\0\x08\0\0\0".to_vec();
+    out.extend(ifd(
+        &[
+            (0x014a, sub),
+            (0x0201, small_at),
+            (0x0202, small.len() as u32),
+        ],
+        0,
+    ));
+    let (at, len) = large.map_or((0, 0), |l| (large_at, l.len() as u32));
+    out.extend(ifd(&[(0x0201, at), (0x0202, len)], 0));
+    out.extend(small);
+    out.extend(large.unwrap_or_default());
+    out
+}
+
+fn open(files: &[(&str, &[u8])], name: &str) -> SourceRef {
+    SourceRef::from_path(fixture(files).join(name)).unwrap()
+}
+
+#[test]
+fn picks_the_largest_embedded_preview() {
+    let (small, large) = (jpeg(8, 4), jpeg(32, 16));
+    let file = open(&[("a.nef", &raw(&small, Some(&large)))], "a.nef");
+    let image = decode_original(&file, PhotoFormat::Nef).unwrap();
+    assert_eq!((image.width(), image.height()), (32, 16));
+}
+
+#[test]
+fn falls_back_to_the_only_preview() {
+    let file = open(&[("a.dng", &raw(&jpeg(8, 4), None))], "a.dng");
+    let image = decode_original(&file, PhotoFormat::Dng).unwrap();
+    assert_eq!((image.width(), image.height()), (8, 4));
+}
+
+#[test]
+fn reports_unsupported_without_preview_or_with_foreign_bytes() {
+    let mut bare = b"II*\0\x08\0\0\0".to_vec();
+    bare.extend(ifd(&[], 0));
+    let files: [(&str, &[u8]); 3] = [
+        ("bare.arw", &bare),
+        ("cr3.cr3", b"\0\0\0\x18ftypcrx \0\0\0\0"),
+        (
+            "loop.cr2",
+            b"II*\0\x08\0\0\0\x01\0\x4a\x01\x04\0\x01\0\0\0\x08\0\0\0\x08\0\0\0",
+        ),
+    ];
+    let dir = fixture(&files);
+    for (name, format) in [
+        ("bare.arw", PhotoFormat::Arw),
+        ("cr3.cr3", PhotoFormat::Cr3),
+        ("loop.cr2", PhotoFormat::Cr2),
+    ] {
+        let file = SourceRef::from_path(dir.join(name)).unwrap();
+        assert_eq!(
+            decode_original(&file, format).unwrap_err(),
+            DecodeError::Unsupported,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn truncated_preview_is_not_used_and_never_panics() {
+    let (small, large) = (jpeg(8, 4), jpeg(32, 16));
+    let whole = raw(&small, Some(&large));
+    let cut = &whole[..whole.len() - 4];
+    // Le grand JPEG est coupé : la miniature complète reste utilisable.
+    let file = open(&[("t.nef", cut)], "t.nef");
+    let image = decode_original(&file, PhotoFormat::Nef).unwrap();
+    assert_eq!(image.width(), 8);
+    // Coupé avant la fin de l’IFD0 : modèle non pris en charge, pas de panique.
+    for len in [3, 12, 20, 40] {
+        let file = open(&[("t.nef", &whole[..len])], "t.nef");
+        assert_eq!(
+            decode_original(&file, PhotoFormat::Nef).unwrap_err(),
+            DecodeError::Unsupported
+        );
+    }
+}
+
+#[test]
+fn source_stays_byte_identical() {
+    let bytes = raw(&jpeg(8, 4), Some(&jpeg(32, 16)));
+    let dir = fixture(&[("r.nef", &bytes)]);
+    let path = dir.join("r.nef");
+    let before = fs::metadata(&path).unwrap().modified().unwrap();
+    decode_original(
+        &SourceRef::from_path(path.clone()).unwrap(),
+        PhotoFormat::Nef,
+    )
+    .unwrap();
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), before);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+}

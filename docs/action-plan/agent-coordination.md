@@ -11,7 +11,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
 | SRC-002 (vague 2) | sous-agent | `66263ab` | `worker/semantic/encode_images.py`, `worker/semantic/test_encode_images.py` (`.worktrees/src-002`), CPU seulement, jeton GPU : aucun | 2026-12-17 18:05 UTC | 10 000 | DONE · réservé à 17:02 UTC, libéré après SRC-002-B (3a37784) |
-| IDX-008 (vague 2) | sous-agent | `66263ab` | `crates/indexer/src/decode/raw.rs`, `crates/indexer/tests/raw.rs` et raccord dans `crates/indexer/src/decode.rs` (`.worktrees/idx-008`), sans GPU | 2026-12-17 18:05 UTC | 10 000 | IN_PROGRESS · réservé à 17:02 UTC |
+| IDX-008 (vague 2) | sous-agent | `66263ab` | `crates/indexer/src/decode/raw.rs`, `crates/indexer/tests/raw.rs` et raccord dans `crates/indexer/src/decode.rs` (`.worktrees/idx-008`), sans GPU | 2026-12-17 18:05 UTC | 10 000 | DONE · réservé à 17:02 UTC, libéré après IDX-008-A (bcea375) |
 | DIST-004 (vague 2) | sous-agent | `66263ab` | `worker/distribution/` (`.worktrees/dist-004`), sans GPU | 2026-12-17 18:05 UTC | 10 000 | IN_PROGRESS · réservé à 17:02 UTC |
 | GEO-001 (vague 2) | sous-agent | `66263ab` | `crates/geo/src/gps.rs`, `crates/geo/tests/gps.rs` et raccord dans `crates/geo/src/lib.rs` (`.worktrees/geo-001`), sans GPU | 2026-12-17 18:05 UTC | 8 000 | DONE · réservé à 17:02 UTC, libéré après GEO-001-A (1c4df86) |
 | OBJ-002 (vague 2) | A0 | `66263ab` | `worker/objects/` (recette LPAC, copie temporaire), CPU, jeton GPU : aucun | 2026-12-17 18:05 UTC | 8 000 | IN_PROGRESS · réservé à 17:02 UTC |

@@ -865,3 +865,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `cargo test --locked --manifest-path crates/geo/Cargo.toml` : 5 tests existants et 5 tests `gps` réussis ; fmt et Clippy strict OK. Couvre hémisphères S/O, bornes ±90/±180, absence, (0,0), axe unique, référence manquante ou invalide, valeurs non finies.
 - Limites — GEO-001 reste TODO : `normalize_gps` n’est branchée ni sur l’indexeur (`metadata.rs` garde sa propre conversion, moins stricte sur la référence) ni sur le catalogue ; un (0,0) réellement mesuré est traité comme une absence.
 - Suite — Brancher `normalize_gps` à l’import des métadonnées, puis GEO-002 et suivants.
+
+- [x] **IDX-008-A** Aperçu JPEG intégré des RAW (TIFF, RAF) choisi en lecture seule, modèle non pris en charge signalé.
+
+### Reprise après IDX-008-A
+
+- Fichiers — `crates/indexer/src/decode/raw.rs`, `crates/indexer/src/decode.rs`, `crates/indexer/tests/raw.rs` (`bcea375c2a488b125186d59adfde5968bfc17d34`).
+- Tests — `cargo test --locked --manifest-path crates/indexer/Cargo.toml` OK (5 tests `raw` sur TIFF synthétiques : plus grand aperçu entre IFD0 et SubIFD, aperçu unique, sans aperçu, CR3 et boucle d’IFD en `Unsupported`, fichier tronqué, source inchangée) ; fmt et Clippy strict OK. Rejoué par A0 dans le worktree.
+- Limites — IDX-008 reste TODO : pas de décodage LibRaw (aucune dépendance native), CR3 et MakerNote non lus, orientation de l’IFD0 non appliquée, aucun vrai RAW testé, aperçu choisi par octets.
+- Suite — Décodage de repli LibRaw, raccordement à la galerie (INT-001) et recette QA-002 sur copies de RAW isolées.
