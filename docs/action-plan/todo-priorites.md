@@ -354,3 +354,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé les empreintes du Cargo.lock de SRC-001-K, de l’archive verrouillée et des 1 073 octets de LICENSE. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve compact_str 0.9.0 et valide 10 notices installées et 25 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution, y compris les adaptations de Rust repérées dans compact_str. OBJ-001 attend une clarification des droits de l’export ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré et INT-015 attend OBJ-007, OBJ-008 et SEC-007.
 - Suite — Vérifier les mentions de Rust à la révision b8214dc6 citée par src/repr/num.rs dans compact_str, puis établir la provenance des tables de src/unicode_data.rs.
+
+- [x] **SRC-001-AD** Vérifier et joindre l’attribution de Rust pour le formatage numérique adapté dans compact_str 0.9.0.
+
+### Reprise après SRC-001-AD
+
+- Fichiers — A0 en série sur main depuis f78a816. Réservation du 17 décembre 2026 de 02:52 à 03:12 UTC (15 minutes de qualification et 5 de revue), libérée après contrôle. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/compact_str-0.9.0-rust-num-NOTICE.
+- Tests — Python a vérifié l’empreinte de l’archive compact_str, la révision citée, l’en-tête du fichier Rust et l’identité binaire du LICENSE-MIT avec la notice de rayon. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` valide les 26 pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré et INT-015 attend OBJ-007, OBJ-008 et SEC-007.
+- Suite — Identifier la provenance et la version des tables de src/unicode_data.rs dans l’archive compact_str 0.9.0, puis vérifier les mentions applicables.
