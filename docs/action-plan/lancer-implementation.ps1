@@ -2,7 +2,7 @@
 [CmdletBinding(DefaultParameterSetName='Run')]
 param(
     [ValidateRange(20,480)][int]$Minutes = 90,
-    [ValidateSet('Visible','V1','INT-015')][string]$Objectif = 'Visible',
+    [ValidateSet('Visible','V1','INT-015')][string]$Objectif = 'INT-015',
     [Parameter(ParameterSetName='Preview')][Alias('Apercu')][switch]$Simulation,
     [Parameter(ParameterSetName='Access')][switch]$VerifierAcces
 )

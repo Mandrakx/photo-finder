@@ -19,12 +19,17 @@ foreach ($item in 'gpt-6.2-astra','model_reasoning_effort=medium','Réserve de 1
     Assert-LaunchCondition ($preview.Contains($item)) "Simulation incomplète : $item"
 }
 $shortPreview = (& (Join-Path $PSScriptRoot 'lancer-priorites.ps1') -Apercu) -join "`n"
-foreach ($prompt in $preview, $shortPreview) {
+$visible = (& $launcher -Objectif Visible -Simulation) -join "`n"
+foreach ($prompt in $visible, $shortPreview) {
     Assert-LaunchCondition ($prompt.Contains('Parcours visibles ouverts') -and $prompt.Contains('VISIBLE:')) 'Priorité visible absente.'
     Assert-LaunchCondition ($prompt.Contains('Audit des licences en pause')) 'Pause des licences absente.'
 }
 $focused = (& $launcher -Objectif INT-015 -Simulation) -join "`n"
-Assert-LaunchCondition (!$focused.Contains('Parcours visibles ouverts') -and $focused.Contains('prérequis locaux directs')) 'Mode ciblé'
+Assert-LaunchCondition ($preview.Contains('objectif INT-015') -and $preview.Contains('Audit des licences en pause')) 'Objectif par défaut'
+foreach ($prompt in $preview, $focused) {
+    Assert-LaunchCondition ($prompt.Contains('## File de travail INT-015') -and $prompt.Contains('SRC-001') -and $prompt.Contains('OBJ-008')) 'File INT-015 absente'
+    Assert-LaunchCondition ($prompt.Contains('vérifie les autres voies')) 'Reprise indépendante absente'
+}
 $full = (& $launcher -Objectif V1 -Simulation) -join "`n"
 Assert-LaunchCondition ($full.Contains('autres tâches V1')) 'Mode V1'
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('photo-finder-lon-' + [guid]::NewGuid().ToString('N'))

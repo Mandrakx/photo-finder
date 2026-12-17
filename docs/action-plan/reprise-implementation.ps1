@@ -52,10 +52,15 @@ Audit des licences en pause jusqu’à demande explicite. Exclure DIST-007, la v
 les notices et les attributions, y compris sous SRC-001 ou OBJ-001. Ne pas relancer l’inventaire pyo3.
 Conserver les protections des originaux et les contrôles d’intégrité. Laisser en attente tout usage local incertain.
 '@
-    if ($Goal -eq 'INT-015') {
-        return "Limiter le travail aux tags automatiques, descriptions françaises, recherche combinée et prérequis locaux directs d’INT-015."
-    }
     $todo = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'todo-priorites.md') -Raw -Encoding utf8
+    if ($Goal -eq 'INT-015') {
+        $queue = [regex]::Match($todo, '(?ms)^## File de travail INT-015\r?$.*?(?=^## |\z)')
+        if (!$queue.Success) { throw 'File de travail INT-015 absente de la TODO.' }
+        $queue.Value.Trim()
+        "Traite INT-015 et ses prérequis locaux. Si un jalon bloque, vérifie les autres voies réalisables avant de conclure."
+        "Rends A_REPRENDRE si le temps est insuffisant, ou BLOQUE si aucun jalon indépendant ne peut avancer."
+        return
+    }
     $pending = @(Get-VisibleActions $todo | Where-Object { !$_.Done })
     'Parcours visibles ouverts par ordre de priorité (TODO à relire après chaque commit) :'
     foreach ($action in $pending) { $action.Line }

@@ -22,6 +22,8 @@
 
 Le décodage HEIC dépend de libheif et HEVC sur le poste testé. La recette hors ligne couvre une source devenue indisponible pendant la session. Le démarrage avec un volume absent reste à qualifier. Les RAW restent dans [IDX-008](#idx-008). Les intégrations complètes INT-002 et INT-008 restent ouvertes. Les sous-jalons d’interface sont suivis séparément du compteur V1.
 
+La file de travail détaille l’ordre des jalons, les preuves réutilisables et les critères de passage à l’interface. [File INT-015](todo-priorites.md#file-de-travail-int-015)
+
 ## Point de reprise · 17 décembre 2026
 
 **76 tâches V1 sur 164** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)

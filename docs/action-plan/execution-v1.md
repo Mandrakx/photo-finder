@@ -32,7 +32,7 @@ Le mode ciblé permet de traiter les prérequis locaux encore ouverts. Depuis un
 pwsh -NoProfile -File .\docs\action-plan\lancer-implementation.ps1 -Minutes 60 -Objectif INT-015
 ```
 
-Le mode par défaut suit uniquement les parcours visibles. Consulter le [guide du lanceur](lancement-long.md) pour les limites de durée et le format du rapport.
+Pour limiter la session aux parcours visibles prêts, choisir `-Objectif Visible`. Consulter le [guide du lanceur](lancement-long.md) pour les limites de durée et le format du rapport.
 
 ## Boucle de travail et point de reprise
 

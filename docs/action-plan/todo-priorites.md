@@ -1,6 +1,6 @@
 # TODO parallèle — De l’import à la recherche par contenu
 
-A0 pilote le développement sur Windows. INT-014 est livré. Le mode par défaut suit les **parcours visibles** ci-dessous dans l’ordre des cases ouvertes. Les statuts et preuves se trouvent dans le [plan](implementation-plan.md), le [registre](agent-coordination.md) et la [passation](passation.md). Seul A0 coche les résultats après revue.
+A0 pilote le développement sur Windows. INT-014 est livré. Le lanceur long suit la file INT-015, y compris les prérequis. Le mode Visible suit les cases ouvertes. Les statuts et preuves se trouvent dans le [plan](implementation-plan.md), le [registre](agent-coordination.md) et la [passation](passation.md). Seul A0 coche les résultats après revue.
 
 ## Consigne active du 17 décembre 2026
 
@@ -20,6 +20,16 @@ Les quatre premiers parcours sont validés. La [recette HEIC et cache](implement
 | Descriptions | OBJ-008, indépendant des tags | Débloquer la fidélité des phrases françaises et vérifier le temps de traitement. |
 
 Le mode `Visible` reprend dès qu’un parcours est prêt. Tant que les prérequis manquent, il peut s’arrêter avec `A_REPRENDRE`. Les évaluations techniques ne cochent aucune case d’interface.
+
+## File de travail INT-015
+
+1. **OBJ-001 · Détection.** Repartir des 32 régions reproduites sur 20 vues sous Windows LPAC. Tester des scènes indépendantes annotées, des occultations et des témoins négatifs. Mesurer faux positifs, omissions, débit et mémoire. Vérifier le raccordement au worker de production avant adoption. [Recette RT-DETR](../../worker/objects/qualification-rt-detr.md)
+2. **SRC-001 · Scènes.** En parallèle, repartir des résultats Windows sur les 30 vues et 20 requêtes françaises. Identifier les graphes et le fournisseur testés, comparer au témoin CPU et qualifier le backend choisi dans le worker de production. Partager le GPU à tour de rôle. [Évaluation SigLIP 2](../../worker/semantic/evaluation.md)
+3. **OBJ-002/003/004 et SRC-002/OBJ-005.** Après adoption des modèles concernés, produire régions, scores et libellés français. Vérifier l’invalidation après changement de contenu. Fusionner les libellés dans OBJ-006, conserver les rejets et corrections dans OBJ-007. Livrer INT-015-OBJETS dès que son parcours fonctionne dans Tauri.
+4. **OBJ-008 · Descriptions.** Voie indépendante. Comparer un nouveau candidat à une phrase issue des catégories sur un corpus annoté. Mesurer fidélité, omissions, inventions et temps ajouté. Une fois qualifiée, afficher la phrase et prouver qu’une correction modifie la recherche. [Critères](../adr/0025-local-captions.md)
+5. **INT-015 · Recherche combinée.** Rejouer « ete sable » avec le filtre exact « plage » et un témoin qui mentionne « plage » seulement dans sa description. Vérifier corrections, rejets et résultats après réanalyse et redémarrage.
+
+La première session vérifie les worktrees et les preuves existantes, puis choisit OBJ-001 ou SRC-001 selon les ressources disponibles. Chaque session valide un jalon et laisse son SHA, ses tests et sa suite. En cas de blocage, choisir une opération dont les prérequis sont satisfaits. Si le budget est épuisé ou si aucun jalon réalisable ne subsiste, documenter le point de reprise.
 
 ## Parcours visibles
 
