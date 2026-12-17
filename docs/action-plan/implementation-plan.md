@@ -39,7 +39,7 @@ La file de travail détaille l’ordre des jalons, les preuves réutilisables et
 
 ## Point de reprise · 17 décembre 2026
 
-**78 tâches V1 sur 160** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+**79 tâches V1 sur 160** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
@@ -142,7 +142,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **78 / 160** | **49 %** |
+| **V1 uniquement** | A0 | **79 / 160** | **49 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -984,11 +984,11 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-002
 
-- [ ] **Détecter plusieurs objets** · A6 · P0 · L · TODO
+- [x] **Détecter plusieurs objets** · A6 · P0 · L · DONE
   - Prérequis — [OBJ-001](#obj-001)
   - Références — [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Un cliché peut renvoyer plusieurs occurrences ou aucune.
-  - Preuve — À renseigner.
+  - Preuve — `3b4630b`, `ebe9100` : `detections()` sert le chemin d’inférence natif. Rejeu du détecteur RT-DETR FP32 réel avec `detections.py` sur CPU, 20 vues ([résultats](../../worker/objects/resultats-rt-detr-detections-cpu.json)) : 0 détection (`coins.png`, `rocket.jpg`, deux témoins négatifs), 1, 2, 3 et 5 détections selon la vue ; 20 vues concordantes avec les résultats archivés, aucune détection en trop ou manquante, IoU minimale 0,99964, écart de score maximal 0,0029. Limite : rejeu hors LPAC (CPU), le post-traitement NumPy ne dépend pas du confinement.
 
 ### OBJ-003
 

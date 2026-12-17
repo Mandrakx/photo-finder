@@ -883,3 +883,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `pwsh -NoProfile -File worker/distribution/verify-runtime.ps1 -Runtime <worker-runtime préparé>` : code 0, négociation `hello` V1 réussie avec environnement vidé (CPython 3.12.10, `sys.prefix` dans la copie) ; sur un dossier sans `python.exe` : échec attendu. Rejoué par A0.
 - Limites — DIST-004 reste TODO : script autonome, non câblé dans la CI ni dans `prepare-runtime.ps1` ; le worker testé est celui de la préparation du runtime ; pas de paquet installé ni de poste vierge.
 - Suite — Câbler la vérification après `prepare-runtime.ps1`, puis DIST-005 (installateur) quand les prérequis sont DONE.
+
+- [x] **OBJ-002-C** Détecteur RT-DETR réel rejoué avec `detections()` : 0 à 5 détections par vue, concordance avec les résultats archivés.
+
+### Reprise après OBJ-002-C
+
+- Fichiers — `worker/objects/resultats-rt-detr-detections-cpu.json`, fiche OBJ-002 du plan, compteurs (79/160).
+- Tests — Copie isolée du runtime OBJ-001-M avec `evaluation_native.py` et `detections.py`, CPUExecutionProvider, 20 vues : 20 concordantes sur les 32 régions archivées, aucune en trop ou manquante, IoU minimale 0,99964 ; deux vues et deux témoins négatifs sans détection, jusqu’à 5 détections sur une vue. Tests unitaires `worker/objects` rejoués ci-dessous.
+- Limites — Rejeu hors LPAC (CPU) ; le fournisseur DirectML et le confinement n’ont pas été rejoués ; `detections.py` doit être livré à côté d’`evaluation_native.py` dans le runtime.
+- Suite — OBJ-003 : enregistrer zones et scores par CAT-007, puis OBJ-006 avec OBJ-004 et OBJ-005.
