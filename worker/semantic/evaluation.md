@@ -301,3 +301,7 @@ Le SHA-256 de l’archive Cargo de rayon 1.11.0, `368f01d005bf8fd9b1206fb6fa653e
 ## SRC-001-Y · Licence de rayon-core 1.13.0
 
 L’archive de rayon-core 1.13.0 correspond au SHA-256 du verrou des bindings vérifié en SRC-001-K. Le manifeste autorise MIT ou Apache-2.0. Pour l’option MIT retenue, les 1 071 octets de LICENSE-MIT sont identiques au texte joint pour rayon 1.11.0, attribution de 2010 à The Rust Project Developers comprise. L’audit vérifie la fiche de provenance, le texte commun et le chemin de rayon-core 1.13.0 dans tokenizers.pyd. [Fiche de provenance](notices/tokenizers-0.22.1/rayon-core-1.13.0-NOTICE) · [Notice MIT commune](notices/tokenizers-0.22.1/rayon-1.11.0-LICENSE-MIT-NOTICE)
+
+## SRC-001-Z · Licence de crossbeam-deque 0.8.6
+
+Le graphe Windows relie rayon-core 1.13.0 à crossbeam-deque 0.8.6. Le SHA-256 de l’archive Cargo, `9dd111b7b7f7d55b72c0a6ae361660ee5853c9af73f70c3c2ef6858b950e2e51`, correspond au verrou des bindings de SRC-001-K. Le lot retient l’option MIT du manifeste et reproduit les 1 099 octets de LICENSE-MIT, avec l’attribution de 2019 à The Crossbeam Project Developers. L’audit contrôle leur empreinte et retrouve le chemin de cette version dans tokenizers.pyd. [Archive Cargo](https://static.crates.io/crates/crossbeam-deque/crossbeam-deque-0.8.6.crate) · [Notice MIT](notices/tokenizers-0.22.1/crossbeam-deque-0.8.6-LICENSE-MIT-NOTICE)
