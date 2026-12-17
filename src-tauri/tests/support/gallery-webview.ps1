@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][string]$Case,
     [Parameter(Mandatory)][string]$RuntimeRoot,
-    [Parameter(Mandatory)][string]$Project
+    [Parameter(Mandatory)][string]$Project,
+    [string]$SemanticQualificationRoot
 )
 $ErrorActionPreference = 'Stop'
 if ($Case -cnotmatch '^int014[0-9a-f]{32}$') { throw 'Identifiant de recette invalide.' }
@@ -252,6 +253,22 @@ try {
                 $null = Named $app '60 photos trouvées.' 45
             }
             Check-Gallery
+            if ($pass -eq 2 -and $SemanticQualificationRoot) {
+                $memory = Get-CimInstance Win32_PerfRawData_PerfOS_Memory
+                $available = [long]$memory.AvailableBytes
+                $commitRoom = [long]$memory.CommitLimit - [long]$memory.CommittedBytes
+                if ($available -le 0 -or $commitRoom -le 0) { throw 'Compteurs mémoire indisponibles.' }
+                $measure = Join-Path $Project 'worker/semantic/measure-windows-memory.ps1'
+                $worker = & $measure -QualificationRoot $SemanticQualificationRoot -Onnx -DisableGraphOptimizations | ConvertFrom-Json
+                Check-Gallery
+                [ordered]@{
+                    available_physical_before_bytes = $available
+                    commit_limit_before_bytes = [long]$memory.CommitLimit
+                    committed_before_bytes = [long]$memory.CommittedBytes
+                    available_commit_before_bytes = $commitRoom
+                    worker = $worker
+                } | ConvertTo-Json -Depth 3
+            }
             Write-Output "Passage $pass : nom, appareil, ete, filtre exact, fiche, ponctuation et pagination vérifiés."
         } finally {
             if (!$process.HasExited) {

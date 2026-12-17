@@ -157,3 +157,20 @@ Le 17 décembre 2026, deux processus neufs ont chargé les mêmes graphes FP32 e
 L’écart entre les pics reste inférieur à 1 Mio sur chacun des deux compteurs. Désactiver les optimisations ne procure donc pas d’économie substantielle sur ce passage. Les mesures couvrent tout le processus, du contrôle des empreintes à la fin du classement. Un passage par mode ne suffit pas pour conclure sur la latence. AI-007 régit la VRAM. Aucun plafond de RAM du processus Python sur le poste cible n’a été identifié dans les exigences V1. La décision d’adoption pour la distribution reste ouverte.
 
 Pour reproduire, utiliser une copie isolée de la racine SRC-001-E. Placer la version courante de `windows_onnx_corpus.py` dans le runtime sous son nom et sous `evaluation.py`, puis exécuter la commande SRC-001-E. Dans cette même copie, remplacer uniquement `evaluation.py` par `windows_onnx_unoptimized.py` et relancer la commande avec `-Onnx -DisableGraphOptimizations`. Le script vérifie les empreintes des sondes et le mode rapporté avant de restituer les mesures.
+
+## SRC-001-G · Marge mémoire avec la photothèque ouverte
+
+Le 17 décembre 2026, la recette WebView2 a importé 61 fichiers isolés, redémarré l’application et vérifié la pagination, la fiche et les recherches. Avec cette galerie ouverte, elle a lu les compteurs système Windows juste avant de lancer les deux encodeurs CPU sous LPAC. Les vingt classements sur trente vues concordent avec la référence. La recette a ensuite revérifié la galerie et l’état des fichiers sources.
+
+| Ressource | Disponible avant lancement (octets) | Pic du processus Python (octets) | Part du disponible initial |
+|---|---:|---:|---:|
+| Mémoire physique | 50 321 592 320 | 2 353 844 224 résidents | 4,68 % |
+| Engagement Windows | 49 229 152 256 | 2 910 027 776 engagés | 5,91 % |
+
+Windows rapportait une limite d’engagement de 72 932 331 520 octets et 23 703 179 264 octets déjà engagés. Les deux pics tiennent chacun dans la marge correspondante sur cet hôte. Ces marges sont instantanées et dépendent des autres processus. Elles ne fixent aucun minimum matériel pour la distribution. Le passage comporte 248 observations, avec ONNX Runtime 1.23.0 sans optimisations de graphe. Les médianes sont de 240,64 ms par vue et 95,02 ms par requête. La vérification de l’interface encadre le calcul, sans mesure de sa latence pendant l’inférence.
+
+Depuis la racine du dépôt avec le frontend construit, utiliser le runtime ExifTool qualifié d’INT-014 et la racine préparée de SRC-001-F contenant la sonde sans optimisations. La recette crée un profil de galerie neuf.
+
+```powershell
+pwsh -NoProfile -File src-tauri/tests/qualify-gallery-webview.ps1 -RuntimeRoot <runtime-ExifTool> -SemanticQualificationRoot target/src001f-86d785e
+```
