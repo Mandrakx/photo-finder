@@ -174,3 +174,26 @@ Depuis la racine du dépôt avec le frontend construit, utiliser le runtime Exif
 ```powershell
 pwsh -NoProfile -File src-tauri/tests/qualify-gallery-webview.ps1 -RuntimeRoot <runtime-ExifTool> -SemanticQualificationRoot target/src001f-86d785e
 ```
+
+## SRC-001-H · Compatibilité avec CPython 3.12.10 embarqué
+
+Le 17 décembre 2026, le runtime neuf préparé par DIST-004 a réussi la négociation V1, puis les deux encodeurs ont reproduit sous LPAC les vingt top 10 sur trente vues. L’écart absolu maximal sur les 200 cosinus est de 7,961 × 10⁻⁷ (arrondi supérieur). ONNX Runtime 1.23.0 a employé le fournisseur CPU avec optimisations activées. Sur 232 observations, les pics résident et paginé ont atteint 2 354 364 416 et 2 911 387 648 octets. Les médianes étaient de 169,33 ms/vue et 60,68 ms/requête. Ce passage qualifie l’inférence locale sur un hôte Windows AMD64.
+
+Depuis la racine du dépôt, initialiser une copie neuve avec le ZIP officiel épinglé par DIST-004. Fournir dans `$wheels` les cinq wheels du fichier d’empreintes. La commande installe les modules utilisés par le parcours d’inférence hors ligne dans un répertoire privé de cette copie.
+
+```powershell
+$runtime = ./worker/distribution/prepare-runtime.ps1 -Archive $archive
+$root = Split-Path $runtime
+python -m pip install --no-index --no-deps --no-compile --require-hashes --only-binary=:all: --platform win_amd64 --implementation cp --python-version 3.12 --abi cp312 --find-links $wheels --target "$runtime/packages" -r worker/semantic/requirements-windows-cpu-qualification.txt
+if ($LASTEXITCODE) { throw 'Échec de préparation des dépendances.' }
+Add-Content -LiteralPath "$runtime/python312._pth" -Encoding ascii -Value 'packages'
+```
+
+Placer le lanceur de SRC-001-E dans `$root/qualify.exe` et les mêmes graphes, tokenizer, copies publiques, manifeste et sondes dans `$runtime` selon la recette SRC-001-E. Accorder la lecture et l’exécution LPAC à ce seul runtime et lancer la mesure sur l’hôte.
+
+```powershell
+icacls.exe $runtime /grant '*S-1-15-2-2:(OI)(CI)(RX)'
+pwsh -NoProfile -File worker/semantic/measure-windows-memory.ps1 -QualificationRoot $root -Onnx
+```
+
+La décision de redistribution et le raccordement des encodeurs au worker applicatif restent ouverts.
