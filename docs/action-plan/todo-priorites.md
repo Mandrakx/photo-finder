@@ -838,3 +838,13 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `cargo test --locked --manifest-path crates/indexer/Cargo.toml` OK ; fmt et Clippy strict OK dans le worktree. Dix entrées synthétiques, lots de 3, arrêt après 2 lots, reprise sans rejeu, ensemble final `0..10` sans doublon.
 - Limites — IDX-013 reste TODO : `process_in_batches` n’est branchée sur aucun import réel ni sur les événements REQ-API-003 ; pas de simulation d’arrêt brutal au milieu d’un lot (le lot est rejoué) ; batch_size 0 ramené à 1.
 - Suite — Brancher `process_in_batches` à l’import (IDX-008 puis IDX-002) et exposer pause/reprise par les événements.
+
+- [x] **OBJ-004-A** Table de libellés français indexée par identifiant de classe stable.
+
+### Reprise après OBJ-004-A
+
+- Fichiers — `worker/objects/labels_fr.py`, `worker/objects/test_labels_fr.py` (`077aed6e31dc2f80a26757d9b05b7886d996d514`).
+- Tests — `python -X utf8 -B -m unittest discover -s worker/objects` : 24 tests OK (4 nouveaux : complétude des 80 classes, identifiants connus, contrôle des défauts injectés, libellé modifié sans changer l’identifiant). Les 12 couples identifiant/classe présents dans les `resultats-rt-detr*.json` concordent avec la table.
+- Limites — OBJ-004 reste TODO : seuls 12 identifiants sont confirmés par des résultats archivés, le `id2label` du modèle n’est pas disponible localement ; libellés au singulier (ex. « ballon »), non relus par un francophone ; pas de raccordement à OBJ-006.
+- Suite — Confirmer l’ordre des 80 classes contre le `config.json` du modèle adopté, puis fusionner les libellés dans OBJ-006 avec OBJ-003 et OBJ-005.
+

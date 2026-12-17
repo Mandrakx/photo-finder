@@ -11,7 +11,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
 | OBJ-002 (vague 1) | sous-agent | `6cce47b` | `worker/objects/evaluation_native.py`, `worker/objects/detections.py`, `worker/objects/test_detections.py` (`.worktrees/obj-002`), sans GPU, jeton GPU : aucun | 2026-12-17 17:40 UTC | 10 000 | DONE · réservé à 16:50 UTC, libéré après OBJ-002-B (ebe9100) |
-| OBJ-004 (vague 1) | sous-agent | `6cce47b` | `worker/objects/labels_fr.py`, `worker/objects/test_labels_fr.py` (`.worktrees/obj-004`), sans GPU, jeton GPU : aucun | 2026-12-17 17:40 UTC | 10 000 | EN COURS · réservé à 16:50 UTC |
+| OBJ-004 (vague 1) | sous-agent | `6cce47b` | `worker/objects/labels_fr.py`, `worker/objects/test_labels_fr.py` (`.worktrees/obj-004`), sans GPU, jeton GPU : aucun | 2026-12-17 17:40 UTC | 10 000 | DONE · réservé à 16:50 UTC, libéré après OBJ-004-A (077aed6) |
 | SRC-002 (vague 1) | sous-agent | `6cce47b` | `worker/semantic/encode_images.py`, `worker/semantic/test_encode_images.py` (`.worktrees/src-002`), CPU seulement, jeton GPU : aucun | 2026-12-17 17:40 UTC | 10 000 | DONE · réservé à 16:50 UTC, libéré après SRC-002-A (85cb259) |
 | IDX-013 (vague 1) | sous-agent | `6cce47b` | `crates/indexer/src/resume.rs`, `crates/indexer/tests/resume.rs` et raccord dans `crates/indexer/src/lib.rs` (`.worktrees/idx-013`), sans GPU | 2026-12-17 17:40 UTC | 10 000 | DONE · réservé à 16:50 UTC, libéré après IDX-013-B (5d1afb5) |
 | LON suivi de vague | A0 | `aa92015` | `.worktrees/lon-wave-report/docs/action-plan/` et registre | 2026-12-17 16:55 UTC | 5000 | DONE · 6cce47b · recette hors ligne, réservation libérée |

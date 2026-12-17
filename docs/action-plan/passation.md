@@ -2,6 +2,10 @@
 
 Le [plan d’implémentation](implementation-plan.md) comptabilise **78 tâches V1 validées sur 160 (49 %)**. Il reste 75 tâches à faire, trois en revue, trois bloquées et une en pause. Le [suivi des parcours](todo-priorites.md#parcours-visibles) compte quatre validations sur sept.
 
+## Reprise du 17 décembre 2026 à 17 h 55 UTC (vague 1, INT-015)
+
+Jalons intégrés sur main : SRC-002-A `e1eef0d`, OBJ-002-B `613e497`, IDX-013-B `70b797f`, OBJ-004-A (commit suivant). Compteur inchangé, 78/160 : aucune tâche entièrement validée. Worktrees `obj-002`, `obj-004`, `src-002`, `idx-013` retirés ; `lon-wave-report` et `visible-grid-qa` préexistants conservés. Première action suivante : rejouer la recette LPAC d'OBJ-002 avec `detections.py` livré à côté d'`evaluation_native.py`, confirmer l'ordre des 80 classes d'OBJ-004 contre le `config.json` du modèle, rejouer SRC-002 sur l'ONNX CPU, puis OBJ-003 et OBJ-005.
+
 ## Reprise du 17 décembre 2026 à 16 h 31 UTC (vague 1)
 
 OBJ-001 et SRC-001 adoptés pour l’usage local (`d9cc143`), 78/160. OBJ-002-A (`3b4630b`, post-traitement 0..N détections) et IDX-013-A (`7e57875`, point de reprise de l’indexeur) intégrés sur main. Aucun worktree actif, branches task/obj-002 et task/idx-013 supprimées. Première action suivante : brancher `detections()` dans le worker de production (OBJ-002), puis OBJ-004 ; raccorder `ResumePoint` à l’import (IDX-008, IDX-002). Vague 1 non terminée : OBJ-008 candidat 1, UI-010, DIST-001 et DIST-003 restent à lancer.
