@@ -31,9 +31,14 @@ function Test-WaveReport {
         $todo = Read-ImplementationGit @('show','HEAD:docs/action-plan/todo-priorites.md')
     }
     $ids = for ($i = 0; $i -lt $pairs.Count; $i++) {
-        $id, $sha = $pairs[$i].Trim() -split '\s+', 2
-        if ($id -cnotmatch '^([A-Z]+-\d{3})(?:-[A-Z0-9]+)*$') { throw "Identifiant incorrect $id." }
-        if ($Before.Plan -cnotmatch "(?m)^### $($Matches[1])\r?$") { throw "Tâche absente du plan : $id." }
+        $entry = [regex]::Match($pairs[$i].Trim(), '^(?<id>(?<task>[A-Z]+-\d{3})(?:-[A-Z0-9]+)*)[ \t]+(?<sha>[0-9a-f]{40}|[0-9a-f]{64})$')
+        if (!$entry.Success) {
+            throw "JALONS, entrée $($i + 1) invalide. Attendu : un ID et le SHA complet $($commits[$i]), sans commentaire."
+        }
+        $id = $entry.Groups['id'].Value
+        $sha = $entry.Groups['sha'].Value
+        $task = $entry.Groups['task'].Value
+        if ($Before.Plan -cnotmatch "(?m)^### $task\r?$") { throw "Tâche absente du plan : $id." }
         if ($sha -cne $commits[$i]) { throw "SHA de $id différent du commit $($i + 1) de la vague." }
         $subject = Read-ImplementationGit @('show','-s','--format=%s',$sha)
         if ($subject -cnotmatch "(?<![A-Z0-9-])$id(?![A-Z0-9-])") { throw "Identifiant $id absent du titre du commit." }
@@ -62,7 +67,9 @@ function Invoke-WaveLoop {
             return $result.Code
         }
         try { $wave = Test-WaveReport $before $result.Report $Goal } catch {
-            throw "Vague $number, rapport $($result.Report) — $($_.Exception.Message)"
+            $reason = $_.Exception.Message
+            $history = Read-ImplementationGit @('log','--reverse','--format=%H %s',"$($before.Head)..HEAD")
+            throw "Vague $number, rapport $($result.Report) — $reason. Commits de la vague dans Git :`n$history"
         }
         $motif = Read-ImplementationField (Get-Content -LiteralPath $result.Report -Raw -Encoding utf8) MOTIF
         & $Publish "Vague $number — $($wave.Status) · $($wave.Ids -join ', ') · $motif"

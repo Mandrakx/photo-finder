@@ -52,6 +52,10 @@ try {
     Assert-WaveFailure { Test-WaveReport $before bad.md V1 } 'JALONS annonce 1'
     "STATUT: VAGUE_VALIDEE`nJALONS: OBJ-002 $b; OBJ-001-A $a`n$fields" | Set-Content bad.md
     Assert-WaveFailure { Test-WaveReport $before bad.md V1 } 'SHA de OBJ-002'
+    foreach ($invalid in "OBJ-001-A SRC-001 $a", "OBJ-001-A $($a.Substring(0, 7))", "OBJ-001-A $a (intégré)") {
+        "STATUT: VAGUE_VALIDEE`nJALONS: $invalid; OBJ-002 $b`n$fields" | Set-Content bad.md
+        Assert-WaveFailure { Test-WaveReport $before bad.md V1 } 'entrée 1 invalide'
+    }
     $after = Get-ImplementationState
     "STATUT: A_REPRENDRE`nJALONS: aucun`n$fields" | Set-Content idle.md
     Assert-Wave ((Test-WaveReport $after idle.md V1).Ids.Count -eq 0) 'Vague sans commit'
