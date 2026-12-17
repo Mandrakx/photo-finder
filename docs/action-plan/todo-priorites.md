@@ -186,6 +186,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — La transition entre deux contenus de la même fiche est simulée dans le catalogue après préparation des aperçus. Les copies restent en lecture seule. La création du profil LPAC requiert ici l’exécution sur l’hôte. L’adoption locale, le lancement automatique et le parcours Tauri restent ouverts.
 - Suite — Annoter un nouveau véhicule sur une scène indépendante du bus et de la moto, fixer sa boîte et celle de sa variante occultée avant inférence, puis mesurer faux positifs et omissions face au témoin négatif existant.
 
+- [x] **OBJ-001-J** Mesurer RT-DETR sur un avion indépendant, sa variante occultée et un témoin négatif sous Windows LPAC.
+
+### Reprise après OBJ-001-J
+
+- Fichiers — A0 en série depuis `6c0356c`. Registre, ce suivi et, sous `worker/objects`, `evaluation_airplane.py`, `measure-motorcycle.ps1`, `resultats-rt-detr-avion.json`, `test_evaluation.py` et `qualification-rt-detr.md`. Réservation et GPU libérés.
+- Tests — `measure-motorcycle.ps1 -QualificationRoot <copie> -SampleDirectory airplane-samples` sur l’hôte, CPU puis DirectML. Par fournisseur, un vrai positif sur l’avion intact, deux faux positifs et une omission sous le masque, témoin vide. Débits de 1,25 et 9,17 images/s, pics et sorties par vue archivés. État des deux copies identique avant et après. `python -X utf8 -B -m unittest discover -s worker/objects -v` passe 11 tests. Avec PYTHONPATH=worker, `python -X utf8 -B -m pytest -q -p no:cacheprovider worker/tests` en passe 34.
+- Limites — Un seul avion, deux vues positives corrélées. Les compteurs mémoire portent sur le processus Windows. La création du profil LPAC a nécessité l’exécution sur l’hôte. OBJ-001 reste en revue et le chargement automatique dans Tauri reste ouvert. Aucun original utilisé.
+- Suite — Rejouer l’avion intact et l’avion masqué avec les aperçus orientés préparés par Rust et le point d’entrée habituel du worker, puis comparer classe, score et boîte aux sorties DirectML de J avant toute décision d’adoption locale.
+
 - [x] **OBJ-001-H** Rattacher les régions d’un bus orienté par EXIF et le résultat vide d’un témoin à leurs révisions dans un même lot Rust/worker sous LPAC DirectML.
 
 ### Reprise après OBJ-001-H

@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 from evaluation import difficult_cases, iou, score_image, summarize
+from evaluation_airplane import TRUTH as AIRPLANE_TRUTH
 from evaluation_independent import MASKS, SAMPLES, TRUTH as INDEPENDENT_TRUTH
 from evaluation_motorcycle import TRUTH as MOTORCYCLE_TRUTH
 from evaluation_native import MODEL_SHA256, compare
@@ -89,6 +90,30 @@ class DifficultCasesTests(unittest.TestCase):
 
 
 class IndependentCorpusTests(unittest.TestCase):
+    def test_airplane_counts_and_resource_measurements(self):
+        archive = Path(__file__).with_name("resultats-rt-detr-avion.json")
+        measurements = json.loads(archive.read_text(encoding="utf-8"))
+        providers = ["CPUExecutionProvider", "DmlExecutionProvider"]
+        self.assertEqual([m["inference"]["requested"] for m in measurements], providers)
+        expected = {"airplane.png": (1, 0, 0), "masked-airplane": (0, 2, 1), "grass.png": (0, 0, 0)}
+        for measurement in measurements:
+            report = measurement["inference"]
+            self.assertTrue(report["ok"])
+            self.assertEqual(report["requested"], report["providers"][0])
+            self.assertEqual(report["sha256"], MODEL_SHA256)
+            for key in ("process_samples", "peak_working_set_bytes", "peak_paged_memory_bytes"):
+                self.assertGreater(measurement[key], 0)
+            images = report["images"]
+            self.assertEqual(images.keys(), AIRPLANE_TRUTH.keys())
+            seconds = sum(row["seconds"] for row in images.values())
+            self.assertAlmostEqual(report["images_per_second"], len(images) / seconds)
+            self.assertEqual(images["grass.png"]["detections"], [])
+            for name, row in images.items():
+                with self.subTest(provider=report["requested"], view=name):
+                    counts = score_image(row["detections"], AIRPLANE_TRUTH[name], classes={"aeroplane"})
+                    self.assertEqual(row["counts"], counts)
+                    self.assertEqual(tuple(counts[k] for k in ("tp", "fp", "fn")), expected[name])
+
     def test_prepared_preview_matches_dml_reference(self):
         directory = Path(__file__).parent
         prepared = json.loads((directory / "resultats-rt-detr-apercu-dml.json").read_text())

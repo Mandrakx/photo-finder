@@ -1,11 +1,15 @@
 # Renvoie le rapport LPAC et les pics du processus sur une copie de recette préparée.
-param([Parameter(Mandatory)][string]$QualificationRoot)
+param(
+    [Parameter(Mandatory)][string]$QualificationRoot,
+    [ValidateSet('motorcycle-samples', 'airplane-samples')]
+    [string]$SampleDirectory = 'motorcycle-samples'
+)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $QualificationRoot).Path
 $runtime = Join-Path $root 'worker-runtime'
 $python = (Get-Item -LiteralPath (Join-Path $runtime 'python.exe')).FullName
-$samples = Join-Path $runtime 'motorcycle-samples'
+$samples = Join-Path $runtime $SampleDirectory
 
 function Get-SampleState {
     foreach ($file in (Get-ChildItem -LiteralPath $samples -Force | Sort-Object Name)) {
