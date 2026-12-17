@@ -249,3 +249,15 @@ Les deux F/A-18 occupent des positions distinctes sur la photographie NASA ED07-
 Chaque fournisseur retrouve les deux avions intacts. Dans la vue masquée, il retrouve l’avion supérieur et renvoie deux régions pour les fragments de l’avion inférieur. Aucune des deux ne couvre suffisamment l’avion entier au seuil d’IoU de 0,50. Le ciel seul ne produit aucune région. La précision sur ces trois vues vaut 3/5 et le rappel 3/4 au seuil de score strict de 0,50. Les deux vues positives représentent les mêmes avions. Les pics concernent le processus Windows pendant le test, avec 135 observations CPU et 104 DirectML. [Mesures et prédictions par vue](resultats-rt-detr-formation.json)
 
 Pour reproduire, dupliquer la racine isolée de J. Placer la copie NASA sous `worker-runtime/formation-samples/formation.jpg` et installer `evaluation_formation.py` sous `worker-runtime/evaluation.py`. Accorder RX au LPAC sur la copie du runtime. Écrire successivement `CPUExecutionProvider` puis `DmlExecutionProvider` dans `worker-runtime/provider.txt`. À chaque passage, exécuter `worker/objects/measure-motorcycle.ps1 -QualificationRoot <copie> -SampleDirectory formation-samples`. Le script compare le nom, le SHA-256, la date de modification, les attributs et l’ACL de la copie avant et après inférence.
+
+## OBJ-001-M · Formation après préparation des aperçus par Rust
+
+Sur la copie NASA vérifiée par `formation_cases`, produire ses trois vues en mémoire avec Pillow 11.1.0. Dans une nouvelle racine de qualification, les encoder sous `source/<nom-de-vue>.jpg` selon la recette K (rotation de 90°, EXIF 6, qualité 98, sous-échantillonnage 0). Copier le runtime DirectML isolé de K avec ses droits RX pour LPAC et placer le binaire de test de la bibliothèque Rust de M sous le nom `qualify.exe`. Exécuter sur l’hôte `worker/objects/qualify-prepared.ps1 -FormationBatch -QualificationRoot <copie>`. Le test utilise deux lancements du worker standard en mode de qualification, pour les deux vues positives puis pour le témoin. Le script contrôle les empreintes des trois entrées et leur intégrité avant et après le test.
+
+| Vue | Régions appariées à L | IoU minimale | Écart maximal de score | VP / FP / omissions |
+|---|---:|---:|---:|---:|
+| Formation | 2/2 | 0,995376 | 0,000634 | 2 / 0 / 0 |
+| Avion inférieur occulté | 3/3 | 0,993914 | 0,008623 | 1 / 2 / 1 |
+| Ciel seul | 0/0 | — | — | 0 / 0 / 0 |
+
+L’aperçu conserve la fragmentation observée sur l’avion occulté. Le déclenchement automatique depuis Tauri reste à vérifier. [Sorties DirectML par lot et empreintes des révisions et aperçus](resultats-rt-detr-formation-apercus-dml.json)

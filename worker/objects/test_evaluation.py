@@ -91,6 +91,28 @@ class DifficultCasesTests(unittest.TestCase):
 
 
 class IndependentCorpusTests(unittest.TestCase):
+    def test_formation_previews_match_directml_and_annotations(self):
+        directory = Path(__file__).parent
+        batches = json.loads((directory / "resultats-rt-detr-formation-apercus-dml.json").read_text("utf-8"))
+        runs = json.loads((directory / "resultats-rt-detr-formation.json").read_text("utf-8"))
+        direct = next(run["inference"] for run in runs if run["inference"]["requested"] == "DmlExecutionProvider")
+        self.assertEqual([set(batch["views"]) for batch in batches], [{"formation", "masked-lower"}, {"empty-sky"}])
+        for batch in batches:
+            self.assertEqual(batch["model"], "rt-detr-r50vd")
+            self.assertEqual(batch["revision"], direct["revision"])
+            self.assertEqual(batch["provider"], direct["requested"])
+            for name, view in batch["views"].items():
+                with self.subTest(view=name):
+                    reference = direct["images"][name]
+                    rows = view["detections"]
+                    parity = compare(rows, reference["detections"], iou)
+                    self.assertEqual((parity["extra"], parity["missing"]), (0, 0))
+                    if reference["detections"]:
+                        self.assertGreaterEqual(parity["min_iou"], 0.99)
+                        self.assertLessEqual(parity["max_score_delta"], 0.01)
+                    self.assertEqual(score_image(rows, FORMATION_TRUTH[name], classes={"aeroplane"}),
+                                     reference["counts"])
+
     def test_formation_counts_and_provider_parity(self):
         archive = Path(__file__).with_name("resultats-rt-detr-formation.json")
         runs = json.loads(archive.read_text(encoding="utf-8"))

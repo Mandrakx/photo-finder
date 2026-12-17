@@ -186,6 +186,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — La transition entre deux contenus de la même fiche est simulée dans le catalogue après préparation des aperçus. Les copies restent en lecture seule. La création du profil LPAC requiert ici l’exécution sur l’hôte. L’adoption locale, le lancement automatique et le parcours Tauri restent ouverts.
 - Suite — Annoter un nouveau véhicule sur une scène indépendante du bus et de la moto, fixer sa boîte et celle de sa variante occultée avant inférence, puis mesurer faux positifs et omissions face au témoin négatif existant.
 
+- [x] **OBJ-001-M** Comparer les trois vues de la formation après préparation des aperçus Rust et inférence DirectML sous Windows LPAC aux régions et scores de L.
+
+### Reprise après OBJ-001-M
+
+- Fichiers — A0 en série depuis `ee2ccef`. Test dans `src-tauri/src/worker/windows.rs`, registre, ce suivi et, sous `worker/objects`, script `qualify-prepared.ps1`, recette, archive des deux lots et test de comparaison. GPU, copie isolée et worktree libérés.
+- Tests — Sur l’hôte, `worker/objects/qualify-prepared.ps1 -FormationBatch -QualificationRoot target/priorites/obj-001-m-ee2ccef` retrouve les cinq régions de L, IoU minimale 0,993914, écart maximal de score 0,008624 (arrondi supérieur). Trois vrais positifs, deux faux positifs, une omission et aucune détection sur le ciel. Intégrité des trois copies vérifiée. `python -X utf8 -B -m unittest discover -s worker/objects -v` passe 14 tests. Cargo passe 32 tests de bibliothèque et 4 du binaire.
+- Limites — Lancement LPAC indisponible dans le bac à sable. Le worker accepte deux jetons au maximum par lancement. Qualification exécutée sur l’hôte en deux lots avec le même runtime. Aucun original utilisé. OBJ-001 reste en revue.
+- Suite — Vérifier dans Tauri le déclenchement d’une analyse sur une copie importée, jusqu’au retour des régions pour sa révision. Garder l’adoption du modèle ouverte.
+
 - [x] **OBJ-001-L** Mesurer RT-DETR sous Windows LPAC sur deux avions en formation, une occultation partielle et un témoin sans avion, avec les fournisseurs CPU et DirectML.
 
 ### Reprise après OBJ-001-L

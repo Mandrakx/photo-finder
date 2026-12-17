@@ -655,7 +655,7 @@ mod tests {
     #[test]
     #[ignore = "requires an isolated RT-DETR deployment with the OBJ-001-H fixtures"]
     fn confined_oriented_detector_batch() {
-        let report = prepared_detector_pair(["oriented", "blank"]);
+        let report = prepared_detector_batch(["oriented", "blank"]);
         assert_eq!(
             report["views"]["blank"]["detections"],
             serde_json::json!([])
@@ -672,21 +672,30 @@ mod tests {
     #[test]
     #[ignore = "requires the isolated OBJ-001-K airplane fixtures and DirectML runtime"]
     fn confined_airplane_detector_batch() {
-        let report = prepared_detector_pair(["airplane", "masked-airplane"]);
+        let report = prepared_detector_batch(["airplane", "masked-airplane"]);
         println!("OBJ-001-K {report}");
     }
 
-    fn prepared_detector_pair(names: [&str; 2]) -> serde_json::Value {
+    #[test]
+    #[ignore = "requires the isolated OBJ-001-M formation fixtures and DirectML runtime"]
+    fn confined_formation_detector_batch() {
+        let formation = prepared_detector_batch(["formation", "masked-lower"]);
+        let sky = prepared_detector_batch(["empty-sky"]);
+        println!("OBJ-001-M {}", serde_json::json!([formation, sky]));
+    }
+
+    fn prepared_detector_batch<const N: usize>(names: [&str; N]) -> serde_json::Value {
         use super::super::{photo_batches, AnalysisSpec, PhotoInput, PhotoRevision};
 
         let exe = std::env::current_exe().unwrap();
         let runtime = exe.parent().unwrap().join("worker-runtime");
-        let [(first, first_hash, first_preview), (second, second_hash, second_preview)] =
-            names.map(|name| prepare_detector_input(&format!("{name}.jpg")));
-        assert_ne!(first_hash, second_hash);
+        let inputs = names.map(|name| prepare_detector_input(&format!("{name}.jpg")));
+        let hashes: std::collections::HashSet<_> = inputs.iter().map(|(_, hash, _)| hash).collect();
+        assert_eq!(hashes.len(), N);
+        let tokens: Vec<_> = inputs.iter().map(|(token, _, _)| token.as_str()).collect();
         let child = launch(
             &runtime,
-            &format!("{WORKER} --qualify-rt-detr {first} {second}"),
+            &format!("{WORKER} --qualify-rt-detr {}", tokens.join(" ")),
         )
         .unwrap();
         let session = connect(child).expect("prepared batch handshake");
@@ -698,20 +707,21 @@ mod tests {
             model_version: "b5266597ef253407995497df94da34f244bbec05",
             vector_dimension: None,
         };
-        let photos = [
-            (names[1], &second_hash, &second),
-            (names[0], &first_hash, &first),
-        ]
-        .map(|(name, hash, token)| PhotoInput {
-            revision: PhotoRevision {
-                photo_id: name,
-                file_id: name,
-                file_revision: 1,
-                content_id: hash,
-            },
-            input_ref: token,
-        });
-        let mut batches = photo_batches(&photos, spec, 2.try_into().unwrap()).unwrap();
+        let photos: Vec<_> = names
+            .into_iter()
+            .zip(&inputs)
+            .rev()
+            .map(|(name, (token, hash, _))| PhotoInput {
+                revision: PhotoRevision {
+                    photo_id: name,
+                    file_id: name,
+                    file_revision: 1,
+                    content_id: hash,
+                },
+                input_ref: token,
+            })
+            .collect();
+        let mut batches = photo_batches(&photos, spec, N.try_into().unwrap()).unwrap();
         let batch = batches.next().unwrap();
         assert!(batches.next().is_none());
         let results = session
@@ -721,8 +731,8 @@ mod tests {
         let mut views = serde_json::Map::new();
         for ((result, photo), preview) in results
             .into_iter()
-            .zip(photos)
-            .zip([second_preview, first_preview])
+            .zip(&photos)
+            .zip(inputs.iter().rev().map(|(_, _, preview)| preview))
         {
             assert_eq!(result.revision, photo.revision);
             assert_eq!(result.analysis, spec);

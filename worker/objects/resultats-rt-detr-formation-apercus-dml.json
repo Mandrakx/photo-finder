@@ -1,0 +1,88 @@
+[
+  {
+    "model": "rt-detr-r50vd",
+    "provider": "DmlExecutionProvider",
+    "revision": "b5266597ef253407995497df94da34f244bbec05",
+    "views": {
+      "formation": {
+        "content_blake3": "35cd07760561224565929ad575312392d41a795d9e525724c88bfccd98c0bb35",
+        "detections": [
+          {
+            "class": "aeroplane",
+            "class_id": 4,
+            "score": 0.9557542204856871,
+            "xyxy_pixels": [
+              280.6460762023926,
+              269.8582763671875,
+              908.7652397155762,
+              505.2371826171875
+            ]
+          },
+          {
+            "class": "aeroplane",
+            "class_id": 4,
+            "score": 0.955377161502838,
+            "xyxy_pixels": [
+              295.9127426147461,
+              631.9305725097656,
+              876.2960433959961,
+              827.1364440917969
+            ]
+          }
+        ],
+        "preview_blake3": "49256bb7df77514826f34b5d5d424266b362918b0eb5a000929f67bad81b6494"
+      },
+      "masked-lower": {
+        "content_blake3": "0fa22810ce239bd53c29adbcff9214b27f111856ad9fa17a0d3df907d061686e",
+        "detections": [
+          {
+            "class": "aeroplane",
+            "class_id": 4,
+            "score": 0.955808699131012,
+            "xyxy_pixels": [
+              280.57748794555664,
+              269.70198822021484,
+              908.4852409362792,
+              505.1305313110352
+            ]
+          },
+          {
+            "class": "aeroplane",
+            "class_id": 4,
+            "score": 0.8660703897476196,
+            "xyxy_pixels": [
+              295.79349517822266,
+              666.3386383056641,
+              579.9943161010742,
+              827.6884613037109
+            ]
+          },
+          {
+            "class": "aeroplane",
+            "class_id": 4,
+            "score": 0.842502236366272,
+            "xyxy_pixels": [
+              684.7680568695068,
+              632.5084457397461,
+              875.2208042144775,
+              781.2759780883789
+            ]
+          }
+        ],
+        "preview_blake3": "294f2ff3b6e8e114cd04e9ebb01dd327e269fda9bcfc01127311725924f104ba"
+      }
+    }
+  },
+  {
+    "model": "rt-detr-r50vd",
+    "provider": "DmlExecutionProvider",
+    "revision": "b5266597ef253407995497df94da34f244bbec05",
+    "views": {
+      "empty-sky": {
+        "content_blake3": "2ac1800321857f9ac0a4fe09ff92df1bb3b1d736a5209590bb1669bc52bb2d70",
+        "detections": [],
+        "preview_blake3": "b82e2a95fd96896fdd66d6837bb66d3bd61d4eb300fa7d52e2d304088f3af5e8"
+      }
+    }
+  }
+]

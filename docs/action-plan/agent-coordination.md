@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| OBJ-001-M | A0 | ee2ccef | .worktrees/obj-001-m (test Rust Windows, worker/objects, registre et suivi), target/priorites/obj-001-m-ee2ccef, GPU DirectML | 2026-12-17 15:18 UTC | 8 000 | DONE · réservé à 15:08 UTC, libéré à 15:12 UTC après comparaison des trois aperçus |
 | OBJ-001-L | A0 | 029faf9 | .worktrees/obj-001-l (worker/objects, registre et suivi), target/priorites/obj-001-l-029faf9, GPU DirectML | 2026-12-17 15:18 UTC | 8 000 | DONE · réservé à 15:00 UTC, libéré à 15:05 UTC après les deux mesures LPAC |
 | OBJ-001-K | A0 | aebd9d2 | .worktrees/obj-001-k (test Rust Windows, worker/objects, registre et suivi), target/priorites/obj-001-k-aebd9d2, GPU DirectML | 2026-12-17 15:18 UTC | 8 000 | DONE · réservé à 14:53 UTC, libéré à 14:57 UTC après comparaison des deux aperçus |
 | OBJ-001-J | A0 | 6c0356c | .worktrees/obj-001-j (worker/objects, registre et suivi), target/priorites/obj-001-j-6c0356c | 2026-12-17 15:18 UTC | 8 000 | DONE · réservé à 14:45 UTC, libéré à 14:51 UTC après les deux mesures LPAC |

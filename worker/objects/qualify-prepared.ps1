@@ -1,5 +1,5 @@
 # Exécuter dans une copie de qualification dédiée, après préparation du runtime.
-param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$OrientedBatch, [switch]$StalePublication, [switch]$AirplaneBatch)
+param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$OrientedBatch, [switch]$StalePublication, [switch]$AirplaneBatch, [switch]$FormationBatch)
 $ErrorActionPreference = 'Stop'
 $root = (Get-Item -LiteralPath $QualificationRoot).FullName
 $source = Join-Path $root 'source'
@@ -17,8 +17,16 @@ function Get-FixtureState {
     }
 }
 
-if ((@($OrientedBatch, $StalePublication, $AirplaneBatch) | Where-Object { $_ }).Count -gt 1) { throw 'Choisir une seule recette.' }
-if ($AirplaneBatch) {
+if ((@($OrientedBatch, $StalePublication, $AirplaneBatch, $FormationBatch) | Where-Object { $_ }).Count -gt 1) { throw 'Choisir une seule recette.' }
+if ($FormationBatch) {
+    $expected = @{
+        'formation.jpg' = 'acf16b46214cba12de4f9393aaea6e5105de3b1538a2e3d2affdfd4536fb4f22'
+        'masked-lower.jpg' = '3a3e55e9f672b09d921190b10d685816e756a6013628b18077536f35f7361509'
+        'empty-sky.jpg' = '2f0af12121ee35a5875985d073e91aaac029bec61cd1c58c4b25a0e62d69a6e9'
+    }
+    $test = 'worker::windows::tests::confined_formation_detector_batch'
+    $prefix = 'OBJ-001-M '
+} elseif ($AirplaneBatch) {
     $expected = @{
         'airplane.jpg' = '1f20d7e6cae8381c15cfea7de8e8985c3acbd2a5c6915cbcc54ebb193412a135'
         'masked-airplane.jpg' = '6336916e0ad9e56c0b72f53f4fd154326e77102fa9a43c669f03a62d8d8e0b64'
