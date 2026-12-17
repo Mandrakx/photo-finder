@@ -1,0 +1,8 @@
+either 1.15.0
+Source: https://static.crates.io/crates/either/either-1.15.0.crate
+Archive SHA-256: 48c757948c5ede0e46177b7add2e67155f70e33c07fea8284df6576da70b3719
+
+The qualification bundle uses the MIT option offered in Cargo.toml.
+Copyright (c) 2015
+The accompanying itertools-0.14.0-LICENSE-MIT-NOTICE reproduces
+either-1.15.0/LICENSE-MIT byte for byte.
