@@ -1,8 +1,16 @@
 # Passation de session · Photo Finder V1
 
-Le [plan d’implémentation](implementation-plan.md) comptabilise **74 tâches V1 validées et intégrées sur 164**, soit **45 %**. INT-014 fonctionne sur les copies locales avec le runtime ExifTool qualifié. Trois tâches sont bloquées et cinq restent en revue. Les résultats du 17 décembre figurent à la fin de ce document. [Procédure d’exécution V1](execution-v1.md) · [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
+Le [plan d’implémentation](implementation-plan.md) comptabilise **76 tâches V1 validées sur 164 (46 %)**. Il reste 79 tâches à faire, cinq en revue, trois bloquées et une en pause. Le [suivi des parcours](todo-priorites.md#parcours-visibles) compte quatre validations sur sept.
 
-## Derniers résultats
+## Reprise du 17 décembre 2026 après IDX-009
+
+**Livré sur main.** La galerie et la visionneuse prennent en charge HEIC sur le poste équipé de libheif. Le cache conserve les miniatures orientées de 320 px et propose une limite initiale de 1 Gio. Les aperçus de 1 600 px restent à la demande. Les commits `bbc52f0`, `b063a00` et `0a50050` couvrent le décodage, le cache et les panoramas. [Résultats détaillés](implementation-plan.md#idx-007)
+
+**Vérifications.** Les 394 copies affichées correspondent aux originaux par empreinte SHA-256, taille et date de modification. La sonde sur source synthétique a observé zéro demande de mutation. Compilation, 21 tests de l’indexeur, 39 tests actifs Tauri et 26 tests TypeScript réussis. Cinq tests spécialisés Tauri sont hors suite standard. La recette WebView2 a contrôlé deux passages sur 61 fiches synthétiques et l’affichage sous verrou.
+
+**Suite.** Qualifier les objets et les scènes, puis livrer les tags corrigibles et recherchables. Évaluer les descriptions en parallèle dès qu’un candidat justifie de reprendre OBJ-008. Se reporter à la [procédure active](execution-v1.md#ordre-de-reprise). Les anciennes consignes relatives aux notices, à SEC-006 et au raccordement initial de la grille sont dépassées.
+
+## Historique des sessions
 
 | Tâche | Résultat et vérification |
 |---|---|

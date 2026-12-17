@@ -12,13 +12,15 @@
 
 ## Prochaines fonctionnalités visibles · LON-003
 
-Le [parcours à exécuter](todo-priorites.md#parcours-visibles) prime sur les anciennes consignes de reprise. L’import local, la fiche et la recherche par nom, appareil et mot-clé importé fonctionnent déjà. La grille et la visionneuse affichent les formats décodés, y compris HEIC sur le poste qualifié. Les miniatures persistent dans le profil local. La saisie des tags et descriptions personnels est raccordée. Les sorties IA restent à livrer. [Recette INT-014-GRILLE](todo-priorites.md#reprise-après-int-014-grille)
+**Prochaine livraison — retrouver une photo par un objet détecté.** La [liste des parcours](todo-priorites.md#parcours-visibles) compte quatre validations sur sept. Les trois parcours restants concernent la recherche enrichie [INT-015](#int-015). Seule une action reproduite dans l’application permet de cocher un parcours.
 
-1. **Reconnaître la photo** dans les résultats, l’ouvrir en grand et revenir à la même sélection.
-2. **Compléter la fiche** avec un mot-clé personnel et une description, puis retrouver la photo immédiatement et après redémarrage.
-3. **Retrouver une photo par son contenu** grâce aux objets détectés et à la phrase française générée. Vérifier la provenance, la correction et le rejet dans la fiche et dans les résultats.
+| Parcours | Résultat et preuve |
+|---|---|
+| Import, grille et visionneuse | [INT-014](#int-014), `109730f`, `fa224bb`. Import par lots, recherche par nom, appareil ou mot-clé importé, ouverture et retour à la sélection. |
+| HEIC et cache local | [IDX-007](#idx-007) et [IDX-009](#idx-009), `bbc52f0`, `b063a00`, `0a50050`. Après redémarrage, 394 miniatures affichées sur 394 copies, dont 384 HEIC. Cache de 8,81 Mio de JPEG, quota réglable. |
+| Annotations personnelles | `139a455`, `59bf94b`. Les ajouts et corrections mettent à jour le plein texte et les filtres par mot-clé. La recette vérifie la persistance et la séparation des données importées. |
 
-Ces étapes prolongent [INT-014](#int-014) et préparent [INT-015](#int-015). Les sous-jalons sont suivis séparément du compteur V1. Le cache a sa propre recette IDX-009. Les intégrations complètes INT-002 et INT-008 restent ouvertes. Seule une action reproduite dans l’application justifie de cocher un parcours. Les mesures de modèles, l’administration et la distribution ne constituent pas une livraison utilisateur dans ce mode.
+Le décodage HEIC dépend de libheif et HEVC sur le poste testé. La recette hors ligne couvre une source devenue indisponible pendant la session. Le démarrage avec un volume absent reste à qualifier. Les RAW restent dans [IDX-008](#idx-008). Les intégrations complètes INT-002 et INT-008 restent ouvertes. Les sous-jalons d’interface sont suivis séparément du compteur V1.
 
 ## Point de reprise · 17 décembre 2026
 
@@ -26,6 +28,9 @@ Ces étapes prolongent [INT-014](#int-014) et préparent [INT-015](#int-015). Le
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
+| [OBJ-001](#obj-001) | REVIEW · objets | Confirmer RT-DETR sur des scènes indépendantes sous Windows. Mesurer erreurs, mémoire et débit avant adoption. |
+| [SRC-001](#src-001) | REVIEW · scènes | Rejouer les requêtes françaises sur le moteur Windows confiné et vérifier la qualité et les ressources. |
+| [OBJ-008](#obj-008) | BLOCKED · descriptions | Reprendre sur preuve de progrès en fidélité et en débit. Avancer sur les tags sans attendre les phrases. |
 | [UI-010](#ui-010) | BLOCKED · persistance testée sur `task/ui-010` | Vérifier le sélecteur WebView2 et les consommateurs des réglages. |
 | [CAT-010](#cat-010) | BLOCKED · contrôles de lecture intégrés | Raccorder la reconstruction et vérifier la publication de la base dérivée et la sauvegarde. |
 | [DIST-001](#dist-001) | REVIEW · archive et échéance quotidienne testées | Raccorder le catalogue applicatif, les réglages, le déclenchement et la relance dans Tauri. |
@@ -81,12 +86,14 @@ Le commit `7bad9bb` a confirmé l’écriture Git et le push du post-mortem sur 
 | ANN-004 | Les albums conservent les fiches et les annotations quand on retire une association ou un album. [Preuve ANN-004](#ann-004) |
 | UI-006 | Le panneau de la visionneuse indique la provenance des valeurs et les champs absents. [Preuve UI-006](#ui-006) |
 
+<a id="priorités-produit-du-16-décembre-2026"></a>
+
 ### Parcours de référence et dépendances produit
 
 **Objectif fonctionnel** — Importer un dossier local, ouvrir une fiche puis retrouver la même photo par ses métadonnées, sa description automatique ou ses mots-clés. CAT-006 et SRC-006 fournissent déjà le plein texte. Les trois jalons ci-dessous passent avant la carte, les visages, les quasi-doublons et la recherche par similarité. Les contrôles de sécurité restent obligatoires.
 
-1. **Indexer les fichiers et leurs métadonnées.** Réaliser [IDX-005](#idx-005) et [IDX-006](#idx-006). Avec [IDX-011](#idx-011), vérifier qu’un second passage inchangé conserve les identifiants sans retraitement et qu’un fichier illisible ne bloque pas le lot. Livrer [INT-014](#int-014) dès ce stade pour rechercher les premières fiches pendant la suite de l’indexation.
-2. **Décrire et étiqueter chaque photo.** Lancer AI-004 puis AI-008 en parallèle de l’import. Pour les objets, enchaîner OBJ-001 à OBJ-004. Pour les scènes, réaliser SRC-001, SRC-002 puis OBJ-005. Réunir les libellés dans OBJ-006 et gérer les corrections dans OBJ-007. Évaluer séparément la génération de phrases [OBJ-008](#obj-008). Préparer AI-009 et AI-010 pour garder la recherche disponible pendant les analyses.
+1. **Préserver l’import local validé.** Rejouer [INT-014](#int-014) en cas de modification du catalogue, de l’index ou des images. Vérifier la réindexation sans doublon et la conservation des annotations.
+2. **Produire des tags corrigibles.** Après OBJ-001, avancer sur OBJ-002 puis OBJ-003 et traduire les catégories avec OBJ-004 en parallèle. Après SRC-001, réaliser SRC-002 et OBJ-005 pour les scènes. Réunir les libellés dans OBJ-006, conserver les corrections dans OBJ-007. Traiter [OBJ-008](#obj-008) indépendamment pour les phrases françaises.
 3. **Rechercher dans la fiche enrichie.** Livrer [INT-015](#int-015) sans attendre la recherche unifiée INT-004. Le plein texte combine les termes des différents champs. Le filtre par mot-clé sélectionne un libellé complet et peut se combiner au texte. Afficher une seule occurrence par fiche, même si plusieurs champs correspondent.
 
 **Parcours de référence** — Utiliser des copies isolées annotées et des témoins sans correspondance. Une photo nommée « IMG_42.jpg » porte le mot-clé IPTC « Été ». La retrouver avec « ete » avant analyse. Après analyse, vérifier sur une sortie contrôlée « Un chien court sur le sable » et les tags « chien » et « plage ». La requête « ete sable » avec le filtre « plage » doit retrouver cette seule fiche. Un témoin qui mentionne « plage » uniquement dans sa description doit être exclu par le filtre. Corriger la phrase, rejeter le tag « plage », relancer et vérifier la disparition des anciennes correspondances et la conservation des ajouts manuels. Tester aussi le modèle réel sur le corpus annoté.

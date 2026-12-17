@@ -6,6 +6,21 @@ A0 pilote le développement sur Windows. INT-014 est livré. Le mode par défaut
 
 L’audit des licences et notices est en pause jusqu’à demande explicite, y compris les travaux de redistribution de SRC-001 et OBJ-001. Cette décision remplace les anciennes suites relatives aux licences. Conserver les justificatifs acquis. Les anciennes rubriques chronométrées et les suites de jalons restent des références techniques. Les actions ci-dessous priment.
 
+## Reprise après la galerie locale
+
+Les quatre premiers parcours sont validés. La [recette HEIC et cache](implementation-plan.md#idx-007) a affiché les 394 images de contrôle, panorama inclus. Conserver cette recette lors des changements de rendu. L’indexation des métadonnées et les annotations personnelles sont déjà intégrées.
+
+**Prochaine action réalisable.** En mode ciblé `-Objectif INT-015`, reprendre les deux évaluations en revue. Les deux chaînes ci-dessous peuvent avancer indépendamment. Partager le GPU à tour de rôle.
+
+| Travail | Séquence | Condition de passage à l’interface |
+|---|---|---|
+| Objets | OBJ-001 → OBJ-002 → OBJ-003, avec OBJ-004 dès OBJ-001 | Valider détection, régions, scores et catégories françaises. |
+| Scènes | SRC-001 → SRC-002 → OBJ-005 | Vérifier les libellés sur un corpus indépendant et l’invalidation après changement de contenu. |
+| Tags | OBJ-003 + OBJ-004 + OBJ-005 → OBJ-006 → OBJ-007 | Dédupliquer et conserver rejets et corrections après réanalyse. |
+| Descriptions | OBJ-008, indépendant des tags | Débloquer la fidélité des phrases françaises et vérifier le temps de traitement. |
+
+Le mode `Visible` reprend dès qu’un parcours est prêt. Tant que les prérequis manquent, il peut s’arrêter avec `A_REPRENDRE`. Les évaluations techniques ne cochent aucune case d’interface.
+
 ## Parcours visibles
 
 - [x] **INT-014-GRILLE** Importer deux images distinctes et les reconnaître dans la grille, puis dans les résultats filtrés. Relier les identifiants aux miniatures orientées via IDX-006 et UI-004. Tester le défilement, une source indisponible et une image illisible sans mélanger les vignettes.

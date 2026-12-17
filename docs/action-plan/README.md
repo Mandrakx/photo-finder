@@ -6,7 +6,7 @@ Pour enchaîner des jalons avec un contexte neuf, lancer depuis un terminal Powe
 pwsh -NoProfile -File .\docs\action-plan\lancer-implementation.ps1 -Minutes 60
 ```
 
-Par défaut, les deux lanceurs suivent les [parcours visibles](todo-priorites.md#parcours-visibles), depuis les miniatures jusqu’à la recherche par contenu. Le mode `-Simulation` affiche la consigne et le budget. Le mode `-VerifierAcces` contrôle les écritures. Ces deux modes sont disponibles hors modèle. Pour cibler uniquement la recherche enrichie, ajouter `-Objectif INT-015`.
+Par défaut, les deux lanceurs suivent les [parcours visibles](todo-priorites.md#parcours-visibles), depuis les miniatures jusqu’à la recherche par contenu. Le mode `-Simulation` affiche la consigne et le budget. Le mode `-VerifierAcces` contrôle les écritures. Ces deux modes sont disponibles hors modèle. Les quatre premiers parcours sont livrés. Pour travailler sur les prérequis des trois parcours IA encore en attente, ajouter `-Objectif INT-015`. [Prochaine action](todo-priorites.md#reprise-après-la-galerie-locale)
 
 Pour une commande intégrée limitée à une heure, `./docs/action-plan/lancer-priorites.ps1` conserve le mode borné de 45 minutes. Les deux lanceurs partagent le même verrou. [Incident de délai](post-mortem-timeout-priorites-2026-12-17.md)
 

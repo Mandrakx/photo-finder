@@ -23,7 +23,18 @@ flowchart TD
   E --> P[OBJ-008 Description]
   P --> R[INT-015 Recherche enrichie]
   T --> R
-  O[OBJ-007 Corrections] --> R
+  E --> V[OBJ-001 Détection]
+  V --> W[OBJ-002 Objets]
+  W --> X[OBJ-003 Régions et scores]
+  V --> Y[OBJ-004 Catégories françaises]
+  E --> Z[SRC-001 Modèle visuel]
+  Z --> AA[SRC-002 Encodage]
+  AA --> AB[OBJ-005 Scènes]
+  X --> AC[OBJ-006 Mots-clés]
+  Y --> AC
+  AB --> AC
+  AC --> O[OBJ-007 Corrections]
+  O --> R
   R --> U[INT-004 Recherche unifiée]
   C --> I[Intégration A0]
   D --> I
