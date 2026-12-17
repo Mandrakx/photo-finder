@@ -22,6 +22,7 @@ TOKENIZERS_NOTICES = {
     "crossbeam-epoch-0.9.18-NOTICE": "36a94f6e3475544a286ba8bc6c73f569ad0ed6b719e5efa4a28374e37e97b041",
     "crossbeam-utils-0.8.21-NOTICE": "9a0cf98715052bfddd7b802cfa561a5499f87327542cc94572ec1f41af20e195",
     "dary_heap-0.3.8-LICENSE-MIT-NOTICE": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    "dary_heap-0.3.8-rust-binary-heap-NOTICE": "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1",
     "either-1.15.0-NOTICE": "72c05bdd94aaeeb8dd58069ccce0067b34b0bd879c63902c91b342d6581d15d8",
     "esaxx-rs-0.1.10-esa.hxx-NOTICE": "7e6dbcf882430fbe59c89128cb73df53adf35ff930cafbb6669aabd9aefe948f",
     "esaxx-rs-0.1.10-sais.hxx-NOTICE": "bfbc3b33a2032abd032c649637f9df62a7900e7379a474938c3b9adee65fe965",
