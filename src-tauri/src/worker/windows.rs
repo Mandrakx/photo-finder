@@ -480,6 +480,35 @@ mod tests {
     use super::*;
     use std::fs;
 
+    /// The qualification recipe stages a reviewed evaluation script, verified
+    /// model weights and isolated samples next to this copy of the test binary.
+    #[test]
+    #[ignore = "requires an isolated evaluation runtime"]
+    fn confined_model_evaluation() {
+        let exe = std::env::current_exe().unwrap();
+        let root = exe.parent().unwrap().join("worker-runtime");
+        let child = launch(&root, "-I -B -u evaluation.py").expect("LPAC evaluation");
+        let output = child.output.try_clone().unwrap();
+        let mut diagnostics = child._diagnostics.try_clone().unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = io::copy(&mut diagnostics, &mut io::sink());
+        });
+        std::thread::spawn(move || {
+            let mut report = Vec::new();
+            let read = output.take(65537).read_to_end(&mut report);
+            let _ = sender.send(read.map(|_| report));
+        });
+        let report = receiver
+            .recv_timeout(Duration::from_secs(240))
+            .expect("evaluation deadline")
+            .expect("read evaluation report");
+        assert!(report.len() <= 65536, "oversize evaluation report");
+        let report: serde_json::Value = serde_json::from_slice(&report).expect("JSON report");
+        println!("{report}");
+        assert_eq!(report["ok"], true);
+    }
+
     #[test]
     #[ignore = "run tests/qualify-worker.ps1 to prepare an isolated deployment"]
     fn confined_transport() {
