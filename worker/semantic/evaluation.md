@@ -297,3 +297,7 @@ Dans le graphe Cargo Windows, itertools 0.14.0, rayon 1.11.0 et rayon-cond 0.4.0
 ## SRC-001-X · Licence de rayon 1.11.0
 
 Le SHA-256 de l’archive Cargo de rayon 1.11.0, `368f01d005bf8fd9b1206fb6fa653e6c4a81ceb1466406b81792d87c5677a58f`, correspond au verrou des bindings vérifié en SRC-001-K. Le lot retient l’option MIT du manifeste et reproduit les 1 071 octets de LICENSE-MIT, avec l’attribution de 2010 à The Rust Project Developers. L’audit contrôle leur empreinte et retrouve le chemin de rayon 1.11.0 dans l’extension Windows qualifiée. [Archive Cargo](https://static.crates.io/crates/rayon/rayon-1.11.0.crate) · [Notice MIT](notices/tokenizers-0.22.1/rayon-1.11.0-LICENSE-MIT-NOTICE)
+
+## SRC-001-Y · Licence de rayon-core 1.13.0
+
+L’archive de rayon-core 1.13.0 correspond au SHA-256 du verrou des bindings vérifié en SRC-001-K. Le manifeste autorise MIT ou Apache-2.0. Pour l’option MIT retenue, les 1 071 octets de LICENSE-MIT sont identiques au texte joint pour rayon 1.11.0, attribution de 2010 à The Rust Project Developers comprise. L’audit vérifie la fiche de provenance, le texte commun et le chemin de rayon-core 1.13.0 dans tokenizers.pyd. [Fiche de provenance](notices/tokenizers-0.22.1/rayon-core-1.13.0-NOTICE) · [Notice MIT commune](notices/tokenizers-0.22.1/rayon-1.11.0-LICENSE-MIT-NOTICE)

@@ -309,3 +309,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé le SHA-256 du Cargo.lock de SRC-001-K, comparé l’archive à son entrée verrouillée et vérifié la copie des 1 071 octets de LICENSE-MIT. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve rayon 1.11.0 dans tokenizers.pyd et valide 10 notices installées et 20 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure sur corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. INT-015 attend OBJ-007, OBJ-008 et SEC-007.
 - Suite — Comparer l’archive de rayon-core 1.13.0 au verrou des bindings et examiner ses mentions. Le graphe Windows relie rayon à rayon-core et le chemin de cette version apparaît dans tokenizers.pyd.
+
+- [x] **SRC-001-Y** Vérifier la licence de rayon-core 1.13.0 et rattacher l’extension Windows qualifiée à la notice MIT commune.
+
+### Reprise après SRC-001-Y
+
+- Fichiers — A0 en série sur main depuis 5b85604. Réservation du 17 décembre 2026 de 02:40 à 03:00 UTC, budget de 20 minutes, libérée après vérification. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/rayon-core-1.13.0-NOTICE.
+- Tests — Python a contrôlé le SHA-256 du Cargo.lock de SRC-001-K et de l’archive verrouillée, puis comparé les 1 071 octets de LICENSE-MIT à la notice de rayon. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve rayon-core 1.13.0 dans tokenizers.pyd et vérifie 10 notices installées et 21 pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure sur corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Comparer l’archive de crossbeam-deque 0.8.6 à son entrée du verrou et examiner ses mentions. Le verrou la rattache à rayon-core et le chemin compilé atteste sa version dans tokenizers.pyd.
