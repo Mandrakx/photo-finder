@@ -489,3 +489,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé le SHA-256 du Cargo.lock de SRC-001-K et celui de l’archive, puis comparé les 1 112 octets du LICENSE à la notice. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve console dans tokenizers.pyd et rattache sa notice au paquet attendu. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. INT-015 attend OBJ-007, OBJ-008 et SEC-007.
 - Suite — Comparer l’archive Cargo d’env_filter 0.1.3 au verrou des bindings et examiner ses mentions. Son chemin apparaît dans tokenizers.pyd parmi les 13 paquets encore sans pièce dont le chemin est visible.
+
+- [x] **SRC-001-AS** Vérifier l’archive d’env_filter 0.1.3 et rattacher sa licence MIT au lot Windows.
+
+### Reprise après SRC-001-AS
+
+- Fichiers — A0 en série sur main depuis 4ecf243. Réservation du 17 décembre 2026 de 03:32 à 03:47 UTC, budget de 15 minutes, libérée après contrôle. Ce suivi et, sous worker/semantic, evaluation.md, audit_windows_notices.py et notices/tokenizers-0.22.1/env_filter-0.1.3-LICENSE-MIT-NOTICE.
+- Tests — Python a contrôlé les empreintes SHA-256 du verrou et de l’archive Cargo, puis comparé la notice octet pour octet au LICENSE-MIT. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve le chemin dans tokenizers.pyd et rattache la notice à env_filter 0.1.3. Aucun original ouvert.
+- Limites — SRC-001 reste en revue pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. INT-015 attend OBJ-007, OBJ-008 et SEC-007.
+- Suite — Comparer l’archive d’env_logger 0.11.8 à l’entrée du verrou des bindings, puis examiner ses mentions. Son chemin est visible dans tokenizers.pyd.
