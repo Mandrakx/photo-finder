@@ -1,0 +1,8 @@
+regex 1.11.2
+Source: https://static.crates.io/crates/regex/regex-1.11.2.crate
+Archive SHA-256: 23d7fd106d8c02486a8d64e778353d1cffe08ce79ac2e82f540c86d0facf6912
+
+The qualification bundle uses the MIT option offered in Cargo.toml.
+Copyright (c) 2014 The Rust Project Developers
+The accompanying regex-automata-0.4.10-LICENSE-MIT-NOTICE reproduces
+regex-1.11.2/LICENSE-MIT byte for byte.

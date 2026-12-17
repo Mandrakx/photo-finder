@@ -274,3 +274,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a vérifié les SHA-256 du verrou de SRC-001-K et de l’archive Cargo, puis comparé les 1 071 octets de LICENSE-MIT à la notice commune. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve regex-syntax 0.8.6 dans l’extension et vérifie dix notices installées et seize pièces supplémentaires, dont les 2 847 octets de LICENSE-UNICODE. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable et une mesure sur corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Comparer l’archive de regex 1.11.2 au verrou des bindings et vérifier ses mentions. Cette version figure dans le graphe Windows et les chemins de tokenizers.pyd.
+
+- [x] **SRC-001-U** Rattacher regex 1.11.2 à la notice MIT commune et vérifier sa présence dans le binaire Windows qualifié.
+
+### Reprise après SRC-001-U
+
+- Fichiers — A0 en série sur main depuis d0f0b4d. Réservation du 17 décembre 2026 de 02:30 à 02:50 UTC (15 minutes de qualification, 5 de revue), libérée après contrôle. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/regex-1.11.2-NOTICE.
+- Tests — Python a vérifié le SHA-256 du Cargo.lock de SRC-001-K, comparé celui de l’archive à son entrée verrouillée et les 1 071 octets de LICENSE-MIT à la notice commune. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve regex 1.11.2 dans tokenizers.pyd et vérifie dix notices installées et dix-sept pièces supplémentaires sur copie isolée. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Comparer l’archive d’itertools 0.14.0 au verrou des bindings et vérifier ses mentions. Le graphe Windows et les chemins compilés de tokenizers.pyd attestent cette version.
