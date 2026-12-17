@@ -52,6 +52,7 @@ fn main() -> tauri::Result<()> {
             health_check,
             gallery::search,
             gallery::photo_details,
+            gallery::photo_object_regions,
             gallery::analyze_photo_objects,
             gallery::encode_photo_image,
             gallery::edit_personal_tag,

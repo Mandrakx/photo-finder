@@ -14,7 +14,7 @@ pub use batches::{
     photo_batches, AnalysisSpec, PhotoBatch, PhotoInput, PhotoResult, PhotoRevision,
     MAX_PHOTOS_PER_BATCH,
 };
-pub use objects::OBJECTS;
+pub use objects::{ObjectRegions, OBJECTS};
 pub use protocol::{
     Capabilities, InferenceBatch, InferenceInput, InferenceItem, InferenceResults, Model,
     RemoteError, WorkerError,

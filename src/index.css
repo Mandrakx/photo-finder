@@ -387,6 +387,15 @@
     font-size: 0.75rem;
   }
 
+  .viewer-object-region {
+    border: 2px solid #facc15;
+  }
+
+  .viewer-objects {
+    max-height: 25dvh;
+    overflow: auto;
+  }
+
   @media (max-width: 48rem) {
     .viewer-layout[data-metadata="true"] {
       grid-template: "toolbar" auto "image" minmax(0, 1fr) "metadata" minmax(0, 1fr) "controls" auto
