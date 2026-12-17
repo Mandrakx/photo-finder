@@ -39,7 +39,7 @@ La file de travail détaille l’ordre des jalons, les preuves réutilisables et
 
 ## Point de reprise · 17 décembre 2026
 
-**79 tâches V1 sur 160** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+**80 tâches V1 sur 160** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
@@ -135,14 +135,14 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 4 / 12 | 33 % |
 | [Visages](#lot-fac) | A5 | 0 / 13 | 0 % |
-| [Objets et scènes](#lot-obj) | A6 | 0 / 8 | 0 % |
+| [Objets et scènes](#lot-obj) | A6 | 3 / 8 | 38 % |
 | [Géographie](#lot-geo) | A7 | 3 / 10 | 30 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
 | [Intégration](#lot-int) | A0 | 1 / 15 | 7 % |
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **79 / 160** | **49 %** |
+| **V1 uniquement** | A0 | **80 / 160** | **50 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -1000,11 +1000,11 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-004
 
-- [ ] **Traduire les catégories** · A6 · P0 · M · TODO
+- [x] **Traduire les catégories** · A6 · P0 · M · DONE
   - Prérequis — [OBJ-001](#obj-001)
   - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Les libellés français sont associés à des identifiants stables, y compris après traduction.
-  - Preuve — À renseigner.
+  - Preuve — [Reprise OBJ-004](todo-priorites.md#reprise-après-obj-004). Les 80 identifiants et leur ordre concordent avec la configuration RT-DETR qualifiée. Le worker associe les 80 libellés français aux identifiants sur des détections synthétiques. Une retouche du libellé conserve l’identifiant et les autres champs. [OBJ-003-D](todo-priorites.md#reprise-après-obj-003-d) a publié deux régions `4 · avion` avec le modèle réel.
 
 ### OBJ-005
 
