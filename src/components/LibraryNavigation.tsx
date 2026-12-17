@@ -52,6 +52,7 @@ export function LibraryNavigation({
   importing,
   importRevision,
   importStatus,
+  importSucceeded,
   searchPhotos,
   settings,
 }: {
@@ -66,6 +67,7 @@ export function LibraryNavigation({
   importing: boolean;
   importRevision: number;
   importStatus: ReactNode;
+  importSucceeded: boolean;
   searchPhotos: SearchTransport;
   settings: ReactNode;
 }) {
@@ -166,6 +168,16 @@ export function LibraryNavigation({
     setViewer(null);
     if (viewport.current) viewport.current.scrollTop = 0;
     void search.submit(text, exact);
+  }
+
+  function openImportedPhotos() {
+    setQuery('');
+    setKeyword('');
+    setGalleries((previous) => ({
+      ...previous,
+      phototheque: { ...(previous.phototheque ?? emptyGallery), availability: 'all' },
+    }));
+    submitSearch('', '');
   }
 
   function filterByKeyword(word: string) {
@@ -276,6 +288,11 @@ export function LibraryNavigation({
               )}
             </div>
             {importStatus}
+            {importSucceeded && (
+              <ActionButton className="mb-3" onClick={openImportedPhotos}>
+                Ouvrir la photothèque
+              </ActionButton>
+            )}
             {gallery && (
               <>
                 {searching && searchState.status === 'pending' && (

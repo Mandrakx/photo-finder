@@ -276,7 +276,10 @@ try {
                 $null = Named $app '32 photos trouvées.' 120
                 # The final batch may publish while the native search button is being invoked.
                 Click-Control (Named $app 'Rechercher')
+                Click-Control (Named $app 'Dossiers')
                 $null = Named $app 'Import terminé pour photos-recette.' 180
+                Click-Control (Named $app 'Ouvrir la photothèque')
+                $null = Named $app '60 photos trouvées.' 45
                 Assert-Source
             } else {
                 # The controls can appear while the initial catalog query is still loading.
