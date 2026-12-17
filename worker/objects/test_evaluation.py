@@ -7,7 +7,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from evaluation import difficult_cases, score_image, summarize
+from evaluation import difficult_cases, iou, score_image, summarize
+from evaluation_native import compare
 
 
 class DifficultCasesTests(unittest.TestCase):
@@ -55,6 +56,34 @@ class DifficultCasesTests(unittest.TestCase):
             rows = [scores[name] for name, label in self.groups.items() if label == group]
             self.assertEqual(summarize(rows), report["per_group"][group])
         self.assertEqual(sum(len(boxes) for boxes in self.truth.values()), 19)
+
+
+    def test_native_archives_reproduce_reference_regions_and_counts(self):
+        directory = Path(__file__).parent
+        references = {}
+        counts = {}
+        for filename in ["resultats-rt-detr.json", "resultats-rt-detr-difficiles.json"]:
+            data = json.loads((directory / filename).read_text(encoding="utf-8"))
+            references.update(data["detections"])
+            counts.update(data["per_image"])
+        for provider in ["cpu", "dml"]:
+            report = json.loads((directory / f"resultats-rt-detr-lpac-{provider}.json").read_text(encoding="utf-8"))
+            self.assertTrue(report["ok"])
+            self.assertEqual(report["requested"], report["providers"][0])
+            self.assertEqual(set(report["images"]), set(references))
+            for name, row in report["images"].items():
+                actual = compare(row["detections"], references[name], iou)
+                self.assertEqual(actual["matched"], len(references[name]))
+                self.assertEqual(actual["extra"], 0)
+                self.assertEqual(actual["missing"], 0)
+                for key in ["matched", "extra", "missing"]:
+                    self.assertEqual(actual[key], row["comparison"][key])
+                for key in ["min_iou", "max_score_delta"]:
+                    if actual[key] is None:
+                        self.assertIsNone(row["comparison"][key])
+                    else:
+                        self.assertAlmostEqual(actual[key], row["comparison"][key], places=12)
+                self.assertEqual(row["counts"], counts[name])
 
 
 if __name__ == "__main__":

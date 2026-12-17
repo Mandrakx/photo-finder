@@ -2,6 +2,8 @@
 
 Le 16 décembre 2026, RT-DETR R50-vd a retrouvé les huit instances annotées sur les huit vues de qualification. Son débit a atteint 40,92 images/s par lots de quatre sur une RTX 3090. Ce résultat porte sur cinq catégories COCO et sept images sources distinctes. L’adoption pour la distribution Windows reste en attente d’une recette du runtime natif et d’un échantillon plus représentatif. [Résultats détaillés](resultats-rt-detr.json)
 
+La [qualification Windows sous LPAC](#windows-natif-sous-lpac) a depuis reproduit les 32 régions des vingt vues avec ONNX Runtime. Le fournisseur DirectML atteint 20,41 images/s en lot unitaire.
+
 ## Mesures
 
 | Taille du lot | Lots chronométrés | Latence médiane par lot | 95e centile par lot | Images/s |
@@ -66,3 +68,32 @@ Sur la RTX 3090 et le runtime WSL2 décrits plus haut, le chargement a pris 1,70
 Dans le même runtime isolé, exécuter `python3 -B evaluation.py --suite difficult`. Sans argument, le script conserve le protocole de base. Depuis la racine du dépôt, `python -B -m unittest discover -s worker/objects -p test_evaluation.py` vérifie les transformations, les annotations et le recalcul des scores archivés sans GPU.
 
 Les douze vues sont dérivées des mêmes sept copies publiques ou de géométrie synthétique. Les mesures caractérisent ces transformations contrôlées. L’estimation des performances en photothèque demande des scènes indépendantes, des occultations naturelles et davantage de classes annotées. L’adoption reste ouverte sur le runtime de production Windows.
+
+## Windows natif sous LPAC
+
+Le 16 décembre 2026 à 23 h 58 UTC, l’export ONNX FP32 de RT-DETR R50-vd a reproduit les détections de référence sur les huit vues de base et les douze vues difficiles. Les deux fournisseurs natifs ont retrouvé les 32 régions émises sous WSL2, y compris les fragments sur les objets occultés et les détections hors des cinq classes. Les nombres de vrais positifs, faux positifs, omissions et détections hors périmètre coïncident pour chaque vue. La difficulté avec les petites instances et les occultations persiste.
+
+| Mesure (lot unitaire, vingt vues après une chauffe) | CPU Windows | DirectML Windows |
+|---|---:|---:|
+| Chargement de la session ONNX | 0,96 s | 1,37 s |
+| Médiane par vue | 854,87 ms | 35,28 ms |
+| Débit sur les vingt vues | 1,17 image/s | 20,41 images/s |
+| Régions appariées, même classe et IoU ≥ 0,50 | 32/32 | 32/32 |
+| IoU minimale avec la région WSL2 appariée | 0,999639 | 0,999639 |
+| Écart absolu maximal de score | 0,002858 | 0,002853 |
+
+Le calcul inclut le redimensionnement RGB à 640 × 640, la conversion des pixels en FP32, l’appel synchrone au modèle, le retour en RAM et le décodage des sorties. Les copies et montages sont déjà décodés en mémoire. Chaque vue a une seule mesure chronométrée. ONNX Runtime déclare le fournisseur demandé en première position. Pour la passe DirectML, il déclare également le fournisseur CPU. La répartition des opérateurs et l’identité de l’adaptateur graphique ne sont pas instrumentées. [Régions et scores CPU](resultats-rt-detr-lpac-cpu.json) · [Régions et scores DirectML](resultats-rt-detr-lpac-dml.json)
+
+Une seconde exécution complète pour chaque fournisseur a servi au relevé mémoire. Le parent Windows a filtré les processus par le chemin exact de l’interpréteur du runtime isolé et interrogé ses compteurs de pic toutes les 50 ms environ. Les maxima observés de `PeakWorkingSet64` sont de 395 771 904 octets en CPU (301 observations) et 496 381 952 octets en DirectML (128 observations). Les pics observés de `PeakPagedMemorySize64` sont respectivement de 912 232 448 et 1 525 301 248 octets. Ces compteurs Windows décrivent le processus. La mémoire dédiée du GPU n’a pas été mesurée. [Compteurs mémoire natifs](memoire-rt-detr-lpac.json)
+
+### Artefacts et reproduction
+
+L’export communautaire `onnx-community/rtdetr_r50vd` désigne `PekingU/rtdetr_r50vd` comme modèle de base. La révision évaluée est `b5266597ef253407995497df94da34f244bbec05`. Le fichier `onnx/model.onnx` de 175 421 119 octets correspond au SHA-256 Git LFS `b1a6aa26c56b7838b02c2b5fa66d312deee1295095ea5e85f5679a6f41eee855`. La fiche du modèle source déclare Apache-2.0. La fiche de cet export n’indique pas de licence distincte. La parité numérique porte sur ces vingt vues. La distribution de l’export exige encore une vérification des mentions et des droits applicables. [Fiche de l’export](https://huggingface.co/onnx-community/rtdetr_r50vd/blob/b5266597ef253407995497df94da34f244bbec05/README.md)
+
+Le test utilise CPython 3.12 AMD64, NumPy 2.5.5, Pillow 13.0.0 et la wheel PyPI `onnxruntime_directml-1.24.4-cp312-cp312-win_amd64.whl`, vérifiée au SHA-256 `f2ecb68b7b7b259d2ef3112ae760149f9b5a1e7c0fbb73d539da6250a648a614`. Il vérifie également les empreintes des fichiers de configuration du modèle source et des sept copies avant inférence. Les imports utilisent les bibliothèques déployées dans le runtime dédié. [Version ONNX Runtime DirectML](https://pypi.org/project/onnxruntime-directml/1.24.4/) · [Point d’entrée évalué](evaluation_native.py)
+
+1. Dans une destination temporaire dédiée, placer le binaire Rust de qualification contenant le test ignoré `worker::windows::tests::confined_model_evaluation`. Sous son répertoire frère `worker-runtime`, déployer le runtime CPython de la recette LPAC et les paquets dans `eval-packages`, avec leurs DLL.
+2. Placer l’export sous `model.onnx`, les configurations de la révision PekingU sous leurs noms d’origine, les sept copies sous `samples` et les deux JSON WSL2 sous leurs noms du dépôt. Copier `evaluation_native.py` sous `evaluation.py` et le script de référence `evaluation.py` sous `reference.py`. Écrire `CPUExecutionProvider` ou `DmlExecutionProvider` dans `provider.txt`. Préparer exclusivement des fichiers propres à la qualification dans cette destination.
+3. Attribuer au runtime les droits de lecture et d’exécution prévus par la recette LPAC puis lancer le binaire de test avec `--ignored --exact worker::windows::tests::confined_model_evaluation --nocapture`. Le lanceur vérifie le jeton et le SID AppContainer avant de reprendre le processus suspendu. Le processus enfant lit les copies et renvoie le JSON sur stdout. Aucun droit réseau ni accès à une photothèque utilisateur n’a été ajouté.
+
+Cette preuve porte sur le processus natif de qualification et son confinement. L’intégration du modèle dans le protocole de production, la représentativité du corpus et la décision d’adoption restent ouvertes.

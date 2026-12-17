@@ -1,0 +1,14 @@
+[
+  {
+    "provider": "CPUExecutionProvider",
+    "samples": 301,
+    "peak_working_set_bytes": 395771904,
+    "peak_paged_memory_bytes": 912232448
+  },
+  {
+    "provider": "DmlExecutionProvider",
+    "samples": 128,
+    "peak_working_set_bytes": 496381952,
+    "peak_paged_memory_bytes": 1525301248
+  }
+]
