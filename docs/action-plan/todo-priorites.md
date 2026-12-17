@@ -811,3 +811,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `cargo test --locked --manifest-path crates/indexer/Cargo.toml` OK (4 nouveaux tests : reprise sans rejeu, absence, corruption, autre tâche). Fmt et Clippy strict OK dans le worktree.
 - Limites — IDX-013 reste TODO : pas de raccordement aux événements ni au job d’import, pas de fsync, un seul compteur de lots par tâche.
 - Suite — Raccorder le point de reprise à la boucle d’import (IDX-008 puis IDX-002).
+
+- [x] **SRC-002-A** Encodeur d’aperçu : vecteur L2-normalisé avec identifiant de modèle, révision et clé d’invalidation.
+
+### Reprise après SRC-002-A
+
+- Fichiers — `worker/semantic/encode_images.py`, `worker/semantic/test_encode_images.py` (`85cb2598a0a37ba55e6abb4334b88129120daa30`).
+- Tests — `python -m pytest semantic/test_encode_images.py -q` depuis `worker/` : 5 réussis, 1 ignoré (ONNX réel). Session factice : norme 1, image inchangée → même vecteur et même clé, contenu ou révision modifiés → clé différente, embedding nul refusé.
+- Limites — SRC-002 reste TODO : encodeur ONNX CPU réel non rejoué (test ignoré sans `SIGLIP2_VISION_ONNX`), prétraitement copié de `windows_onnx_corpus.py`, pas de publication CAT-007 ni de raccordement au worker.
+- Suite — Rejouer l’égalité exacte sur l’ONNX CPU qualifié, publier le vecteur par révision via CAT-007, puis OBJ-005.
