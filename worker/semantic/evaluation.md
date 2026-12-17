@@ -313,3 +313,9 @@ Le verrou des bindings de SRC-001-K relie crossbeam-deque à crossbeam-epoch 0.9
 ## SRC-001-AB · Licence de crossbeam-utils 0.8.21
 
 Le graphe Windows rattache crossbeam-utils 0.8.21 à crossbeam-epoch, crossbeam-deque et rayon-core. Le SHA-256 de l’archive correspond au verrou de SRC-001-K. Le manifeste autorise l’option MIT et les 1 099 octets de LICENSE-MIT correspondent à la notice de crossbeam-deque. L’audit contrôle la fiche de provenance et le texte commun. La recherche de chemins dans tokenizers.pyd laisse la présence de crossbeam-utils dans le binaire indéterminée. [Graphe Windows](notices/tokenizers-0.22.1/windows-cargo-tree.txt) · [Fiche de provenance](notices/tokenizers-0.22.1/crossbeam-utils-0.8.21-NOTICE) · [Notice MIT commune](notices/tokenizers-0.22.1/crossbeam-deque-0.8.6-LICENSE-MIT-NOTICE)
+
+## SRC-001-AC · Notice MIT de compact_str 0.9.0
+
+Le SHA-256 de l’archive Cargo, `3fdb1325a1cece981e8a296ab8f0f9b63ae357bd0784a9faaf548cc7b480707a`, correspond au verrou des bindings vérifié en SRC-001-K. Le manifeste déclare MIT. Le lot reproduit les 1 073 octets de LICENSE, avec l’attribution de 2021 à Parker Timmerman. L’audit vérifie la notice et retrouve le chemin de cette version dans tokenizers.pyd. [Archive Cargo](https://static.crates.io/crates/compact_str/compact_str-0.9.0.crate) · [Notice MIT](notices/tokenizers-0.22.1/compact_str-0.9.0-LICENSE-NOTICE)
+
+Deux fichiers de l’archive signalent des adaptations de Rust. Pour la revue de redistribution, examiner la révision citée dans `src/repr/num.rs` et identifier la version des tables utilisées dans `src/unicode_data.rs`, qui renvoie à la documentation nightly. Le graphe Windows active les fonctionnalités default, serde et std. L’adaptation de Diesel relève d’une fonctionnalité inactive. [Graphe Windows](notices/tokenizers-0.22.1/windows-cargo-tree.txt)
