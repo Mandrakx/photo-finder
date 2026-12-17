@@ -996,7 +996,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
   - Prérequis — [OBJ-002](#obj-002), [CAT-007](#cat-007)
   - Références — [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Chaque zone se superpose à l’aperçu orienté avec score et provenance.
-  - Preuve — À renseigner.
+  - Preuve partielle — [OBJ-003-D](todo-priorites.md#reprise-après-obj-003-d). Le worker RT-DETR envoie des zones normalisées à Rust, qui rattache le modèle et le contenu avant publication CAT-007. Sous Windows DirectML, deux avions distincts sont relus dans le catalogue. Le changement de révision retire les anciennes zones de la fiche et refuse la réponse tardive. Le déclenchement dans Tauri et la superposition dans la fiche restent à vérifier.
 
 ### OBJ-004
 

@@ -261,3 +261,17 @@ Sur la copie NASA vérifiée par `formation_cases`, produire ses trois vues en m
 | Ciel seul | 0/0 | — | — | 0 / 0 / 0 |
 
 L’aperçu conserve la fragmentation observée sur l’avion occulté. Le déclenchement automatique depuis Tauri reste à vérifier. [Sorties DirectML par lot et empreintes des révisions et aperçus](resultats-rt-detr-formation-apercus-dml.json)
+
+## OBJ-003-D · Publication des zones de la formation
+
+Reprendre une copie isolée du runtime DirectML de M. Dans `source`, copier uniquement `formation.jpg` et `empty-sky.jpg` de M. Placer l’exécutable des tests de la bibliothèque Tauri sous `qualify.exe` et mettre à jour `worker-runtime/worker/core`. Dans `worker-runtime/worker/objects`, copier `evaluation_native.py`, `stdio_detector.py`, `regions.py` et `labels_fr.py`. Placer `detections.py` à la racine du runtime avec `reference.py`. Conserver les droits RX du LPAC sur la copie du runtime. Exécuter sur l’hôte Windows `worker/objects/qualify-prepared.ps1 -PublishedRegions -QualificationRoot <copie>`.
+
+Le lanceur Rust ouvre une session RT-DETR avec les deux UUID d’aperçus orientés. L’adaptateur vérifie les empreintes des artefacts et compare les 80 classes de `config.json` au vocabulaire français. Le worker calcule les zones normalisées. Rust valide chaque zone et ajoute la révision du modèle et l’identifiant du contenu issu du catalogue.
+
+| Vue | Classe et score | x | y | Largeur | Hauteur |
+|---|---|---:|---:|---:|---:|
+| Formation | 4 · avion · 0,955754 | 0,219255 | 0,263533 | 0,490718 | 0,229862 |
+| Formation | 4 · avion · 0,955377 | 0,231182 | 0,617120 | 0,453424 | 0,190631 |
+| Ciel seul | Aucune région | — | — | — | — |
+
+Le catalogue relit les deux zones publiées pour la révision 1. Le changement de contenu est simulé dans le catalogue. La fiche de la révision 2 perd les anciennes zones et une nouvelle réponse pour la révision 1 est refusée par CAT-007. Après réouverture, la fiche courante porte l’analyse `[]` du ciel seul. Les deux analyses liées à leurs contenus respectifs restent stockées. Le manifeste des deux copies concorde pour les noms, tailles, SHA-256, dates de modification, attributs et ACL. Le déclenchement depuis la fiche Tauri, le placement des aperçus dans le profil et leur nettoyage restent à raccorder.

@@ -444,8 +444,24 @@ impl Child {
 }
 
 pub(super) fn start(root: &Path) -> Result<super::WorkerSession, crate::PublicError> {
+    start_stdio(root, WORKER)
+}
+
+pub(super) fn start_objects(
+    root: &Path,
+    tokens: &[Uuid],
+) -> Result<super::WorkerSession, crate::PublicError> {
+    let mut args = format!("{WORKER} --rt-detr");
+    for token in tokens {
+        args.push(' ');
+        args.push_str(&token.to_string());
+    }
+    start_stdio(root, &args)
+}
+
+fn start_stdio(root: &Path, args: &str) -> Result<super::WorkerSession, crate::PublicError> {
     let child =
-        launch(root, WORKER).map_err(|_| crate::PublicError::from_code("UNSAFE_DESTINATION"))?;
+        launch(root, args).map_err(|_| crate::PublicError::from_code("UNSAFE_DESTINATION"))?;
     connect(child).map_err(|e| {
         crate::PublicError::from_code(match e {
             super::WorkerError::VersionMismatch => "VERSION_MISMATCH",

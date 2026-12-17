@@ -11,14 +11,18 @@ def main() -> int:
     mode.add_argument("--check", action="store_true", help="Vérifier le démarrage")
     mode.add_argument("--stdio", action="store_true", help="Négocier le protocole JSON sur les flux standard")
     mode.add_argument("--diagnose-cuda", action="store_true", help="Vérifier les capacités CUDA")
-    parser.add_argument("--qualify-rt-detr", type=UUID, nargs="+", metavar="JETON",
-                        help="Qualifier RT-DETR sur un ou deux dérivés préparés pour cette session")
+    detector = parser.add_mutually_exclusive_group()
+    detector.add_argument("--rt-detr", type=UUID, nargs="+", metavar="JETON",
+                          help="Détecter les objets sur un ou deux dérivés préparés")
+    detector.add_argument("--qualify-rt-detr", type=UUID, nargs="+", metavar="JETON",
+                          help="Qualifier RT-DETR et renvoyer les détections brutes")
     args = parser.parse_args()
-    if args.qualify_rt_detr is not None and not args.stdio:
-        parser.error("--qualify-rt-detr exige --stdio")
+    tokens = args.rt_detr or args.qualify_rt_detr
+    if tokens and not args.stdio:
+        option = "--rt-detr" if args.rt_detr else "--qualify-rt-detr"
+        parser.error(f"{option} exige --stdio")
 
-    if args.qualify_rt_detr and (len(args.qualify_rt_detr) > 2
-                                 or len(set(args.qualify_rt_detr)) != len(args.qualify_rt_detr)):
+    if tokens and (len(tokens) > 2 or len(set(tokens)) != len(tokens)):
         parser.error("Fournir au plus deux jetons distincts.")
 
     if args.check:
@@ -27,10 +31,10 @@ def main() -> int:
     elif args.stdio:
         from . import stdio
 
-        if args.qualify_rt_detr is not None:
+        if tokens:
             from objects.stdio_detector import serve_prepared
 
-            return serve_prepared([str(token) for token in args.qualify_rt_detr])
+            return serve_prepared([str(token) for token in tokens], raw_detections=args.qualify_rt_detr is not None)
         return stdio.run()
     elif args.diagnose_cuda:
         import json

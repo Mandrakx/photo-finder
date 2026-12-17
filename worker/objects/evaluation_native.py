@@ -9,9 +9,6 @@ import traceback
 from contextlib import contextmanager
 from pathlib import Path
 
-from detections import detections
-
-
 MODEL = "onnx-community/rtdetr_r50vd"
 REVISION = "b5266597ef253407995497df94da34f244bbec05"
 MODEL_SHA256 = "b1a6aa26c56b7838b02c2b5fa66d312deee1295095ea5e85f5679a6f41eee855"
@@ -55,7 +52,7 @@ def parity_cases(root, Image, reference):
 
 
 @contextmanager
-def open_detector(root):
+def open_detector(root, *, expected_labels=None):
     packages = root / "eval-packages"
     sys.path[:0] = [str(root), str(packages)]
     dlls = os.add_dll_directory(str(packages / "onnxruntime" / "capi"))
@@ -63,12 +60,16 @@ def open_detector(root):
     import onnxruntime as ort
     from PIL import Image, __version__ as pillow_version
     import reference
+    from detections import detections
 
     requested = (root / "provider.txt").read_text(encoding="ascii").strip()
     if requested not in {"CPUExecutionProvider", "DmlExecutionProvider"}:
         raise ValueError("Fournisseur inconnu.")
     reference.verify_files(root, {"model.onnx": MODEL_SHA256, "config.json": reference.MODEL_FILES["config.json"],
                                   "preprocessor_config.json": reference.MODEL_FILES["preprocessor_config.json"]})
+    label_map = json.loads((root / "config.json").read_text(encoding="utf-8"))["id2label"]
+    if expected_labels is not None and label_map != expected_labels:
+        raise ValueError("Les classes du modèle diffèrent du vocabulaire français.")
     if requested not in ort.get_available_providers():
         raise RuntimeError(f"Fournisseur indisponible : {requested}")
     ort.disable_telemetry_events()
@@ -83,8 +84,6 @@ def open_detector(root):
     active = session.get_providers()
     if active[0] != requested:
         raise RuntimeError(f"Fournisseur principal inattendu : {active}")
-    label_map = json.loads((root / "config.json").read_text())["id2label"]
-
     def infer(image):
         data = np.asarray(image.resize((640, 640), Image.Resampling.BILINEAR), dtype=np.float32)
         tensor = np.ascontiguousarray(data.transpose(2, 0, 1)[None] / np.float32(255))

@@ -4,6 +4,7 @@ use crate::PublicError;
 mod windows;
 
 mod batches;
+mod objects;
 mod protocol;
 pub mod scheduler;
 mod transport;
@@ -12,6 +13,7 @@ pub use batches::{
     photo_batches, AnalysisSpec, PhotoBatch, PhotoInput, PhotoResult, PhotoRevision,
     MAX_PHOTOS_PER_BATCH,
 };
+pub use objects::OBJECTS;
 pub use protocol::{
     Capabilities, InferenceBatch, InferenceInput, InferenceItem, InferenceResults, Model,
     RemoteError, WorkerError,
@@ -58,13 +60,29 @@ impl WorkerSession {
 /// Only the runtime installed next to this executable is eligible.
 pub fn start_worker() -> Result<WorkerSession, PublicError> {
     #[cfg(windows)]
-    if let Some(dir) = std::env::current_exe()
-        .ok()
-        .and_then(|path| path.parent().map(|p| p.join("worker-runtime")))
-    {
+    if let Some(dir) = installed_runtime() {
         return windows::start(&dir);
     }
     Err(PublicError::from_code("UNSAFE_DESTINATION"))
+}
+
+#[cfg(windows)]
+fn installed_runtime() -> Option<std::path::PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(|p| p.join("worker-runtime")))
+}
+
+/// Start RT-DETR for one or two UUIDs of JPEG previews already staged by the host.
+/// The worker receives only these tokens and accepts them for this session.
+#[cfg(windows)]
+pub fn start_object_worker(tokens: &[uuid::Uuid]) -> Result<WorkerSession, PublicError> {
+    if !matches!(tokens, [_] | [_, _]) || tokens.first() == tokens.get(1) {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    let runtime =
+        installed_runtime().ok_or_else(|| PublicError::from_code("UNSAFE_DESTINATION"))?;
+    windows::start_objects(&runtime, tokens)
 }
 
 pub mod recovery;

@@ -1,5 +1,5 @@
 # Exécuter dans une copie de qualification dédiée, après préparation du runtime.
-param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$OrientedBatch, [switch]$StalePublication, [switch]$AirplaneBatch, [switch]$FormationBatch)
+param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$OrientedBatch, [switch]$StalePublication, [switch]$AirplaneBatch, [switch]$FormationBatch, [switch]$PublishedRegions)
 $ErrorActionPreference = 'Stop'
 $root = (Get-Item -LiteralPath $QualificationRoot).FullName
 $source = Join-Path $root 'source'
@@ -9,6 +9,7 @@ function Get-FixtureState {
     foreach ($file in (Get-ChildItem -Force -LiteralPath $source | Sort-Object Name)) {
         [ordered]@{
             name = $file.Name
+            bytes = $file.Length
             sha256 = (Get-FileHash -LiteralPath $file.FullName).Hash
             modified = $file.LastWriteTimeUtc.Ticks
             attributes = [int]$file.Attributes
@@ -17,8 +18,8 @@ function Get-FixtureState {
     }
 }
 
-if ((@($OrientedBatch, $StalePublication, $AirplaneBatch, $FormationBatch) | Where-Object { $_ }).Count -gt 1) { throw 'Choisir une seule recette.' }
-if ($FormationBatch) {
+if ((@($OrientedBatch, $StalePublication, $AirplaneBatch, $FormationBatch, $PublishedRegions) | Where-Object { $_ }).Count -gt 1) { throw 'Choisir une seule recette.' }
+if ($FormationBatch -or $PublishedRegions) {
     $expected = @{
         'formation.jpg' = 'acf16b46214cba12de4f9393aaea6e5105de3b1538a2e3d2affdfd4536fb4f22'
         'masked-lower.jpg' = '3a3e55e9f672b09d921190b10d685816e756a6013628b18077536f35f7361509'
@@ -26,6 +27,11 @@ if ($FormationBatch) {
     }
     $test = 'worker::windows::tests::confined_formation_detector_batch'
     $prefix = 'OBJ-001-M '
+    if ($PublishedRegions) {
+        $expected.Remove('masked-lower.jpg')
+        $test = 'worker::windows::tests::confined_detector_publishes_object_regions'
+        $prefix = 'OBJ-003-D '
+    }
 } elseif ($AirplaneBatch) {
     $expected = @{
         'airplane.jpg' = '1f20d7e6cae8381c15cfea7de8e8985c3acbd2a5c6915cbcc54ebb193412a135'
