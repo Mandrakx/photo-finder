@@ -166,3 +166,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — prepare-runtime.ps1 a vérifié le ZIP et la négociation V1. Sur l’hôte, `pwsh -NoProfile -File worker/semantic/measure-windows-memory.ps1 -QualificationRoot target/dist004-051f3ab8a68b4046bea2c80c303796a8 -Onnx` a reproduit les vingt top 10 sur trente vues, écart maximal inférieur à 0,000000797. Vérification hors ligne des cinq wheels par pip avec --dry-run --require-hashes réussie. Sept copies publiques et trois scènes dessinées, aucun original utilisé.
 - Limites — Lancement LPAC refusé dans le bac à sable (0x80070002), réussi sur l’hôte. Mesure CPU sur un seul poste. SRC-001 reste en REVIEW pour l’adoption, OBJ-001 attend un export traçable et un corpus indépendant, OBJ-008 reste bloqué sur la fidélité des légendes.
 - Suite — Examiner les licences et notices à distribuer avec les graphes, le tokenizer et les cinq wheels épinglées, puis consigner la décision dans ADR-0007 et le registre des modèles. INT-014 est livré. INT-015 attend encore OBJ-007, OBJ-008 et SEC-007.
+
+- [x] **SRC-001-I** Vérifier les notices installées des cinq wheels et identifier les pièces à joindre aux encodeurs ONNX et au tokenizer.
+
+### Reprise après SRC-001-I
+
+- Fichiers — A0 en série sur main depuis 9e3ae5b. Réservation du 17 décembre de 01:49 à 02:19 UTC, 25 minutes de qualification et 5 de revue, libérée après vérification. Ce suivi, `worker/semantic/audit_windows_notices.py` et `worker/semantic/evaluation.md`.
+- Tests — `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` vérifie huit empreintes et dix notices installées identiques aux wheels. Une substitution simulée en mémoire de ThirdPartyNotices.txt est refusée. Révision du modèle et licence amont du tag tokenizers vérifiées par HTTPS. Aucun original ouvert.
+- Limites — La wheel tokenizers omet le texte Apache-2.0. Les mentions des dépendances natives et le lot final restent à qualifier. SRC-001 demeure en REVIEW. OBJ-001 attend un export traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian restitue deux détails sur quatorze.
+- Suite — Rassembler la licence amont épinglée de tokenizers et les mentions des composants effectivement liés dans son extension Windows. Finaliser le lot des modèles et wheels avant décision dans ADR-0007 et le registre. INT-014 est livré. INT-015 attend notamment OBJ-007, OBJ-008 et SEC-007.

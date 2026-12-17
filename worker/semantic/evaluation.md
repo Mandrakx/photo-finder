@@ -197,3 +197,21 @@ pwsh -NoProfile -File worker/semantic/measure-windows-memory.ps1 -QualificationR
 ```
 
 La décision de redistribution et le raccordement des encodeurs au worker applicatif restent ouverts.
+
+## SRC-001-I · Notices de la copie Windows qualifiée
+
+Le 17 décembre 2026, `python -B worker/semantic/audit_windows_notices.py <racine-SRC-001-H>` a vérifié les SHA-256 des deux graphes ONNX, du tokenizer JSON et des cinq wheels. Le contrôle compare octet par octet les fichiers de licence et de mentions repérés par leur nom dans les wheels avec les fichiers installés dans `worker-runtime/packages`. La sortie JSON donne les chemins à conserver. Une liste vide signale une pièce à rechercher en amont.
+
+| Wheel qualifiée | Fichiers présents dans la copie | Contenu à prendre en compte pour la distribution |
+|---|---:|---|
+| NumPy 2.1.3 | 4 | Licence BSD à trois clauses et mentions des composants embarqués, dont OpenBLAS et le runtime GCC avec son exception. Conserver le texte intégral et vérifier les obligations des bibliothèques liées. |
+| ONNX Runtime 1.23.0 | 2 | Licence MIT et fichier distinct `ThirdPartyNotices.txt`. |
+| packaging 25.0 | 3 | Déclaration de double licence, textes Apache-2.0 et BSD. |
+| Pillow 11.1.0 | 1 | Le fichier MIT-CMU inclut aussi les mentions des bibliothèques natives, dont FreeType et libjpeg-turbo. |
+| tokenizers 0.22.1 | 0 | Les métadonnées déclarent une licence Apache. La wheel contient l’extension native `tokenizers.pyd` et omet le texte de licence. |
+
+Le tag amont `v0.22.1` de tokenizers désigne le commit `afaae088837b277c19f90604a1111a272838857b`. Le texte Apache-2.0 récupéré à la racine porte le SHA-256 `c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4`. Inclure ce texte dans le lot et confronter les composants compilés dans l’extension aux mentions requises. Le verrou Rust des bindings Python fournit un point de départ pour cette revue. [Licence épinglée](https://github.com/huggingface/tokenizers/blob/afaae088837b277c19f90604a1111a272838857b/LICENSE) · [Verrou des bindings](https://github.com/huggingface/tokenizers/blob/afaae088837b277c19f90604a1111a272838857b/bindings/python/Cargo.lock)
+
+La fiche Google à la révision qualifiée déclare Apache-2.0. Son dépôt liste les poids et `tokenizer.json` sans fichier LICENSE ou NOTICE distinct. Pour accompagner les deux graphes dérivés, identifier les poids d’origine, la révision, la conversion ONNX de SRC-001-D et les empreintes des sorties. Pour le tokenizer JSON conservé à l’identique, indiquer sa provenance et son empreinte. Joindre le texte Apache-2.0 et préserver les attributions applicables. [Révision du modèle](https://huggingface.co/google/siglip2-base-patch16-224/tree/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2) · [Conditions de redistribution, article 4](https://www.apache.org/licenses/LICENSE-2.0#redistribution)
+
+La redistribution reste en attente du lot de notices et de la revue des dépendances natives. Le contrôle porte sur la copie d’inférence SRC-001-H. La recette de l’installeur devra vérifier que le lot effectivement livré conserve ces pièces.
