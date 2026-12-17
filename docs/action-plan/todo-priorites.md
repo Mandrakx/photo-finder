@@ -892,3 +892,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Copie isolée du runtime OBJ-001-M avec `evaluation_native.py` et `detections.py`, CPUExecutionProvider, 20 vues : 20 concordantes sur les 32 régions archivées, aucune en trop ou manquante, IoU minimale 0,99964 ; deux vues et deux témoins négatifs sans détection, jusqu’à 5 détections sur une vue. Tests unitaires `worker/objects` rejoués ci-dessous.
 - Limites — Rejeu hors LPAC (CPU) ; le fournisseur DirectML et le confinement n’ont pas été rejoués ; `detections.py` doit être livré à côté d’`evaluation_native.py` dans le runtime.
 - Suite — OBJ-003 : enregistrer zones et scores par CAT-007, puis OBJ-006 avec OBJ-004 et OBJ-005.
+
+- [x] **OBJ-003-A** Zones normalisées avec score, libellé français et provenance prêtes à publier.
+
+### Reprise après OBJ-003-A
+
+- Fichiers — `worker/objects/regions.py`, `worker/objects/test_regions.py` (`d606d3c95da2e541ee1010e4a40dfbf178f24264`).
+- Tests — `python -X utf8 -B -m unittest discover -s worker/objects` : 35 tests OK dont 7 nouveaux (zéro détection, plusieurs, zone rognée ou écartée, paysage et portrait, aller-retour < 1e-6, superposition sur un aperçu de taille différente). Rejoué par A0.
+- Limites — OBJ-003 reste TODO : rien n’est écrit dans le catalogue (sérialisation en `payload_json` d’une `Analysis` de kind `objects` et `PublishAnalysis` à faire) ; `photo_region_notes` n’a ni score ni provenance ; `analysis_id` fourni par l’appelant ; dimensions de l’aperçu orienté à fournir.
+- Suite — Publier les zones via CAT-007 depuis le worker, puis OBJ-006 avec OBJ-004 et OBJ-005.
