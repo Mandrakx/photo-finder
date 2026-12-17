@@ -417,3 +417,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a vérifié les SHA-256 du Cargo.lock et de l’archive, l’identité binaire du texte MIT et l’attribution dans src/lexical/mod.rs. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve serde_json 1.0.145 dans tokenizers.pyd et valide 10 notices installées et 32 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Comparer l’archive de once_cell 1.21.3 à son entrée du verrou des bindings et examiner ses attributions. Le chemin de cette version apparaît dans tokenizers.pyd.
+
+- [x] **SRC-001-AK** Vérifier la licence MIT du paquet once_cell 1.21.3 et identifier la provenance déclarée de son module de synchronisation.
+
+### Reprise après SRC-001-AK
+
+- Fichiers — A0 en série sur main depuis 1e6ec87. Réservation du 17 décembre 2026 de 03:10 à 03:30 UTC, budget de 20 minutes dont cinq de revue, libérée après contrôle. Ce suivi et, sous worker/semantic, evaluation.md, audit_windows_notices.py et notices/tokenizers-0.22.1/once_cell-1.21.3-NOTICE.
+- Tests — Python a contrôlé les empreintes du verrou SRC-001-K et de l’archive Cargo, comparé les 1 023 octets de LICENSE-MIT au texte joint et vérifié la référence à std::sync::Once dans src/imp_std.rs. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve once_cell 1.21.3 dans tokenizers.pyd et valide 10 notices installées et 33 pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Remonter l’historique de src/imp_std.rs jusqu’à l’import de std::sync::Once, identifier la source Rust correspondante et vérifier les mentions à joindre pour cette adaptation.

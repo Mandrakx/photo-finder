@@ -1,0 +1,12 @@
+once_cell 1.21.3
+Source: https://static.crates.io/crates/once_cell/once_cell-1.21.3.crate
+Archive SHA-256: 42f5e15c9953c5e4ccceeb2e7382a716482c34515315f7b03532b8b4e8393d2d
+Author listed in Cargo.toml: Aleksey Kladov.
+
+The qualification bundle uses the MIT option offered in Cargo.toml.
+The accompanying dary_heap-0.3.8-LICENSE-MIT-NOTICE reproduces
+once_cell-1.21.3/LICENSE-MIT byte for byte.
+
+src/imp_std.rs identifies Rust's std::sync::Once as the source of its
+adapted synchronization code. src/lib.rs also credits lazy_static and
+lazy_cell as bases for the implementation.
