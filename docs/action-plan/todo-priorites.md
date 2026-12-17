@@ -220,3 +220,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Comparaison Python du verrou, des deux empreintes d’archives et des trois fichiers extraits, réussie. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve les deux versions dans la copie isolée et vérifie dix fichiers de licence installés et dix pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent des prérequis ouverts d’INT-015.
 - Suite — Vérifier l’archive de unicode-normalization-alignments 0.1.12, repérée dans l’extension Windows, puis poursuivre les notices du graphe Cargo et des composants /rust/deps avant la décision dans ADR-0007 et le registre.
+
+- [x] **SRC-001-O** Vérifier les textes de licence de unicode-normalization-alignments 0.1.12 et leur présence dans le lot de qualification.
+
+### Reprise après SRC-001-O
+
+- Fichiers — A0 en série sur main depuis b93eda4. Réservation du 17 décembre 2026 de 02:08 à 02:28 UTC (15 minutes de qualification et 5 de revue), libérée après vérification. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/unicode-normalization-alignments-0.1.12-NOTICE.
+- Tests — Python a vérifié le SHA-256 du verrou, celui de l’archive Cargo et l’identité des octets de LICENSE-MIT et COPYRIGHT avec les notices déjà jointes. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve la version dans l’extension et vérifie dix fichiers installés et onze pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14). INT-014 est livré et INT-015 attend notamment OBJ-007, OBJ-008 et SEC-007.
+- Suite — Comparer l’archive de smallvec 1.15.1 au verrou des bindings et vérifier ses mentions. Cette dépendance de unicode-normalization-alignments figure dans le graphe Windows et les chemins compilés. Poursuivre ensuite les notices du graphe et des composants /rust/deps avant la décision d’adoption.

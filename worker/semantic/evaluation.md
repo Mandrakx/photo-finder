@@ -257,3 +257,7 @@ Le graphe Windows relie spm_precompiled 0.1.4 à base64 0.13.1 et unicode-segmen
 | unicode-segmentation-1.12.0.crate | `f6ccf251212114b54433ec949fd6a7841275f9ada20dddd2f29e9ceea4501493` | LICENSE-MIT (The Rust Project Developers, 2015) et COPYRIGHT |
 
 Le lot de qualification retient l’option MIT proposée par les deux crates. Les trois pièces reproduisent les octets amont. L’audit contrôle leur SHA-256 et la présence des deux versions dans l’extension Windows qualifiée.
+
+## SRC-001-O · Licence de unicode-normalization-alignments 0.1.12
+
+L’archive Cargo correspond au SHA-256 du verrou des bindings vérifié en SRC-001-K. Ses fichiers LICENSE-MIT et COPYRIGHT sont identiques octet pour octet aux deux textes déjà joints pour unicode-segmentation 1.12.0. La fiche de provenance associe ces textes à la crate et reprend l’attribution de la table générée dans `src/tables.rs`. L’audit vérifie les empreintes des trois pièces et la présence de la version dans les chemins compilés de l’extension Windows. [Fiche de provenance et pièces communes](notices/tokenizers-0.22.1/unicode-normalization-alignments-0.1.12-NOTICE)

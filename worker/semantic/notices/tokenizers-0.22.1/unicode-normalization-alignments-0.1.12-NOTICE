@@ -1,0 +1,10 @@
+unicode-normalization-alignments 0.1.12
+Source: https://static.crates.io/crates/unicode-normalization-alignments/unicode-normalization-alignments-0.1.12.crate
+Archive SHA-256: 43f613e4fa046e69818dd287fdc4bc78175ff20331479dab6e1b0f98d57062de
+
+The crate offers a choice of MIT or Apache-2.0. This bundle uses MIT.
+The following accompanying files reproduce the archive's texts verbatim:
+  LICENSE-MIT: unicode-segmentation-1.12.0-LICENSE-MIT-NOTICE
+  COPYRIGHT: unicode-segmentation-1.12.0-COPYRIGHT-NOTICE
+
+src/tables.rs: Copyright 2012-2018 The Rust Project Developers.
