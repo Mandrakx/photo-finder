@@ -3,6 +3,7 @@
 param(
     [ValidateRange(20,480)][int]$Minutes = 90,
     [ValidateSet('Visible','V1','INT-015')][string]$Objectif = 'INT-015',
+    [ValidateSet('gpt-6.2-astra','gpt-6.2-sol')][string]$Modele = 'gpt-6.2-astra',
     [Parameter(ParameterSetName='Preview')][Alias('Apercu')][switch]$Simulation,
     [Parameter(ParameterSetName='Access')][switch]$VerifierAcces
 )
@@ -45,7 +46,7 @@ Budget global de $Minutes minutes depuis $($start.ToString('u')), partagé entre
 Réserve de $reserve minutes dès $($start.Add($development).ToString('u')). Termine avant $($start.AddMinutes($Minutes).ToString('u')).
 Consigne un point de reprise toutes les dix minutes. Termine immédiatement après le premier jalon validé.
 Réserve les chemins, les budgets et les heures UTC. Lance explicitement jusqu’à trois sous-agents
-gpt-6.2-astra medium sur des parties indépendantes, chacun dans son worktree, ou avance en série.
+$Modele medium sur des parties indépendantes, chacun dans son worktree, ou avance en série.
 A0 garde les contrats, les raccordements et les validations. Réattribue les travaux indépendants dès que possible.
 Récupère ou arrête tous les sous-agents avant de rendre la main et libère les réservations.
 Seul A0 crée le commit local du jalon sur la branche de départ. Aucun push, changement de branche
@@ -67,7 +68,7 @@ TESTS: commandes et résultats ou aucun
 LIMITES: obstacles ou aucune
 SUITE: tâches et prochaine action ou fin
 "@
-    $cli = @('launch','codex','exec','--approve-for-me','--model','gpt-6.2-astra',
+    $cli = @('launch','codex','exec','--approve-for-me','--model',$Modele,
         '-c','model_reasoning_effort=medium','-c','agents.max_threads=4') + $permissions + @('--cd',$repo,'-o',$report,'-')
     [pscustomobject]@{ Report=$report; Mission=$mission; Arguments=$cli }
 }

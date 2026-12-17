@@ -18,6 +18,8 @@ $preview = (& $launcher -Minutes 60 -Simulation) -join "`n"
 foreach ($item in 'gpt-6.2-astra','model_reasoning_effort=medium','Réserve de 12 minutes','--approve-for-me','sandbox_workspace_write.writable_roots','Reprise après ID') {
     Assert-LaunchCondition ($preview.Contains($item)) "Simulation incomplète : $item"
 }
+$sol = (& $launcher -Minutes 60 -Modele gpt-6.2-sol -Simulation) -join "`n"
+Assert-LaunchCondition ($sol.Contains('--model gpt-6.2-sol') -and $sol.Contains('model_reasoning_effort=medium') -and $sol.Contains('gpt-6.2-sol medium')) 'Mode Sol medium'
 $shortPreview = (& (Join-Path $PSScriptRoot 'lancer-priorites.ps1') -Apercu) -join "`n"
 $visible = (& $launcher -Objectif Visible -Simulation) -join "`n"
 foreach ($prompt in $visible, $shortPreview) {
