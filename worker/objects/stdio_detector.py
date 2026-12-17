@@ -1,6 +1,7 @@
 """Détecteur local sur des aperçus JPEG préparés par le moteur."""
 
 import sys
+from io import BytesIO
 from pathlib import Path
 
 from core.inference import ItemFailure
@@ -34,23 +35,43 @@ class PreparedDetector:
         return {item.item_id: {"regions": normalized_regions(detections, image.width, image.height)}}
 
 
-def serve_prepared(tokens, *, raw_detections=False):
-    runtime = Path(__file__).resolve().parents[2]
+MAX_PREVIEW_BYTES = 8 * 1024 * 1024
+
+
+def _read_preview(source):
+    from PIL import Image
+
+    with Image.open(source, formats=["JPEG"]) as preview:
+        if max(preview.size) > 1600:
+            raise ValueError("Aperçu hors limites.")
+        return preview.convert("RGB")
+
+
+def _serve(runtime, sources, *, raw_detections):
     expected_labels = None
     if not raw_detections:
         from .labels_fr import SLUGS
 
         expected_labels = {str(class_id): slug for class_id, slug in enumerate(SLUGS)}
     with open_detector(runtime, expected_labels=expected_labels) as (infer, metadata):
-        from PIL import Image
-
-        # Le jeton de démarrage est un UUID canonique validé par le point d'entrée.
-        # Aucun champ reçu dans une requête ne sert à ouvrir un fichier.
-        images = {}
-        for token in tokens:
-            with Image.open(runtime / "prepared" / (token + ".jpg"), formats=["JPEG"]) as preview:
-                if max(preview.size) > 1600:
-                    raise ValueError("Aperçu hors limites.")
-                images[token] = preview.convert("RGB")
+        images = {token: _read_preview(source) for token, source in sources.items()}
         backend = PreparedDetector(images, infer, metadata["providers"][0], raw_detections=raw_detections)
         return serve(sys.stdin.buffer, sys.stdout.buffer, sys.stderr, backend=backend)
+
+
+def serve_prepared(tokens, *, raw_detections=False):
+    runtime = Path(__file__).resolve().parents[2]
+    # Les jetons sont des UUID validés par le point d'entrée.
+    sources = {token: runtime / "prepared" / (token + ".jpg") for token in tokens}
+    return _serve(runtime, sources, raw_detections=raw_detections)
+
+
+def serve_preview(token, size):
+    if not 0 < size <= MAX_PREVIEW_BYTES:
+        raise ValueError("Longueur d'aperçu hors limites.")
+    # Le protocole JSON suit exactement les octets du JPEG sur le même flux.
+    payload = sys.stdin.buffer.read(size)
+    if len(payload) != size:
+        raise ValueError("Aperçu incomplet.")
+    runtime = Path(__file__).resolve().parents[2]
+    return _serve(runtime, {token: BytesIO(payload)}, raw_detections=False)

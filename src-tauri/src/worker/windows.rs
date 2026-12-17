@@ -472,6 +472,24 @@ fn start_stdio(root: &Path, args: &str) -> Result<super::WorkerSession, crate::P
 }
 
 fn connect(child: Child) -> Result<super::WorkerSession, super::WorkerError> {
+    connect_with_preview(child, Vec::new())
+}
+
+pub(super) fn start_object_preview(
+    runtime: &Path,
+    token: Uuid,
+    preview: Vec<u8>,
+) -> Result<super::WorkerSession, crate::PublicError> {
+    let args = format!("{WORKER} --rt-detr-preview {token} {}", preview.len());
+    let child =
+        launch(runtime, &args).map_err(|_| crate::PublicError::from_code("UNSAFE_DESTINATION"))?;
+    connect_with_preview(child, preview).map_err(super::object_worker_error)
+}
+
+fn connect_with_preview(
+    child: Child,
+    preview: Vec<u8>,
+) -> Result<super::WorkerSession, super::WorkerError> {
     let setup = || -> io::Result<_> {
         let mut diagnostics = child._diagnostics.try_clone()?;
         std::thread::Builder::new()
@@ -480,7 +498,11 @@ fn connect(child: Child) -> Result<super::WorkerSession, super::WorkerError> {
                 // Diagnostics may contain untrusted text. Drain without logging.
                 let _ = io::copy(&mut diagnostics, &mut io::sink());
             })?;
-        super::transport::Transport::open(child.input.try_clone()?, child.output.try_clone()?)
+        super::transport::Transport::open(
+            child.input.try_clone()?,
+            child.output.try_clone()?,
+            preview,
+        )
     };
     let transport = setup().map_err(|_| super::WorkerError::Closed)?;
     let capabilities = transport.negotiate()?;

@@ -85,6 +85,9 @@ pub fn start_object_worker(tokens: &[uuid::Uuid]) -> Result<WorkerSession, Publi
     windows::start_objects(&runtime, tokens)
 }
 
+#[cfg(windows)]
+pub(crate) use objects::{infer_objects, object_worker_error};
+
 pub mod recovery;
 #[cfg(windows)]
 pub use windows::exiftool::extract_metadata;

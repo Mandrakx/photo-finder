@@ -16,7 +16,22 @@ def main() -> int:
                           help="Détecter les objets sur un ou deux dérivés préparés")
     detector.add_argument("--qualify-rt-detr", type=UUID, nargs="+", metavar="JETON",
                           help="Qualifier RT-DETR et renvoyer les détections brutes")
+    detector.add_argument("--rt-detr-preview", nargs=2, metavar=("JETON", "OCTETS"),
+                          help="Détecter les objets d'un aperçu JPEG reçu sur stdin")
     args = parser.parse_args()
+    if args.rt_detr_preview:
+        if not args.stdio:
+            parser.error("--rt-detr-preview exige --stdio")
+        token, size = args.rt_detr_preview
+        try:
+            token, size = str(UUID(token)), int(size)
+        except ValueError:
+            parser.error("Jeton ou longueur d'aperçu invalide")
+
+        from objects.stdio_detector import serve_preview
+
+        return serve_preview(token, size)
+
     tokens = args.rt_detr or args.qualify_rt_detr
     if tokens and not args.stdio:
         option = "--rt-detr" if args.rt_detr else "--qualify-rt-detr"

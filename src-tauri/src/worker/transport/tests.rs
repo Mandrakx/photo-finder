@@ -15,7 +15,7 @@ impl Peer {
         let (reader, input) = pipe().unwrap();
         let (output, writer) = pipe().unwrap();
         Self {
-            transport: Transport::open(input, output).unwrap(),
+            transport: Transport::open(input, output, Vec::new()).unwrap(),
             requests: BufReader::new(reader),
             replies: writer,
         }

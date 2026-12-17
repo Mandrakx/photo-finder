@@ -6,7 +6,7 @@ use serde::Serialize;
 use crate::{
     keywords::{correction_labels, imported_labels, normalize},
     repository::literal_fts_query,
-    CatalogReader,
+    CatalogReader, FileLocation,
 };
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -37,7 +37,7 @@ pub struct GalleryPage {
 pub struct GalleryOriginal {
     pub root: String,
     pub root_identity: Vec<u8>,
-    pub relative_path: String,
+    pub file: FileLocation,
     pub byte_size: u64,
     pub blake3: [u8; 32],
 }
@@ -110,7 +110,9 @@ impl CatalogReader {
     pub fn gallery_original(&mut self, photo_id: &str) -> Result<Option<GalleryOriginal>> {
         self.snapshot(|tx| {
             tx.prepare_cached(
-                "SELECT s.root_path,i.root_identity,p.relative_path,c.byte_size,c.blake3
+                "SELECT s.root_path,i.root_identity,c.byte_size,c.blake3,
+                        f.file_id,f.photo_id,f.source_id,f.content_id,
+                        f.relative_path,f.location_key,f.file_revision
                  FROM main.gallery_primary_file p
                  JOIN main.sources s USING(source_id)
                  JOIN main.local_source_identities i USING(source_id)
@@ -122,9 +124,17 @@ impl CatalogReader {
                 Ok(GalleryOriginal {
                     root: row.get(0)?,
                     root_identity: row.get(1)?,
-                    relative_path: row.get(2)?,
-                    byte_size: row.get(3)?,
-                    blake3: row.get(4)?,
+                    byte_size: row.get(2)?,
+                    blake3: row.get(3)?,
+                    file: FileLocation {
+                        file_id: row.get(4)?,
+                        photo_id: row.get(5)?,
+                        source_id: row.get(6)?,
+                        content_id: row.get(7)?,
+                        relative_path: row.get(8)?,
+                        location_key: row.get(9)?,
+                        revision: row.get(10)?,
+                    },
                 })
             })
             .optional()

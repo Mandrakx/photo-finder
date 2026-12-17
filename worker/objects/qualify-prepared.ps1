@@ -1,5 +1,5 @@
 # Exécuter dans une copie de qualification dédiée, après préparation du runtime.
-param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$OrientedBatch, [switch]$StalePublication, [switch]$AirplaneBatch, [switch]$FormationBatch, [switch]$PublishedRegions)
+param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$OrientedBatch, [switch]$StalePublication, [switch]$AirplaneBatch, [switch]$FormationBatch, [switch]$PublishedRegions, [switch]$StreamedRegions)
 $ErrorActionPreference = 'Stop'
 $root = (Get-Item -LiteralPath $QualificationRoot).FullName
 $source = Join-Path $root 'source'
@@ -18,8 +18,8 @@ function Get-FixtureState {
     }
 }
 
-if ((@($OrientedBatch, $StalePublication, $AirplaneBatch, $FormationBatch, $PublishedRegions) | Where-Object { $_ }).Count -gt 1) { throw 'Choisir une seule recette.' }
-if ($FormationBatch -or $PublishedRegions) {
+if ((@($OrientedBatch, $StalePublication, $AirplaneBatch, $FormationBatch, $PublishedRegions, $StreamedRegions) | Where-Object { $_ }).Count -gt 1) { throw 'Choisir une seule recette.' }
+if ($FormationBatch -or $PublishedRegions -or $StreamedRegions) {
     $expected = @{
         'formation.jpg' = 'acf16b46214cba12de4f9393aaea6e5105de3b1538a2e3d2affdfd4536fb4f22'
         'masked-lower.jpg' = '3a3e55e9f672b09d921190b10d685816e756a6013628b18077536f35f7361509'
@@ -27,10 +27,18 @@ if ($FormationBatch -or $PublishedRegions) {
     }
     $test = 'worker::windows::tests::confined_formation_detector_batch'
     $prefix = 'OBJ-001-M '
-    if ($PublishedRegions) {
+    if ($PublishedRegions -or $StreamedRegions) {
         $expected.Remove('masked-lower.jpg')
+    }
+    if ($PublishedRegions) {
         $test = 'worker::windows::tests::confined_detector_publishes_object_regions'
         $prefix = 'OBJ-003-D '
+    }
+    if ($StreamedRegions) {
+        $test = 'worker::windows::tests::library_publishes_streamed_object_regions'
+        $prefix = 'OBJ-003-E '
+        $prepared = Join-Path $root 'worker-runtime/prepared'
+        if (Test-Path -LiteralPath $prepared) { throw 'La recette par flux doit démarrer sans dossier des aperçus.' }
     }
 } elseif ($AirplaneBatch) {
     $expected = @{
@@ -68,5 +76,6 @@ try {
     if ($reports.Count -ne 1) { throw 'Réponse de qualification absente ou ambiguë.' }
 } finally {
     if (Compare-Object $before @(Get-FixtureState) -SyncWindow 0) { throw 'La source a changé.' }
+    if ($StreamedRegions -and (Test-Path -LiteralPath $prepared)) { throw 'Un dossier des aperçus a été créé.' }
 }
 $reports[0].Substring($prefix.Length)

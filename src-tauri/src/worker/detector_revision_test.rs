@@ -177,3 +177,58 @@ fn detector_publication(positive_name: &str, negative_name: &str, normalized: bo
         })
     );
 }
+
+#[test]
+#[ignore = "requires isolated formation/sky fixtures and the qualified RT-DETR runtime"]
+fn library_publishes_streamed_object_regions() {
+    use super::super::OBJECTS;
+    use crate::library::Library;
+
+    let exe = std::env::current_exe().unwrap();
+    let base = exe.parent().unwrap();
+    let source = base.join("source");
+    let profile = base.join(format!("catalog-{}", Uuid::new_v4()));
+    let (library, writer) = Library::detector_test_catalog(&profile, &source);
+    drop(writer);
+    let files = library
+        .reader()
+        .unwrap()
+        .indexed_files("fixtures", source.to_str().unwrap())
+        .unwrap();
+    let file = |name| files.iter().find(|f| f.file.relative_path == name).unwrap();
+    let formation = &file("formation.jpg").file;
+    let sky = &file("empty-sky.jpg").file;
+
+    for (photo, count) in [(formation, 2), (sky, 0), (formation, 2)] {
+        let actual = library
+            .analyze_objects(&photo.photo_id)
+            .unwrap_or_else(|error| panic!("RT-DETR: {}", serde_json::to_value(error).unwrap()));
+        assert_eq!(actual, count);
+    }
+    drop(library);
+
+    let reopened = Library::open(&profile).unwrap();
+    let mut reader = reopened.reader().unwrap();
+    let mut report = serde_json::Map::new();
+    for (photo, count) in [(formation, 2), (sky, 0)] {
+        let details = reader.photo_details(&photo.photo_id).unwrap().unwrap();
+        let [analysis] = details.analyses.as_slice() else {
+            panic!("Une seule analyse attendue pour le modèle et le contenu");
+        };
+        assert_eq!(analysis.content_id, photo.content_id);
+        assert_eq!(analysis.model_id, OBJECTS.model);
+        assert_eq!(analysis.model_version, OBJECTS.model_version);
+        let regions: Vec<serde_json::Value> = serde_json::from_str(&analysis.payload_json).unwrap();
+        assert_eq!(regions.len(), count);
+        for region in &regions {
+            assert_eq!(region["class_id"], 4);
+            assert_eq!(region["label_fr"], "avion");
+            assert!(region["score"].as_f64().unwrap() > 0.5);
+        }
+        if let [first, second] = regions.as_slice() {
+            assert!((first["y"].as_f64().unwrap() - second["y"].as_f64().unwrap()).abs() > 0.2);
+        }
+        report.insert(photo.relative_path.clone(), serde_json::json!(regions));
+    }
+    println!("OBJ-003-E {}", serde_json::Value::Object(report));
+}

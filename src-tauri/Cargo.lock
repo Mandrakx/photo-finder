@@ -2397,6 +2397,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "photo-finder-geo"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "source-access",
+]
+
+[[package]]
 name = "photo-finder-indexer"
 version = "0.1.0"
 dependencies = [
@@ -2404,6 +2414,7 @@ dependencies = [
  "chrono",
  "image",
  "photo-finder-catalog",
+ "photo-finder-geo",
  "serde",
  "serde_json",
  "source-access",

@@ -101,8 +101,9 @@ impl Drop for Transport {
 
 impl Transport {
     pub(super) fn open(
-        input: impl Write + Send + 'static,
+        mut input: impl Write + Send + 'static,
         output: impl Read + Send + 'static,
+        preview: Vec<u8>,
     ) -> io::Result<Self> {
         let registry = Arc::new(Mutex::new(Some(HashMap::new())));
         let (writer, frames) = mpsc::sync_channel(MAX_PENDING);
@@ -110,7 +111,10 @@ impl Transport {
         thread::Builder::new()
             .name("worker-stdin".into())
             .spawn(move || {
-                write_frames(input, frames, &write_jobs);
+                if input.write_all(&preview).is_ok() {
+                    drop(preview);
+                    write_frames(input, frames, &write_jobs);
+                }
                 close(&write_jobs);
             })?;
         let read_jobs = Arc::clone(&registry);

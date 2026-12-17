@@ -1,8 +1,10 @@
 //! Accès au catalogue local, protégé par les identités des racines et fichiers.
+mod object_analysis;
 mod thumbnail_cache;
 use catalog_storage::{CatalogStorage, LogicalFile};
 use photo_finder_catalog::{
-    migrate_snapshot, AnnotationEditError, CatalogReader, CatalogWriter, GalleryPhotoDetails,
+    migrate_snapshot, AnnotationEditError, CatalogReader, CatalogWriter, GalleryOriginal,
+    GalleryPhotoDetails,
     KeywordEdit, SourceRegistrationError, TextEdit, TextEdits,
 };
 use photo_finder_indexer::{
@@ -96,6 +98,7 @@ pub struct Library {
     storage: CatalogStorage,
     registry: Mutex<RootRegistry>,
     image_decoder: Mutex<()>,
+    object_detector: Mutex<()>,
     cache: thumbnail_cache::Cache,
     cache_error: std::sync::atomic::AtomicBool,
     prefetch: Mutex<()>,
@@ -131,6 +134,7 @@ impl Library {
             storage,
             registry: Mutex::new(restored),
             image_decoder: Mutex::new(()),
+            object_detector: Mutex::new(()),
             cache: Default::default(),
             cache_error: Default::default(),
             prefetch: Mutex::new(()),
@@ -234,6 +238,10 @@ impl Library {
             .gallery_original(photo_id)
             .map_err(io::Error::other)?
             .ok_or(io::ErrorKind::NotFound)?;
+        self.render_snapshot(&location, size)
+    }
+
+    fn render_snapshot(&self, location: &GalleryOriginal, size: DisplaySize) -> io::Result<Vec<u8>> {
         let fingerprint = ExactFingerprint {
             byte_size: location.byte_size,
             blake3: location.blake3,
@@ -255,7 +263,7 @@ impl Library {
                 return Ok(data);
             }
         }
-        let relative = Path::new(&location.relative_path);
+        let relative = Path::new(&location.file.relative_path);
         if relative.as_os_str().is_empty()
             || !relative
                 .components()
