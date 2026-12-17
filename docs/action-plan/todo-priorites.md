@@ -238,3 +238,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a vérifié le SHA-256 du Cargo.lock de SRC-001-K, comparé l’archive au verrou et les 1 072 octets de la notice à LICENSE-MIT. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve smallvec 1.15.1 dans l’extension et vérifie dix fichiers installés et douze pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré et INT-015 attend OBJ-007, OBJ-008 et SEC-007.
 - Suite — Comparer l’archive de aho-corasick 1.1.3 au verrou des bindings et examiner ses mentions. Cette version est présente dans le graphe et dans l’extension. Poursuivre la revue des dépendances et des composants /rust/deps avant la décision d’adoption.
+
+- [x] **SRC-001-Q** Vérifier et joindre la notice MIT d’aho-corasick 1.1.3 au lot de qualification de tokenizers Windows.
+
+### Reprise après SRC-001-Q
+
+- Fichiers — A0 en série sur main depuis 98908a3. Réservation du 17 décembre 2026 de 02:18 à 02:38 UTC (15 minutes de qualification et 5 de revue), libérée après vérification. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/aho-corasick-1.1.3-LICENSE-MIT-NOTICE.
+- Tests — Python a contrôlé le SHA-256 du Cargo.lock de SRC-001-K et celui de l’archive, puis comparé la notice octet par octet à LICENSE-MIT. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve aho-corasick 1.1.3 dans tokenizers.pyd et vérifie dix notices installées et treize pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Comparer l’archive de memchr 2.7.5 au verrou des bindings et examiner ses mentions. Cette dépendance d’aho-corasick apparaît aussi dans l’extension qualifiée.

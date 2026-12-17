@@ -265,3 +265,7 @@ L’archive Cargo correspond au SHA-256 du verrou des bindings vérifié en SRC-
 ## SRC-001-P · Licence de smallvec 1.15.1
 
 Dans le graphe Windows, unicode-normalization-alignments 0.1.12 dépend de smallvec 1.15.1. L’archive Cargo de smallvec porte le SHA-256 `67b1b7a3b5fe4f1376887184045fcf45c69e92af734b7aaddc05fb777b6fbd03` du verrou des bindings de SRC-001-K. Le lot retient l’option MIT du manifeste et reproduit les 1 072 octets de LICENSE-MIT, avec l’attribution de 2018 à The Servo Project Developers. L’audit contrôle le chemin de cette version dans l’extension Windows épinglée et l’empreinte de la notice. [Archive Cargo](https://static.crates.io/crates/smallvec/smallvec-1.15.1.crate) · [Notice MIT](notices/tokenizers-0.22.1/smallvec-1.15.1-LICENSE-MIT-NOTICE)
+
+## SRC-001-Q · Licence d’aho-corasick 1.1.3
+
+L’archive Cargo porte le SHA-256 `8e60d3430d3a69478ad0993f19238d2df97c507009a52b3c10addcd7f6bcb916` inscrit dans le verrou des bindings de SRC-001-K. Le manifeste et COPYING autorisent le choix entre Unlicense et MIT. Le lot retient MIT et reproduit les 1 081 octets de LICENSE-MIT, attribuée à Andrew Gallant en 2015. L’audit vérifie l’empreinte de cette copie et le chemin de version dans l’extension Windows qualifiée. [Archive Cargo](https://static.crates.io/crates/aho-corasick/aho-corasick-1.1.3.crate) · [Notice MIT](notices/tokenizers-0.22.1/aho-corasick-1.1.3-LICENSE-MIT-NOTICE)
