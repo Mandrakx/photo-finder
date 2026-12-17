@@ -198,6 +198,20 @@ pwsh -NoProfile -File worker/semantic/measure-windows-memory.ps1 -QualificationR
 
 La décision de redistribution et le raccordement des encodeurs au worker applicatif restent ouverts.
 
+## SRC-001-AZ · Encodeurs ONNX dans le worker
+
+Sur Windows x64, le worker négocie `siglip2` à la révision `75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2` et annonce `CPUExecutionProvider`. Il vérifie les SHA-256 des graphes FP32 de SRC-001-D et du tokenizer de SRC-001-H avant chargement. Les deux modes utilisent ONNX Runtime 1.23.0, CPython embarqué 3.12.10 et deux threads intra-op. Les sorties image et texte contiennent chacune 768 composantes normalisées, l’identifiant du modèle, la révision et la clé d’invalidation. [Adaptateur du worker](stdio_encoder.py) · [Sonde de qualification](qualify_worker.py)
+
+Le témoin CPU direct et le worker reproduisent les vingt top 10 de la référence sur trente vues. L’écart maximal aux 200 cosinus de référence vaut respectivement 7,9601 × 10⁻⁷ et 7,8623 × 10⁻⁷. La sonde réutilise les pixels décodés du corpus pour comparer les encodeurs à entrée identique. Un second essai lance le point d’entrée embarqué, transmet un JPEG de plage par stdin et demande les deux vecteurs dans une même trame. Au rejeu, la réponse image est identique. Le vecteur texte est identique entre les deux modes. Un jeton inconnu et une phrase trop longue renvoient chacun `INVALID_REQUEST`. Le manifeste des sept copies concorde avant et après.
+
+Pour reproduire dans un espace dédié, préparer une copie de SRC-001-H avec ses dépendances et le registre d’erreurs. Installer les graphes et le tokenizer sous `worker-runtime/siglip2/`, le dossier `worker/core` courant et les quatre modules `encode_images.py`, `encode_texts.py`, `vector_payload.py` et `stdio_encoder.py` sous `worker-runtime/worker/semantic/`. Placer `qualify_worker.py`, `evaluation_corpus.py`, `windows_full_corpus.py`, `results.json` et `samples/` dans le dossier `qualification` voisin de `worker-runtime`. Depuis `worker-runtime`, lancer la recette.
+
+```powershell
+./python.exe -I -B -S -u -c "import sys,runpy;sys.path[:0]=['worker','../qualification'];runpy.run_module('qualify_worker',run_name='__main__')"
+```
+
+`--stdio --siglip2` accepte les requêtes texte. `--stdio --siglip2-preview JETON OCTETS` reçoit le JPEG avant les trames JSON et permet d’encoder aussi l’aperçu avec ce jeton. L’essai par flux porte sur un aperçu JPEG. Les trente vues de référence sont corrélées et ne mesurent pas la généralisation en photothèque. Le déclenchement dans Tauri, le maintien d’un worker entre les aperçus et la publication des vecteurs par révision de contenu restent à qualifier.
+
 ## SRC-001-I · Notices de la copie Windows qualifiée
 
 Le 17 décembre 2026, `python -B worker/semantic/audit_windows_notices.py <racine-SRC-001-H>` a vérifié les SHA-256 des deux graphes ONNX, du tokenizer JSON et des cinq wheels. Le contrôle compare octet par octet les fichiers de licence et de mentions repérés par leur nom dans les wheels avec les fichiers installés dans `worker-runtime/packages`. La sortie JSON donne les chemins à conserver. Une liste vide signale une pièce à rechercher en amont.

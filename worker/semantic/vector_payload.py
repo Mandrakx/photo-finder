@@ -26,12 +26,17 @@ def _require(data, field):
     return value
 
 
-def to_payload_json(encoded, dimension=DIMENSION):
-    """encoded = résultat d'encode_image ; renvoie le payload_json (float32 -> float exact)."""
+def vector_payload(encoded, dimension=DIMENSION):
+    """Valide le résultat d'encodage avant transmission ou publication."""
     fields = {name: _require(encoded, name) for name in ("key", "model_id", "revision")}
     vector = [float(x) for x in np.asarray(encoded["vector"], dtype=np.float32)]
     _check(vector, dimension)
-    return json.dumps({"vector": vector, **fields}, allow_nan=False)
+    return {"vector": vector, **fields}
+
+
+def to_payload_json(encoded, dimension=DIMENSION):
+    """Renvoie le payload_json (float32 -> float exact)."""
+    return json.dumps(vector_payload(encoded, dimension), allow_nan=False)
 
 
 def read_payload_json(payload_json, dimension=DIMENSION, expected_key=None):

@@ -11,26 +11,44 @@ def main() -> int:
     mode.add_argument("--check", action="store_true", help="Vérifier le démarrage")
     mode.add_argument("--stdio", action="store_true", help="Négocier le protocole JSON sur les flux standard")
     mode.add_argument("--diagnose-cuda", action="store_true", help="Vérifier les capacités CUDA")
-    detector = parser.add_mutually_exclusive_group()
-    detector.add_argument("--rt-detr", type=UUID, nargs="+", metavar="JETON",
-                          help="Détecter les objets sur un ou deux dérivés préparés")
-    detector.add_argument("--qualify-rt-detr", type=UUID, nargs="+", metavar="JETON",
-                          help="Qualifier RT-DETR et renvoyer les détections brutes")
-    detector.add_argument("--rt-detr-preview", nargs=2, metavar=("JETON", "OCTETS"),
-                          help="Détecter les objets d'un aperçu JPEG reçu sur stdin")
+    model = parser.add_mutually_exclusive_group()
+    model.add_argument("--rt-detr", type=UUID, nargs="+", metavar="JETON",
+                       help="Détecter les objets sur un ou deux dérivés préparés")
+    model.add_argument("--qualify-rt-detr", type=UUID, nargs="+", metavar="JETON",
+                       help="Qualifier RT-DETR et renvoyer les détections brutes")
+    model.add_argument("--rt-detr-preview", nargs=2, metavar=("JETON", "OCTETS"),
+                       help="Détecter les objets d'un aperçu JPEG reçu sur stdin")
+    model.add_argument("--siglip2", action="store_true", help="Encoder les requêtes françaises")
+    model.add_argument("--siglip2-preview", nargs=2, metavar=("JETON", "OCTETS"),
+                       help="Encoder aussi un aperçu JPEG reçu sur stdin")
     args = parser.parse_args()
-    if args.rt_detr_preview:
+    preview = args.rt_detr_preview or args.siglip2_preview
+    if preview:
         if not args.stdio:
-            parser.error("--rt-detr-preview exige --stdio")
-        token, size = args.rt_detr_preview
+            option = "--rt-detr-preview" if args.rt_detr_preview else "--siglip2-preview"
+            parser.error(f"{option} exige --stdio")
+        token, size = preview
         try:
             token, size = str(UUID(token)), int(size)
         except ValueError:
             parser.error("Jeton ou longueur d'aperçu invalide")
 
-        from objects.stdio_detector import serve_preview
+        if args.rt_detr_preview:
+            from objects.stdio_detector import serve_preview
 
-        return serve_preview(token, size)
+            return serve_preview(token, size)
+
+        from semantic.stdio_encoder import serve_encoder
+
+        return serve_encoder(token, size)
+
+    if args.siglip2:
+        if not args.stdio:
+            parser.error("--siglip2 exige --stdio")
+
+        from semantic.stdio_encoder import serve_encoder
+
+        return serve_encoder()
 
     tokens = args.rt_detr or args.qualify_rt_detr
     if tokens and not args.stdio:

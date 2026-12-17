@@ -8,6 +8,10 @@ SEQUENCE_LENGTH = 64
 DIMENSION = 768
 
 
+class TextLengthError(ValueError):
+    """La phrase ne tient pas dans l'entrée du graphe."""
+
+
 def load_tokenizer(path):
     """Même tokenisation que windows_onnx_corpus : tokenizer.json, rembourrage <pad> à 64."""
     from tokenizers import Tokenizer
@@ -30,7 +34,7 @@ def encode_text(phrase, session, tokenizer, model_id, revision):
     """Renvoie {vector, model_id, revision, key}; session = InferenceSession (ou factice)."""
     ids = np.asarray([tokenizer.encode(phrase).ids], dtype=np.int64)
     if ids.shape != (1, SEQUENCE_LENGTH):
-        raise ValueError(f"tokenisation de forme {ids.shape}, attendu (1, {SEQUENCE_LENGTH})")
+        raise TextLengthError(f"tokenisation de forme {ids.shape}, attendu (1, {SEQUENCE_LENGTH})")
     vector = np.asarray(session.run(["embedding"], {"input_ids": ids})[0][0], dtype=np.float32)
     norm = np.linalg.norm(vector)
     if not np.isfinite(norm) or norm == 0:
