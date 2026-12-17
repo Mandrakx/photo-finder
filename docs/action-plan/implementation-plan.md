@@ -39,7 +39,7 @@ La file de travail détaille l’ordre des jalons, les preuves réutilisables et
 
 ## Point de reprise · 17 décembre 2026
 
-**76 tâches V1 sur 160** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+**78 tâches V1 sur 160** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
@@ -142,7 +142,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **76 / 160** | **48 %** |
+| **V1 uniquement** | A0 | **78 / 160** | **49 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -759,13 +759,13 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 
 ### SRC-001
 
-- [ ] **Évaluer puis intégrer SigLIP 2** · A4 · P0 · L · REVIEW
+- [x] **Évaluer puis intégrer SigLIP 2** · A4 · P0 · L · DONE
   - Prérequis — [AI-008](#ai-008), [QA-001](#qa-001)
   - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0007](../adr/0007-semantic-search.md)
   - Résultat attendu — Le rapport compare des requêtes françaises à des images témoins et consigne la décision sur le modèle.
   - Preuve partielle — [Résultats SigLIP 2 et BM25](../../worker/semantic/evaluation.md), `12c0e80`. Sur vingt formulations françaises et trente vues corrélées, SigLIP 2 retrouve une vue pertinente au premier rang pour les vingt, contre dix pour BM25. L’adoption de production attend la qualification Windows LPAC.
   - Qualification complémentaire — `a6733dc`, concordance du premier rang sur trois requêtes en CPU NumPy sous Windows LPAC. Le commit `9e3ae5b` reproduit les vingt classements de référence avec les encodeurs ONNX sous LPAC. Examiner ces résultats et les limites du corpus pour décider de l’adoption locale avant SRC-002.
-  - Critère de sortie — Adopter pour l’usage local si au moins 18 requêtes sur 20 placent une vue pertinente au rang 1, si les encodeurs ONNX reproduisent les classements sous LPAC et si la mémoire est mesurée avec la galerie ouverte. Ces trois points sont acquis (`12c0e80`, `9e3ae5b`, `d4031a6`). Sinon, passer en BLOCKED en nommant le critère manquant.
+  - Critère de sortie — Adopter pour l’usage local si au moins 18 requêtes sur 20 placent une vue pertinente au rang 1, si les encodeurs ONNX reproduisent les classements sous LPAC et si la mémoire est mesurée avec la galerie ouverte. Ces trois points sont acquis (`12c0e80`, `9e3ae5b`, `d4031a6`). Décision A0 du 17 décembre 2026 : SigLIP 2 adopté pour l’usage local (20 requêtes sur 20 au rang 1 contre 10 pour BM25). Sinon, passer en BLOCKED en nommant le critère manquant.
 
 ### SRC-002
 
@@ -974,13 +974,13 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-001
 
-- [ ] **Évaluer et intégrer RT-DETR** · A6 · P0 · L · REVIEW
+- [x] **Évaluer et intégrer RT-DETR** · A6 · P0 · L · DONE
   - Prérequis — [AI-008](#ai-008), [QA-001](#qa-001)
   - Références — [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Le rapport mesure erreurs, latence et mémoire sur le corpus avant adoption.
   - Preuve partielle — [Mesure sur RTX 3090](../../worker/objects/qualification-rt-detr.md), `3925085`. Huit instances annotées retrouvées sur huit vues et cinq classes. Une prédiction de table est hors périmètre. Débit de 40,92 images/s par lots de quatre sous WSL2 confiné. Confirmer sur un corpus plus représentatif et sur le runtime de production Windows avant adoption.
   - Qualification complémentaire — `89b644b`, précision 66,7 % et rappel 63,2 % sur douze vues difficiles. Windows LPAC retrouve les 32 régions sur vingt vues en CPU et avec DirectML, respectivement `fae0f3b` et `448d646`. La mesure mémoire et les limites de redistribution sont consignées en `da344ef`. Valider la qualité sur des scènes indépendantes pour la décision d’usage local. La revue de redistribution est suspendue.
-  - Critère de sortie — Adopter pour l’usage local si l’inférence passe par le worker de production sous LPAC sur des aperçus préparés par Rust, si un résultat périmé est refusé et si la précision, le rappel, la mémoire et le débit sont mesurés. Ces points sont acquis (`cfbfe2f`, `6c0356c`, `a7c5766`, `89b644b`, `da344ef`). Les fragmentations sous occultation sont des limites consignées, corrigeables via OBJ-007. Les tests sur d’autres véhicules ne bloquent pas l’adoption.
+  - Critère de sortie — Adopter pour l’usage local si l’inférence passe par le worker de production sous LPAC sur des aperçus préparés par Rust, si un résultat périmé est refusé et si la précision, le rappel, la mémoire et le débit sont mesurés. Ces points sont acquis (`cfbfe2f`, `6c0356c`, `a7c5766`, `89b644b`, `da344ef`). Décision A0 du 17 décembre 2026 : RT-DETR adopté pour l’usage local. Les fragmentations sous occultation sont des limites consignées, corrigeables via OBJ-007. Les tests sur d’autres véhicules ne bloquent pas l’adoption.
 
 ### OBJ-002
 

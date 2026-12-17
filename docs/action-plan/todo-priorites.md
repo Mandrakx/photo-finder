@@ -775,3 +775,21 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé les empreintes du verrou de SRC-001-K et de l’archive, puis comparé la notice octet par octet au LICENSE. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve numpy dans tokenizers.pyd et rattache sa notice. Résultat : 47 pièces supplémentaires, 39 paquets sur 101 avec pièce. Aucun original ouvert.
 - Limites — SRC-001 reste en revue pour redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué avec 2 détails conservés sur 14 pour BLIP + Marian. INT-014 est livré ; INT-015 attend OBJ-007, OBJ-008 et SEC-007.
 - Suite — Audit de pyo3 0.25.1 suspendu le 17 décembre sur décision de l’utilisateur. Reprendre par l’examen technique de SRC-001-H pour décider de l’usage local des encodeurs ONNX. En parallèle, mesurer la détection sur des scènes indépendantes et comparer les légendes au seuil de fidélité d’OBJ-008.
+
+- [x] **OBJ-001** Décision d’adoption de RT-DETR pour l’usage local, critères de sortie acquis.
+
+### Reprise après OBJ-001
+
+- Fichiers — `docs/action-plan/implementation-plan.md` (fiche, statut DONE, compteurs), `passation.md`.
+- Tests — `python -X utf8 docs/action-plan/status-v1.py` donne 78/160 DONE. Critères acquis par `cfbfe2f`, `6c0356c`, `a7c5766`, `89b644b`, `da344ef`.
+- Limites — Fragmentations sous occultation consignées, corrigeables par OBJ-007. Une seule catégorie de véhicule indépendante. Redistribution en pause.
+- Suite — OBJ-002 puis OBJ-003, avec OBJ-004 en parallèle.
+
+- [x] **SRC-001** Décision d’adoption de SigLIP 2 pour l’usage local, critères de sortie acquis.
+
+### Reprise après SRC-001
+
+- Fichiers — `docs/action-plan/implementation-plan.md` (fiche, statut DONE, compteurs), `passation.md`.
+- Tests — `python -X utf8 docs/action-plan/status-v1.py` donne 78/160 DONE. Critères acquis par `12c0e80` (20/20 contre 10 BM25), `9e3ae5b` (ONNX sous LPAC), `d4031a6` (mémoire).
+- Limites — Corpus de trente vues corrélées. Redistribution en pause.
+- Suite — SRC-002 puis OBJ-005, SRC-003 et SRC-004.
