@@ -910,3 +910,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `python -X utf8 -m pytest semantic/test_encode_texts.py semantic/test_encode_images.py -q` depuis `worker/` : 11 réussis, 2 ignorés ; avec `SIGLIP2_TEXT_ONNX` sur le graphe CPU : 7 réussis (forme 768, norme 1, reproductibilité). Rejoué par A0.
 - Limites — SRC-003 reste TODO : pas d’égalité avec les vecteurs PyTorch de référence, pas de normalisation Unicode de la clé, aucun branchement au stockage ni au worker.
 - Suite — Comparer aux vecteurs de référence du corpus SRC-001, puis brancher au worker (SRC-004).
+
+- [x] **IDX-015-A** Empreinte perceptuelle dHash 64 bits, distance de Hamming, échec de décodage distinct de l’absence.
+
+### Reprise après IDX-015-A
+
+- Fichiers — `crates/indexer/src/phash.rs`, `crates/indexer/src/lib.rs`, `crates/indexer/tests/phash.rs` (`261d4be78a4548cac5ba0385fec3e131ee63e155`).
+- Tests — `cargo test --locked --manifest-path crates/indexer/Cargo.toml` OK (4 tests `phash` : identique 0, moitié + JPEG 70 ≤ 10, sans rapport > 10, `DecodeFailed` ≠ `Absent`) ; fmt et Clippy strict OK. Rejoué par A0.
+- Limites — IDX-015 reste TODO : pas de stockage dans la base dérivée, seuil 10 non mesuré sur photos réelles, pas branché sur `decode_original`.
+- Suite — Stocker l’empreinte dans la base dérivée (CAT-009) et mesurer le seuil sur copies isolées.

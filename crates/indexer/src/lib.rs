@@ -4,6 +4,7 @@ pub mod decode;
 mod fingerprint;
 mod formats;
 pub mod metadata;
+pub mod phash;
 mod selection;
 
 pub use fingerprint::{fingerprint_original, ExactFingerprint};

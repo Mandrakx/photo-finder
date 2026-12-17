@@ -1,0 +1,46 @@
+//! Empreinte perceptuelle 64 bits (dHash) d’une image déjà décodée et orientée (ADR-0021).
+//! Calcul en mémoire uniquement : rien n’est stocké dans la base dérivée à ce jalon.
+
+use image::imageops::{resize, FilterType};
+use image::DynamicImage;
+
+use crate::decode::DecodeError;
+
+/// Distance de Hamming au plus égale à ce seuil : candidat proche doublon.
+/// Provisoire : à mesurer sur un corpus autorisé (ADR-0021).
+pub const CANDIDATE_MAX_DISTANCE: u32 = 10;
+
+/// Une empreinte absente (jamais tentée) reste distincte d’un échec de décodage.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PerceptualHash {
+    Computed(u64),
+    DecodeFailed(DecodeError),
+    Absent,
+}
+
+impl PerceptualHash {
+    /// `None` : décodage non tenté, donc empreinte absente.
+    pub fn from_decode(decoded: Option<Result<&DynamicImage, DecodeError>>) -> Self {
+        match decoded {
+            None => Self::Absent,
+            Some(Err(error)) => Self::DecodeFailed(error),
+            Some(Ok(image)) => Self::Computed(dhash(image)),
+        }
+    }
+}
+
+/// dHash : niveaux de gris réduits à 9x8, un bit par comparaison horizontale.
+pub fn dhash(image: &DynamicImage) -> u64 {
+    let small = resize(&image.to_luma8(), 9, 8, FilterType::Triangle);
+    let mut hash = 0u64;
+    for y in 0..8 {
+        for x in 0..8 {
+            hash = (hash << 1) | u64::from(small.get_pixel(x, y)[0] < small.get_pixel(x + 1, y)[0]);
+        }
+    }
+    hash
+}
+
+pub fn hamming_distance(a: u64, b: u64) -> u32 {
+    (a ^ b).count_ones()
+}
