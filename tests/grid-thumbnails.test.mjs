@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
-import { createThumbnailLoader } from '../src/grid-thumbnails.ts';
+import { createPhotoImageLoader } from '../src/photo-image-loader.ts';
 
 test('scrolling discards queued and late results while active tiles retain the right bytes', async () => {
   const reads = new Map();
-  const load = createThumbnailLoader((id) => new Promise((resolve, reject) => {
+  const load = createPhotoImageLoader((id) => new Promise((resolve, reject) => {
     reads.set(id, { resolve, reject });
   }));
   const urls = new Map();

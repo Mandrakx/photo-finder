@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createLibrarySearch, type SearchState, type SearchTransport } from '../library-search';
 import type { DetailLookup } from '../photo-details';
-import type { LoadThumbnail } from '../grid-thumbnails';
+import type { LoadPhotoImage } from '../photo-image-loader';
 import { usePhotoDetails } from '../use-photo-details';
 import { ActionButton } from './ActionButton';
 import { PhotoViewer } from './PhotoViewer';
@@ -42,6 +42,7 @@ export function LibraryNavigation({
   indexing,
   readDetails,
   loadThumbnail,
+  loadPreview,
   importing,
   importRevision,
   importStatus,
@@ -51,7 +52,8 @@ export function LibraryNavigation({
   collections?: Partial<Record<GallerySection, readonly PhotoSummary[]>>;
   indexing: ReactNode;
   readDetails: DetailLookup;
-  loadThumbnail?: LoadThumbnail;
+  loadThumbnail?: LoadPhotoImage;
+  loadPreview?: LoadPhotoImage;
   importing: boolean;
   importRevision: number;
   importStatus: ReactNode;
@@ -359,6 +361,8 @@ export function LibraryNavigation({
       </main>
       {viewedPhoto && (
         <PhotoViewer
+          loadPreview={searching ? loadPreview : undefined}
+          importRevision={importRevision}
           photo={details?.photo_id === viewedPhoto.id ? {
             ...viewedPhoto,
             title: details.name,
@@ -373,6 +377,7 @@ export function LibraryNavigation({
           onStep={(step) => openViewer(viewedIndex + step)}
           onClose={() => {
             setViewer(null);
+            if (context.selection.size <= 1) updateGallery({ selection: new Set([viewedPhoto.id]) });
             setFocusRequest({ index: viewedIndex });
           }}
         />

@@ -101,7 +101,7 @@ function Read-GalleryTiles($viewport, $rows, $buttons, $expected, [bool]$offline
             $label = if ($missing) { "Miniature indisponible $name" } else { $name }
             if ($offline) { $label += ' Source indisponible' }
             if ($title -cne $label) { throw "État de $name en attente ($title)." }
-            $kind = if ($missing) { 'unavailable' } elseif ($name -eq 'grille-tournee.jpg') {
+            $kind = if ($missing) { 'unavailable' } elseif ($name -in @('grille-tournee.jpg','vision-portrait.jpg')) {
                 'portrait'
             } elseif ($name -eq 'balise.jpg') { 'balise' } else { 'landscape' }
             $tileBounds = $tile.Current.BoundingRectangle
@@ -124,7 +124,8 @@ function Check-GridPixels([ValidateSet('gallery','filtered','offline')][string]$
     foreach ($name in 'grille-ete-temoin.png','grille-tournee.jpg','grille-illisible.jpg') { [void]$expected.Add($name) }
     if ($mode -eq 'gallery') {
         [void]$expected.Add('balise.jpg')
-        foreach ($i in 4..60) { [void]$expected.Add(('temoin-{0:d2}.png' -f $i)) }
+        foreach ($name in 'vision-horizon.jpg','vision-portrait.jpg') { [void]$expected.Add($name) }
+        foreach ($i in 4..58) { [void]$expected.Add(('temoin-{0:d2}.png' -f $i)) }
     }
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $rows = [Windows.Automation.PropertyCondition]::new($elementType::ClassNameProperty, 'photo-grid-row')

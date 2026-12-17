@@ -206,7 +206,7 @@ fn replaced_registered_directory_blocks_restore_without_touching_the_profile() {
 }
 
 #[test]
-fn thumbnails_resolve_only_catalogued_photos_and_match_their_fingerprint() {
+fn thumbnails_and_previews_resolve_only_catalogued_photos_and_match_their_fingerprint() {
     let bytes = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");
     let f = Fixture::with_image(bytes);
     let path = f.source.join("fixture.jpg");
@@ -224,17 +224,13 @@ fn thumbnails_resolve_only_catalogued_photos_and_match_their_fingerprint() {
         .unwrap()
         .file
         .photo_id;
-    assert!(library
-        .thumbnail(&photo)
-        .unwrap()
-        .starts_with(&[0xff, 0xd8]));
-    assert_eq!(
-        library
-            .thumbnail(path.to_str().unwrap())
-            .unwrap_err()
-            .kind(),
-        io::ErrorKind::NotFound
-    );
+    for render in [Library::thumbnail, Library::preview] {
+        assert!(render(&library, &photo).unwrap().starts_with(&[0xff, 0xd8]));
+        assert_eq!(
+            render(&library, path.to_str().unwrap()).unwrap_err().kind(),
+            io::ErrorKind::NotFound
+        );
+    }
     // Simuler une ancienne révision de catalogue sans toucher à la copie source.
     let mut writer = CatalogWriter::configure(library.storage.open_writer().unwrap()).unwrap();
     writer
@@ -244,6 +240,7 @@ fn thumbnails_resolve_only_catalogued_photos_and_match_their_fingerprint() {
         })
         .unwrap();
     assert!(library.thumbnail(&photo).is_err());
+    assert!(library.preview(&photo).is_err());
     let after = fs::metadata(&path).unwrap();
     assert_eq!(before.modified().unwrap(), after.modified().unwrap());
     assert_eq!(before.permissions(), after.permissions());

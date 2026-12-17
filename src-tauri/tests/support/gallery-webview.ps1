@@ -32,6 +32,8 @@ public static class GalleryWindows {
     [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, Callback callback, IntPtr param);
     [DllImport("user32.dll")] private static extern int GetDlgCtrlID(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr window, System.Text.StringBuilder text, int length);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wparam, string value);
@@ -111,7 +113,10 @@ $oriented = Join-Path $PSScriptRoot '../fixtures/grid-orientation-6.jpg'
 $jpeg = [IO.File]::ReadAllBytes($oriented)
 $broken = [IO.File]::Open((Join-Path $source 'grille-illisible.jpg'), 'CreateNew', 'Write', 'None')
 try { $broken.Write($jpeg, 0, $jpeg.Length - 2) } finally { $broken.Dispose() }
-foreach ($i in 4..60) {
+foreach ($name in 'vision-horizon.jpg','vision-portrait.jpg') {
+    [IO.File]::Copy((Join-Path $PSScriptRoot "../fixtures/$name"), (Join-Path $source $name), $false)
+}
+foreach ($i in 4..58) {
     [IO.File]::Copy($png, (Join-Path $source ('temoin-{0:d2}.png' -f $i)), $false)
 }
 function Get-SourceState {
@@ -172,7 +177,9 @@ function Submit-Search([string]$text, [string]$exact, [string]$expected) {
     $null = Named $app $expected
 }
 . (Join-Path $PSScriptRoot 'gallery-grid.ps1')
+. (Join-Path $PSScriptRoot 'gallery-viewer.ps1')
 function Check-Gallery {
+    Check-FilteredViewer
     Submit-Search '' '' '60 photos trouvées.'
     Click-Control (Named $app 'Afficher la suite')
     $null = Named $app '61 photos trouvées.'

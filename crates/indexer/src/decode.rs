@@ -8,8 +8,6 @@ use source_access::{open_original, SourceRef};
 
 use crate::{ExactFingerprint, PhotoFormat};
 
-const THUMBNAIL_EDGE: u32 = 320;
-
 const MAX_INPUT: u64 = 128 * 1024 * 1024;
 const MAX_DIMENSION: u32 = 32_768;
 const PIXEL_BUDGET: u64 = 512 * 1024 * 1024;
@@ -59,9 +57,29 @@ pub fn thumbnail_original(
     format: PhotoFormat,
     fingerprint: ExactFingerprint,
 ) -> Result<Vec<u8>, DecodeError> {
+    render_original(source, format, fingerprint, DisplaySize::Thumbnail)
+}
+
+#[derive(Clone, Copy)]
+pub enum DisplaySize {
+    Thumbnail,
+    Preview,
+}
+
+/// Produit un JPEG orienté, sans métadonnées ni agrandissement des petites images.
+pub fn render_original(
+    source: &SourceRef,
+    format: PhotoFormat,
+    fingerprint: ExactFingerprint,
+    size: DisplaySize,
+) -> Result<Vec<u8>, DecodeError> {
+    let edge = match size {
+        DisplaySize::Thumbnail => 320,
+        DisplaySize::Preview => 1600,
+    };
     let image = decode(source, format, Some(fingerprint))?;
-    let image = if image.width().max(image.height()) > THUMBNAIL_EDGE {
-        image.thumbnail(THUMBNAIL_EDGE, THUMBNAIL_EDGE)
+    let image = if image.width().max(image.height()) > edge {
+        image.thumbnail(edge, edge)
     } else {
         image
     };

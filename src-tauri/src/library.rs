@@ -4,8 +4,9 @@ use photo_finder_catalog::{
     migrate_snapshot, CatalogReader, CatalogWriter, SourceRegistrationError,
 };
 use photo_finder_indexer::{
-    decode::thumbnail_original, metadata::ExtractedMetadata, reconcile_source, ExactFingerprint,
-    PhotoFormat, ScanReport,
+    decode::{render_original, DisplaySize},
+    metadata::ExtractedMetadata,
+    reconcile_source, ExactFingerprint, PhotoFormat, ScanReport,
 };
 use source_access::{CatalogFile, CatalogFiles, RootRegistry, SourceRef};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -91,7 +92,7 @@ pub struct Library {
     worker_profiles: PathBuf,
     storage: CatalogStorage,
     registry: Mutex<RootRegistry>,
-    thumbnail_decoder: Mutex<()>,
+    image_decoder: Mutex<()>,
 }
 
 impl Library {
@@ -123,7 +124,7 @@ impl Library {
             worker_profiles,
             storage,
             registry: Mutex::new(restored),
-            thumbnail_decoder: Mutex::new(()),
+            image_decoder: Mutex::new(()),
         })
     }
 
@@ -131,12 +132,20 @@ impl Library {
         reader(&self.storage)
     }
 
-    /// Décode un seul original à la fois, sans bloquer les imports ou les recherches.
     pub fn thumbnail(&self, photo_id: &str) -> io::Result<Vec<u8>> {
+        self.render(photo_id, DisplaySize::Thumbnail)
+    }
+
+    pub fn preview(&self, photo_id: &str) -> io::Result<Vec<u8>> {
+        self.render(photo_id, DisplaySize::Preview)
+    }
+
+    /// Décode un seul original à la fois, sans bloquer les imports ou les recherches.
+    fn render(&self, photo_id: &str, size: DisplaySize) -> io::Result<Vec<u8>> {
         let _decoder = self
-            .thumbnail_decoder
+            .image_decoder
             .lock()
-            .map_err(|_| io::Error::other("Miniature indisponible."))?;
+            .map_err(|_| io::Error::other("Image indisponible."))?;
         let location = self
             .reader()?
             .gallery_original(photo_id)
@@ -159,13 +168,14 @@ impl Library {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
         let source = SourceRef::from_path(root.join(relative))?;
-        thumbnail_original(
+        render_original(
             &source,
             format,
             ExactFingerprint {
                 byte_size: location.byte_size,
                 blake3: location.blake3,
             },
+            size,
         )
         .map_err(io::Error::other)
     }

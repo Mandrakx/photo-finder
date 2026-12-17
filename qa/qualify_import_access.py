@@ -1,4 +1,4 @@
-"""Qualify relative file opens during import and thumbnail display on Windows."""
+"""Qualify source opens during import, grid and viewer display on Windows."""
 import argparse
 import io
 import json
@@ -26,9 +26,9 @@ def replace_once(text, old, new):
     return text.replace(old, new)
 
 
-def instrument(scratch):
+def instrument(scratch, tree):
     archive = subprocess.check_output(
-        ["git", "archive", "--format=zip", "HEAD", "crates", "contracts", "src-tauri"],
+        ["git", "archive", "--format=zip", tree, "crates", "contracts", "src-tauri"],
         cwd=PROJECT,
     )
     with zipfile.ZipFile(io.BytesIO(archive)) as files:
@@ -55,6 +55,10 @@ def instrument(scratch):
             let jpeg = library.thumbnail(&photo.photo_id)?;
             if !jpeg.starts_with(&[0xff, 0xd8]) {
                 return Err("expected a gallery thumbnail".into());
+            }
+            let preview = library.preview(&photo.photo_id)?;
+            if !preview.starts_with(&[0xff, 0xd8]) {
+                return Err("expected a viewer preview".into());
             }
         }
 """ + marker)
@@ -85,6 +89,7 @@ def mutation(event):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tree", default="HEAD", help="Git tree to qualify (defaults to HEAD)")
     parser.add_argument("deployment", type=Path, help="existing private photo-finder-idx005-* LPAC test deployment")
     args = parser.parse_args()
     deployment = args.deployment.absolute()
@@ -97,7 +102,7 @@ def main():
     if not (deployment / "worker-runtime/exiftool/exiftool").is_file():
         parser.error("qualified runtime missing")
     scratch = Path(tempfile.mkdtemp(prefix="photo-finder-access-"))
-    instrument(scratch)
+    instrument(scratch, args.tree)
     build = subprocess.check_output(
         ["cargo", "build", "--locked", "--offline", "--example", "qualify_import_access", "--message-format=json",
          "--manifest-path", str(scratch / "src-tauri/Cargo.toml")], cwd=scratch, text=True,
@@ -133,7 +138,7 @@ def main():
     print("Witness write opens: 1 successful, 1 rejected (sharing violation)")
     for (target, access, disposition, options, status), count in sorted(events.items()):
         print(f"{target}: access={access:#x} disposition={disposition} options={options:#x} status={status:#x} count={count}")
-    print("1 photo published, JPEG thumbnail read, 0 mutation requests observed, source snapshot identical")
+    print("1 photo published, JPEG thumbnail and preview read, 0 mutation requests observed, source snapshot identical")
 
 
 if __name__ == "__main__":

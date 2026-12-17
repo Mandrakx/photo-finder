@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { viewerImage, viewerPan } from '../viewer-image';
+import type { LoadPhotoImage } from '../photo-image-loader';
 import { ActionButton } from './ActionButton';
 import { PhotoMetadata } from './PhotoMetadata';
 import { availabilityLabels, type PhotoSummary } from './VirtualPhotoGrid';
@@ -12,23 +13,31 @@ type ViewerProps = {
   photo: PhotoSummary;
   index: number;
   count: number;
+  loadPreview?: LoadPhotoImage;
+  importRevision?: number;
   onStep: (offset: number) => void;
   onClose: () => void;
 };
 
 function ViewerContents({
-  photo, index, count, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
+  photo, index, count, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
   metadataOpen, onToggleMetadata,
 }: ViewerProps & MetadataControls & { fullscreen: boolean; onFullscreen: () => void; fullscreenError: boolean }) {
   const [zoomIndex, setZoomIndex] = useState(0);
   const [offset, setOffset] = useState(centered);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const [previewUrl, setPreviewUrl] = useState<string | null>();
+  const [aspectRatio, setAspectRatio] = useState<number>();
   const [imageBox, setImageBox] = useState<{ url: string; width: number; height: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const lastPointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const zoom = zoomLevels[zoomIndex];
-  const source = viewerImage(photo, failed);
+  const readPreview = photo.availability === 'available' && loadPreview;
+  useEffect(() => {
+    if (readPreview) return readPreview(photo.id, setPreviewUrl);
+  }, [readPreview, photo.id]);
+  const source = viewerImage(readPreview ? { ...photo, previewUrl } : photo, failed);
   const url = source?.url;
   const showRegions = !!photo.regions?.length;
   const transform = `translate(${offset.x}px, ${offset.y}px) scale(${zoom})`;
@@ -122,14 +131,16 @@ function ViewerContents({
             src={source.url}
             alt={photo.title}
             draggable={false}
-            style={{ transform }}
+            style={{ transform, width: aspectRatio ? `min(100cqw, ${aspectRatio * 100}cqh)` : undefined }}
+            onLoad={({ currentTarget }) => setAspectRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)}
             onError={() => {
               setFailed((previous) => new Set([...previous, source.url]));
               setZoomIndex(0);
               setOffset(centered);
+              setAspectRatio(undefined);
             }}
           />
-        ) : <p>Aperçu indisponible.</p>}
+        ) : <p role="status">{readPreview && previewUrl === undefined ? 'Chargement de l’aperçu…' : 'Aperçu indisponible.'}</p>}
         {showRegions && source && imageBox?.url === source.url && (
           <div className="viewer-regions" style={{ width: imageBox.width, height: imageBox.height, transform }}>
             {photo.regions?.map(({ x, y, width, height, note }, index) => (
@@ -220,7 +231,7 @@ export function PhotoViewer(props: ViewerProps) {
     >
       <div className="viewer-screen" ref={screen}>
         <ViewerContents
-          key={JSON.stringify([props.photo.id, props.photo.previewUrl, props.photo.thumbnailUrl, props.photo.availability])}
+          key={JSON.stringify([props.photo.id, props.photo.previewUrl, props.photo.thumbnailUrl, props.photo.availability, props.importRevision])}
           {...props}
           onClose={dismiss}
           fullscreen={fullscreen}

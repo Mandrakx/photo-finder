@@ -8,7 +8,7 @@ import { LibraryNavigation } from './components/LibraryNavigation';
 import { indexFormats, SourceSettings, type IndexFormat, type Folder } from './components/SourceSettings';
 import { StatusMessage } from './components/StatusMessage';
 import { createDetailLookup } from './photo-details';
-import { createThumbnailLoader } from './grid-thumbnails';
+import { createPhotoImageLoader } from './photo-image-loader';
 import type { SearchTransport } from './library-search';
 import { createIndexingMonitor, type IndexingTransport, type IndexingView } from './indexing-monitor';
 import './index.css';
@@ -33,10 +33,14 @@ const statusTones = {
 } as const;
 
 const searchPhotos: SearchTransport = (request) => invoke('search', { request });
-const loadThumbnail = createThumbnailLoader(async (photoId) => {
-  const jpeg = await invoke<ArrayBuffer>('photo_thumbnail', { photoId });
-  return new Blob([jpeg], { type: 'image/jpeg' });
-});
+function nativeImageLoader(command: 'photo_thumbnail' | 'photo_preview') {
+  return createPhotoImageLoader(async (photoId) => {
+    const jpeg = await invoke<ArrayBuffer>(command, { photoId });
+    return new Blob([jpeg], { type: 'image/jpeg' });
+  });
+}
+const loadThumbnail = nativeImageLoader('photo_thumbnail');
+const loadPreview = nativeImageLoader('photo_preview');
 const indexingTransport: IndexingTransport = {
   subscribe: (receive) => listen<unknown>('indexing_progress', ({ payload }) => receive(payload)),
   request: (command, request) => invoke(command, { request }),
@@ -120,6 +124,7 @@ function App() {
       searchPhotos={searchPhotos}
       readDetails={readDetails}
       loadThumbnail={loadThumbnail}
+      loadPreview={loadPreview}
       importing={importing.size > 0}
       importRevision={importRevision}
       importStatus={importing.size > 0

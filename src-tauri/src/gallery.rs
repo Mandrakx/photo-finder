@@ -171,12 +171,27 @@ pub(crate) async fn photo_thumbnail(
     window: WebviewWindow,
     photo_id: String,
 ) -> Result<tauri::ipc::Response, PublicError> {
+    gallery_image(window, photo_id, Library::thumbnail).await
+}
+
+#[tauri::command]
+pub(crate) async fn photo_preview(
+    window: WebviewWindow,
+    photo_id: String,
+) -> Result<tauri::ipc::Response, PublicError> {
+    gallery_image(window, photo_id, Library::preview).await
+}
+
+async fn gallery_image(
+    window: WebviewWindow,
+    photo_id: String,
+    read: fn(&Library, &str) -> io::Result<Vec<u8>>,
+) -> Result<tauri::ipc::Response, PublicError> {
     if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }
     with_library(window, move |library| {
-        library
-            .thumbnail(&photo_id)
+        read(library, &photo_id)
             .map(tauri::ipc::Response::new)
             .map_err(io_error)
     })

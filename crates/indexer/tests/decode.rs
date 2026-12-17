@@ -5,7 +5,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use image::codecs::{jpeg::JpegEncoder, png::PngEncoder, webp::WebPEncoder};
 use image::{ExtendedColorType, ImageEncoder};
-use photo_finder_indexer::decode::{decode_original, thumbnail_original, DecodeError};
+use photo_finder_indexer::decode::{
+    decode_original, render_original, thumbnail_original, DecodeError, DisplaySize,
+};
 use photo_finder_indexer::{ExactFingerprint, PhotoFormat};
 use source_access::{create_output, RootRegistry, SourceRef};
 
@@ -165,13 +167,13 @@ fn refuses_large_dimensions_and_large_pixel_buffers_before_decoding() {
 }
 
 #[test]
-fn thumbnails_check_the_entire_file_and_render_oriented_jpeg_within_the_grid_bound() {
+fn gallery_and_viewer_render_oriented_jpegs_at_their_respective_bounds() {
     // Une large image verticale après rotation EXIF.
     let mut bytes = Vec::new();
     let mut encoder = PngEncoder::new(&mut bytes);
     encoder.set_exif_metadata(exif()).unwrap();
     encoder
-        .write_image(&vec![128; 800 * 400], 800, 400, ExtendedColorType::L8)
+        .write_image(&vec![128; 2000 * 1000], 2000, 1000, ExtendedColorType::L8)
         .unwrap();
     let source = fixture(&[("panorama.png", &bytes)]);
     let source_ref = SourceRef::from_path(source.join("panorama.png")).unwrap();
@@ -190,6 +192,15 @@ fn thumbnails_check_the_entire_file_and_render_oriented_jpeg_within_the_grid_bou
     let jpeg = thumbnail_original(&source_ref, PhotoFormat::Png, fingerprint).unwrap();
     let image = image::load_from_memory_with_format(&jpeg, image::ImageFormat::Jpeg).unwrap();
     assert_eq!((image.width(), image.height()), (160, 320));
+    let preview = render_original(
+        &source_ref,
+        PhotoFormat::Png,
+        fingerprint,
+        DisplaySize::Preview,
+    )
+    .unwrap();
+    let image = image::load_from_memory_with_format(&preview, image::ImageFormat::Jpeg).unwrap();
+    assert_eq!((image.width(), image.height()), (800, 1600));
     // Même taille, autre contenu, y compris si un seul octet final diffère.
     let mut substituted = bytes.clone();
     *substituted.last_mut().unwrap() ^= 1;

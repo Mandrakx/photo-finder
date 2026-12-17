@@ -1,7 +1,7 @@
-export type LoadThumbnail = (photoId: string, receive: (url: string | null) => void) => () => void;
+export type LoadPhotoImage = (photoId: string, receive: (url: string | null) => void) => () => void;
 
 // Keep native decoders bounded even if the user scrolls past several windows in succession.
-export function createThumbnailLoader(read: (photoId: string) => Promise<Blob>): LoadThumbnail {
+export function createPhotoImageLoader(read: (photoId: string) => Promise<Blob>): LoadPhotoImage {
   const waiting = new Set<() => Promise<void>>();
   let running = 0;
 

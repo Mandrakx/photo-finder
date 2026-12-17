@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { galleryLayout, galleryWindow, physicalOffset, ROW_STRIDE, TILE_GAP } from '../gallery-layout';
 import type { DetailLookup } from '../photo-details';
-import type { LoadThumbnail } from '../grid-thumbnails';
+import type { LoadPhotoImage } from '../photo-image-loader';
 import { usePhotoDetails } from '../use-photo-details';
 import { ActionButton } from './ActionButton';
 import type { ReaderMetadata } from './PhotoMetadata';
@@ -25,7 +25,7 @@ export type PhotoSummary = Readonly<{
 
 type Measurements = { width: number; height: number; top: number };
 
-function Thumbnail({ photo, load }: { photo: PhotoSummary; load?: LoadThumbnail }) {
+function Thumbnail({ photo, load }: { photo: PhotoSummary; load?: LoadPhotoImage }) {
   const [loaded, setLoaded] = useState<string | null>();
   const [unavailable, setUnavailable] = useState(false);
   const canLoad = photo.availability === 'available' && Boolean(photo.thumbnailRef);
@@ -70,7 +70,7 @@ export function VirtualPhotoGrid({
   photos: readonly PhotoSummary[];
   selectedIds: ReadonlySet<string>;
   lookup?: DetailLookup;
-  loadThumbnail?: LoadThumbnail;
+  loadThumbnail?: LoadPhotoImage;
   importRevision?: number;
   onSelect: (id: string, additive: boolean) => void;
   onOpen: (index: number) => void;
