@@ -2,6 +2,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::num::NonZeroU16;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use photo_finder_catalog::{
@@ -22,9 +23,11 @@ struct Fixture {
 }
 
 fn fixture(names: &[(&str, u8)]) -> Fixture {
+    static NEXT_FIXTURE: AtomicUsize = AtomicUsize::new(0);
     let base = std::env::temp_dir().join(format!(
-        "photo-finder-idx011-{}-{}",
+        "photo-finder-idx011-{}-{}-{}",
         std::process::id(),
+        NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
