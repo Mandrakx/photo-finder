@@ -565,10 +565,7 @@ mod tests {
         println!("OBJ-001-D {report}");
     }
 
-    #[test]
-    #[ignore = "requires the isolated OBJ-001-G runtime and bus fixture"]
-    fn confined_prepared_detector() {
-        use super::super::{InferenceBatch, InferenceInput, InferenceItem};
+    fn prepare_detector_input(name: &str) -> (String, String, String) {
         use photo_finder_indexer::decode::{render_original, DisplaySize};
         use photo_finder_indexer::{fingerprint_original, PhotoFormat};
         use source_access::{create_output, open_original, RootRegistry, SourceRef};
@@ -581,18 +578,31 @@ mod tests {
         let registry = RootRegistry::new(&[&runtime], &[&source]).unwrap();
         registry.ensure_application_directory(&inputs).unwrap();
         let destination = registry.writable_root(&inputs).unwrap();
-        let photo = SourceRef::from_path(source.join("bus.jpg")).unwrap();
+        let photo = SourceRef::from_path(source.join(name)).unwrap();
         let (_, metadata) = open_original(&photo).unwrap();
         let fingerprint =
             fingerprint_original(&photo, metadata.len(), metadata.modified().unwrap()).unwrap();
         let jpeg =
             render_original(&photo, PhotoFormat::Jpeg, fingerprint, DisplaySize::Preview).unwrap();
         let token = Uuid::new_v4().to_string();
-        {
-            let mut file = create_output(&destination, &format!("{token}.jpg")).unwrap();
-            file.write_all(&jpeg).unwrap();
-            file.sync_all().unwrap();
-        }
+        let mut file = create_output(&destination, &format!("{token}.jpg")).unwrap();
+        file.write_all(&jpeg).unwrap();
+        file.sync_all().unwrap();
+
+        (
+            token,
+            blake3::Hash::from(fingerprint.blake3).to_hex().to_string(),
+            blake3::hash(&jpeg).to_hex().to_string(),
+        )
+    }
+
+    #[test]
+    #[ignore = "requires the isolated OBJ-001-G runtime and bus fixture"]
+    fn confined_prepared_detector() {
+        use super::super::{InferenceBatch, InferenceInput, InferenceItem};
+        let exe = std::env::current_exe().unwrap();
+        let runtime = exe.parent().unwrap().join("worker-runtime");
+        let (token, _, preview_hash) = prepare_detector_input("bus.jpg");
 
         let child = launch(&runtime, &format!("{WORKER} --qualify-rt-detr {token}")).unwrap();
         let session = connect(child).expect("prepared detector handshake");
@@ -637,7 +647,84 @@ mod tests {
             "OBJ-001-G {}",
             serde_json::json!({
                 "detections": regions, "unknown": error.code, "provider": caps.devices[0],
-                "revision": model.model_version, "preview_blake3": blake3::hash(&jpeg).to_hex().as_str(),
+                "revision": model.model_version, "preview_blake3": preview_hash,
+            })
+        );
+    }
+
+    #[test]
+    #[ignore = "requires an isolated RT-DETR deployment with the OBJ-001-H fixtures"]
+    fn confined_oriented_detector_batch() {
+        use super::super::{photo_batches, AnalysisSpec, PhotoInput, PhotoRevision};
+
+        let exe = std::env::current_exe().unwrap();
+        let runtime = exe.parent().unwrap().join("worker-runtime");
+        let (bus, bus_hash, bus_preview) = prepare_detector_input("oriented.jpg");
+        let (blank, blank_hash, blank_preview) = prepare_detector_input("blank.jpg");
+        assert_ne!(bus_hash, blank_hash);
+        let child = launch(
+            &runtime,
+            &format!("{WORKER} --qualify-rt-detr {bus} {blank}"),
+        )
+        .unwrap();
+        let session = connect(child).expect("prepared batch handshake");
+        let caps = session.capabilities();
+        assert_eq!(caps.devices, ["DmlExecutionProvider"]);
+        let spec = AnalysisSpec {
+            kind: "objects",
+            model: "rt-detr-r50vd",
+            model_version: "b5266597ef253407995497df94da34f244bbec05",
+            vector_dimension: None,
+        };
+        let photos = [
+            ("blank", &blank_hash, &blank),
+            ("oriented", &bus_hash, &bus),
+        ]
+        .map(|(name, hash, token)| PhotoInput {
+            revision: PhotoRevision {
+                photo_id: name,
+                file_id: name,
+                file_revision: 1,
+                content_id: hash,
+            },
+            input_ref: token,
+        });
+        let mut batches = photo_batches(&photos, spec, 2.try_into().unwrap()).unwrap();
+        let batch = batches.next().unwrap();
+        assert!(batches.next().is_none());
+        let results = session
+            .infer_photo_batch(batch, Duration::from_secs(60))
+            .unwrap();
+        assert_eq!(results.len(), photos.len());
+        let mut views = serde_json::Map::new();
+        for ((result, photo), preview) in results
+            .into_iter()
+            .zip(photos)
+            .zip([blank_preview, bus_preview])
+        {
+            assert_eq!(result.revision, photo.revision);
+            assert_eq!(result.analysis, spec);
+            let output = result.output.unwrap();
+            let regions = output["detections"].as_array().unwrap();
+            if result.revision.photo_id == "blank" {
+                assert!(regions.is_empty());
+            } else {
+                assert_eq!(regions.len(), 5);
+                assert_eq!(regions.iter().filter(|r| r["class_id"] == 5).count(), 1);
+                assert_eq!(regions.iter().filter(|r| r["class_id"] == 0).count(), 4);
+            }
+            views.insert(
+                result.revision.photo_id.into(),
+                serde_json::json!({
+                    "content_blake3": result.revision.content_id, "preview_blake3": preview,
+                    "detections": regions,
+                }),
+            );
+        }
+        println!(
+            "OBJ-001-H {}",
+            serde_json::json!({
+                "views": views, "model": spec.model, "revision": spec.model_version, "provider": caps.devices[0]
             })
         );
     }

@@ -189,6 +189,22 @@ class IndependentCorpusTests(unittest.TestCase):
                 self.assertEqual(counts, expected["counts"])
                 self.assertEqual(counts, row["counts"])
 
+    def test_oriented_batch_matches_upright_reference_and_negative(self):
+        directory = Path(__file__).parent
+        previous = json.loads((directory / "resultats-rt-detr-apercu-dml.json").read_text("utf-8"))
+        batch = json.loads((directory / "resultats-rt-detr-lot-oriente-dml.json").read_text("utf-8"))
+        for key in ("provider", "revision"):
+            self.assertEqual(batch[key], previous[key])
+        self.assertEqual(set(batch["views"]), {"oriented", "blank"})
+        oriented, blank = (batch["views"][name] for name in ("oriented", "blank"))
+        self.assertEqual(blank["detections"], [])
+        self.assertNotEqual(blank["content_blake3"], oriented["content_blake3"])
+        self.assertNotEqual(blank["preview_blake3"], oriented["preview_blake3"])
+        parity = compare(oriented["detections"], previous["detections"], iou)
+        self.assertEqual((parity["matched"], parity["extra"], parity["missing"]), (5, 0, 0))
+        self.assertGreaterEqual(parity["min_iou"], 0.99)
+        self.assertLessEqual(parity["max_score_delta"], 0.01)
+
     def test_transport_returns_reference_regions_by_input(self):
         directory = Path(__file__).parent
         transport = json.loads((directory / "resultats-rt-detr-transport-dml.json").read_text(encoding="utf-8"))

@@ -177,6 +177,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — Une moto distincte. L’occultation produit deux boîtes partielles. Le premier dépouillement utilisait un libellé absent du graphe. Les passes archivées utilisent la classe 3 `motorbike` avec les annotations et seuils initiaux. OBJ-001 reste en revue.
 - Suite — Qualifier le chargement explicite du backend à l’entrée standard du worker. Faire résoudre sous LPAC un jeton de dérivé préparé par Rust et vérifier le refus individuel d’un jeton inconnu avant toute adoption locale.
 
+- [x] **OBJ-001-H** Rattacher les régions d’un bus orienté par EXIF et le résultat vide d’un témoin à leurs révisions dans un même lot Rust/worker sous LPAC DirectML.
+
+### Reprise après OBJ-001-H
+
+- Fichiers — A0 en série depuis `cfbfe2f`, réservation libérée. Registre, ce suivi, `src-tauri/src/worker/windows.rs`, `worker/core/__main__.py`, `worker/tests/test_main.py` et, sous `worker/objects`, adaptateur stdio, script qualify-prepared, recette, archive du lot orienté et test des mesures.
+- Tests — Compilation Cargo de la bibliothèque de test avec `--locked --lib --no-run`. Sur l’hôte, `qualify-prepared.ps1 -OrientedBatch -QualificationRoot <copie>` valide les révisions transmises par Rust et l’intégrité des deux fixtures. Cinq régions appariées à G (IoU minimale 0,995697), zéro sur le témoin gris. `python -X utf8 -B -m unittest discover -s worker/objects -v` passe 10 tests. Avec PYTHONPATH=worker, `python -X utf8 -B -m pytest -q -p no:cacheprovider worker/tests` en passe 34.
+- Limites — Un même bus et un témoin synthétique, lancement explicite sur un seul hôte. Le profil LPAC nécessite l’exécution sur l’hôte. L’adoption locale, la persistance et le parcours Tauri restent ouverts. Aucun original utilisé.
+- Suite — Tester le refus de publication d’un résultat RT-DETR devenu obsolète entre la préparation du dérivé et le retour du worker, avec deux contenus successifs d’une même fiche synthétique. Conserver les limites d’occultation documentées en E et F.
+
 - [x] **OBJ-001-G** Qualifier sous LPAC le chargement explicite de RT-DETR par le worker standard, sur un aperçu préparé par Rust avec refus individuel d’un jeton inconnu.
 
 ### Reprise après OBJ-001-G

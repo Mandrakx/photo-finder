@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| OBJ-001-H | A0 | cfbfe2f | .worktrees/obj-001-h (worker/core, worker/objects, tests Windows et Python, registre et suivi), copie temporaire pf-obj001-h-cfbfe2f | 2026-12-17 14:55 UTC | 8 000 | DONE · réservation de 14:31 UTC libérée à 14:35 UTC après contrôle LPAC |
 | OBJ-001-G | A0 | 46febde | .worktrees/obj-001-g (worker/core, worker/objects, test Windows, registre et suivi), copie temporaire pf-obj001-g-46febde | 2026-12-17 14:50 UTC | 8 000 | DONE · réservation de 14:21 UTC libérée à 14:28 UTC après contrôle LPAC |
 | OBJ-001-F | A0 | df7064c | .worktrees/obj-001-f (worker/objects, registre et suivi), copie temporaire pf-obj001-f-df7064c | 2026-12-17 14:35 UTC | 6 000 | DONE · réservation de 14:11 UTC libérée après contrôle des deux fournisseurs et des trois copies |
 | OBJ-001-E | A0 | `699ead7` | `.worktrees/obj-001-e` (worker/objects, registre et suivi), copie temporaire pf-obj001-e-699ead7 | 2026-12-17 14:25 UTC | 6 000 | DONE · réservation de 14:00 UTC libérée après validation CPU, DirectML et transport |

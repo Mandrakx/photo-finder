@@ -1,5 +1,5 @@
 # Exécuter dans une copie de qualification dédiée, après préparation du runtime.
-param([Parameter(Mandatory)][string]$QualificationRoot)
+param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$OrientedBatch)
 $ErrorActionPreference = 'Stop'
 $root = (Get-Item -LiteralPath $QualificationRoot).FullName
 $source = Join-Path $root 'source'
@@ -17,18 +17,30 @@ function Get-FixtureState {
     }
 }
 
-$expected = 'c02019c4979c191eb739ddd944445ef408dad5679acab6fd520ef9d434bfbc63'
-if ((Get-FileHash -LiteralPath (Join-Path $source 'bus.jpg')).Hash -ne $expected) {
-    throw 'Empreinte de la copie indépendante inattendue.'
+if ($OrientedBatch) {
+    $expected = @{
+        'blank.jpg' = '548e196782fe159a79e4a0d996ae372cf4871a208f4ad43ec302d73dafecaf03'
+        'oriented.jpg' = '9fc9fa6db98eddbabc37457535152d0150eb0705050a1d21a0005271e3cc32d5'
+    }
+    $test = 'worker::windows::tests::confined_oriented_detector_batch'
+    $prefix = 'OBJ-001-H '
+} else {
+    $expected = @{ 'bus.jpg' = 'c02019c4979c191eb739ddd944445ef408dad5679acab6fd520ef9d434bfbc63' }
+    $test = 'worker::windows::tests::confined_prepared_detector'
+    $prefix = 'OBJ-001-G '
+}
+foreach ($name in $expected.Keys) {
+    if ((Get-FileHash -LiteralPath (Join-Path $source $name)).Hash -ne $expected[$name]) {
+        throw "Empreinte inattendue pour la copie $name."
+    }
 }
 $before = @(Get-FixtureState)
 try {
-    $test = 'worker::windows::tests::confined_prepared_detector'
     $lines = & (Join-Path $root 'qualify.exe') --ignored --exact $test --nocapture
     if ($LASTEXITCODE -ne 0) { throw ($lines -join [Environment]::NewLine) }
-    $reports = @($lines | Where-Object { $_.StartsWith('OBJ-001-G ') })
+    $reports = @($lines | Where-Object { $_.StartsWith($prefix) })
     if ($reports.Count -ne 1) { throw 'Réponse de qualification absente ou ambiguë.' }
 } finally {
     if (Compare-Object $before @(Get-FixtureState) -SyncWindow 0) { throw 'La source a changé.' }
 }
-$reports[0].Substring('OBJ-001-G '.Length)
+$reports[0].Substring($prefix.Length)

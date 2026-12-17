@@ -26,3 +26,15 @@ def test_detector_rejects_path_as_startup_token(monkeypatch) -> None:
     with pytest.raises(SystemExit) as error:
         main()
     assert error.value.code == 2
+
+
+@pytest.mark.parametrize("tokens", [
+    ["227fc500-89ce-49bb-bbb3-da45f5e60176"] * 2,
+    [f"00000000-0000-0000-0000-{i:012d}" for i in range(3)],
+])
+def test_detector_limits_distinct_prepared_inputs(monkeypatch, capsys, tokens) -> None:
+    monkeypatch.setattr(sys, "argv", ["core", "--stdio", "--qualify-rt-detr", *tokens])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+    assert "deux jetons distincts" in capsys.readouterr().err

@@ -1,0 +1,73 @@
+{
+  "model": "rt-detr-r50vd",
+  "provider": "DmlExecutionProvider",
+  "revision": "b5266597ef253407995497df94da34f244bbec05",
+  "views": {
+    "blank": {
+      "content_blake3": "67fcf9af53fcfc1aaee4aa968c0a136fb7a16a46720401c988417a52c4b3aa15",
+      "detections": [],
+      "preview_blake3": "3b8763033c53e680e808a41c24f2022e0b89a4007f0c9eed21f843ebf52541d3"
+    },
+    "oriented": {
+      "content_blake3": "a1d349563ad60acb407e6a0e1529a3ea2e6d87592b5bc3b90207c58dfdcc94ef",
+      "detections": [
+        {
+          "class": "bus",
+          "class_id": 5,
+          "score": 0.957422137260437,
+          "xyxy_pixels": [
+            16.583518981933594,
+            232.97777473926544,
+            806.125066280365,
+            733.2698911428452
+          ]
+        },
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.9532012939453124,
+          "xyxy_pixels": [
+            48.46732310950756,
+            397.3509407043457,
+            247.43390835821629,
+            904.2606353759766
+          ]
+        },
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.9484751224517822,
+          "xyxy_pixels": [
+            668.6795052140951,
+            394.37819480896,
+            809.8290232568979,
+            880.932240486145
+          ]
+        },
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.942642092704773,
+          "xyxy_pixels": [
+            223.43818455934525,
+            405.8744913339615,
+            345.72493225336075,
+            860.9723085165024
+          ]
+        },
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.8975716829299927,
+          "xyxy_pixels": [
+            0.1430167257785797,
+            549.4808739423752,
+            77.06509195268154,
+            869.334266781807
+          ]
+        }
+      ],
+      "preview_blake3": "85c55e2ea3c5e1f3bcc9f9bcff241c17a5712912f0c78545c11d69b809ba3830"
+    }
+  }
+}

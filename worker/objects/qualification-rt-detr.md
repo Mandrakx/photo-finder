@@ -196,3 +196,11 @@ Pour reproduire dans une nouvelle racine de qualification locale :
 3. Exécuter `worker/objects/qualify-prepared.ps1 -QualificationRoot <copie>`. Le test crée un UUID neuf à chaque passe. Pour vérifier le JSON émis, le placer sous le nom de l’archive liée ci-dessus dans une copie de travail et lancer `python -X utf8 -B -m unittest discover -s worker/objects -v`.
 
 Le chargement est explicite et limité à un aperçu par processus. Le lancement ordinaire de Tauri conserve sa négociation sans modèle. La décision d’adoption locale reste ouverte.
+
+## OBJ-001-H · Deux révisions dans un lot, avec orientation EXIF
+
+Sur une copie du bus stockée en paysage avec orientation EXIF 6, Rust a produit un aperçu en portrait. Un JPEG gris uni de mêmes dimensions affichées sert de témoin. Le worker a chargé les deux UUID au démarrage. Rust a soumis le témoin puis le bus dans un seul `infer_photo_batch`, dans l’ordre inverse du chargement. Chaque résultat porte la révision source attendue, identifiée côté Rust par l’empreinte BLAKE3 du contenu. DirectML a renvoyé zéro région pour le témoin et cinq pour le bus. Les cinq régions s’apparient par classe à l’aperçu G, avec une IoU minimale de 0,995697 et un écart maximal de score de 0,000624. [Réponse de Rust](resultats-rt-detr-lot-oriente-dml.json)
+
+Reprendre dans une racine neuve la recette G avec le binaire et les modules Python de H. Préparer les deux fixtures dans un répertoire neuf et isolé qui servira de source au test. Avec Pillow 11.1.0, partir de la copie de `bus.jpg` vérifiée en G, appliquer `transpose(Image.Transpose.ROTATE_90)`, puis encoder dans un nouveau `oriented.jpg` avec `quality=98, subsampling=0` et un `Image.Exif()` neuf où la clé 274 vaut 6. Créer `blank.jpg` avec `Image.new("RGB", (810, 1080), (128, 128, 128))` et les mêmes paramètres JPEG, sans EXIF. Seul le runtime reçoit les droits de lecture/exécution LPAC.
+
+Exécuter `worker/objects/qualify-prepared.ps1 -OrientedBatch -QualificationRoot <copie>`. Le script vérifie les SHA-256 attendus avant le lancement et compare noms, empreintes, dates de modification, attributs et ACL des fixtures après le test, y compris en cas d’échec. La recette couvre l’association en mémoire avant publication au catalogue. Le démarrage ordinaire reste sans modèle déclaré.
