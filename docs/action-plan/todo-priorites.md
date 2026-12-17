@@ -2,6 +2,10 @@
 
 A0 pilote le développement sur Windows. INT-014 est livré. La prochaine cible prioritaire est **INT-015**. Les statuts et preuves se trouvent dans le [plan](implementation-plan.md), le [registre](agent-coordination.md) et la [passation](passation.md). Seul A0 coche les résultats après revue.
 
+## Consigne active du 17 décembre 2026
+
+L’audit des licences et notices est en pause jusqu’à demande explicite, y compris les travaux de redistribution de SRC-001 et OBJ-001. Cette décision remplace les anciennes suites relatives aux licences. Conserver les justificatifs acquis. Priorité à l’adoption technique locale de SigLIP 2, à l’évaluation indépendante de RT-DETR et à la fidélité des descriptions françaises pour INT-015.
+
 ## Lancement et reprise
 
 Avec le [lanceur long](lancement-long.md), les dates UTC données par la mission priment sur les horaires indicatifs des phases ci-dessous. Le mode V1 permet de poursuivre les autres travaux accessibles après les priorités. Le mode INT-015 se limite à la recherche enrichie et ses dépendances. Dans les deux cas, A0 supervise au plus trois agents, clôt les interventions avant de passer la main et garde la responsabilité exclusive du commit local.
@@ -51,9 +55,9 @@ Recalculer la file après chaque intégration. Commencer une tâche prête aussi
 
 Trois files indépendantes partagent les places libérées. Leurs tâches restent soumises aux prérequis du plan. A0 réserve un seul auteur pour chaque registre de modèles et chaque zone partagée.
 
-- [ ] **A6 · objets** — OBJ-001 avec QA-001, évaluer RT-DETR sur corpus annoté et vérifier licence, précision, mémoire et débit. Après adoption, OBJ-002 détecte plusieurs objets, puis OBJ-003 conserve régions et scores avec CAT-007. OBJ-004 traduit les catégories dès OBJ-001 si les fichiers sont libres. Réserver `worker/objects/` et `crates/objects/`.
+- [ ] **A6 · objets** — OBJ-001 avec QA-001, évaluer RT-DETR sur corpus annoté et mesurer précision, mémoire et débit. Après adoption, OBJ-002 détecte plusieurs objets, puis OBJ-003 conserve régions et scores avec CAT-007. OBJ-004 traduit les catégories dès OBJ-001 si les fichiers sont libres. Réserver `worker/objects/` et `crates/objects/`.
 - [ ] **A4 puis A6 · scènes** — SRC-001 avec QA-001, évaluer SigLIP 2. SRC-002 avec CAT-007 encode par révision. OBJ-005 classe les scènes. Séparer les fichiers de classification de ceux du détecteur. Réserver `worker/semantic/` et les tests associés.
-- [ ] **A6 · descriptions** — OBJ-008 avec CAT-007 et QA-001. Évaluer une phrase française par photo selon [ADR-0025](../adr/0025-local-captions.md). Mesurer omissions, inventions, coût, mémoire et licence. Conserver provenance et version. Une panne laisse les autres champs consultables. Réserver un module de description dédié.
+- [ ] **A6 · descriptions** — OBJ-008 avec CAT-007 et QA-001. Évaluer une phrase française par photo selon [ADR-0025](../adr/0025-local-captions.md). Mesurer omissions, inventions, coût et mémoire. Conserver provenance et version. Une panne laisse les autres champs consultables. Réserver un module de description dédié.
 - [x] **A3 · disponibilité** — Dès qu’une place se libère, AI-009 sert la recherche entre deux lots. AI-010 avec CAT-008 réduit le lot après saturation GPU et suspend après échecs bornés. Tester la reprise sans double publication. Ces deux tâches peuvent avancer pendant l’attente de poids ou du GPU.
 - [ ] **A6 · OBJ-006 puis OBJ-007** après OBJ-003, OBJ-004 et OBJ-005. Fusionner les libellés français admissibles par photo, dédupliquer sans perdre les régions et conserver les rejets et corrections au changement de modèle.
 - [ ] **A0 · INT-015** après INT-014, OBJ-007, OBJ-008, AI-009, AI-010 et SEC-007. Publier les textes et tags actifs dans la même transaction que la fiche. Écarter les anciennes révisions. Vérifier la recherche « ete sable » avec le filtre exact « plage » et un témoin qui mentionne seulement « plage » dans sa description. Corriger la phrase et rejeter le tag, réanalyser puis vérifier les résultats et les annotations personnelles.
@@ -551,4 +555,4 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Fichiers — A0 en série sur main depuis 55d0606. Réservation du 17 décembre 2026 à 03:47:50 UTC, 40 secondes pour l’archive puis clôture sur la réserve de 15 minutes (échéance 04:03:30 UTC). Chemins libérés après contrôle : ce suivi, worker/semantic/evaluation.md, worker/semantic/audit_windows_notices.py et worker/semantic/notices/tokenizers-0.22.1/numpy-0.25.0-LICENSE-NOTICE.
 - Tests — Python a contrôlé les empreintes du verrou de SRC-001-K et de l’archive, puis comparé la notice octet par octet au LICENSE. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve numpy dans tokenizers.pyd et rattache sa notice. Résultat : 47 pièces supplémentaires, 39 paquets sur 101 avec pièce. Aucun original ouvert.
 - Limites — SRC-001 reste en revue pour redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué avec 2 détails conservés sur 14 pour BLIP + Marian. INT-014 est livré ; INT-015 attend OBJ-007, OBJ-008 et SEC-007.
-- Suite — Comparer l’archive Cargo de pyo3 0.25.1 au verrou des bindings et examiner ses mentions. C’est le premier des six paquets encore visibles dans le binaire sans pièce rattachée.
+- Suite — Audit de pyo3 0.25.1 suspendu le 17 décembre sur décision de l’utilisateur. Reprendre par l’examen technique de SRC-001-H pour décider de l’usage local des encodeurs ONNX. En parallèle, mesurer la détection sur des scènes indépendantes et comparer les légendes au seuil de fidélité d’OBJ-008.

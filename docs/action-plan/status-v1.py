@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 TASK_ID = r"(?:V2-)?[A-Z]+-\d+"
-STATUSES = ("TODO", "IN_PROGRESS", "REVIEW", "BLOCKED", "DONE")
+STATUSES = ("TODO", "IN_PROGRESS", "REVIEW", "BLOCKED", "PAUSED", "DONE")
 PLAN_PATH = Path(__file__).with_name("implementation-plan.md")
 
 
@@ -64,7 +64,7 @@ def main() -> None:
     counts = check_plan(plan, tasks, v1)
     print(f"V1 — {counts['DONE']}/{len(v1)} DONE")
     print(" | ".join(f"{counts[status]} {status}" for status in STATUSES[:-1]))
-    for status in ("IN_PROGRESS", "REVIEW", "BLOCKED"):
+    for status in ("IN_PROGRESS", "REVIEW", "BLOCKED", "PAUSED"):
         ids = sorted(task_id for task_id, task in v1.items() if task.status == status)
         if ids:
             print(f"{status} — {', '.join(ids)}")

@@ -18,6 +18,10 @@ $preview = (& $launcher -Minutes 60 -Simulation) -join "`n"
 foreach ($item in 'gpt-6.2-astra','model_reasoning_effort=medium','Réserve de 12 minutes','--approve-for-me','sandbox_workspace_write.writable_roots','Reprise après ID') {
     Assert-LaunchCondition ($preview.Contains($item)) "Simulation incomplète : $item"
 }
+$shortPreview = (& (Join-Path $PSScriptRoot 'lancer-priorites.ps1') -Apercu) -join "`n"
+foreach ($prompt in $preview, $shortPreview) {
+    Assert-LaunchCondition ($prompt.Contains('Audit des licences en pause')) 'Pause des licences absente.'
+}
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('photo-finder-lon-' + [guid]::NewGuid().ToString('N'))
 $dir = New-Item -ItemType Directory -Path "$fixture/docs/action-plan"
 $oldOutput = [Console]::OutputEncoding
@@ -90,6 +94,14 @@ try {
     git commit -q -m 'INT-015 Terminer'
     "STATUT: OBJECTIF_ATTEINT`n$fields" | Set-Content 'stop.md'
     Assert-LaunchCondition ((Invoke-ImplementationLoop $stop { $true } $publish INT-015) -eq 0) 'Objectif'
+    $prior = Get-ImplementationState
+    $null = New-Item -ItemType Directory -Path 'worker/semantic/notices'
+    'Exemple' | Set-Content 'worker/semantic/notices/test.txt'
+    git add -- worker/semantic/notices/test.txt
+    git commit -q -m 'INT-015-C Exemple de notice'
+    if ($LASTEXITCODE) { throw 'Commit de recette impossible.' }
+    "STATUT: JALON_VALIDE`nJALON: INT-015-C`nCOMMIT: $(git rev-parse HEAD)`n$fields" | Set-Content 'audit.md'
+    Assert-LaunchFailure { Test-ImplementationReport $prior 'audit.md' V1 } 'Audit des licences en pause'
     $null = New-Item -ItemType Directory -Path 'target/priorites'
     Copy-Item -LiteralPath $launcher -Destination $dir.FullName
     foreach ($file in 'reprise-implementation.ps1','suivi-implementation.ps1') {

@@ -38,8 +38,14 @@ Tu es A0 dans Photo Finder. Traite un seul jalon vérifiable de l’objectif $Ob
 Lis AGENTS.md, docs/action-plan/implementation-plan.md, docs/action-plan/todo-priorites.md,
 agent-coordination.md, dependencies.md et passation.md dans docs/action-plan. $hint
 Vérifie git status --short --branch, git diff --cached, git worktree list et python -X utf8 docs/action-plan/status-v1.py.
-Respecte les preuves, prérequis, ADR et le travail déjà présent. INT-014 est livré. Pour INT-015, vérifier
-en priorité les conditions d’adoption d’OBJ-001, SRC-001 et OBJ-008. Suivre ensuite les dépendances.
+Respecte les preuves, prérequis, ADR et le travail déjà présent. INT-014 est livré.
+Décision du 17 décembre 2026 applicable à A0 et à tous les sous-agents, prioritaire sur les anciennes notes de reprise.
+Audit des licences en pause jusqu’à demande explicite. Exclure DIST-007, la vérification des droits de redistribution,
+les notices et les attributions, y compris sous SRC-001 ou OBJ-001. Ne pas relancer l’inventaire pyo3.
+Pour INT-015, privilégier la validation locale de SigLIP 2, la détection sur scènes indépendantes, les descriptions
+françaises fidèles, les tags corrigibles et la recherche. Conserver les protections des originaux et les contrôles
+d’intégrité. Si un usage local est incertain, laisser ce composant en attente et avancer sur une autre tâche utile.
+Si seuls les audits suspendus restent, rendre A_REPRENDRE avec la raison de l’arrêt.
 Si la cible est V1, avancer aussi sur les autres tâches V1 accessibles dès que les priorités attendent.
 Arrêter à la validation de la cible. Aucune V2. Sources strictement en lecture seule, essais synthétiques ou copies isolées.
 Budget global de $Minutes minutes depuis $($start.ToString('u')), partagé entre tous les contextes.

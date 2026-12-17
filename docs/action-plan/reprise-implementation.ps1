@@ -72,6 +72,12 @@ function Test-ImplementationReport {
     if ((Read-ImplementationGit @('show','-s','--format=%P','HEAD')) -cne $Before.Head) {
         throw "Un seul commit non fusionné par session est attendu pour $id."
     }
+    # Une ancienne consigne de reprise ne doit pas entretenir une série de commits de notices.
+    $audit = Read-ImplementationGit @('diff','--name-only',$Before.Head,$sha,'--',
+        'worker/semantic/notices/', 'worker/semantic/audit_windows_notices.py')
+    if ($task -eq 'DIST-007' -or $audit) {
+        throw 'Audit des licences en pause. Reprise automatique suspendue, vérifier le commit local.'
+    }
     $subject = Read-ImplementationGit @('show','-s','--format=%s','HEAD')
     if ($subject -cnotmatch "(?<![A-Z0-9-])$id(?![A-Z0-9-])") { throw "Identifiant $id absent du titre du commit." }
     $changes = Read-ImplementationGit @('diff','--name-only',$Before.Head,$sha,'--','docs/action-plan/todo-priorites.md')

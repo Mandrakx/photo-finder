@@ -6,6 +6,10 @@
 
 **Confidentialité et benchmark précoce** — [REQ-NFR-003](../requirements/11-non-functional/privacy.md) et [ADR-0001](../adr/0001-local-first.md) s’appliquent à chaque tâche. La photothèque réelle et tous ses dérivés restent sur le poste et le NAS. Exécuter le [benchmark sans interface](../../qa/README.md) dès que le pipeline d’indexation V1 publie ses résultats au catalogue, avant de développer la galerie complète. Le passage précoce de [QA-003](#qa-003) utilise l’adaptateur local sans attendre la recette de l’interface.
 
+## Priorité à l’usage local · 17 décembre 2026
+
+**Vérification des licences en pause sur décision de l’utilisateur.** Jusqu’à demande explicite, suspendre DIST-007 et tout travail de vérification des licences, d’attribution et de redistribution dans les autres lots. Les notes anciennes sur les notices sont archivées. Conserver les pièces acquises et les contrôles automatiques existants. La validation locale porte sur la qualité, le débit, la mémoire et le fonctionnement confiné. Réserver la revue de redistribution à une future décision de distribution. Une utilisation locale incertaine reste en attente.
+
 ## Point de reprise · 17 décembre 2026
 
 **74 tâches V1 sur 164** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
@@ -748,7 +752,7 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
   - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0007](../adr/0007-semantic-search.md)
   - Résultat attendu — Le rapport compare des requêtes françaises à des images témoins et consigne la décision sur le modèle.
   - Preuve partielle — [Résultats SigLIP 2 et BM25](../../worker/semantic/evaluation.md), `12c0e80`. Sur vingt formulations françaises et trente vues corrélées, SigLIP 2 retrouve une vue pertinente au premier rang pour les vingt, contre dix pour BM25. L’adoption de production attend la qualification Windows LPAC.
-  - Qualification complémentaire — `a6733dc`, concordance du premier rang sur trois requêtes en CPU NumPy sous Windows LPAC. Qualifier le backend distribué et l’ensemble du corpus avant adoption.
+  - Qualification complémentaire — `a6733dc`, concordance du premier rang sur trois requêtes en CPU NumPy sous Windows LPAC. Le commit `9e3ae5b` reproduit les vingt classements de référence avec les encodeurs ONNX sous LPAC. Examiner ces résultats et les limites du corpus pour décider de l’adoption locale avant SRC-002.
 
 ### SRC-002
 
@@ -962,7 +966,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
   - Références — [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Le rapport mesure erreurs, latence et mémoire sur le corpus avant adoption.
   - Preuve partielle — [Mesure sur RTX 3090](../../worker/objects/qualification-rt-detr.md), `3925085`. Huit instances annotées retrouvées sur huit vues et cinq classes. Une prédiction de table est hors périmètre. Débit de 40,92 images/s par lots de quatre sous WSL2 confiné. Confirmer sur un corpus plus représentatif et sur le runtime de production Windows avant adoption.
-  - Qualification complémentaire — `89b644b`, précision 66,7 % et rappel 63,2 % sur douze vues difficiles. Windows LPAC retrouve les 32 régions sur vingt vues en CPU et avec DirectML, respectivement `fae0f3b` et `448d646`. La mesure mémoire et les limites de redistribution sont consignées en `da344ef`. Valider la qualité sur des scènes indépendantes et les droits de l’export avant adoption.
+  - Qualification complémentaire — `89b644b`, précision 66,7 % et rappel 63,2 % sur douze vues difficiles. Windows LPAC retrouve les 32 régions sur vingt vues en CPU et avec DirectML, respectivement `fae0f3b` et `448d646`. La mesure mémoire et les limites de redistribution sont consignées en `da344ef`. Valider la qualité sur des scènes indépendantes pour la décision d’usage local. La revue de redistribution est suspendue.
 
 ### OBJ-002
 
@@ -1018,7 +1022,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 - [ ] **Produire une description automatique en français** · A6 · P0 · L · BLOCKED
   - Prérequis — [AI-008](#ai-008), [CAT-007](#cat-007), [QA-001](#qa-001)
   - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0025](../adr/0025-local-captions.md)
-  - Résultat attendu — Générer localement une phrase courte sur le contenu visible. Comparer les descriptions aux images annotées, relever omissions, inventions, débit et mémoire. Documenter la licence et la version du modèle. En cas d’échec, laisser la description automatique absente et permettre une reprise ciblée.
+  - Résultat attendu — Générer localement une phrase courte sur le contenu visible. Comparer les descriptions aux images annotées, relever omissions, inventions, débit et mémoire. Documenter la version du modèle. La vérification de licence est en pause. En cas d’échec, laisser la description automatique absente et permettre une reprise ciblée.
   - Preuve — `6f790a5` et `d02ac9f`. Sur sept images isolées, SmolVLM produit zéro phrase française fidèle. Avec deux consignes Qwen2-VL-2B produit deux phrases strictement utilisables sur sept pour chacune et projette plus de 24 h pour 60 000 photos. Reprendre avec un candidat qui satisfait la qualité et le débit. [Mesures](../../worker/captions/qualification-qwen.md)
   - Qualification complémentaire — `7f12464` et `092ac4a`, BLIP puis Marian produisent quatre phrases françaises utilisables sur sept et couvrent deux détails attendus sur quatorze, en 0,378 s par photo sur RTX 3090 sous WSL2. Reprendre sur la fidélité des phrases avant activation. [Rapport](../../worker/captions/qualification-blip-marian.md)
 
@@ -1491,9 +1495,10 @@ A11 · `crates/admin/ et packaging/` · [Tableau de bord](#tableau-de-bord)
 
 ### DIST-007
 
-- [ ] **Documenter licences et attributions** · A11 · P0 · M · TODO
+- [ ] **Documenter licences et attributions** · A11 · P0 · M · PAUSED
   - Prérequis — [AI-006](#ai-006), [GEO-009](#geo-009)
   - Références — [REQ-ADM-005](../requirements/10-administration/installation.md), [REQ-AI-003](../requirements/09-ai-engine/model-management.md), [REQ-NFR-008](../requirements/11-non-functional/operating-costs.md) · [ADR-0010](../adr/0010-local-geocoding.md), [ADR-0019](../adr/0019-windows-distribution.md)
+  - Reprise — Sur demande explicite de l’utilisateur uniquement. Inventaire conservé au commit `175e610` avec 39 paquets documentés sur 101. La distribution reste conditionnée à la vérification des obligations applicables.
   - Résultat attendu — Le paquet liste les bibliothèques, poids et données géographiques avec leurs conditions de redistribution.
   - Preuve — À renseigner.
 
