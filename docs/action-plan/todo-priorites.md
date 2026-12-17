@@ -901,3 +901,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `python -X utf8 -B -m unittest discover -s worker/objects` : 35 tests OK dont 7 nouveaux (zéro détection, plusieurs, zone rognée ou écartée, paysage et portrait, aller-retour < 1e-6, superposition sur un aperçu de taille différente). Rejoué par A0.
 - Limites — OBJ-003 reste TODO : rien n’est écrit dans le catalogue (sérialisation en `payload_json` d’une `Analysis` de kind `objects` et `PublishAnalysis` à faire) ; `photo_region_notes` n’a ni score ni provenance ; `analysis_id` fourni par l’appelant ; dimensions de l’aperçu orienté à fournir.
 - Suite — Publier les zones via CAT-007 depuis le worker, puis OBJ-006 avec OBJ-004 et OBJ-005.
+
+- [x] **SRC-003-A** Encodeur de phrases françaises : vecteur L2-normalisé, clé d’invalidation et contrôle de compatibilité avec le vecteur image.
+
+### Reprise après SRC-003-A
+
+- Fichiers — `worker/semantic/encode_texts.py`, `worker/semantic/test_encode_texts.py` (`964222832394bb701469d3b575b8b58766174b62`).
+- Tests — `python -X utf8 -m pytest semantic/test_encode_texts.py semantic/test_encode_images.py -q` depuis `worker/` : 11 réussis, 2 ignorés ; avec `SIGLIP2_TEXT_ONNX` sur le graphe CPU : 7 réussis (forme 768, norme 1, reproductibilité). Rejoué par A0.
+- Limites — SRC-003 reste TODO : pas d’égalité avec les vecteurs PyTorch de référence, pas de normalisation Unicode de la clé, aucun branchement au stockage ni au worker.
+- Suite — Comparer aux vecteurs de référence du corpus SRC-001, puis brancher au worker (SRC-004).
