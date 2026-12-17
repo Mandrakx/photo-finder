@@ -363,3 +363,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a vérifié l’empreinte de l’archive compact_str, la révision citée, l’en-tête du fichier Rust et l’identité binaire du LICENSE-MIT avec la notice de rayon. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` valide les 26 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré et INT-015 attend OBJ-007, OBJ-008 et SEC-007.
 - Suite — Identifier la provenance et la version des tables de src/unicode_data.rs dans l’archive compact_str 0.9.0, puis vérifier les mentions applicables.
+
+- [x] **SRC-001-AE** Identifier les tables Unicode de compact_str 0.9.0 et joindre les mentions Rust et Unicode au lot Windows.
+
+### Reprise après SRC-001-AE
+
+- Fichiers — A0 en série sur main depuis 5d666ff. Réservation du 17 décembre 2026 de 02:55 à 03:15 UTC (15 minutes de qualification, 5 de revue), libérée après contrôle. Ce suivi et, sous worker/semantic, evaluation.md, audit_windows_notices.py et notices/tokenizers-0.22.1/compact_str-0.9.0-rust-unicode-NOTICE.
+- Tests — Comparaison Python des quatre tableaux avec le commit d’introduction de compact_str et la source Rust déclarant Unicode 15.0.0. Les 1 247 entiers concordent. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` valide 10 notices installées et 27 pièces supplémentaires. Aucun original ouvert.
+- Limites — Le lien nightly cité par compact_str ne fixe pas de révision. SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian).
+- Suite — Vérifier l’archive dary_heap 0.3.8 contre le verrou de SRC-001-K et inventorier ses licences. Cette version apparaît dans tokenizers.pyd. INT-014 est livré et INT-015 attend OBJ-007, OBJ-008 et SEC-007.
