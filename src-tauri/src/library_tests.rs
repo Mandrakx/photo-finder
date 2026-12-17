@@ -6,19 +6,19 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-struct Fixture {
+pub(super) struct Fixture {
     base: PathBuf,
-    profile: PathBuf,
-    source: PathBuf,
-    identity: Vec<u8>,
+    pub(super) profile: PathBuf,
+    pub(super) source: PathBuf,
+    pub(super) identity: Vec<u8>,
 }
 
 impl Fixture {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::with_image(&[255, 216, 255, 224, 1])
     }
 
-    fn with_image(bytes: &[u8]) -> Self {
+    pub(super) fn with_image(bytes: &[u8]) -> Self {
         let base =
             std::env::temp_dir().join(format!("photo-finder-int014-{}", uuid::Uuid::new_v4()));
         let mut registry = RootRegistry::new(&[], &[]).unwrap();
@@ -45,7 +45,7 @@ impl Fixture {
     }
 }
 
-fn extract(_: &SourceRef, _: u64, _: SystemTime) -> io::Result<ExtractedMetadata> {
+pub(super) fn extract(_: &SourceRef, _: u64, _: SystemTime) -> io::Result<ExtractedMetadata> {
     Ok(normalize_exiftool(br#"[{"IPTC:Keywords":["fixture"]}]"#, None).unwrap())
 }
 
@@ -431,4 +431,80 @@ fn thumbnails_and_previews_resolve_only_catalogued_photos_and_match_their_finger
     assert_eq!(before.permissions(), after.permissions());
     assert_eq!(fs::read(path).unwrap(), bytes);
     assert_eq!(fs::read_dir(f.source).unwrap().count(), 1);
+}
+
+#[test]
+fn persists_one_thumbnail_for_concurrent_requests_and_reuses_it_offline() {
+    let bytes = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");
+    let f = Fixture::with_image(bytes);
+    let lib = Library::open(&f.profile).unwrap();
+    lib.import_with("one", &f.source, &f.identity, extract)
+        .unwrap();
+    let id = lib
+        .reader()
+        .unwrap()
+        .indexed_files("one", f.source.to_str().unwrap())
+        .unwrap()
+        .pop()
+        .unwrap()
+        .file
+        .photo_id;
+    let jpeg = thread::scope(|scope| {
+        let first = scope.spawn(|| lib.thumbnail(&id).unwrap());
+        let second = lib.thumbnail(&id).unwrap();
+        assert_eq!(first.join().unwrap(), second);
+        second
+    });
+    let stats = lib.thumbnail_cache(None).unwrap();
+    assert_eq!(stats.entries, 1);
+    assert_eq!(stats.used_bytes, jpeg.len() as i64);
+    drop(lib);
+    let lib = Library::open(&f.profile).unwrap();
+    // Garde exclusive en lecture sur la copie synthétique. Le rendu pleine
+    // taille doit échouer alors que la miniature déjà publiée reste lisible.
+    use std::os::windows::fs::OpenOptionsExt;
+    let file = f.source.join("fixture.jpg");
+    let lock = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&file)
+        .unwrap();
+    assert!(lib.preview(&id).is_err());
+    assert_eq!(lib.thumbnail(&id).unwrap(), jpeg);
+    drop(lock);
+    assert_eq!(fs::read(file).unwrap(), bytes);
+    assert_eq!(fs::read_dir(f.source).unwrap().count(), 1);
+}
+
+#[test]
+fn unsafe_cache_location_keeps_memory_rendering_and_existing_file_intact() {
+    let f = Fixture::with_image(include_bytes!(
+        "../tests/fixtures/exiftool-qualification.jpg"
+    ));
+    let lib = Library::open(&f.profile).unwrap();
+    lib.import_with("one", &f.source, &f.identity, extract)
+        .unwrap();
+    let id = lib
+        .reader()
+        .unwrap()
+        .indexed_files("one", f.source.to_str().unwrap())
+        .unwrap()
+        .pop()
+        .unwrap()
+        .file
+        .photo_id;
+    {
+        let registry = lib.registry.lock().unwrap();
+        let root = registry.writable_root(&f.profile).unwrap();
+        create_output(&root, "thumbnails-v1")
+            .unwrap()
+            .write_all(b"existing file")
+            .unwrap();
+    }
+    assert!(lib.thumbnail_cache(None).is_err());
+    assert!(lib.thumbnail(&id).unwrap().starts_with(&[0xff, 0xd8]));
+    assert_eq!(
+        fs::read(f.profile.join("thumbnails-v1")).unwrap(),
+        b"existing file"
+    );
 }

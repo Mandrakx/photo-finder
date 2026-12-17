@@ -42,7 +42,7 @@ impl Gallery {
 
 async fn with_library<T: Send + 'static>(
     window: WebviewWindow,
-    task: impl FnOnce(&Library) -> Result<T, PublicError> + Send + 'static,
+    task: impl FnOnce(&Arc<Library>) -> Result<T, PublicError> + Send + 'static,
 ) -> Result<T, PublicError> {
     let profile = window.path().app_local_data_dir().map_err(|_| internal())?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -60,7 +60,9 @@ pub(crate) async fn import_source(
 ) -> Result<(), PublicError> {
     let (path, identity) = window.state::<SourceSelection>().resolve(&source_id)?;
     with_library(window, move |library| {
-        import_selected(library, &source_id, &path, &identity).map(drop)
+        import_selected(library, &source_id, &path, &identity)?;
+        library.warm_thumbnails(path);
+        Ok(())
     })
     .await
 }
@@ -164,6 +166,17 @@ pub(crate) async fn search(window: WebviewWindow, request: Request) -> Value {
         Ok(page) => json!({"version":1,"id":id,"result":page}),
         Err(error) => json!({"version":1,"id":id,"error":error}),
     }
+}
+
+#[tauri::command]
+pub(crate) async fn thumbnail_cache(
+    window: WebviewWindow,
+    limit_mib: Option<u32>,
+) -> Result<photo_finder::library::CacheStats, PublicError> {
+    with_library(window, move |library| {
+        library.thumbnail_cache(limit_mib).map_err(io_error)
+    })
+    .await
 }
 
 #[tauri::command]

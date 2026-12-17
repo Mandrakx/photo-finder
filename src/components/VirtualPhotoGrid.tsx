@@ -28,7 +28,7 @@ type Measurements = { width: number; height: number; top: number };
 function Thumbnail({ photo, load }: { photo: PhotoSummary; load?: LoadPhotoImage }) {
   const [loaded, setLoaded] = useState<string | null>();
   const [unavailable, setUnavailable] = useState(false);
-  const canLoad = photo.availability === 'available' && Boolean(photo.thumbnailRef);
+  const canLoad = Boolean(photo.thumbnailRef);
   useEffect(() => {
     if (load && canLoad) return load(photo.id, setLoaded);
   }, [load, photo.id, canLoad]);

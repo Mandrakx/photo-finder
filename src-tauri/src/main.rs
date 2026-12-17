@@ -55,6 +55,7 @@ fn main() -> tauri::Result<()> {
             gallery::edit_personal_tag,
             gallery::set_personal_text,
             gallery::photo_thumbnail,
+            gallery::thumbnail_cache,
             gallery::photo_preview,
             heic_available,
             gallery::import_source,

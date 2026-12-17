@@ -13,6 +13,7 @@ type ViewerProps = {
   photo: PhotoSummary;
   index: number;
   count: number;
+  loadThumbnail?: LoadPhotoImage;
   loadPreview?: LoadPhotoImage;
   importRevision?: number;
   personalKeywords?: readonly string[];
@@ -22,7 +23,7 @@ type ViewerProps = {
 };
 
 function ViewerContents({
-  photo, index, count, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
+  photo, index, count, loadThumbnail, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
   metadataOpen, onToggleMetadata, personalKeywords, personalText,
 }: ViewerProps & MetadataControls & { fullscreen: boolean; onFullscreen: () => void; fullscreenError: boolean }) {
   const [zoomIndex, setZoomIndex] = useState(0);
@@ -39,7 +40,16 @@ function ViewerContents({
   useEffect(() => {
     if (readPreview) return readPreview(photo.id, setPreviewUrl);
   }, [readPreview, photo.id]);
-  const source = viewerImage(readPreview ? { ...photo, previewUrl } : photo, failed);
+  const [cached, setCached] = useState<string | null>();
+  const fallback = photo.thumbnailRef && (!readPreview || previewUrl === null || (previewUrl && failed.has(previewUrl)));
+  useEffect(() => {
+    if (fallback && loadThumbnail) return loadThumbnail(photo.id, setCached);
+  }, [fallback, loadThumbnail, photo.id]);
+  const source = viewerImage({
+    ...photo,
+    previewUrl: readPreview ? previewUrl : photo.previewUrl,
+    thumbnailUrl: cached ?? photo.thumbnailUrl,
+  }, failed);
   const url = source?.url;
   const showRegions = !!photo.regions?.length;
   const transform = `translate(${offset.x}px, ${offset.y}px) scale(${zoom})`;

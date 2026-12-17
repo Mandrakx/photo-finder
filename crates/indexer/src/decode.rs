@@ -10,6 +10,7 @@ use source_access::{open_original, SourceRef};
 
 use crate::{ExactFingerprint, PhotoFormat};
 
+pub const THUMBNAIL_EDGE: u32 = 320;
 const MAX_INPUT: u64 = 128 * 1024 * 1024;
 const MAX_DIMENSION: u32 = 32_768;
 const PIXEL_BUDGET: u64 = 512 * 1024 * 1024;
@@ -76,7 +77,7 @@ pub fn render_original(
     size: DisplaySize,
 ) -> Result<Vec<u8>, DecodeError> {
     let edge = match size {
-        DisplaySize::Thumbnail => 320,
+        DisplaySize::Thumbnail => THUMBNAIL_EDGE,
         DisplaySize::Preview => 1600,
     };
     let image = decode(source, format, Some(fingerprint))?;

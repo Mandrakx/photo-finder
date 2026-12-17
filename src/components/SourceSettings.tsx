@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
 import { ActionButton } from './ActionButton';
+import { ThumbnailSettings } from './ThumbnailSettings';
 import { StatusMessage } from './StatusMessage';
 
 export const indexFormats = ['JPEG', 'PNG', 'WebP', 'TIFF', 'HEIC', 'RAW'] as const;
@@ -126,6 +127,7 @@ export function SourceSettings({
           ))}
         </div>
       </fieldset>
+      {engineReady && <ThumbnailSettings />}
       <p className="library-muted" role="status">
         {folders.length} {folders.length > 1 ? 'dossiers' : 'dossier'} · {selectedFormats.length} {selectedFormats.length > 1 ? 'formats' : 'format'}
       </p>

@@ -2369,10 +2369,12 @@ dependencies = [
 name = "photo-finder"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "catalog-storage",
  "chrono",
  "photo-finder-catalog",
  "photo-finder-indexer",
+ "rusqlite",
  "serde",
  "serde_json",
  "source-access",

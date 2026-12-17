@@ -1,4 +1,5 @@
 //! Accès au catalogue local, protégé par les identités des racines et fichiers.
+mod thumbnail_cache;
 use catalog_storage::{CatalogStorage, LogicalFile};
 use photo_finder_catalog::{
     migrate_snapshot, AnnotationEditError, CatalogReader, CatalogWriter, GalleryPhotoDetails,
@@ -14,6 +15,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
+pub use thumbnail_cache::CacheStats;
 
 struct Backing(CatalogFile);
 
@@ -94,6 +96,9 @@ pub struct Library {
     storage: CatalogStorage,
     registry: Mutex<RootRegistry>,
     image_decoder: Mutex<()>,
+    cache: thumbnail_cache::Cache,
+    cache_error: std::sync::atomic::AtomicBool,
+    prefetch: Mutex<()>,
 }
 
 impl Library {
@@ -126,6 +131,9 @@ impl Library {
             storage,
             registry: Mutex::new(restored),
             image_decoder: Mutex::new(()),
+            cache: Default::default(),
+            cache_error: Default::default(),
+            prefetch: Mutex::new(()),
         })
     }
 
@@ -221,15 +229,32 @@ impl Library {
 
     /// Décode un seul original à la fois, sans bloquer les imports ou les recherches.
     fn render(&self, photo_id: &str, size: DisplaySize) -> io::Result<Vec<u8>> {
-        let _decoder = self
-            .image_decoder
-            .lock()
-            .map_err(|_| io::Error::other("Image indisponible."))?;
         let location = self
             .reader()?
             .gallery_original(photo_id)
             .map_err(io::Error::other)?
             .ok_or(io::ErrorKind::NotFound)?;
+        let fingerprint = ExactFingerprint {
+            byte_size: location.byte_size,
+            blake3: location.blake3,
+        };
+        let thumbnail = matches!(size, DisplaySize::Thumbnail);
+        // Une miniature valide est indépendante de la disponibilité de l'original.
+        if thumbnail {
+            if let Some(data) = self.cached_thumbnail(&fingerprint) {
+                return Ok(data);
+            }
+        }
+        let _decoder = self
+            .image_decoder
+            .lock()
+            .map_err(|_| io::Error::other("Image indisponible."))?;
+        // Deux demandes concurrentes du même contenu ne le décodent qu'une fois.
+        if thumbnail {
+            if let Some(data) = self.cached_thumbnail(&fingerprint) {
+                return Ok(data);
+            }
+        }
         let relative = Path::new(&location.relative_path);
         if relative.as_os_str().is_empty()
             || !relative
@@ -247,16 +272,14 @@ impl Library {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
         let source = SourceRef::from_path(root.join(relative))?;
-        render_original(
-            &source,
-            format,
-            ExactFingerprint {
-                byte_size: location.byte_size,
-                blake3: location.blake3,
-            },
-            size,
-        )
-        .map_err(io::Error::other)
+        let jpeg = render_original(&source, format, fingerprint, size).map_err(io::Error::other)?;
+        if thumbnail {
+            // Le rendu en mémoire reste disponible si le cache ne peut pas écrire.
+            let failed = self.store_thumbnail(&fingerprint, &jpeg).is_err();
+            self.cache_error
+                .store(failed, std::sync::atomic::Ordering::Relaxed);
+        }
+        Ok(jpeg)
     }
 
     pub fn import(&self, id: &str, path: &Path, identity: &[u8]) -> io::Result<ScanReport> {

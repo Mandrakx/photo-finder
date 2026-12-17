@@ -22,7 +22,7 @@ Ces étapes prolongent [INT-014](#int-014) et préparent [INT-015](#int-015). Le
 
 ## Point de reprise · 17 décembre 2026
 
-**75 tâches V1 sur 164** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+**76 tâches V1 sur 164** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
@@ -108,7 +108,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
 | [Protection des originaux](#lot-sec) | A12 | 10 / 15 | 67 % |
 | [Catalogue](#lot-cat) | A1 | 9 / 10 | 90 % |
-| [Indexation](#lot-idx) | A2 | 8 / 16 | 50 % |
+| [Indexation](#lot-idx) | A2 | 9 / 16 | 56 % |
 | [Infrastructure IA](#lot-ai) | A3 | 10 / 10 | 100 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 4 / 12 | 33 % |
@@ -120,7 +120,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **75 / 164** | **46 %** |
+| **V1 uniquement** | A0 | **76 / 164** | **46 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -512,11 +512,12 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 ### IDX-009
 
-- [ ] **Mettre en cache les miniatures** · A2 · P1 · L · TODO
-  - Prérequis — [IDX-005](#idx-005), [IDX-006](#idx-006), [IDX-007](#idx-007), [IDX-008](#idx-008)
+- [x] **Mettre en cache les miniatures** · A2 · P1 · L · DONE
+  - Prérequis — [IDX-005](#idx-005), [IDX-006](#idx-006), [IDX-007](#idx-007)
   - Références — [REQ-IDX-008](../requirements/01-indexing/thumbnail-generation.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md) · [ADR-0013](../adr/0013-thumbnail-cache.md)
   - Résultat attendu — Un aperçu est réutilisé hors ligne, invalidé si le contenu change et évincé selon le quota.
-  - Preuve — À renseigner.
+  - Découpage — La persistance des JPEG générés est commune à tous les décodeurs. Le raccordement RAW reste à faire dans IDX-008 et reste requis pour INT-001 et QA-002.
+  - Preuve — [Cache local](../../src-tauri/README.md#miniatures-persistantes) testé sous Windows. Les tests couvrent les accès simultanés, la reprise après redémarrage, la révision du contenu, la corruption, le quota, l’éviction et le refus d’une cible occupée. La recette WebView2 int014ecc41dab8a3d466d9fa29497ff53d056 contrôle 61 tuiles sur deux passages et garde les deux miniatures valides sous verrou. La sonde de l’arbre 576ee25781ec45fa613d3aef9291150797160551 ne relève aucune tentative de mutation de la source synthétique.
 
 ### IDX-010
 
@@ -1201,7 +1202,7 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 ### INT-001
 
 - [ ] **Relier le catalogue à l’import** · A0 · P0 · L · TODO
-  - Prérequis — [IDX-009](#idx-009), [IDX-013](#idx-013), [IDX-014](#idx-014), [UI-009](#ui-009), [UI-010](#ui-010)
+  - Prérequis — [IDX-008](#idx-008), [IDX-009](#idx-009), [IDX-013](#idx-013), [IDX-014](#idx-014), [UI-009](#ui-009), [UI-010](#ui-010)
   - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md), [REQ-UI-008](../requirements/08-user-interface/settings.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0012](../adr/0012-network-storage.md)
   - Résultat attendu — L’import applique les dossiers et formats sélectionnés. Les premières fiches apparaissent avant la fin et le travail peut être repris. Les originaux et leurs dossiers restent en lecture seule.
   - Recette prioritaire — Sur deux dossiers synthétiques contenant plusieurs formats, sélectionner un dossier et un format. Vérifier que seules les fiches du périmètre choisi sont créées, que les réglages persistent après redémarrage et que les noms, contenus, dates et permissions des fichiers sources sont préservés.
@@ -1311,7 +1312,7 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
   - Prérequis — [IDX-011](#idx-011), [IDX-006](#idx-006), [SRC-006](#src-006), [ANN-002](#ann-002), [UI-008](#ui-008), [UI-006](#ui-006)
   - Références — [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md) · [REQ-SRC-003](../requirements/03-search/full-text-search.md)
   - Résultat attendu — Depuis une source locale vérifiée, publier les fiches par lots et interroger FTS5 depuis la galerie. Afficher la fiche sélectionnée et filtrer par mot-clé exact. Vérifier la recherche sur nom, appareil et mots-clés importés après redémarrage, sans IA. Réutiliser ce parcours dans INT-001, INT-002 et INT-004.
-  - Preuve — Commandes Tauri intégrées en `a4ecdf9`. La [recette WebView2](../../src-tauri/tests/qualify-gallery-webview.ps1) en `562b679` retrouve 32 fiches pendant l’import de 61 copies. Recherche vide, ponctuation, nom, appareil, « ete », filtre exact « Été », ouverture de fiche et pagination fonctionnent après relance du processus. La recette moteur en `79006a8` contrôle les identifiants sans doublon. La sonde `b4e72b0` observe 15 ouvertures en lecture et zéro demande de mutation par le module hôte sur son JPEG synthétique. Le déploiement testé dispose du runtime ExifTool LPAC. Les miniatures relèvent d’INT-002.
+  - Preuve — Commandes Tauri intégrées en `a4ecdf9`. La [recette WebView2](../../src-tauri/tests/qualify-gallery-webview.ps1) en `562b679` retrouve 32 fiches pendant l’import de 61 copies. Recherche vide, ponctuation, nom, appareil, « ete », filtre exact « Été », ouverture de fiche et pagination fonctionnent après relance du processus. La recette moteur en `79006a8` contrôle les identifiants sans doublon. La sonde `b4e72b0` observe 15 ouvertures en lecture et zéro demande de mutation par le module hôte sur son JPEG synthétique. Le déploiement testé dispose du runtime ExifTool LPAC. La grille locale et la visionneuse sont raccordées. La persistance est validée dans IDX-009. INT-002 reste ouvert pour la galerie complète.
 
 ### INT-015
 
@@ -1339,7 +1340,7 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
 ### QA-002
 
 - [ ] **Couvrir les formats** · A10 · P0 · M · TODO
-  - Prérequis — [QA-001](#qa-001), [IDX-009](#idx-009)
+  - Prérequis — [QA-001](#qa-001), [IDX-008](#idx-008), [IDX-009](#idx-009)
   - Références — [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0013](../adr/0013-thumbnail-cache.md)
   - Résultat attendu — Un tableau par format indique orientation, aperçu et traitement des entrées corrompues.
   - Preuve — À renseigner.

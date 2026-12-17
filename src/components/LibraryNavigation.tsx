@@ -391,6 +391,7 @@ export function LibraryNavigation({
       </main>
       {viewedPhoto && (
         <PhotoViewer
+          loadThumbnail={searching ? loadThumbnail : undefined}
           loadPreview={searching ? loadPreview : undefined}
           importRevision={importRevision}
           personalKeywords={details?.photo_id === viewedPhoto.id ? details.personal_keywords : undefined}

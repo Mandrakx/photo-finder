@@ -97,7 +97,7 @@ function Read-GalleryTiles($viewport, $rows, $buttons, $expected, [bool]$offline
             if ($title -notmatch '([\w-]+\.(?:jpg|png))') { throw "Nom de tuile en attente ($title)." }
             $name = $Matches[1]
             if (!$expected.Contains($name)) { throw "Tuile inattendue ($name)." }
-            $missing = $offline -or $name -eq 'grille-illisible.jpg'
+            $missing = $name -eq 'grille-illisible.jpg'
             $label = if ($missing) { "Miniature indisponible $name" } else { $name }
             if ($offline) { $label += ' Source indisponible' }
             if ($title -cne $label) { throw "État de $name en attente ($title)." }
