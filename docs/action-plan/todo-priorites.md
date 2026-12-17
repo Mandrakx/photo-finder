@@ -211,3 +211,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Comparaison Python du verrou épinglé, du SHA-256 de l’archive Cargo et des octets de LICENSE réussie. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve spm_precompiled dans la copie isolée et vérifie dix fichiers de licence installés et sept pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré et INT-015 attend notamment OBJ-007, OBJ-008 et SEC-007.
 - Suite — Vérifier dans le verrou les archives de base64 0.13.1 et unicode-segmentation 1.12.0, dépendances de spm_precompiled visibles dans l’extension. Poursuivre les notices du graphe Windows et des composants /rust/deps avant la décision dans ADR-0007 et le registre.
+
+- [x] **SRC-001-N** Vérifier les licences de base64 0.13.1 et unicode-segmentation 1.12.0 dans la qualification Windows de tokenizers.
+
+### Reprise après SRC-001-N
+
+- Fichiers — A0 en série sur main depuis 7665505. Réservation de 02:05 à 02:25 UTC le 17 décembre 2026 (15 minutes de qualification, 5 de revue), libérée après vérification. Ce suivi, worker/semantic/audit_windows_notices.py, worker/semantic/evaluation.md et les trois notices MIT et COPYRIGHT sous worker/semantic/notices/tokenizers-0.22.1.
+- Tests — Comparaison Python du verrou, des deux empreintes d’archives et des trois fichiers extraits, réussie. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve les deux versions dans la copie isolée et vérifie dix fichiers de licence installés et dix pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent des prérequis ouverts d’INT-015.
+- Suite — Vérifier l’archive de unicode-normalization-alignments 0.1.12, repérée dans l’extension Windows, puis poursuivre les notices du graphe Cargo et des composants /rust/deps avant la décision dans ADR-0007 et le registre.

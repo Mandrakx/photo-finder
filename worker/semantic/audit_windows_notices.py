@@ -13,12 +13,15 @@ from windows_onnx_corpus import GRAPHS
 HERE = Path(__file__).resolve().parent
 TOKENIZERS_NOTICES = {
     "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "base64-0.13.1-LICENSE-MIT-NOTICE": "0dd882e53de11566d50f8e8e2d5a651bcf3fabee4987d70f306233cf39094ba7",
     "esaxx-rs-0.1.10-esa.hxx-NOTICE": "7e6dbcf882430fbe59c89128cb73df53adf35ff930cafbb6669aabd9aefe948f",
     "esaxx-rs-0.1.10-sais.hxx-NOTICE": "bfbc3b33a2032abd032c649637f9df62a7900e7379a474938c3b9adee65fe965",
     "onig-6.5.1-LICENSE.md": "e9c1238c5beb73c6cc130160418968058b21d486a7a445f0ceff27d51fbfdc44",
     "onig_sys-69.9.1-LICENSE.md": "71f321038b088358004bee991635ac09e4c703bec467d3c30c06992c0595f189",
     "onig_sys-69.9.1-oniguruma-COPYING": "70ba5469ea0bab6e18a32d7009068f996503168d27be57747e08da34337ff26f",
     "spm_precompiled-0.1.4-NOTICE": "49977a41455808bea37085b2f10e537d1788c5c0fb9171f3831a4d81d52c87a4",
+    "unicode-segmentation-1.12.0-COPYRIGHT-NOTICE": "23860c2a7b5d96b21569afedf033469bab9fe14a1b24a35068b8641c578ce24d",
+    "unicode-segmentation-1.12.0-LICENSE-MIT-NOTICE": "7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0",
 }
 
 
@@ -67,7 +70,7 @@ def audit(root):
                     raise ValueError(f"Installed notice differs: {name}")
                 notices.append(name)
         report[requirement] = notices
-    for package in ("onig-6.5.1", "spm_precompiled-0.1.4"):
+    for package in ("base64-0.13.1", "onig-6.5.1", "spm_precompiled-0.1.4", "unicode-segmentation-1.12.0"):
         if package not in native_paths:
             raise ValueError(f"Missing expected {package} source path in qualified tokenizers extension")
     for name, expected in TOKENIZERS_NOTICES.items():

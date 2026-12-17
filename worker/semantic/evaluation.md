@@ -246,3 +246,14 @@ Le fichier LICENSE de la crate est identique, octet pour octet, au texte Apache-
 ## SRC-001-M · Licence de spm_precompiled 0.1.4
 
 L’extension Windows contient un chemin de source de spm_precompiled 0.1.4, version également présente dans le graphe Cargo de SRC-001-K. Le SHA-256 de l’archive correspond à l’entrée de cette version dans le verrou des bindings. Son manifeste indique Nicolas Patry comme auteur et Apache-2.0 comme licence. Le fichier LICENSE de l’archive est identique aux 11 357 octets du LICENSE conservé pour tokenizers. L’archive ne contient aucun fichier NOTICE séparé. La fiche de provenance reprend la révision de `.cargo_vcs_info.json` et identifie le texte commun à joindre. L’audit contrôle le chemin compilé et les empreintes des deux pièces. [Fiche de provenance](notices/tokenizers-0.22.1/spm_precompiled-0.1.4-NOTICE) · [Licence commune](notices/tokenizers-0.22.1/LICENSE)
+
+## SRC-001-N · Notices de base64 et unicode-segmentation
+
+Le graphe Windows relie spm_precompiled 0.1.4 à base64 0.13.1 et unicode-segmentation 1.12.0. Les chemins compilés dans tokenizers.pyd confirment les deux versions. Les empreintes SHA-256 des archives Cargo correspondent au verrou de SRC-001-K.
+
+| Archive | SHA-256 | Pièces retenues dans l’archive |
+| --- | --- | --- |
+| base64-0.13.1.crate | `9e1b586273c5702936fe7b7d6896644d8be71e6314cfe09d3167c95f712589e8` | LICENSE-MIT (Alice Maz, 2015) |
+| unicode-segmentation-1.12.0.crate | `f6ccf251212114b54433ec949fd6a7841275f9ada20dddd2f29e9ceea4501493` | LICENSE-MIT (The Rust Project Developers, 2015) et COPYRIGHT |
+
+Le lot de qualification retient l’option MIT proposée par les deux crates. Les trois pièces reproduisent les octets amont. L’audit contrôle leur SHA-256 et la présence des deux versions dans l’extension Windows qualifiée.
