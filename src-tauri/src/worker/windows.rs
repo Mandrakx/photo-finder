@@ -566,6 +566,83 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires the isolated OBJ-001-G runtime and bus fixture"]
+    fn confined_prepared_detector() {
+        use super::super::{InferenceBatch, InferenceInput, InferenceItem};
+        use photo_finder_indexer::decode::{render_original, DisplaySize};
+        use photo_finder_indexer::{fingerprint_original, PhotoFormat};
+        use source_access::{create_output, open_original, RootRegistry, SourceRef};
+
+        let exe = std::env::current_exe().unwrap();
+        let base = exe.parent().unwrap();
+        let runtime = base.join("worker-runtime");
+        let inputs = runtime.join("prepared");
+        let source = base.join("source");
+        let registry = RootRegistry::new(&[&runtime], &[&source]).unwrap();
+        registry.ensure_application_directory(&inputs).unwrap();
+        let destination = registry.writable_root(&inputs).unwrap();
+        let photo = SourceRef::from_path(source.join("bus.jpg")).unwrap();
+        let (_, metadata) = open_original(&photo).unwrap();
+        let fingerprint =
+            fingerprint_original(&photo, metadata.len(), metadata.modified().unwrap()).unwrap();
+        let jpeg =
+            render_original(&photo, PhotoFormat::Jpeg, fingerprint, DisplaySize::Preview).unwrap();
+        let token = Uuid::new_v4().to_string();
+        {
+            let mut file = create_output(&destination, &format!("{token}.jpg")).unwrap();
+            file.write_all(&jpeg).unwrap();
+            file.sync_all().unwrap();
+        }
+
+        let child = launch(&runtime, &format!("{WORKER} --qualify-rt-detr {token}")).unwrap();
+        let session = connect(child).expect("prepared detector handshake");
+        let caps = session.capabilities();
+        assert_eq!(caps.devices, ["DmlExecutionProvider"]);
+        assert_eq!(caps.models.len(), 1);
+        let model = &caps.models[0];
+        assert_eq!(model.model, "rt-detr-r50vd");
+        assert_eq!(
+            model.model_version,
+            "b5266597ef253407995497df94da34f244bbec05"
+        );
+        let items = [
+            InferenceItem {
+                item_id: "missing",
+                input: InferenceInput::InputRef("unknown"),
+            },
+            InferenceItem {
+                item_id: "bus",
+                input: InferenceInput::InputRef(&token),
+            },
+        ];
+        let batch = InferenceBatch {
+            model: &model.model,
+            model_version: &model.model_version,
+            items: &items,
+        };
+        let mut results = session
+            .infer(&batch, None, Duration::from_secs(60))
+            .unwrap()
+            .wait()
+            .unwrap();
+        assert_eq!(results.len(), 2);
+        let error = results.remove("missing").unwrap().unwrap_err();
+        assert_eq!(error.code, "INVALID_REQUEST");
+        let output = results.remove("bus").unwrap().unwrap();
+        let regions = output["detections"].as_array().unwrap();
+        assert!(regions
+            .iter()
+            .any(|r| r["class_id"] == 5 && r["class"] == "bus"));
+        println!(
+            "OBJ-001-G {}",
+            serde_json::json!({
+                "detections": regions, "unknown": error.code, "provider": caps.devices[0],
+                "revision": model.model_version, "preview_blake3": blake3::hash(&jpeg).to_hex().as_str(),
+            })
+        );
+    }
+
+    #[test]
     #[ignore = "run tests/qualify-worker.ps1 to prepare an isolated deployment"]
     fn confined_transport() {
         let home = std::env::current_exe().unwrap();

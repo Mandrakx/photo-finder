@@ -177,6 +177,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — Une moto distincte. L’occultation produit deux boîtes partielles. Le premier dépouillement utilisait un libellé absent du graphe. Les passes archivées utilisent la classe 3 `motorbike` avec les annotations et seuils initiaux. OBJ-001 reste en revue.
 - Suite — Qualifier le chargement explicite du backend à l’entrée standard du worker. Faire résoudre sous LPAC un jeton de dérivé préparé par Rust et vérifier le refus individuel d’un jeton inconnu avant toute adoption locale.
 
+- [x] **OBJ-001-G** Qualifier sous LPAC le chargement explicite de RT-DETR par le worker standard, sur un aperçu préparé par Rust avec refus individuel d’un jeton inconnu.
+
+### Reprise après OBJ-001-G
+
+- Fichiers — A0 en série depuis `46febde`, réservation libérée. Registre, ce suivi, `src-tauri/src/worker/windows.rs`, `worker/core/__main__.py`, `worker/tests/test_main.py` et, sous `worker/objects`, adaptateur `stdio_detector.py`, script `qualify-prepared.ps1`, archive `resultats-rt-detr-apercu-dml.json`, recette et test des mesures.
+- Tests — `cargo test --manifest-path src-tauri/Cargo.toml --locked --lib --no-run`, puis `qualify-prepared.ps1 -QualificationRoot <copie>` sur l’hôte Windows. DirectML retrouve les cinq régions de référence (IoU minimale 0,99839), refuse le jeton inconnu et préserve l’intégrité de la copie. `python -X utf8 -B -m unittest discover -s worker/objects -v` passe 9 tests et `python -X utf8 -B -m pytest -q -p no:cacheprovider worker/tests` en passe 32.
+- Limites — Une scène, un aperçu par processus, sélection explicite dans une copie provisionnée. La création du profil LPAC a échoué dans le bac à sable du lanceur puis réussi sur l’hôte. Le parcours Tauri et l’adoption locale restent ouverts.
+- Suite — Rejouer le même lot sur un aperçu orienté et un témoin négatif dans une seule session, puis vérifier l’association des régions à chaque révision avant de statuer sur OBJ-001. Conserver les limites d’occultation mesurées en E et F.
+
 ### Reprise après INT-014-GRILLE
 
 - Fichiers — À 07:40 UTC, le catalogue, le décodeur IDX-006, Library et l’IPC Tauri étaient raccordés à la grille React. Les changements couvrent aussi la CSP, le CSS, le test des chargements asynchrones en CI, la sonde d’accès, le JPEG EXIF 6 et les deux scripts de recette. [Réservations](agent-coordination.md#réservation-int-014-grille-du-17-décembre-2026)

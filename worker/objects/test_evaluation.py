@@ -89,6 +89,20 @@ class DifficultCasesTests(unittest.TestCase):
 
 
 class IndependentCorpusTests(unittest.TestCase):
+    def test_prepared_preview_matches_dml_reference(self):
+        directory = Path(__file__).parent
+        prepared = json.loads((directory / "resultats-rt-detr-apercu-dml.json").read_text())
+        reference = json.loads((directory / "resultats-rt-detr-independants-dml.json").read_text())
+        self.assertEqual(prepared["revision"], reference["revision"])
+        self.assertEqual(prepared["provider"], reference["requested"])
+        self.assertEqual(prepared["unknown"], "INVALID_REQUEST")
+        self.assertEqual(prepared["preview_blake3"], "04ff243d3b722b5d2cc1f86fc5494cf679f60e9b475ae3d970de61bdc1984f61")
+        view = reference["images"]["bus.jpg"]["detections"]
+        comparison = compare(prepared["detections"], view, iou)
+        self.assertEqual((comparison["matched"], comparison["extra"], comparison["missing"]), (5, 0, 0))
+        self.assertGreater(comparison["min_iou"], 0.99)
+        self.assertLess(comparison["max_score_delta"], 0.01)
+
     def test_motorcycle_counts_and_resource_measurements(self):
         measurements = json.loads(Path(__file__).with_name("resultats-rt-detr-moto.json").read_text(encoding="utf-8"))
         providers = ["CPUExecutionProvider", "DmlExecutionProvider"]
