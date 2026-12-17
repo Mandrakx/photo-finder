@@ -177,6 +177,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — Une moto distincte. L’occultation produit deux boîtes partielles. Le premier dépouillement utilisait un libellé absent du graphe. Les passes archivées utilisent la classe 3 `motorbike` avec les annotations et seuils initiaux. OBJ-001 reste en revue.
 - Suite — Qualifier le chargement explicite du backend à l’entrée standard du worker. Faire résoudre sous LPAC un jeton de dérivé préparé par Rust et vérifier le refus individuel d’un jeton inconnu avant toute adoption locale.
 
+- [x] **OBJ-001-I** Refuser les régions RT-DETR d’un aperçu obsolète et relire uniquement l’analyse du contenu courant après réouverture du catalogue.
+
+### Reprise après OBJ-001-I
+
+- Fichiers — A0 en série depuis `76453b9`. Registre, ce suivi, `src-tauri/src/library_tests.rs`, `src-tauri/src/worker/windows.rs`, `src-tauri/src/worker/detector_revision_test.rs`, script `worker/objects/qualify-prepared.ps1` et recette RT-DETR. Réservation libérée.
+- Tests — `cargo test --manifest-path src-tauri/Cargo.toml --locked --lib --no-run` compile la sonde. Sur l’hôte, `worker/objects/qualify-prepared.ps1 -StalePublication -QualificationRoot <copie>` vérifie les deux fixtures et leur intégrité. Sous LPAC DirectML, cinq régions refusées à la révision 1, zéro région à la révision 2 et une seule analyse en base après réouverture. `python -X utf8 -B -m unittest discover -s worker/objects -v` passe 10 tests. Avec PYTHONPATH=worker, `python -X utf8 -B -m pytest -q -p no:cacheprovider worker/tests` en passe 34.
+- Limites — La transition entre deux contenus de la même fiche est simulée dans le catalogue après préparation des aperçus. Les copies restent en lecture seule. La création du profil LPAC requiert ici l’exécution sur l’hôte. L’adoption locale, le lancement automatique et le parcours Tauri restent ouverts.
+- Suite — Annoter un nouveau véhicule sur une scène indépendante du bus et de la moto, fixer sa boîte et celle de sa variante occultée avant inférence, puis mesurer faux positifs et omissions face au témoin négatif existant.
+
 - [x] **OBJ-001-H** Rattacher les régions d’un bus orienté par EXIF et le résultat vide d’un témoin à leurs révisions dans un même lot Rust/worker sous LPAC DirectML.
 
 ### Reprise après OBJ-001-H

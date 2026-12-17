@@ -508,3 +508,26 @@ fn unsafe_cache_location_keeps_memory_rendering_and_existing_file_intact() {
         b"existing file"
     );
 }
+
+impl Library {
+    /// Indexe les deux copies immuables de la recette dans un profil de test neuf.
+    pub(crate) fn detector_test_catalog(profile: &Path, source: &Path) -> (Self, CatalogWriter) {
+        let library = Self::open(profile).unwrap();
+        let identity = library
+            .registry
+            .lock()
+            .unwrap()
+            .prepare_local_source(source)
+            .unwrap()
+            .catalog_key();
+        assert_eq!(
+            library
+                .import_with("fixtures", source, &identity, extract)
+                .unwrap()
+                .created,
+            2
+        );
+        let writer = CatalogWriter::configure(library.storage.open_writer().unwrap()).unwrap();
+        (library, writer)
+    }
+}

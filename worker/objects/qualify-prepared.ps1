@@ -1,5 +1,5 @@
 # Exécuter dans une copie de qualification dédiée, après préparation du runtime.
-param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$OrientedBatch)
+param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$OrientedBatch, [switch]$StalePublication)
 $ErrorActionPreference = 'Stop'
 $root = (Get-Item -LiteralPath $QualificationRoot).FullName
 $source = Join-Path $root 'source'
@@ -17,13 +17,18 @@ function Get-FixtureState {
     }
 }
 
-if ($OrientedBatch) {
+if ($OrientedBatch -and $StalePublication) { throw 'Choisir une seule recette.' }
+if ($OrientedBatch -or $StalePublication) {
     $expected = @{
         'blank.jpg' = '548e196782fe159a79e4a0d996ae372cf4871a208f4ad43ec302d73dafecaf03'
         'oriented.jpg' = '9fc9fa6db98eddbabc37457535152d0150eb0705050a1d21a0005271e3cc32d5'
     }
     $test = 'worker::windows::tests::confined_oriented_detector_batch'
     $prefix = 'OBJ-001-H '
+    if ($StalePublication) {
+        $test = 'worker::windows::tests::confined_detector_refuses_stale_publication'
+        $prefix = 'OBJ-001-I '
+    }
 } else {
     $expected = @{ 'bus.jpg' = 'c02019c4979c191eb739ddd944445ef408dad5679acab6fd520ef9d434bfbc63' }
     $test = 'worker::windows::tests::confined_prepared_detector'

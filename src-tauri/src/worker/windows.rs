@@ -729,6 +729,8 @@ mod tests {
         );
     }
 
+    include!("detector_revision_test.rs");
+
     #[test]
     #[ignore = "run tests/qualify-worker.ps1 to prepare an isolated deployment"]
     fn confined_transport() {
