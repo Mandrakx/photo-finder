@@ -85,3 +85,20 @@ Le 17 décembre 2026, le témoin NumPy FP32 a encodé les trente vues et les vin
 Sur un passage en lot unitaire, la médiane atteint 449,03 ms par vue pour le redimensionnement et l’encodage d’images déjà décodées, et 140,23 ms par requête pour la tokenisation, l’encodage et le classement de trente vecteurs. Le test Rust a duré 21,23 s. La mesure porte sur le témoin CPU à deux threads OpenBLAS et sur dix scènes corrélées par leurs variantes. Le pic mémoire et les performances du backend de distribution restent à mesurer.
 
 Pour reproduire cette recette, reprendre la racine isolée et les versions de SRC-001-A dans une copie neuve. Fournir la bibliothèque standard CPython et le paquet Pillow complets. Dans `worker-runtime`, copier `windows_full_corpus.py` sous le nom `evaluation.py`, puis placer `windows_cpu_probe.py`, `evaluation_corpus.py` et `results.json` à côté. Placer les sept copies publiques dans `worker-runtime/samples/` avec les noms du manifeste. Lancer `./qualify.exe --ignored --exact worker::windows::tests::confined_model_evaluation --nocapture`. Le script contrôle les empreintes des copies, des poids et du tokenizer, puis exige les vingt top 10 dans l’ordre et une erreur inférieure à 0,0001 pour chaque score publié. [Sonde du corpus complet](windows_full_corpus.py)
+
+## SRC-001-C · Mémoire du témoin NumPy sous LPAC
+
+Le 17 décembre 2026, un passage complet du témoin CPU a reproduit les vingt top 10 de la référence sur les trente vues. Le parent Windows a interrogé les compteurs de pic du processus Python du runtime isolé à intervalles d’environ 50 ms, pendant le contrôle des empreintes, le chargement des poids et les deux encodages. Les 321 observations donnent les maxima suivants.
+
+| Compteur du processus | Maximum observé |
+|---|---:|
+| Mémoire résidente (`PeakWorkingSet64`) | 845 185 024 octets |
+| Mémoire paginée (`PeakPagedMemorySize64`) | 488 759 296 octets |
+
+Sur ce passage instrumenté, les durées médianes sont de 451,18 ms par vue et 143,51 ms par requête. Les deux compteurs Windows se recouvrent et se lisent séparément. La mesure concerne le témoin NumPy FP32 sur CPU. La qualification du backend de distribution reste ouverte.
+
+Depuis le dépôt, lancer la commande suivante avec la racine isolée préparée selon SRC-001-B, réservée à cette exécution. Le script compare les empreintes des trois scripts Python et du manifeste avec le dépôt avant de lancer le test Rust. Il exige un classement validé et des compteurs positifs pour rendre les mesures.
+
+```powershell
+pwsh -NoProfile -File worker/semantic/measure-windows-memory.ps1 -QualificationRoot <racine-SRC-001-B>
+```
