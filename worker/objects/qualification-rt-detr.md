@@ -97,3 +97,16 @@ Le test utilise CPython 3.12 AMD64, NumPy 2.5.5, Pillow 13.0.0 et la wheel PyPI 
 3. Attribuer au runtime les droits de lecture et d’exécution prévus par la recette LPAC puis lancer le binaire de test avec `--ignored --exact worker::windows::tests::confined_model_evaluation --nocapture`. Le lanceur vérifie le jeton et le SID AppContainer avant de reprendre le processus suspendu. Le processus enfant lit les copies et renvoie le JSON sur stdout. Aucun droit réseau ni accès à une photothèque utilisateur n’a été ajouté.
 
 Cette preuve porte sur le processus natif de qualification et son confinement. L’intégration du modèle dans le protocole de production, la représentativité du corpus et la décision d’adoption restent ouvertes.
+
+### OBJ-001-A · Provenance de l’export avant redistribution
+
+Le 17 décembre 2026, A0 a comparé les pointeurs Git LFS aux révisions publiées. Au dépôt initial des poids ONNX le 28 juin 2024 à 14 h 00 UTC, la dernière révision publique du modèle source était `fabc1056`. Le champ `base_model` ajouté le 8 octobre désigne le dépôt PekingU sans préciser de révision. [Historique source](https://huggingface.co/api/models/PekingU/rtdetr_r50vd/commits/df939e661d8c52e80608d1ec566561aabd25a4e7) · [Historique ONNX](https://huggingface.co/api/models/onnx-community/rtdetr_r50vd/commits/b5266597ef253407995497df94da34f244bbec05)
+
+| Fichier | Pointeur au 28 juin | Pointeur qualifié | SHA-256 commun aux deux pointeurs | Octets |
+|---|---|---|---|---:|
+| model.safetensors | [fabc1056](https://huggingface.co/PekingU/rtdetr_r50vd/raw/fabc1056d7669580539a5b76e6b11705e14ff96b/model.safetensors) | [df939e66](https://huggingface.co/PekingU/rtdetr_r50vd/raw/df939e661d8c52e80608d1ec566561aabd25a4e7/model.safetensors) | `5263d5521eff3e356f6cd8a371fd5dfb891725beda5f713674f79669115cdc64` | 172 175 856 |
+| onnx/model.onnx | [762f7d7b](https://huggingface.co/onnx-community/rtdetr_r50vd/raw/762f7d7b12c4501de98efa0edb15df29ecc1ac52/onnx/model.onnx) | [b5266597](https://huggingface.co/onnx-community/rtdetr_r50vd/raw/b5266597ef253407995497df94da34f244bbec05/onnx/model.onnx) | `b1a6aa26c56b7838b02c2b5fa66d312deee1295095ea5e85f5679a6f41eee855` | 175 421 119 |
+
+Pour reproduire le contrôle, lire chaque URL des pointeurs avec `curl.exe --fail --silent --show-error URL` et comparer les champs `oid` et `size` par ligne. Ces identités établissent la continuité de chaque fichier. La commande de conversion et l’identité des entrées effectivement utilisées restent inconnues.
+
+La fiche PekingU déclare Apache-2.0. À la révision qualifiée, le dépôt ONNX indique le modèle de base, omet le champ `license` et son inventaire ne contient ni LICENSE ni NOTICE. A0 maintient l’export communautaire en qualification interne. Pour lever cette réserve, documenter les droits et mentions applicables à cet export, ou produire une conversion traçable des poids déclarés Apache-2.0 et qualifier ce nouvel artefact. La mesure sur un corpus indépendant reste requise dans les deux cas. [Inventaire source](https://huggingface.co/api/models/PekingU/rtdetr_r50vd/revision/df939e661d8c52e80608d1ec566561aabd25a4e7) · [Inventaire ONNX](https://huggingface.co/api/models/onnx-community/rtdetr_r50vd/revision/b5266597ef253407995497df94da34f244bbec05)

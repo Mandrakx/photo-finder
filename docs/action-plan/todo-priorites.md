@@ -67,3 +67,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - [x] À l’heure de clôture, terminer les revues en cours et réserver le temps restant à la passation. Consigner dans [passation.md](passation.md) les branches, worktrees, preuves, tâches partielles et prochaines commandes. Rendre un bilan court avec le parcours réellement utilisable et les blocages restants.
 
 ## Jalons de reprise
+
+- [x] **OBJ-001-A** Vérifier la provenance publiée et les mentions de redistribution de l’export RT-DETR qualifié sur Windows.
+
+### Reprise après OBJ-001-A
+
+- Fichiers — A0 en série sur main depuis c8b659c, réservation du 17 décembre 2026 de 01:04 à 01:24 UTC (20 minutes), libérée après revue. Seuls ce suivi et `worker/objects/qualification-rt-detr.md` sont concernés.
+- Tests — Lecture des deux historiques, des deux inventaires, des deux fiches et des quatre pointeurs LFS par HTTPS. Taille et SHA-256 concordent entre les deux révisions de chaque fichier. `python -B -m unittest discover -s worker/objects -v` réussit les trois tests sur les données de qualification. Aucun accès aux originaux.
+- Limites — OBJ-001 reste en REVIEW. Le dépôt de l’export désigne la famille de poids sans préciser la révision convertie ni les mentions applicables. Le corpus indépendant reste à qualifier. SRC-001 attend le backend de production sur corpus complet et OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian).
+- Suite — Pour OBJ-001, produire un export traçable depuis les poids PekingU épinglés, consigner les versions du convertisseur et les mentions applicables, puis rejouer la parité sous LPAC avant la mesure indépendante. INT-015 attend ses prérequis.
