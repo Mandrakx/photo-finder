@@ -1,18 +1,20 @@
 # TODO parallèle — De l’import à la recherche par contenu
 
-A0 pilote une session de développement sur Windows. Exécuter les tâches, tester et intégrer les résultats validés. La première livraison visée est **INT-014**, une recherche utilisable dès l’import. Continuer vers **INT-015** tant que le temps et les prérequis le permettent. L’état réel se lit dans le [plan](implementation-plan.md) et le [registre](agent-coordination.md). Les cases ci-dessous servent à reprendre les sous-étapes. Seul A0 les coche après revue.
+A0 pilote le développement sur Windows. INT-014 est livré. La prochaine cible prioritaire est **INT-015**. Les statuts et preuves se trouvent dans le [plan](implementation-plan.md), le [registre](agent-coordination.md) et la [passation](passation.md). Seul A0 coche les résultats après revue.
 
 ## Lancement et reprise
 
-Depuis PowerShell 7 dans le dépôt, exécuter `./docs/action-plan/lancer-priorites.ps1`. Le script utilise Edgee et Codex avec GPT-6.2 Astra, effort medium, et la revue automatique des autorisations. L’option `-Apercu` affiche la mission. La même commande reprend à partir des preuves locales après une interruption. Une seule session A0 à la fois.
+Avec le [lanceur long](lancement-long.md), les dates UTC données par la mission priment sur les horaires indicatifs des phases ci-dessous. Le mode V1 permet de poursuivre les autres travaux accessibles après les priorités. Le mode INT-015 se limite à la recherche enrichie et ses dépendances. Dans les deux cas, A0 supervise au plus trois agents, clôt les interventions avant de passer la main et garde la responsabilité exclusive du commit local.
 
-Le budget par défaut de 45 minutes réserve les 10 dernières à la clôture. Le lanceur interrompt son processus et ses descendants après 5 minutes supplémentaires. Les horaires des phases ci-dessous illustrent une session de 90 minutes dans un terminal PowerShell externe. Pour une session courte, suivre les dépendances et respecter en priorité les échéances UTC données par le lanceur. Les tests, les approbations, les ressources et les quotas peuvent modifier la durée réelle. Arrêter plus tôt si INT-015 est validée ou si toutes les tâches utiles sont bloquées. Éviter les attentes artificielles. Limiter le périmètre à ces priorités et travailler localement.
+Pour chaque contexte neuf, choisir un jalon testable dont l’identifiant reprend celui du plan, éventuellement suivi d’un suffixe unique. Dans la section « Jalons de reprise » en fin de fichier, ajouter une ligne de la forme `- [x] **OBJ-001-A** description` après validation. Ajouter sous `### Reprise après OBJ-001-A` les quatre lignes `- Fichiers — …`, `- Tests — …`, `- Limites — …`, `- Suite — …` en remplaçant l’exemple par le vrai jalon et les preuves. Inclure la case et les notes dans le commit du jalon. Indiquer son SHA complet dans le rapport final. Un sous-jalon validé peut laisser ouverte la tâche parente.
+
+La commande historique `lancer-priorites.ps1` reste disponible pour une session unique bornée à 45 minutes de travail et 5 minutes de marge. Les deux modes conservent les originaux en lecture seule et les publications locales.
 
 ## Commits atomiques et reprise
 
 - Découper chaque tâche en jalons vérifiables avant de déléguer. Dès qu’un jalon passe ses contrôles, créer un commit local portant l’identifiant de la tâche et l’effet obtenu. Inclure ensemble le changement et ses tests. Isoler les changements indépendants, même pour une même tâche.
 - Dans le worktree concerné, vérifier `git status --short`, sélectionner explicitement les chemins ou les portions du jalon, puis relire `git diff --cached` et exécuter `git diff --cached --check`. Préserver les modifications et l’index des autres contributeurs. Éviter les ajouts globaux.
-- Avant le jalon suivant, relever `git show -1 --stat --oneline` et inscrire dans la passation le SHA, la branche, les tests et la suite. A0 vérifie le contenu et l’intégration sur la branche cible, enregistre le SHA intégré s’il diffère et coche uniquement après revue. Si le commit échoue, garder le travail en attente et documenter le motif.
+- Après le commit, relever `git show -1 --stat --oneline` et indiquer dans le rapport le SHA, la branche, les tests et la suite. A0 vérifie le contenu et l’intégration sur la branche cible, enregistre le SHA intégré s’il diffère et coche uniquement après revue. Si le commit échoue, garder le travail en attente et documenter le motif.
 - Toutes les dix minutes, consigner aussi les travaux incomplets et les fichiers à reprendre. Après une coupure, comparer ces notes à Git et aux réservations avant toute réattribution. Ne jamais intégrer automatiquement un worktree interrompu.
 
 ## Préparation par A0 · minutes 0 à 5
@@ -63,3 +65,5 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - [x] A0 examine les différences, intègre localement les commits validés un par un et vérifie les régressions. Actualiser le plan, les preuves, le registre, les compteurs et les cases de ce document. Rejouer `python -X utf8 docs/action-plan/status-v1.py` et `git diff --check`. Conserver les changements tiers.
 - [x] Après deux essais infructueux sur un obstacle, consigner le motif et la condition de reprise, libérer la réservation et choisir une autre tâche prête. En cas de refus d’autorisation, respecter la décision et poursuivre le travail permis. Ne jamais valider un lot sur expiration.
 - [x] À l’heure de clôture, terminer les revues en cours et réserver le temps restant à la passation. Consigner dans [passation.md](passation.md) les branches, worktrees, preuves, tâches partielles et prochaines commandes. Rendre un bilan court avec le parcours réellement utilisable et les blocages restants.
+
+## Jalons de reprise
