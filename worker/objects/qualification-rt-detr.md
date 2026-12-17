@@ -154,3 +154,18 @@ Pour reproduire dans une copie neuve de la recette OBJ-001-C avec `DmlExecutionP
 3. Exécuter `qualify.exe --ignored --exact worker::windows::tests::confined_detector_batch --nocapture`. Le JSON qui suit le préfixe `OBJ-001-D ` est la réponse décodée par Rust. Pour vérifier une nouvelle exécution, placer ce JSON dans une copie de travail sous le nom de l’archive liée ci-dessus et lancer `python -X utf8 -B -m unittest discover -s worker/objects -v`. Recontrôler l’intégrité des cinq copies.
 
 La sonde utilise le serveur et le transport du worker standard. Son adaptateur de recette résout les jetons dans un dictionnaire fermé des huit vues en mémoire. Le démarrage ordinaire reste sans modèle déclaré. Le provisionnement du backend et la résolution de dérivés préparés par Rust restent à qualifier avant adoption.
+
+## OBJ-001-E · Localisation du bus sous occultation
+
+La grille indépendante B–D comptait les personnes et excluait le bus du calcul. A0 a annoté sa boîte visible sur la copie vérifiée de 810 × 1080 pixels avant de dépouiller les sorties de cette classe. Le nouveau calcul porte uniquement sur le bus. Le seuil de confiance reste strictement supérieur à 0,50 et l’appariement exige une IoU d’au moins 0,50. [Cas et transformations en mémoire](evaluation_bus.py) · [Sorties CPU et DirectML](resultats-rt-detr-bus.json)
+
+| Vues | Vrais positifs | Faux positifs | Omissions |
+|---|---:|---:|---:|
+| Huit vues d’OBJ-001-D, dont deux avec le même bus | 2 | 0 | 0 |
+| Bande opaque de 300 pixels sur le centre du bus | 0 | 2 | 1 |
+| Scène réduite au cinquième sur fond uni | 1 | 0 | 0 |
+| Même fond uni seul | 0 | 0 | 0 |
+
+Les deux fournisseurs donnent 60 % de précision (3/5) et 75 % de rappel (3/4). Sous le masque central, les deux régions suivent les fragments visibles à gauche et à droite. Les sept vues sans bus ne produisent aucune région de cette classe. Les quatre vues positives partagent un seul véhicule. La mesure décrit sa sensibilité aux transformations et ne permet pas d’estimer la précision sur d’autres véhicules.
+
+Pour reproduire, dupliquer le runtime isolé d’OBJ-001-D, conserver les cinq copies vérifiées et relever leur intégrité. Placer `evaluation.py` sous `worker-runtime/reference.py` et `evaluation_bus.py` sous `worker-runtime/evaluation.py`. Écrire successivement `CPUExecutionProvider` et `DmlExecutionProvider` dans `provider.txt`. Pour chaque fournisseur, lancer `qualify.exe --ignored --exact worker::windows::tests::confined_model_evaluation --nocapture`. Le JSON par fournisseur constitue l’archive. Avec DirectML, relancer `qualify.exe --ignored --exact worker::windows::tests::confined_detector_batch --nocapture` et comparer son JSON à l’archive D. Les 25 régions et le refus individuel sont reproduits. Contrôler de nouveau les noms, SHA-256, dates de modification, attributs et ACL, puis lancer `python -X utf8 -B -m unittest discover -s worker/objects -v` depuis la racine.

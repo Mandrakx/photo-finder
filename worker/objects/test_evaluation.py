@@ -88,6 +88,43 @@ class DifficultCasesTests(unittest.TestCase):
 
 
 class IndependentCorpusTests(unittest.TestCase):
+    def test_bus_scores_and_transport(self):
+        directory = Path(__file__).parent
+        transport = json.loads((directory / "resultats-rt-detr-transport-dml.json").read_text(encoding="utf-8"))
+        archives = json.loads((directory / "resultats-rt-detr-bus.json").read_text(encoding="utf-8"))
+        original_views = set(SAMPLES) | {"masked-" + name for name in MASKS}
+        views = original_views | {"bus-central-mask", "bus-one-fifth", "empty-canvas"}
+        positive = {"bus.jpg", "masked-bus.jpg", "bus-central-mask", "bus-one-fifth"}
+        for provider in ("CPUExecutionProvider", "DmlExecutionProvider"):
+            report = archives[provider]
+            self.assertTrue(report["ok"])
+            self.assertEqual(report["requested"], report["providers"][0])
+            self.assertEqual(report["requested"], provider)
+            self.assertEqual(report["sha256"], MODEL_SHA256)
+            self.assertEqual(report["revision"], transport["revision"])
+            self.assertEqual(set(report["images"]), views)
+            for name, row in report["images"].items():
+                with self.subTest(provider=provider, view=name):
+                    self.assertEqual([box[0] for box in row["truth"]], ["bus"] if name in positive else [])
+                    buses = row["detections"]
+                    self.assertTrue(all(b["class"] == "bus" and b["score"] > 0.5 for b in buses))
+                    self.assertEqual(score_image(buses, row["truth"], classes={"bus"}), row["counts"])
+                    expected_counts = (int(name in positive), 0, 0)
+                    if name == "bus-central-mask":
+                        expected_counts = (0, 2, 1)
+                    self.assertEqual(tuple(row["counts"][key] for key in ("tp", "fp", "fn")), expected_counts)
+                    cpu = archives["CPUExecutionProvider"]["images"][name]
+                    self.assertEqual(row["truth"], cpu["truth"])
+                    self.assertEqual(row["counts"], cpu["counts"])
+                    if name in original_views:
+                        transported = transport["images"][Path(name).stem]["detections"]
+                        expected = [box for box in transported if box["class"] == "bus"]
+                        parity = compare(buses, expected, iou)
+                        self.assertEqual((parity["extra"], parity["missing"]), (0, 0))
+                        if expected:
+                            self.assertGreaterEqual(parity["min_iou"], 0.999)
+                            self.assertLessEqual(parity["max_score_delta"], 0.0001)
+
     def test_directml_matches_cpu_on_every_independent_view(self):
         directory = Path(__file__).parent
         cpu, dml = [

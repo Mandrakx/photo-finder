@@ -159,6 +159,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — OBJ-001 reste en REVIEW. Adaptateur et références propres au corpus, un appel ONNX par vue, une seule catégorie positive annotée. Le worker installé démarre toujours sans modèle enregistré.
 - Suite — Qualifier le chargement explicite du backend par l’entrée standard du worker et la résolution d’un jeton de dérivé préparé par Rust. Rejouer le lot et le refus d’un jeton inconnu sous LPAC avant de décider de l’adoption locale.
 
+- [x] **OBJ-001-E** Mesurer les erreurs de localisation du bus sur onze vues sous Windows LPAC, avec occultation, réduction et témoins négatifs.
+
+### Reprise après OBJ-001-E
+
+- Fichiers — A0 en série depuis `699ead7`. Registre et suivi A0. Sous `worker/objects`, recette, `evaluation.py`, `evaluation_bus.py`, `test_evaluation.py` et archive `resultats-rt-detr-bus.json`. Réservation libérée.
+- Tests — `qualify.exe --ignored --exact worker::windows::tests::confined_model_evaluation --nocapture` sur CPU puis DirectML. Chacun obtient 3 vrais positifs, 2 faux positifs et 1 omission. `confined_detector_batch` reproduit les 25 régions d’OBJ-001-D et le refus du jeton inconnu. Sept tests objets et 30 tests du worker passent. Noms, SHA-256, dates de modification, attributs et ACL des cinq copies identiques avant et après.
+- Limites — Une seule instance distincte de bus, observée sur quatre vues. Le masque central scinde la prédiction en deux. Les trois vues ajoutées passent par la sonde directe. OBJ-001 reste en revue.
+- Suite — Qualifier le chargement explicite du backend à l’entrée standard du worker. Faire résoudre un jeton de dérivé préparé par Rust et vérifier sous LPAC le refus individuel d’un jeton inconnu avant adoption locale.
+
 ### Reprise après INT-014-GRILLE
 
 - Fichiers — À 07:40 UTC, le catalogue, le décodeur IDX-006, Library et l’IPC Tauri étaient raccordés à la grille React. Les changements couvrent aussi la CSP, le CSS, le test des chargements asynchrones en CI, la sonde d’accès, le JPEG EXIF 6 et les deux scripts de recette. [Réservations](agent-coordination.md#réservation-int-014-grille-du-17-décembre-2026)

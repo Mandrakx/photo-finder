@@ -60,11 +60,11 @@ def iou(a, b):
     return overlap / union if union > 0 else 0.0
 
 
-def score_image(predictions, truth):
+def score_image(predictions, truth, *, classes=CLASSES):
     remaining = list(truth)
     counts = dict(tp=0, fp=0, fn=0, outside_scope=0)
     for pred in sorted(predictions, key=lambda x: -x["score"]):
-        if pred["class"] not in CLASSES:
+        if pred["class"] not in classes:
             counts["outside_scope"] += 1
             continue
         overlap, index = max(

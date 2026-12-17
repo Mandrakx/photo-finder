@@ -1,0 +1,453 @@
+{
+  "CPUExecutionProvider": {
+    "backend": "1.24.4",
+    "images": {
+      "brick.png": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "bus-central-mask": {
+        "counts": {
+          "fn": 1,
+          "fp": 2,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [
+          {
+            "class": "bus",
+            "class_id": 5,
+            "score": 0.9489899277687072,
+            "xyxy_pixels": [
+              549.8088946938515,
+              253.71108412742615,
+              806.2751922011375,
+              679.9580419063568
+            ]
+          },
+          {
+            "class": "bus",
+            "class_id": 5,
+            "score": 0.8406780958175659,
+            "xyxy_pixels": [
+              6.040281057357788,
+              232.394700050354,
+              250.09375512599945,
+              730.958948135376
+            ]
+          }
+        ],
+        "truth": [
+          [
+            "bus",
+            [
+              0,
+              228,
+              809,
+              755
+            ]
+          ]
+        ]
+      },
+      "bus-one-fifth": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 1
+        },
+        "detections": [
+          {
+            "class": "bus",
+            "class_id": 5,
+            "score": 0.8912051916122437,
+            "xyxy_pixels": [
+              325.5845707654953,
+              478.02854776382446,
+              484.89446103572845,
+              579.0771889686584
+            ]
+          }
+        ],
+        "truth": [
+          [
+            "bus",
+            [
+              324,
+              478,
+              486,
+              583
+            ]
+          ]
+        ]
+      },
+      "bus.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 1
+        },
+        "detections": [
+          {
+            "class": "bus",
+            "class_id": 5,
+            "score": 0.9559375047683716,
+            "xyxy_pixels": [
+              14.02268797159195,
+              232.99633026123047,
+              806.1318013072014,
+              734.041965007782
+            ]
+          }
+        ],
+        "truth": [
+          [
+            "bus",
+            [
+              0,
+              228,
+              809,
+              755
+            ]
+          ]
+        ]
+      },
+      "empty-canvas": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "flower.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "grace_hopper.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "masked-bus.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 1
+        },
+        "detections": [
+          {
+            "class": "bus",
+            "class_id": 5,
+            "score": 0.9571674466133118,
+            "xyxy_pixels": [
+              20.29024600982666,
+              232.21112430095673,
+              805.7391178607941,
+              730.2717500925064
+            ]
+          }
+        ],
+        "truth": [
+          [
+            "bus",
+            [
+              0,
+              228,
+              809,
+              755
+            ]
+          ]
+        ]
+      },
+      "masked-grace_hopper.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "masked-zidane.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "zidane.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      }
+    },
+    "load_seconds": 0.7750193999963813,
+    "model": "onnx-community/rtdetr_r50vd",
+    "numpy": "2.5.5",
+    "ok": true,
+    "pillow": "13.0.0",
+    "providers": [
+      "CPUExecutionProvider"
+    ],
+    "requested": "CPUExecutionProvider",
+    "revision": "b5266597ef253407995497df94da34f244bbec05",
+    "sha256": "b1a6aa26c56b7838b02c2b5fa66d312deee1295095ea5e85f5679a6f41eee855"
+  },
+  "DmlExecutionProvider": {
+    "backend": "1.24.4",
+    "images": {
+      "brick.png": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "bus-central-mask": {
+        "counts": {
+          "fn": 1,
+          "fp": 2,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [
+          {
+            "class": "bus",
+            "class_id": 5,
+            "score": 0.9489900469779968,
+            "xyxy_pixels": [
+              549.8089429736137,
+              253.71119678020477,
+              806.2751439213753,
+              679.9580579996109
+            ]
+          },
+          {
+            "class": "bus",
+            "class_id": 5,
+            "score": 0.8406781554222107,
+            "xyxy_pixels": [
+              6.040401756763458,
+              232.39474833011627,
+              250.09380340576172,
+              730.9590286016464
+            ]
+          }
+        ],
+        "truth": [
+          [
+            "bus",
+            [
+              0,
+              228,
+              809,
+              755
+            ]
+          ]
+        ]
+      },
+      "bus-one-fifth": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 1
+        },
+        "detections": [
+          {
+            "class": "bus",
+            "class_id": 5,
+            "score": 0.891205370426178,
+            "xyxy_pixels": [
+              325.58458887040615,
+              478.02845925092697,
+              484.8944429308176,
+              579.0771487355232
+            ]
+          }
+        ],
+        "truth": [
+          [
+            "bus",
+            [
+              324,
+              478,
+              486,
+              583
+            ]
+          ]
+        ]
+      },
+      "bus.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 1
+        },
+        "detections": [
+          {
+            "class": "bus",
+            "class_id": 5,
+            "score": 0.9559376239776612,
+            "xyxy_pixels": [
+              14.022663831710815,
+              232.99636244773865,
+              806.1318254470825,
+              734.0420615673065
+            ]
+          }
+        ],
+        "truth": [
+          [
+            "bus",
+            [
+              0,
+              228,
+              809,
+              755
+            ]
+          ]
+        ]
+      },
+      "empty-canvas": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "flower.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "grace_hopper.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "masked-bus.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 1
+        },
+        "detections": [
+          {
+            "class": "bus",
+            "class_id": 5,
+            "score": 0.9571672677993774,
+            "xyxy_pixels": [
+              20.29036670923233,
+              232.21104383468628,
+              805.7391902804375,
+              730.2716374397278
+            ]
+          }
+        ],
+        "truth": [
+          [
+            "bus",
+            [
+              0,
+              228,
+              809,
+              755
+            ]
+          ]
+        ]
+      },
+      "masked-grace_hopper.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "masked-zidane.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      },
+      "zidane.jpg": {
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "outside_scope": 0,
+          "tp": 0
+        },
+        "detections": [],
+        "truth": []
+      }
+    },
+    "load_seconds": 1.064901200006716,
+    "model": "onnx-community/rtdetr_r50vd",
+    "numpy": "2.5.5",
+    "ok": true,
+    "pillow": "13.0.0",
+    "providers": [
+      "DmlExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "requested": "DmlExecutionProvider",
+    "revision": "b5266597ef253407995497df94da34f244bbec05",
+    "sha256": "b1a6aa26c56b7838b02c2b5fa66d312deee1295095ea5e85f5679a6f41eee855"
+  }
+}
