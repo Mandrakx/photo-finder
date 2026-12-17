@@ -12,13 +12,13 @@
 
 ## Prochaines fonctionnalités visibles · LON-003
 
-Le [parcours à exécuter](todo-priorites.md#parcours-visibles) prime sur les anciennes consignes de reprise. L’import local, la fiche et la recherche par nom, appareil et mot-clé importé fonctionnent déjà. La grille affiche les miniatures orientées dans la photothèque et les résultats filtrés. L’aperçu agrandi dans la visionneuse relève d’INT-014-VUE. [Recette INT-014-GRILLE](todo-priorites.md#reprise-après-int-014-grille)
+Le [parcours à exécuter](todo-priorites.md#parcours-visibles) prime sur les anciennes consignes de reprise. L’import local, la fiche et la recherche par nom, appareil et mot-clé importé fonctionnent déjà. La grille et la visionneuse affichent les formats décodés, y compris HEIC sur le poste qualifié. Les miniatures persistent dans le profil local. La saisie des tags et descriptions personnels est raccordée. Les sorties IA restent à livrer. [Recette INT-014-GRILLE](todo-priorites.md#reprise-après-int-014-grille)
 
 1. **Reconnaître la photo** dans les résultats, l’ouvrir en grand et revenir à la même sélection.
 2. **Compléter la fiche** avec un mot-clé personnel et une description, puis retrouver la photo immédiatement et après redémarrage.
 3. **Retrouver une photo par son contenu** grâce aux objets détectés et à la phrase française générée. Vérifier la provenance, la correction et le rejet dans la fiche et dans les résultats.
 
-Ces étapes prolongent [INT-014](#int-014) et préparent [INT-015](#int-015). Les sous-jalons sont suivis séparément du compteur V1. Ils ne valident ni le cache complet d’IDX-009 ni les intégrations INT-002 et INT-008. Seule une action reproduite dans l’application justifie de cocher un parcours. Les mesures de modèles, l’administration et la distribution ne constituent pas une livraison utilisateur dans ce mode.
+Ces étapes prolongent [INT-014](#int-014) et préparent [INT-015](#int-015). Les sous-jalons sont suivis séparément du compteur V1. Le cache a sa propre recette IDX-009. Les intégrations complètes INT-002 et INT-008 restent ouvertes. Seule une action reproduite dans l’application justifie de cocher un parcours. Les mesures de modèles, l’administration et la distribution ne constituent pas une livraison utilisateur dans ce mode.
 
 ## Point de reprise · 17 décembre 2026
 
@@ -500,7 +500,8 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [IDX-006](#idx-006)
   - Références — [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0013](../adr/0013-thumbnail-cache.md)
   - Résultat attendu — libheif extrait l’image principale et signale un codec absent.
-  - Preuve — Windows x64, libheif 1.19.8 avec HEVC fournie par GIMP 3. Les 20 tests de l’indexeur passent, dont la mire HEIC synthétique, les deux tailles de rendu, le refus d’un fichier invalide et d’une empreinte périmée. Quatre copies HEIC isolées ont produit un aperçu de 1 600 × 977 et trois miniatures de 240 × 320. Disponibilité signalée dans Paramètres. [Recette](../../src-tauri/README.md#affichage-heic-local).
+  - Preuve — Windows x64, libheif 1.19.8 avec HEVC fournie par GIMP 3. Les 21 tests de l’indexeur passent, dont la mire HEIC synthétique, les deux tailles de rendu, le refus d’un fichier invalide et d’une empreinte périmée. Quatre copies HEIC isolées ont produit un aperçu de 1 600 × 977 et trois miniatures de 240 × 320. Disponibilité signalée dans Paramètres. [Recette](../../src-tauri/README.md#affichage-heic-local).
+  - Recette IDX-007-PANO et IDX-009 — Sur 394 copies locales isolées, le premier passage a affiché 393 miniatures. Un panorama de 14 002 × 3 858 dépassait le budget de copie du plan RVB complet. La réduction dans libheif avant copie produit une miniature de 320 × 88 et un aperçu de 1 600 × 441. Après correction et redémarrage, la grille WebView2 a chargé les 394 miniatures en parcourant sept pages, dont 384 HEIC, six JPEG, deux PNG et deux WebP. Les paramètres indiquent 394 entrées pour 8,81 Mio de JPEG. Les douze premières tuiles étaient disponibles 1,55 s après lancement avec le cache déjà alimenté. Mesure ponctuelle sur ce poste.
 
 ### IDX-008
 

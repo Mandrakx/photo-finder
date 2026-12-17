@@ -51,7 +51,7 @@ pub fn decode_original(
     source: &SourceRef,
     format: PhotoFormat,
 ) -> Result<DynamicImage, DecodeError> {
-    decode(source, format, None)
+    decode(source, format, None, None)
 }
 
 /// Produit une vignette JPEG sans métadonnées à partir des octets exacts catalogués.
@@ -80,7 +80,7 @@ pub fn render_original(
         DisplaySize::Thumbnail => THUMBNAIL_EDGE,
         DisplaySize::Preview => 1600,
     };
-    let image = decode(source, format, Some(fingerprint))?;
+    let image = decode(source, format, Some(fingerprint), Some(edge))?;
     let image = if image.width().max(image.height()) > edge {
         image.thumbnail(edge, edge)
     } else {
@@ -95,6 +95,7 @@ fn decode(
     source: &SourceRef,
     format: PhotoFormat,
     fingerprint: Option<ExactFingerprint>,
+    edge: Option<u32>,
 ) -> Result<DynamicImage, DecodeError> {
     let (mut original, metadata) = open_original(source).map_err(|_| DecodeError::Read)?;
     if metadata.len() > MAX_INPUT {
@@ -117,7 +118,7 @@ fn decode(
         PhotoFormat::Png => ImageFormat::Png,
         PhotoFormat::Webp => ImageFormat::WebP,
         PhotoFormat::Tiff => ImageFormat::Tiff,
-        PhotoFormat::Heic if format.matches_header(&bytes) => return heic::decode(&bytes),
+        PhotoFormat::Heic if format.matches_header(&bytes) => return heic::decode(&bytes, edge),
         PhotoFormat::Heic => return Err(DecodeError::InvalidImage),
         _ => return Err(DecodeError::Unsupported),
     };
