@@ -375,3 +375,9 @@ Le SHA-256 de l’archive Cargo, `3ae563653d1938f79b1ab1b5e668c87c76a9930414574a
 ## SRC-001-AO · Licence d’anstyle 1.0.11
 
 L’archive Cargo d’anstyle 1.0.11 porte le SHA-256 `862ed96ca487e809f1c8e5a8447f6ee2cf102f846893800b20cebdf541fc6bbd` inscrit dans le verrou des bindings vérifié en SRC-001-K. Le manifeste propose MIT ou Apache-2.0. Le lot retient MIT et reproduit les 1 062 octets de LICENSE-MIT, y compris « Copyright (c) Individual contributors ». L’audit contrôle l’empreinte de cette notice et la présence du chemin d’anstyle 1.0.11 dans tokenizers.pyd. Sur 101 paquets du graphe Windows, 30 ont une pièce rattachée. Parmi les 71 restants, 15 ont un chemin visible et 56 restent sans chemin repéré. [Archive Cargo](https://static.crates.io/crates/anstyle/anstyle-1.0.11.crate) · [Notice MIT](notices/tokenizers-0.22.1/anstyle-1.0.11-LICENSE-MIT-NOTICE)
+
+## SRC-001-AP · Licence et provenance d’anstyle-parse 0.2.7
+
+L’archive Cargo porte le SHA-256 `4e7644824f0aa2c7b9384579234ef10eb7efb6a0deb83f9630a49594dd9c15c2` inscrit dans le verrou des bindings de SRC-001-K. Le manifeste propose MIT ou Apache-2.0. Pour l’option MIT, le lot reproduit les 1 062 octets de LICENSE-MIT, avec la mention « Copyright (c) Individual contributors ». Le README identifie anstyle-parse comme un dérivé de vte et remercie chrisduerr et le projet Alacritty. Les mentions de la révision de vte à l’origine du fork restent à vérifier. [Archive Cargo](https://static.crates.io/crates/anstyle-parse/anstyle-parse-0.2.7.crate) · [Notice MIT](notices/tokenizers-0.22.1/anstyle-parse-0.2.7-LICENSE-MIT-NOTICE) · [Discussion du fork](https://github.com/alacritty/vte/issues/82)
+
+L’audit retrouve le chemin d’anstyle-parse 0.2.7 dans l’extension Windows qualifiée et vérifie l’empreinte de la notice. Sur les 101 paquets du graphe, 31 ont désormais une pièce rattachée. Parmi les 70 restants, 14 ont un chemin visible dans le binaire et 56 restent sans chemin repéré.

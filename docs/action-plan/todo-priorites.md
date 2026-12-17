@@ -462,3 +462,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a vérifié le SHA-256 du Cargo.lock de SRC-001-K, comparé l’archive au checksum d’anstyle et confirmé l’identité des 1 062 octets de LICENSE-MIT. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve le chemin de version dans tokenizers.pyd et valide 10 notices installées et 35 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Vérifier l’archive d’anstyle-parse 0.2.7 contre le verrou des bindings et examiner ses licences. Son chemin apparaît dans tokenizers.pyd et le paquet figure parmi les 15 encore sans pièce dont le chemin est visible.
+
+- [x] **SRC-001-AP** Vérifier la licence MIT d’anstyle-parse 0.2.7, la rattacher au lot Windows et identifier le fork déclaré de vte.
+
+### Reprise après SRC-001-AP
+
+- Fichiers — A0 en série sur main depuis d7c1cc2. Réservation du 17 décembre 2026 de 03:24 à 03:44 UTC, budget de 20 minutes dont cinq de revue, libérée après contrôle. Ce suivi et, sous worker/semantic, evaluation.md, audit_windows_notices.py et notices/tokenizers-0.22.1/anstyle-parse-0.2.7-LICENSE-MIT-NOTICE.
+- Tests — Python a contrôlé les empreintes du verrou SRC-001-K et de l’archive Cargo, puis comparé les 1 062 octets de la notice au LICENSE-MIT amont. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve anstyle-parse dans tokenizers.pyd et valide 10 notices installées et 36 pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. Le README identifie vte comme origine du fork. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. INT-015 attend OBJ-007, OBJ-008 et SEC-007.
+- Suite — Retrouver la révision de vte à l’origine du fork d’anstyle-parse, comparer les sources reprises et vérifier les mentions à joindre au lot Windows.
