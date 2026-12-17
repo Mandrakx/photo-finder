@@ -10,7 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
-| OBJ-003-C (vague 3) | sous-agent | `6d2b285` | `worker/objects/payload.py`, `worker/objects/test_payload.py` (`.worktrees/obj-003-c`), sans GPU, jeton GPU : aucun | 2026-12-17 18:25 UTC | 10 000 | IN_PROGRESS · réservé à 17:06 UTC |
+| OBJ-003-C (vague 3) | sous-agent | `6d2b285` | `worker/objects/payload.py`, `worker/objects/test_payload.py` (`.worktrees/obj-003-c`), sans GPU, jeton GPU : aucun | 2026-12-17 18:25 UTC | 10 000 | DONE · réservé à 17:06 UTC, libéré après OBJ-003-C (1d3b96d) |
 | SRC-002-D (vague 3) | sous-agent | `6d2b285` | `worker/semantic/vector_payload.py`, `worker/semantic/test_vector_payload.py` (`.worktrees/src-002-d`), CPU, sans GPU, jeton GPU : aucun | 2026-12-17 18:25 UTC | 10 000 | IN_PROGRESS · réservé à 17:06 UTC |
 | GEO-001-B (vague 3) | sous-agent | `6d2b285` | `crates/indexer/src/metadata.rs`, `crates/indexer/Cargo.toml`, `crates/indexer/tests/` GPS (`.worktrees/geo-001-b`), sans GPU, jeton GPU : aucun | 2026-12-17 18:25 UTC | 10 000 | IN_PROGRESS · réservé à 17:06 UTC |
 | DIST-004-D (vague 3) | sous-agent | `6d2b285` | `worker/distribution/prepare-runtime.ps1` (`.worktrees/dist-004-d`), sans GPU, jeton GPU : aucun | 2026-12-17 18:25 UTC | 10 000 | DONE · réservé à 17:06 UTC, libéré après DIST-004-D (4f221f3) |

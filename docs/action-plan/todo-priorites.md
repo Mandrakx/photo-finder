@@ -946,3 +946,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Analyse syntaxique PowerShell de `prepare-runtime.ps1` : 0 erreur ; `verify-runtime.ps1 -Runtime <dossier vide>` : échec attendu, code 1, qui interrompt la préparation (`$ErrorActionPreference = 'Stop'`).
 - Limites — DIST-004 reste TODO : le chemin de succès de bout en bout n’a pas été exécuté (archive CPython 3.12.10 embarquée absente, aucun runtime préparé) ; aucun test automatisé ; pas de CI ni de poste vierge.
 - Suite — Rejouer `prepare-runtime.ps1` avec l’archive CPython sur l’hôte, puis DIST-005 (installateur) quand les prérequis sont DONE.
+
+- [x] **OBJ-003-C** Zones d’objets validées et sérialisées en `payload_json` prêt à publier.
+
+### Reprise après OBJ-003-C
+
+- Fichiers — `worker/objects/payload.py`, `worker/objects/test_payload.py` (`1d3b96d`).
+- Tests — `python -X utf8 -B -m unittest discover -s worker/objects` : 42 tests OK dont 7 nouveaux (aller-retour depuis `regions()`, liste vide, bornes, provenance, libellé, `class_id`, revalidation, concordance exacte avec la constante ZONES du test catalogue). Rejoué par A0.
+- Limites — OBJ-003 reste TODO : concordance avec le catalogue vérifiée sur une chaîne recopiée, pas par un `PublishAnalysis` réel ; pas de publication depuis le worker de production ; tolérance de 1e-9 choisie pour les arrondis.
+- Suite — Brancher la publication depuis le worker (A0, Tauri), puis OBJ-006 avec OBJ-004 et OBJ-005.
