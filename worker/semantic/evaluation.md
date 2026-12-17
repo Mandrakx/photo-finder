@@ -285,3 +285,7 @@ Le SHA-256 de l’archive Cargo, `caf4aa5b0f434c91fe5c7f1ecb6a5ece2130b02ad2a590
 ## SRC-001-U · Licence de regex 1.11.2
 
 Le verrou des bindings vérifié en SRC-001-K identifie l’archive de regex 1.11.2 par le SHA-256 `23d7fd106d8c02486a8d64e778353d1cffe08ce79ac2e82f540c86d0facf6912`. Le lot retient l’option MIT du manifeste. Les 1 071 octets de LICENSE-MIT sont identiques au texte déjà joint pour regex-automata 0.4.10, attribution de 2014 à The Rust Project Developers comprise. L’audit vérifie la fiche de provenance, le texte commun et la présence de regex 1.11.2 dans les chemins compilés de tokenizers.pyd. [Fiche de provenance](notices/tokenizers-0.22.1/regex-1.11.2-NOTICE) · [Notice MIT commune](notices/tokenizers-0.22.1/regex-automata-0.4.10-LICENSE-MIT-NOTICE)
+
+## SRC-001-V · Licence d’itertools 0.14.0
+
+Le SHA-256 de l’archive Cargo d’itertools 0.14.0, `2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285`, correspond au verrou des bindings vérifié en SRC-001-K. Le manifeste et l’en-tête de `src/adaptors/mod.rs` permettent de choisir MIT. Le lot reproduit les 1 043 octets de LICENSE-MIT, y compris la mention « Copyright (c) 2015 ». L’audit contrôle leur empreinte et retrouve cette version dans les chemins compilés de tokenizers.pyd. [Archive Cargo](https://static.crates.io/crates/itertools/itertools-0.14.0.crate) · [Notice MIT](notices/tokenizers-0.22.1/itertools-0.14.0-LICENSE-MIT-NOTICE)

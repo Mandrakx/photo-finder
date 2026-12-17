@@ -17,6 +17,7 @@ TOKENIZERS_NOTICES = {
     "base64-0.13.1-LICENSE-MIT-NOTICE": "0dd882e53de11566d50f8e8e2d5a651bcf3fabee4987d70f306233cf39094ba7",
     "esaxx-rs-0.1.10-esa.hxx-NOTICE": "7e6dbcf882430fbe59c89128cb73df53adf35ff930cafbb6669aabd9aefe948f",
     "esaxx-rs-0.1.10-sais.hxx-NOTICE": "bfbc3b33a2032abd032c649637f9df62a7900e7379a474938c3b9adee65fe965",
+    "itertools-0.14.0-LICENSE-MIT-NOTICE": "7576269ea71f767b99297934c0b2367532690f8c4badc695edf8e04ab6a1e545",
     "memchr-2.7.5-NOTICE": "f5c2a953b0027d97a86bcec9a29d50222c62c99b23988819e0385c00c1af96f7",
     "onig-6.5.1-LICENSE.md": "e9c1238c5beb73c6cc130160418968058b21d486a7a445f0ceff27d51fbfdc44",
     "onig_sys-69.9.1-LICENSE.md": "71f321038b088358004bee991635ac09e4c703bec467d3c30c06992c0595f189",
@@ -80,6 +81,7 @@ def audit(root):
     for package in (
         "aho-corasick-1.1.3",
         "base64-0.13.1",
+        "itertools-0.14.0",
         "memchr-2.7.5",
         "onig-6.5.1",
         "regex-1.11.2",

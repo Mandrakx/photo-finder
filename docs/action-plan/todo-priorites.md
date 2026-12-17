@@ -283,3 +283,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a vérifié le SHA-256 du Cargo.lock de SRC-001-K, comparé celui de l’archive à son entrée verrouillée et les 1 071 octets de LICENSE-MIT à la notice commune. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve regex 1.11.2 dans tokenizers.pyd et vérifie dix notices installées et dix-sept pièces supplémentaires sur copie isolée. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Comparer l’archive d’itertools 0.14.0 au verrou des bindings et vérifier ses mentions. Le graphe Windows et les chemins compilés de tokenizers.pyd attestent cette version.
+
+- [x] **SRC-001-V** Vérifier et joindre la notice MIT d’itertools 0.14.0 pour l’extension Windows qualifiée.
+
+### Reprise après SRC-001-V
+
+- Fichiers — A0 en série sur main depuis 6d98036. Réservation du 17 décembre 2026 de 02:32 à 02:52 UTC (15 minutes de qualification, 5 de revue), libérée après contrôle. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/itertools-0.14.0-LICENSE-MIT-NOTICE.
+- Tests — Python a vérifié le SHA-256 du Cargo.lock de SRC-001-K, comparé l’archive à son entrée verrouillée et vérifié les 1 043 octets de la notice contre LICENSE-MIT. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve itertools 0.14.0 dans tokenizers.pyd et valide 10 notices installées et 18 pièces supplémentaires sur copie isolée. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure sur corpus indépendant. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Comparer l’archive d’either 1.15.0 au verrou des bindings et vérifier ses mentions. Le graphe Windows relie itertools à either. La recherche de chemins dans tokenizers.pyd identifie itertools et ne fournit pas de preuve directe pour either.
