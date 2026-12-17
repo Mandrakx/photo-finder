@@ -919,3 +919,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `cargo test --locked --manifest-path crates/indexer/Cargo.toml` OK (4 tests `phash` : identique 0, moitié + JPEG 70 ≤ 10, sans rapport > 10, `DecodeFailed` ≠ `Absent`) ; fmt et Clippy strict OK. Rejoué par A0.
 - Limites — IDX-015 reste TODO : pas de stockage dans la base dérivée, seuil 10 non mesuré sur photos réelles, pas branché sur `decode_original`.
 - Suite — Stocker l’empreinte dans la base dérivée (CAT-009) et mesurer le seuil sur copies isolées.
+
+- [x] **OBJ-003-B** Publication et relecture catalogue des zones d’objets avec score et provenance prouvées.
+
+### Reprise après OBJ-003-B
+
+- Fichiers — `crates/catalog/tests/object_regions.rs` (`b626a2ccc95d9ad8418fe0ed3f666ee0a9c2afc9`).
+- Tests — `cargo test --locked --manifest-path crates/catalog/Cargo.toml` : 33 unitaires et 3 d’intégration OK ; fmt OK. Publication de 2 zones, relecture identique, idempotence, résultat tardif refusé après `ReviseFile`, `RegionNote` conservée. Rejoué par A0.
+- Limites — OBJ-003 reste TODO : `payload_json` opaque (aucune validation 0..1 ni provenance par zone côté catalogue) ; pas de table de zones d’objets ni de fusion avec `RegionNote` ; JSON copié à la main, `regions.py` non rejoué avec le catalogue ; pas de publication depuis le worker de production.
+- Suite — Brancher la publication depuis le worker (A0, Tauri), puis OBJ-006 avec OBJ-004 et OBJ-005.

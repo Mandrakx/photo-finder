@@ -10,6 +10,8 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| OBJ-003-B (vague 2) | sous-agent | `095af11` | `crates/catalog/tests/object_regions.rs` (`.worktrees/obj-003-b`), sans GPU, jeton GPU : aucun | 2026-12-17 18:05 UTC | 8 000 | DONE · réservé à 17:00 UTC, libéré après OBJ-003-B (b626a2c) |
+| SRC-002-C (vague 2) | sous-agent | `095af11` | `crates/catalog/tests/image_vectors.rs` (`.worktrees/src-002-b`), sans GPU, jeton GPU : aucun | 2026-12-17 18:05 UTC | 8 000 | IN_PROGRESS · réservé à 17:06 UTC |
 | OBJ-003 (vague 2) | sous-agent | `6a0f667` | `worker/objects/regions.py`, `worker/objects/test_regions.py` (`.worktrees/obj-003`), sans GPU, jeton GPU : aucun | 2026-12-17 18:05 UTC | 10 000 | DONE · réservé à 17:00 UTC, libéré après OBJ-003-A (d606d3c) |
 | SRC-003 (vague 2) | sous-agent | `6a0f667` | `worker/semantic/encode_texts.py`, `worker/semantic/test_encode_texts.py` (`.worktrees/src-003`), CPU seulement, jeton GPU : aucun | 2026-12-17 18:05 UTC | 10 000 | DONE · réservé à 17:00 UTC, libéré après SRC-003-A (9642228) |
 | IDX-015 (vague 2) | sous-agent | `6a0f667` | `crates/indexer/src/phash.rs`, `crates/indexer/tests/phash.rs` et raccord dans `crates/indexer/src/lib.rs` (`.worktrees/idx-015`), sans GPU | 2026-12-17 18:05 UTC | 10 000 | DONE · réservé à 17:00 UTC, libéré après IDX-015-A (261d4be) |
