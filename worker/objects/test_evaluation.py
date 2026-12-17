@@ -88,6 +88,29 @@ class DifficultCasesTests(unittest.TestCase):
 
 
 class IndependentCorpusTests(unittest.TestCase):
+    def test_directml_matches_cpu_on_every_independent_view(self):
+        directory = Path(__file__).parent
+        cpu, dml = [
+            json.loads((directory / f"resultats-rt-detr-independants-{provider}.json")
+                       .read_text(encoding="utf-8"))
+            for provider in ("cpu", "dml")
+        ]
+        self.assertTrue(dml["ok"])
+        for key in ("sha256", "revision", "backend", "numpy", "pillow"):
+            self.assertEqual(dml[key], cpu[key])
+        self.assertEqual(dml["requested"], "DmlExecutionProvider")
+        self.assertEqual(dml["providers"][0], dml["requested"])
+        self.assertEqual(dml["images"].keys(), cpu["images"].keys())
+        for name, row in dml["images"].items():
+            with self.subTest(view=name):
+                expected = cpu["images"][name]
+                parity = compare(row["detections"], expected["detections"], iou)
+                self.assertEqual(parity["matched"], len(expected["detections"]))
+                self.assertEqual((parity["extra"], parity["missing"]), (0, 0))
+                counts = score_image(row["detections"], INDEPENDENT_TRUTH[name.removeprefix("masked-")])
+                self.assertEqual(counts, expected["counts"])
+                self.assertEqual(counts, row["counts"])
+
     def test_cpu_archive_matches_frozen_annotations(self):
         archive = Path(__file__).with_name("resultats-rt-detr-independants-cpu.json")
         report = json.loads(archive.read_text(encoding="utf-8"))

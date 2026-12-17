@@ -126,3 +126,19 @@ Les cinq copies proviennent des exemples installés d’Ultralytics (`assets/bus
 Pour reproduire, préparer une **nouvelle copie** du runtime de la recette Windows ci-dessus et sélectionner `CPUExecutionProvider` dans `provider.txt`. Rejouer d’abord le témoin historique avec `evaluation_native.py` comme `evaluation.py` (20 vues, 32 régions appariées, zéro écart de dénombrement). Dans cette même copie dédiée, placer ensuite les cinq exemples sous `worker-runtime/independent-samples/`, garder `evaluation_native.py` sous son nom et installer `evaluation_independent.py` comme `evaluation.py`. Relancer `qualify.exe --ignored --exact worker::windows::tests::confined_model_evaluation --nocapture`. Le graphe, les configurations et les images sont vérifiés par SHA-256. Le processus enfant dispose de la lecture et de l’exécution sur le runtime. Les noms, SHA-256, dates de modification, attributs et ACL des cinq copies ont été comparés avant et après.
 
 Sur cet hôte, ONNX Runtime 1.24.4 déclare uniquement le CPU, avec quatre threads intra-op. Après une chauffe, huit appels unitaires sur images déjà décodées donnent 1,30 image/s et une médiane de 775 ms. Le parent a interrogé les compteurs Windows du seul processus exécutant le `python.exe` de la copie dédiée, avec une pause de 50 ms entre relevés. Les 161 observations donnent un pic résident de 415 715 328 octets et un pic paginé de 904 101 888 octets. La précision sur l’ensemble des huit vues est de 14/17 (82,4 %) et le rappel de 14/14. Les variantes partagent les mêmes instances que les vues non masquées. Le test porte sur l’indépendance vis-à-vis des vingt vues de qualification précédentes. Le worker standard interrogé par `hello` annonce une liste de modèles vide. L’adoption reste ouverte.
+
+## OBJ-001-C · Comparaison DirectML et CPU sur les huit vues indépendantes
+
+Dans une copie neuve du runtime OBJ-001-B, sélectionner `DmlExecutionProvider` dans `provider.txt` et relancer `qualify.exe --ignored --exact worker::windows::tests::confined_model_evaluation --nocapture`. Le modèle, les configurations et les cinq copies ont passé les contrôles SHA-256. Les noms, empreintes, dates de modification, attributs et ACL des copies sont identiques avant et après le passage. [Résultats DirectML par vue](resultats-rt-detr-independants-dml.json)
+
+Les 25 régions toutes classes confondues retrouvent leur correspondante CPU de même classe sur la même vue. L’IoU minimale vaut 0,9999962 et l’écart absolu maximal de score est inférieur à 0,00000167. Dans les cinq classes évaluées, les décomptes par vue sont identiques avec 14 vrais positifs, 3 faux positifs et 0 omission au total. Les deux témoins négatifs restent vides.
+
+| Mesure | CPU (OBJ-001-B) | DirectML |
+|---|---:|---:|
+| Chargement de la session | 0,67 s | 1,24 s |
+| Médiane par vue après chauffe | 775,42 ms | 44,23 ms |
+| Débit sur les huit vues | 1,30 image/s | 18,04 images/s |
+| Pic résident observé du processus | 415 715 328 octets | 486 215 680 octets |
+| Pic paginé observé du processus | 904 101 888 octets | 1 518 772 224 octets |
+
+Les 157 relevés DirectML ciblent le chemin exact de l’interpréteur de la copie dédiée avec une attente de 50 ms entre interrogations. Une seule passe par fournisseur sur cet hôte, images déjà décodées et un appel par vue après chauffe. ONNX Runtime 1.24.4 déclare DirectML puis CPU. La répartition des opérateurs et la mémoire dédiée du GPU restent inconnues. Le raccordement au worker de production reste à qualifier avant adoption.

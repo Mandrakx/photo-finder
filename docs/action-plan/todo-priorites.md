@@ -141,6 +141,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — OBJ-001 reste en REVIEW. Les trois scènes positives représentent une seule catégorie annotée, les trois variantes réutilisent ces instances. Mesure CPU sur un hôte. Le worker standard interrogé par `hello` annonce zéro modèle. Sources photo préservées.
 - Suite — Rejouer ces huit vues avec DirectML, comparer les boîtes et les coûts au CPU, puis qualifier le raccordement RT-DETR au worker de production avant adoption.
 
+- [x] **OBJ-001-C** Comparer RT-DETR sous Windows LPAC DirectML au témoin CPU sur les huit vues indépendantes.
+
+### Reprise après OBJ-001-C
+
+- Fichiers — A0 en série depuis `5afe046`, worktree `obj-001-c`. Résultats DirectML, recette et test de comparaison sous `worker/objects/`, registre et suivi A0. Réservation de 8 000 tokens jusqu’à 14:15 UTC libérée.
+- Tests — `qualify.exe --ignored --exact worker::windows::tests::confined_model_evaluation --nocapture` réussi. Les 25 régions correspondent au CPU, dont 14 vrais positifs, 3 faux positifs et 8 régions hors périmètre. Zéro omission. DirectML atteint 18,04 images/s contre 1,30 sur CPU. Pic résident de 486 215 680 octets contre 415 715 328. Les cinq tests de `python -X utf8 -B -m unittest discover -s worker/objects -v` réussissent. Intégrité des cinq copies vérifiée, aucun original ouvert.
+- Limites — OBJ-001 reste en REVIEW. Une seule catégorie positive annotée, trois variantes masquées corrélées et une mesure par vue. La sonde LPAC utilise DirectML avec CPU disponible. Le worker de production ne déclare encore aucun modèle.
+- Suite — Qualifier RT-DETR via la négociation et l’inférence par lot du worker de production sur des dérivés isolés, avec contrôle du graphe et du fournisseur, avant de décider de l’adoption locale.
+
 ### Reprise après INT-014-GRILLE
 
 - Fichiers — À 07:40 UTC, le catalogue, le décodeur IDX-006, Library et l’IPC Tauri étaient raccordés à la grille React. Les changements couvrent aussi la CSP, le CSS, le test des chargements asynchrones en CI, la sonde d’accès, le JPEG EXIF 6 et les deux scripts de recette. [Réservations](agent-coordination.md#réservation-int-014-grille-du-17-décembre-2026)
