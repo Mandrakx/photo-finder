@@ -10,6 +10,16 @@
 
 **Vérification des licences en pause sur décision de l’utilisateur.** Jusqu’à demande explicite, suspendre DIST-007 et tout travail de vérification des licences, d’attribution et de redistribution dans les autres lots. Les notes anciennes sur les notices sont archivées. Conserver les pièces acquises et les contrôles automatiques existants. La validation locale porte sur la qualité, le débit, la mémoire et le fonctionnement confiné. Réserver la revue de redistribution à une future décision de distribution. Une utilisation locale incertaine reste en attente.
 
+## Prochaines fonctionnalités visibles · LON-003
+
+Le [parcours à exécuter](todo-priorites.md#parcours-visibles) prime sur les anciennes consignes de reprise. L’import local, la fiche et la recherche par nom, appareil et mot-clé importé fonctionnent déjà. Les résultats de recherche ne fournissent pas encore d’image à la grille ni à la visionneuse.
+
+1. **Reconnaître la photo** dans les résultats, l’ouvrir en grand et revenir à la même sélection.
+2. **Compléter la fiche** avec un mot-clé personnel et une description, puis retrouver la photo immédiatement et après redémarrage.
+3. **Retrouver une photo par son contenu** grâce aux objets détectés et à la phrase française générée. Vérifier la provenance, la correction et le rejet dans la fiche et dans les résultats.
+
+Ces étapes prolongent [INT-014](#int-014) et préparent [INT-015](#int-015). Les sous-jalons sont suivis séparément du compteur V1. Ils ne valident ni le cache complet d’IDX-009 ni les intégrations INT-002 et INT-008. Seule une action reproduite dans l’application justifie de cocher un parcours. Les mesures de modèles, l’administration et la distribution ne constituent pas une livraison utilisateur dans ce mode.
+
 ## Point de reprise · 17 décembre 2026
 
 **74 tâches V1 sur 164** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
@@ -71,9 +81,9 @@ Le commit `7bad9bb` a confirmé l’écriture Git et le push du post-mortem sur 
 | ANN-004 | Les albums conservent les fiches et les annotations quand on retire une association ou un album. [Preuve ANN-004](#ann-004) |
 | UI-006 | Le panneau de la visionneuse indique la provenance des valeurs et les champs absents. [Preuve UI-006](#ui-006) |
 
-### Priorités produit du 16 décembre 2026
+### Parcours de référence et dépendances produit
 
-**Premier parcours à livrer** — Importer un dossier local, ouvrir une fiche puis retrouver la même photo par ses métadonnées, sa description automatique ou ses mots-clés. CAT-006 et SRC-006 fournissent déjà le plein texte. Les trois jalons ci-dessous passent avant la carte, les visages, les quasi-doublons et la recherche par similarité. Les contrôles de sécurité restent obligatoires.
+**Objectif fonctionnel** — Importer un dossier local, ouvrir une fiche puis retrouver la même photo par ses métadonnées, sa description automatique ou ses mots-clés. CAT-006 et SRC-006 fournissent déjà le plein texte. Les trois jalons ci-dessous passent avant la carte, les visages, les quasi-doublons et la recherche par similarité. Les contrôles de sécurité restent obligatoires.
 
 1. **Indexer les fichiers et leurs métadonnées.** Réaliser [IDX-005](#idx-005) et [IDX-006](#idx-006). Avec [IDX-011](#idx-011), vérifier qu’un second passage inchangé conserve les identifiants sans retraitement et qu’un fichier illisible ne bloque pas le lot. Livrer [INT-014](#int-014) dès ce stade pour rechercher les premières fiches pendant la suite de l’indexation.
 2. **Décrire et étiqueter chaque photo.** Lancer AI-004 puis AI-008 en parallèle de l’import. Pour les objets, enchaîner OBJ-001 à OBJ-004. Pour les scènes, réaliser SRC-001, SRC-002 puis OBJ-005. Réunir les libellés dans OBJ-006 et gérer les corrections dans OBJ-007. Évaluer séparément la génération de phrases [OBJ-008](#obj-008). Préparer AI-009 et AI-010 pour garder la recherche disponible pendant les analyses.

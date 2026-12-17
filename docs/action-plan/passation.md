@@ -138,3 +138,7 @@ Les contrôles intégrés passent pour les crates Tauri, source-access, catalog-
 ## Décision de reprise du 17 décembre 2026 · LON-002
 
 Après SRC-001-AY (`175e610`), l’utilisateur suspend les audits de licences, les notices et les attributions de redistribution jusqu’à demande explicite. Archiver la suite pyo3. Conserver les preuves existantes. L’évaluation locale de SigLIP 2 reprend sur les vingt classements reproduits par SRC-001-H (`9e3ae5b`). Poursuivre les mesures indépendantes de RT-DETR et de fidélité des descriptions. SEC-007 est déjà validée. INT-015 dépend encore d’OBJ-007 et OBJ-008.
+
+## Priorité aux parcours visibles · LON-003 · 17 décembre 2026
+
+Les deux lanceurs partent des [cases ouvertes](todo-priorites.md#parcours-visibles). Commencer par relier les images aux résultats de la galerie locale. La grille et la visionneuse existent déjà. Vérifier la photo affichée après import et après filtrage dans WebView2. Reporter les évaluations indépendantes de modèles au mode ciblé INT-015. La pause LON-002 reste applicable. Aucun parcours supplémentaire validé par ce changement de plan.

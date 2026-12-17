@@ -20,8 +20,13 @@ foreach ($item in 'gpt-6.2-astra','model_reasoning_effort=medium','Réserve de 1
 }
 $shortPreview = (& (Join-Path $PSScriptRoot 'lancer-priorites.ps1') -Apercu) -join "`n"
 foreach ($prompt in $preview, $shortPreview) {
+    Assert-LaunchCondition ($prompt.Contains('Parcours visibles ouverts') -and $prompt.Contains('VISIBLE:')) 'Priorité visible absente.'
     Assert-LaunchCondition ($prompt.Contains('Audit des licences en pause')) 'Pause des licences absente.'
 }
+$focused = (& $launcher -Objectif INT-015 -Simulation) -join "`n"
+Assert-LaunchCondition (!$focused.Contains('Parcours visibles ouverts') -and $focused.Contains('prérequis locaux directs')) 'Mode ciblé'
+$full = (& $launcher -Objectif V1 -Simulation) -join "`n"
+Assert-LaunchCondition ($full.Contains('autres tâches V1')) 'Mode V1'
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('photo-finder-lon-' + [guid]::NewGuid().ToString('N'))
 $dir = New-Item -ItemType Directory -Path "$fixture/docs/action-plan"
 $oldOutput = [Console]::OutputEncoding
@@ -102,6 +107,37 @@ try {
     if ($LASTEXITCODE) { throw 'Commit de recette impossible.' }
     "STATUT: JALON_VALIDE`nJALON: INT-015-C`nCOMMIT: $(git rev-parse HEAD)`n$fields" | Set-Content 'audit.md'
     Assert-LaunchFailure { Test-ImplementationReport $prior 'audit.md' V1 } 'Audit des licences en pause'
+    function New-VisibleFixture([string]$id, [switch]$WithCode) {
+        (Get-Content $todo -Raw).Replace("- [ ] **$id**", "- [x] **$id**") | Set-Content $todo
+        "### Reprise après $id`n- Fichiers — test`n- Tests — recette`n- Limites — aucune`n- Suite — fin" | Add-Content $todo
+        git add -- $todo
+        if ($WithCode) {
+            'export const miniature = true' | Set-Content 'src/grille.ts'
+            git add -- src/grille.ts
+        }
+        git commit -q -m "$id Recette"
+        if ($LASTEXITCODE) { throw 'Commit visible impossible.' }
+        "STATUT: JALON_VALIDE`nJALON: $id`nCOMMIT: $(git rev-parse HEAD)`n$fields`nVISIBLE: filtrer → une photo" | Set-Content 'visible.md'
+    }
+    $null = New-Item -ItemType Directory -Path 'src'
+    "## Parcours visibles`n- [ ] **INT-014-GRILLE** Images`n- [ ] **INT-014-VUE** Ouvrir`n## Jalons" | Set-Content $todo
+    "### INT-014`n`n- [x] Galerie · DONE" | Add-Content $plan
+    git add -- $todo $plan
+    git commit -q -m 'Préparer les parcours'
+    $startVisible = Get-ImplementationState
+    New-VisibleFixture INT-014-GRILLE -WithCode
+    Assert-LaunchCondition ((Test-ImplementationReport $startVisible visible.md Visible) -eq 'JALON_VALIDE') 'Parcours refusé'
+    Assert-LaunchCondition (!(Test-ImplementationGoal Visible)) 'Fin prématurée'
+    Get-Content visible.md | Where-Object { $_ -notmatch '^VISIBLE:' } | Set-Content missing.md
+    Assert-LaunchFailure { Test-ImplementationReport $startVisible missing.md Visible } 'Champ VISIBLE'
+    (Get-Content visible.md -Raw).Replace('TESTS: test local','TESTS: aucun') | Set-Content missing.md
+    Assert-LaunchFailure { Test-ImplementationReport $startVisible missing.md Visible } 'Recette utilisateur manquante'
+    $startVisible.Todo = $startVisible.Todo.Replace('[ ] **INT-014-VUE**','[x] **INT-014-VUE**')
+    Assert-LaunchFailure { Test-ImplementationReport $startVisible visible.md Visible } 'Cocher uniquement'
+    $next = Get-ImplementationState
+    New-VisibleFixture INT-014-VUE
+    Assert-LaunchFailure { Test-ImplementationReport $next visible.md Visible } 'Code applicatif absent'
+    Assert-LaunchCondition (Test-ImplementationGoal Visible) 'Lecture des cases Git'
     $null = New-Item -ItemType Directory -Path 'target/priorites'
     Copy-Item -LiteralPath $launcher -Destination $dir.FullName
     foreach ($file in 'reprise-implementation.ps1','suivi-implementation.ps1') {

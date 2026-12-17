@@ -16,25 +16,19 @@ $plan = 'docs/action-plan/todo-priorites.md'
 if (!(Test-Path -LiteralPath (Join-Path $repo $plan) -PathType Leaf)) {
     throw "Plan introuvable dans $repo"
 }
-$edgee = Get-Command edgee.exe -CommandType Application -ErrorAction Stop
+. (Join-Path $PSScriptRoot 'reprise-implementation.ps1')
 $start = [DateTimeOffset]::UtcNow
 $end = $start.AddMinutes($Minutes)
 $review = $end.AddMinutes(-10)
 $limit = $end.AddMinutes(5)
 $mission = @"
 Tu es A0. Lis AGENTS.md et $plan dans le répertoire principal. Exécute ce TODO en commençant par vérifier les preuves actuelles.
-Décision du 17 décembre 2026 applicable à A0 et à tous les sous-agents, prioritaire sur les anciennes notes de reprise.
-Audit des licences en pause jusqu’à demande explicite. Exclure DIST-007, la vérification des droits de redistribution,
-les notices et les attributions, y compris sous SRC-001 ou OBJ-001. Ne pas relancer l’inventaire pyo3.
-Pour INT-015, privilégier la validation locale de SigLIP 2, la détection sur scènes indépendantes, les descriptions
-françaises fidèles, les tags corrigibles et la recherche. Conserver les protections des originaux et les contrôles
-d’intégrité. Si un usage local est incertain, laisser ce composant en attente et avancer sur une autre tâche utile.
-Si seuls les audits suspendus restent, rendre A_REPRENDRE avec la raison de l’arrêt.
+$((Get-ImplementationFocus Visible) -join "`n")
 Lance explicitement jusqu’à trois sous-agents en parallèle sur les tâches prêtes, chacun dans son worktree, avec gpt-6.2-astra et effort medium. Applique les règles de coordination du dépôt.
 Budget global de $Minutes minutes à compter de $($start.ToString('u')). Arrête les nouvelles missions à $($review.ToString('u')). Termine les contrôles et la passation avant $($end.ToString('u')).
 Vérifie les réservations et travaux interrompus avant toute nouvelle attribution. Toutes les dix minutes et après chaque intégration, consigne dans la passation les worktrees, commits, fichiers en cours et la prochaine vérification. Adapte les phases au temps restant. Le lanceur interrompt le processus à $($limit.ToString('u')) en dernier recours.
 À chaque jalon testé, crée immédiatement un commit atomique dans le worktree concerné, avec l’ID de tâche, une seule modification cohérente et ses tests. Vérifie le diff indexé et consigne le SHA, les chemins et les contrôles avant le jalon suivant. A0 vérifie le commit intégré avant de cocher le jalon. Si Git refuse le commit, conserve les fichiers et marque le jalon en attente.
-Poursuis les tâches indépendantes après tout blocage. Conserve les changements existants et les originaux en lecture seule. Utilise des données synthétiques ou copies isolées. Intègre localement les résultats validés. Garde les publications distantes pour une demande explicite.
+Après un blocage, poursuis uniquement les parcours visibles indépendants. Conserve les changements existants et les originaux en lecture seule. Utilise des données synthétiques ou copies isolées. Intègre localement les résultats validés. Garde les publications distantes pour une demande explicite.
 À la fin, communique les validations, les limites et le point de reprise.
 "@
 $options = @(
@@ -50,6 +44,7 @@ if ($Apercu) {
     return
 }
 
+$edgee = Get-Command edgee.exe -CommandType Application -ErrorAction Stop
 # Racine locale ignorée par Git. Refuser les redirections vers un autre dossier.
 $logs = $repo
 foreach ($part in 'target', 'priorites') {

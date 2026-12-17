@@ -32,7 +32,53 @@ function Read-ImplementationField([string]$Text, [string]$Field) {
     return $entries[0].Groups[1].Value.Trim()
 }
 
+function Get-VisibleActions([string]$Todo) {
+    $section = [regex]::Match($Todo, '(?ms)^## Parcours visibles\r?$.*?(?=^## |\z)')
+    $rows = [regex]::Matches($section.Value, '(?m)^- \[([ x])\] \*\*(INT-01[45](?:-[A-Z0-9]+)*)\*\* (.+)$')
+    if (!$rows.Count) { throw 'Parcours visibles absents de la TODO.' }
+    $seen = @{}
+    foreach ($row in $rows) {
+        $id = $row.Groups[2].Value
+        if ($seen.ContainsKey($id)) { throw "Parcours dupliqué $id." }
+        $seen[$id] = $true
+        [pscustomobject]@{ Id=$id; Done=($row.Groups[1].Value -eq 'x'); Line=$row.Value.Trim() }
+    }
+}
+
+function Get-ImplementationFocus([string]$Goal) {
+    @'
+Priorité du 17 décembre 2026 pour A0 et tous les intervenants, avant les anciennes notes de reprise.
+Audit des licences en pause jusqu’à demande explicite. Exclure DIST-007, la vérification des droits de redistribution,
+les notices et les attributions, y compris sous SRC-001 ou OBJ-001. Ne pas relancer l’inventaire pyo3.
+Conserver les protections des originaux et les contrôles d’intégrité. Laisser en attente tout usage local incertain.
+'@
+    if ($Goal -eq 'INT-015') {
+        return "Limiter le travail aux tags automatiques, descriptions françaises, recherche combinée et prérequis locaux directs d’INT-015."
+    }
+    $todo = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'todo-priorites.md') -Raw -Encoding utf8
+    $pending = @(Get-VisibleActions $todo | Where-Object { !$_.Done })
+    'Parcours visibles ouverts par ordre de priorité (TODO à relire après chaque commit) :'
+    foreach ($action in $pending) { $action.Line }
+    if ($Goal -eq 'V1') {
+        return 'Après les parcours visibles, poursuivre les autres tâches V1 accessibles. Respecter les prérequis. Si seuls les audits restent, rendre A_REPRENDRE.'
+    }
+    @'
+Choisir le premier parcours réalisable. Respecter les prérequis de la TODO. Expliquer tout saut de priorité.
+Livrer le geste de bout en bout dans Tauri avec son test. Inclure le code applicatif et cocher la case existante
+sans la dupliquer, une seule par commit. Reproduire sur données synthétiques ou copies isolées dans WebView2.
+Pour chaque jalon validé, consigner le geste et le résultat dans la reprise et fournir une ligne de rapport
+VISIBLE: geste effectué → résultat observé
+Indiquer la recette et son résultat dans TESTS. Aucun jalon de documentation, de distribution, d’étude ou de mesure seule.
+Si bloqué, essayer le parcours indépendant suivant. Si aucun n’est prêt, rendre A_REPRENDRE avec les prérequis manquants.
+OBJECTIF_ATTEINT exige toutes les cases du parcours cochées et INT-015 validé dans Git.
+'@
+}
+
 function Test-ImplementationGoal([string]$Goal) {
+    if ($Goal -eq 'Visible') {
+        $todo = Read-ImplementationGit @('show','HEAD:docs/action-plan/todo-priorites.md')
+        if (Get-VisibleActions $todo | Where-Object { !$_.Done }) { return $false }
+    }
     $task = if ($Goal -eq 'V1') { 'DIST-010' } else { 'INT-015' }
     $plan = Read-ImplementationGit @('show','HEAD:docs/action-plan/implementation-plan.md')
     return ($plan -cmatch "(?m)^### $task\s+^- \[x\] .* · DONE$" -and
@@ -83,6 +129,33 @@ function Test-ImplementationReport {
     $changes = Read-ImplementationGit @('diff','--name-only',$Before.Head,$sha,'--','docs/action-plan/todo-priorites.md')
     if (!$changes) { throw 'Le commit doit contenir la TODO.' }
     $todo = Read-ImplementationGit @('show','HEAD:docs/action-plan/todo-priorites.md')
+    if ($Goal -eq 'Visible') {
+        $beforeRows = @(Get-VisibleActions $Before.Todo)
+        $expected = @($beforeRows | Where-Object { !$_.Done } | ForEach-Object { $_.Id })
+        if ($id -cnotin $expected) { throw "Parcours non ouvert : $id." }
+        foreach ($version in $todo, $after.Todo) {
+            $rows = @(Get-VisibleActions $version)
+            $pending = @($rows | Where-Object { !$_.Done } | ForEach-Object { $_.Id })
+            if (($rows.Id -join ',') -cne ($beforeRows.Id -join ',') -or
+                ($pending -join ',') -cne (($expected -cne $id) -join ',')) {
+                throw "Cocher uniquement le parcours $id."
+            }
+        }
+        $visible = Read-ImplementationField $text VISIBLE
+        if ($visible -match '^(aucun[e]?|néant|n/a)$' -or
+            (Read-ImplementationField $text TESTS) -match '^(aucun[e]?|néant|n/a)$') {
+            throw "Recette utilisateur manquante pour $id."
+        }
+        $code = Read-ImplementationGit @('diff','--name-only',$Before.Head,$sha,'--','src/', 'src-tauri/src/', 'crates/', 'worker/')
+        $product = $code -split "`n" | Where-Object {
+            $_ -cmatch '^(?:src/|src-tauri/src/|crates/[^/]+/src/|worker/).+\.(?:tsx?|jsx?|css|rs|py)$' -and
+            $_ -notmatch '/(?:tests?|__tests__)/|/test_[^/]+\.py$|\.(?:spec|test)\.[jt]sx?$'
+        }
+        if (!$product) {
+            throw "Code applicatif absent pour $id."
+        }
+        if ($id -eq 'INT-015' -and !(Test-ImplementationGoal Visible)) { throw 'Parcours INT-015 incomplet.' }
+    }
     $checked = "(?m)^- \[x\] \*\*$id\*\*(?=\s|$)"
     $note = Get-ImplementationNote $todo $id
     if ($todo -cnotmatch $checked -or $after.Todo -cnotmatch $checked -or !$note -or
@@ -119,6 +192,7 @@ function Invoke-ImplementationLoop {
             $previous = Read-ImplementationField $text JALON
             $sha = Read-ImplementationField $text COMMIT
             & $Publish "Session $number — $status $previous · $sha · $($result.Report)"
+            if ($Goal -eq 'Visible') { & $Publish "Visible — $(Read-ImplementationField $text VISIBLE)" }
             if (Test-ImplementationGoal $Goal) {
                 & $Publish "OBJECTIF_ATTEINT · $Goal"
                 return 0

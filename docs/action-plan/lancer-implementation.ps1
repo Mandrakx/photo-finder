@@ -2,7 +2,7 @@
 [CmdletBinding(DefaultParameterSetName='Run')]
 param(
     [ValidateRange(20,480)][int]$Minutes = 90,
-    [ValidateSet('V1','INT-015')][string]$Objectif = 'V1',
+    [ValidateSet('Visible','V1','INT-015')][string]$Objectif = 'Visible',
     [Parameter(ParameterSetName='Preview')][Alias('Apercu')][switch]$Simulation,
     [Parameter(ParameterSetName='Access')][switch]$VerifierAcces
 )
@@ -39,14 +39,7 @@ Lis AGENTS.md, docs/action-plan/implementation-plan.md, docs/action-plan/todo-pr
 agent-coordination.md, dependencies.md et passation.md dans docs/action-plan. $hint
 Vérifie git status --short --branch, git diff --cached, git worktree list et python -X utf8 docs/action-plan/status-v1.py.
 Respecte les preuves, prérequis, ADR et le travail déjà présent. INT-014 est livré.
-Décision du 17 décembre 2026 applicable à A0 et à tous les sous-agents, prioritaire sur les anciennes notes de reprise.
-Audit des licences en pause jusqu’à demande explicite. Exclure DIST-007, la vérification des droits de redistribution,
-les notices et les attributions, y compris sous SRC-001 ou OBJ-001. Ne pas relancer l’inventaire pyo3.
-Pour INT-015, privilégier la validation locale de SigLIP 2, la détection sur scènes indépendantes, les descriptions
-françaises fidèles, les tags corrigibles et la recherche. Conserver les protections des originaux et les contrôles
-d’intégrité. Si un usage local est incertain, laisser ce composant en attente et avancer sur une autre tâche utile.
-Si seuls les audits suspendus restent, rendre A_REPRENDRE avec la raison de l’arrêt.
-Si la cible est V1, avancer aussi sur les autres tâches V1 accessibles dès que les priorités attendent.
+$((Get-ImplementationFocus $Objectif) -join "`n")
 Arrêter à la validation de la cible. Aucune V2. Sources strictement en lecture seule, essais synthétiques ou copies isolées.
 Budget global de $Minutes minutes depuis $($start.ToString('u')), partagé entre tous les contextes.
 Réserve de $reserve minutes dès $($start.Add($development).ToString('u')). Termine avant $($start.AddMinutes($Minutes).ToString('u')).
@@ -59,7 +52,7 @@ Seul A0 crée le commit local du jalon sur la branche de départ. Aucun push, ch
 courante, publication ou appel récursif au lanceur. Préserve l’index et tous les changements tiers.
 Vérifie les tests et le diff du jalon. Dans docs/action-plan/todo-priorites.md, ajoute ou coche une ligne
 « - [x] **ID** description » et rédige une section nouvelle ou actualisée « ### Reprise après ID ».
-Utilise l’ID du plan ou un sous-jalon tel que OBJ-001-A. La section contient quatre lignes non vides
+En mode Visible, utilise exactement l’ID de la case ouverte. Sinon, utilise l’ID du plan ou un sous-jalon. La section contient quatre lignes non vides
 « - Fichiers — », « - Tests — », « - Limites — », « - Suite — ». Indique les travaux partiels, les commandes
 et résultats, les obstacles et la première action suivante. Ne coche une tâche entière qu’après validation complète.
 Inclus ces notes et les seuls changements du jalon dans un unique commit atomique dont le titre contient l’ID.

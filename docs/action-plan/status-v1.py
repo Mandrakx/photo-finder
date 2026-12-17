@@ -75,7 +75,14 @@ def main() -> None:
         if task.status == "TODO"
         and all(v1[prerequisite].status == "DONE" for prerequisite in task.prerequisites)
     )
-    print("TODO dont les prérequis sont DONE")
+    todo = PLAN_PATH.with_name("todo-priorites.md").read_text(encoding="utf-8")
+    _, marker, section = todo.partition("## Parcours visibles\n")
+    if not marker:
+        raise ValueError("Section Parcours visibles absente de la TODO")
+    actions = section.split("\n## ", 1)[0]
+    pending = re.findall(r"^- \[ \] \*\*(INT-01[45][A-Z0-9-]*)\*\*", actions, re.M)
+    print("Parcours visibles ouverts — " + (" → ".join(pending) or "aucun"))
+    print("Inventaire V1 hors ordre de lancement — TODO dont les prérequis sont DONE")
     for priority, task_id in ready:
         print(f"  P{priority} {task_id}")
 

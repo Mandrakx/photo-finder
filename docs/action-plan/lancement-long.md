@@ -10,7 +10,8 @@ Sans `-Minutes`, le budget est de 90 minutes. La réserve vaut 20 % du budget ar
 
 ## Choisir le périmètre
 
-- `-Objectif V1` est le choix par défaut. A0 traite en priorité l’indexation, les descriptions, les tags et la recherche, puis les autres tâches V1 accessibles selon le [plan](implementation-plan.md). Une tâche en revue ou bloquée exige les preuves indiquées dans la passation.
+- `-Objectif Visible` est le choix par défaut. La simulation affiche les [parcours encore ouverts](todo-priorites.md#parcours-visibles). Chaque session relit les cases et choisit la première action réalisable. Le lanceur court applique la même priorité. Si toutes les actions restantes sont bloquées, conserver la reprise et arrêter. Les licences restent en pause dans tous les modes.
+- `-Objectif V1` élargit explicitement le périmètre. A0 traite en priorité l’indexation, les descriptions, les tags et la recherche, puis les autres tâches V1 accessibles selon le [plan](implementation-plan.md). Une tâche en revue ou bloquée exige les preuves indiquées dans la passation.
 - `-Objectif INT-015` limite le travail au parcours de recherche enrichie et à ses dépendances. INT-014 est livré. La [passation](passation.md) documente les essais de modèles, leurs limites et les branches à examiner.
 - Chaque session démarre par un nouveau `edgee launch codex exec` avec GPT-6.2 Astra en effort medium. Le texte multiligne passe en UTF-8 par l’entrée standard. `--approve-for-me` conserve le bac à sable de travail et la revue automatique des actions soumises à approbation. Un refus, un quota ou une panne peut écourter la session.
 
@@ -29,6 +30,8 @@ La simulation affiche le modèle, les dates UTC et la consigne. Le contrôle d�
 ## Règles de reprise
 
 Une session livre un seul jalon cohérent. A0 peut répartir des volets indépendants entre trois sous-agents dans des worktrees distincts. A0 contrôle les tests, récupère les travaux, libère les intervenants et crée le commit local sur la branche de départ. Le commit contient aussi la case du jalon et ses notes dans le [TODO](todo-priorites.md). Un sous-jalon tel que `OBJ-001-A` permet d’enregistrer une avancée vérifiée en gardant ouverte la tâche parente. Le SHA complet figure dans le rapport produit après le commit.
+
+En mode Visible, un jalon doit correspondre à une case ouverte, inclure du code applicatif et préciser dans le rapport `VISIBLE: geste effectué → résultat observé`. Inscrire la commande ou les étapes de recette dans `TESTS` et dans la note de reprise. Le terminal et le journal récapitulent le résultat. La clôture demande toutes les cases cochées et INT-015 validé dans Git. Les contrôles de rapport sont propres au lanceur long.
 
 Chaque exécution conserve ses fichiers locaux dans `target/priorites/<date-UTC>-<PID>/`. `etat.txt` récapitule la progression, `session-N.md` donne le bilan du jalon, `activite-N.log` et `sortie-N.log` conservent les flux. Le terminal indique toutes les minutes le temps écoulé sur l’ensemble de l’exécution. Le contexte suivant reçoit le dernier identifiant et relit les fichiers du projet.
 
