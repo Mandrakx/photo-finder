@@ -247,3 +247,4 @@ Trois réservations interrompues reprises pour INT-014 en cours. A3 dans int-014
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
 | OBJ-005-B | A0 | `e9a18c9` | `.worktrees/obj-005-b` (recette et preuves `worker/semantic`, suivi A0), `target/priorites/obj-005-b-e9a18c9` (copies et exécution CPU) | Réserve 21:13:20, fin avant 21:28:20 | 12 000 | DONE · réservé à 20:53 UTC, libéré après le rejeu de 21:06 UTC, SRC-002 livré, aucun jeton GPU |
+| OBJ-005-C | A0 | `6b931cc` | `.worktrees/obj-005-c` (`worker/semantic`, ADR-0009 et suivi A0), `target/priorites/obj-005-c-6b931cc` (point de reprise), CPU | Réserve 21:13:20 UTC, fin avant 21:28:20 UTC | 8 000 | DONE · réservé à 21:09 UTC, libéré après validation du rejeu comparatif, aucun jeton GPU |

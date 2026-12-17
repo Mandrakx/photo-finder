@@ -28,4 +28,6 @@ Le 16 décembre 2026, RT-DETR R50-vd (Apache-2.0) a retrouvé les huit instances
 
 Le 17 décembre 2026, OBJ-005-A valide le calcul multilibellé et l’abstention sur les vecteurs SigLIP 2 du worker Windows. Le premier seuil global (0,06) produit quatre faux positifs et une omission sur neuf vues indépendantes. Deux des quatre témoins sans scène reçoivent un libellé. Ce seuil est écarté pour l’activation locale. Une nouvelle calibration et une validation indépendante couvrant les huit catégories doivent précéder le raccordement. [Recette et résultats](../../worker/semantic/evaluation.md#obj-005-a--libellés-de-scène-et-abstention)
 
+OBJ-005-C écarte l’activation locale des seuils ajustés par catégorie sur les scores de l’essai OBJ-005-B. Le passage de un à cinq faux positifs par rapport au seuil 0,08 s’accompagne de trois témoins étiquetés sur cinq. Le panorama rocheux déclenche toujours « plage ». Comparer de nouvelles formulations sur la calibration et éprouver le candidat figé sur un lot inédit avant d’autoriser la publication des scènes. [Comparaison](../../worker/semantic/evaluation.md#obj-005-c--décision-sur-les-seuils-par-catégorie)
+
 [Tâches du plan](../action-plan/implementation-plan.md) — OBJ-001, OBJ-002, OBJ-005, AI-006.

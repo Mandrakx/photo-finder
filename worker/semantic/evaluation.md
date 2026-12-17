@@ -265,6 +265,30 @@ Le script vérifie les empreintes des copies et l'intégrité de leur dossier av
 
 Le seuil 0,08 est écarté pour l'activation locale. Sur la validation, il omet 12 des 19 libellés attendus, dont tous les exemples de jardin, repas et activité. Un panorama rocheux reçoit « plage », ce qui créerait une correspondance erronée sur un filtre exact. La vallée alpine reçoit « paysage » et « montagne ». Les 40 vues ont été choisies et annotées par une seule personne, sans prétention de représentativité. La suite consiste à comparer des formulations ou des seuils par catégorie sur la calibration, puis à confirmer sur des copies nouvelles et distinctes. Les résultats actuels servent de référence de régression.
 
+## OBJ-005-C · Décision sur les seuils par catégorie
+
+Depuis `worker`, exécuter `python -X utf8 -B -m semantic.compare_scene_thresholds`. La recette reprend les cosinus archivés de SigLIP 2 CPU et le vocabulaire `scenes-fr-v1` dans [le rapport OBJ-005-B](scene_photo_results.json). Pour chaque catégorie, elle minimise les faux positifs, puis les omissions, puis la valeur du seuil sur la même grille au centième que le seuil global. Seules les 20 vues de calibration déterminent les seuils. Les 20 vues de validation déjà connues servent au rejeu comparatif.
+
+| Lot | Seuils | Vrais positifs | Faux positifs | Omissions | Abstentions | Témoins étiquetés |
+|---|---|---:|---:|---:|---:|---:|
+| Calibration | Par catégorie | 15 | 0 | 3 | 5 | 0 sur 4 |
+| Validation | Global 0,06 | 15 | 4 | 4 | 7 | 2 sur 5 |
+| Validation | Global 0,08 | 7 | 1 | 12 | 14 | 0 sur 5 |
+| Validation | Par catégorie | 14 | 5 | 5 | 5 | 3 sur 5 |
+
+| Catégorie | Seuil retenu | Vrais positifs sur la validation | Faux positifs | Omissions |
+|---|---:|---:|---:|---:|
+| Activité | 0,05 | 3 | 0 | 0 |
+| Plage | 0,07 | 1 | 1 | 1 |
+| Bâtiment | 0,06 | 2 | 1 | 0 |
+| Événement | 0,04 | 2 | 2 | 0 |
+| Jardin | 0,04 | 1 | 1 | 1 |
+| Paysage | 0,08 | 2 | 0 | 2 |
+| Repas | 0,03 | 2 | 0 | 0 |
+| Montagne | 0,07 | 1 | 0 | 1 |
+
+A0 écarte ce jeu de seuils pour l’activation locale. Sur la validation, il récupère les trois activités et les deux repas omis à 0,08. Par rapport à 0,06, il introduit un faux positif et une omission supplémentaires. Trois témoins sur cinq reçoivent un libellé et le panorama rocheux reçoit encore « plage ». La suite consiste à comparer des formulations françaises sur la calibration, puis à figer le candidat avant de le tester sur de nouvelles copies annotées. La recette lit uniquement le rapport JSON. La publication des scènes et son invalidation applicative restent à vérifier.
+
 ## SRC-001-I · Notices de la copie Windows qualifiée
 
 Le 17 décembre 2026, `python -B worker/semantic/audit_windows_notices.py <racine-SRC-001-H>` a vérifié les SHA-256 des deux graphes ONNX, du tokenizer JSON et des cinq wheels. Le contrôle compare octet par octet les fichiers de licence et de mentions repérés par leur nom dans les wheels avec les fichiers installés dans `worker-runtime/packages`. La sortie JSON donne les chemins à conserver. Une liste vide signale une pièce à rechercher en amont.

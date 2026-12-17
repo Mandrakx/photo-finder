@@ -1015,6 +1015,8 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
   - Preuve partielle — [OBJ-005-A](../../worker/semantic/evaluation.md#obj-005-a--libellés-de-scène-et-abstention). Huit libellés français versionnés, calcul multilibellé et abstention vérifiés avec le worker SigLIP 2 Windows CPU. Le seuil expérimental produit quatre faux positifs et une omission sur neuf vues indépendantes. Étendre le corpus avant de qualifier un seuil et de publier les scènes.
   - Qualification complémentaire — [OBJ-005-B](../../worker/semantic/evaluation.md#obj-005-b--abstention-sur-des-scènes-photographiques). Deux lots de vingt copies photographiques couvrent chacun les huit catégories. Sur la validation, le seuil recalibré à 0,08 donne sept vrais positifs, un faux positif et douze omissions. Ce seuil est écarté pour la publication locale. Comparer les formulations ou les seuils par catégorie sur la calibration avant une nouvelle validation indépendante.
 
+  - Décision complémentaire — [OBJ-005-C](../../worker/semantic/evaluation.md#obj-005-c--décision-sur-les-seuils-par-catégorie). Les seuils par catégorie donnent 14 vrais positifs, 5 faux positifs et 5 omissions sur la validation d’OBJ-005-B. Trois témoins sur cinq reçoivent un libellé. Les seuils sont écartés pour l’usage local. Comparer les formulations et valider sur un lot inédit avant de publier.
+
 ### OBJ-006
 
 - [ ] **Générer des mots-clés** · A6 · P0 · L · TODO
