@@ -390,3 +390,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a retrouvé le SHA-256 de l’archive de SRC-001-AF, vérifié la référence du README à Rust 1.89.0 et comparé la notice au LICENSE-MIT de cette révision. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve dary_heap 0.3.8 dans tokenizers.pyd et valide 10 notices installées et 29 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Comparer l’archive de serde 1.0.225 à son entrée du verrou des bindings et examiner ses attributions. L’audit retrouve cette version dans tokenizers.pyd.
+
+- [x] **SRC-001-AH** Vérifier l’archive de serde 1.0.225 et rattacher sa licence MIT au lot Windows qualifié.
+
+### Reprise après SRC-001-AH
+
+- Fichiers — A0 en série sur main depuis 6ecfd7f. Réservation du 17 décembre 2026 de 03:03 à 03:23 UTC, budget de 20 minutes dont cinq de revue, libérée après vérification. Ce suivi et, sous worker/semantic, evaluation.md, audit_windows_notices.py et notices/tokenizers-0.22.1/serde-1.0.225-NOTICE.
+- Tests — Python a contrôlé les empreintes SHA-256 du Cargo.lock de SRC-001-K et de l’archive de serde, puis comparé les 1 023 octets de LICENSE-MIT à la notice de dary_heap. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve serde 1.0.225 dans tokenizers.pyd et valide 10 notices installées et 30 pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Comparer l’archive de serde_core 1.0.225 à son entrée du verrou des bindings et examiner ses attributions. Le graphe Windows relie serde à serde_core et le chemin de cette version apparaît dans tokenizers.pyd.
