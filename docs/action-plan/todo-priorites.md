@@ -525,3 +525,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé les SHA-256 du Cargo.lock et de l’archive Cargo, puis comparé la notice octet pour octet au LICENSE. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve indicatif dans tokenizers.pyd, lui rattache sa notice et vérifie 10 notices installées et 43 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en revue pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Comparer l’archive Cargo de jiff 0.2.15 au verrou des bindings et examiner ses mentions. Son chemin est visible dans l’extension et sa notice reste à documenter.
+
+- [x] **SRC-001-AW** Rattacher la notice MIT de jiff 0.2.15 à l’extension tokenizers du lot Windows qualifié.
+
+### Reprise après SRC-001-AW
+
+- Fichiers — A0 en série sur main depuis bcc3145ac53707e2c28dbe3881e3a2de585334b9. Réservation du 17 décembre 2026 de 03:42 à 03:48 UTC, budget de six minutes, libérée après contrôle. Ce suivi et, sous worker/semantic, evaluation.md, audit_windows_notices.py et notices/tokenizers-0.22.1/jiff-0.2.15-LICENSE-MIT-NOTICE.
+- Tests — Python a vérifié le SHA-256 du Cargo.lock de SRC-001-K, celui de l’archive et l’identité de la notice avec LICENSE-MIT. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve le chemin de jiff dans tokenizers.pyd et sa notice dans l’inventaire. L’audit vérifie 10 notices installées et 44 pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en revue pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Comparer l’archive Cargo de ndarray 0.16.1 au verrou des bindings, puis examiner ses licences et mentions tierces. Son chemin est le premier des huit encore visibles sans pièce rattachée.
