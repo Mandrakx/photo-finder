@@ -122,9 +122,13 @@ try {
         $begin = $clock.Elapsed
         $session.Mission | & $exe @argsCli > "$run/sortie-$number.json" 2> "$run/activite-$number.log"
         $exitCode = $LASTEXITCODE
+        $canRecover = $false
         try {
             $json = Get-Content -LiteralPath "$run/sortie-$number.json" -Raw -Encoding utf8 | ConvertFrom-Json
             $json.result | Set-Content -LiteralPath $session.Report -Encoding utf8
+            $canRecover = $json.type -ceq 'result' -and $json.subtype -ceq 'success' -and
+                $json.is_error -eq $false -and $json.result -is [string] -and
+                ![string]::IsNullOrWhiteSpace($json.result)
             $trace = "coût $($json.total_cost_usd) USD · $($json.num_turns) tours · reprise claude --resume $($json.session_id)"
         } catch {
             "Rapport Claude illisible. Consulter sortie-$number.json et activite-$number.log." |
@@ -132,7 +136,7 @@ try {
             $trace = 'sortie JSON illisible'
         }
         Add-Content -LiteralPath $session.Report -Encoding utf8 -Value "`n`nDurée $($clock.Elapsed - $begin) · total $($clock.Elapsed) · code $exitCode · $trace · départ $base"
-        [pscustomobject]@{ Report=$session.Report; Code=$exitCode }
+        [pscustomobject]@{ Report=$session.Report; Code=$exitCode; CanRecover=$canRecover }
     }
     $progress.Publier("Fin du lancement · code $code · $run")
 } catch {

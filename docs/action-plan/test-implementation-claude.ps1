@@ -56,7 +56,14 @@ try {
         "STATUT: VAGUE_VALIDEE`nJALONS: $invalid; OBJ-002 $b`n$fields" | Set-Content bad.md
         Assert-WaveFailure { Test-WaveReport $before bad.md V1 } 'entrée 1 invalide'
     }
+    'Résumé narratif, les jalons sont intégrés.' | Set-Content prose.md
+    Assert-WaveFailure { Test-WaveReport $before prose.md V1 } 'Champ STATUT'
+    $recovery = Test-WaveReport $before prose.md V1 -AllowGitRecovery
+    Assert-Wave ($recovery.Recovered -and ($recovery.Ids -join ',') -eq 'OBJ-001-A,OBJ-002') 'Reprise Git refusée'
+    'STATUT: VAGUE_VALIDEE' | Set-Content bad.md
+    Assert-WaveFailure { Test-WaveReport $before bad.md V1 -AllowGitRecovery } 'Champ MOTIF'
     $after = Get-ImplementationState
+    Assert-WaveFailure { Test-WaveReport $after prose.md V1 -AllowGitRecovery } 'sans commit'
     "STATUT: A_REPRENDRE`nJALONS: aucun`n$fields" | Set-Content idle.md
     Assert-Wave ((Test-WaveReport $after idle.md V1).Ids.Count -eq 0) 'Vague sans commit'
     "STATUT: VAGUE_VALIDEE`nJALONS: aucun`n$fields" | Set-Content bad.md
@@ -83,12 +90,12 @@ try {
         $state.Count++
         if ($number -eq 1) {
             $sha = Add-Milestone OBJ-002-D
-            "STATUT: VAGUE_VALIDEE`nJALONS: OBJ-002-D $sha`n$fields" | Set-Content loop.md
+            'Claude a terminé le jalon.' | Set-Content loop.md
         } else {
             Assert-Wave ($previous -eq 'OBJ-002-D') 'Jalons précédents non transmis'
             "STATUT: A_REPRENDRE`nJALONS: aucun`n$fields" | Set-Content loop.md
         }
-        [pscustomobject]@{ Report='loop.md'; Code=0 }
+        [pscustomobject]@{ Report='loop.md'; Code=0; CanRecover=$true }
     }
     $code = Invoke-WaveLoop $session { $true } { param($m) } V1
     Assert-Wave ($code -eq 0 -and $state.Count -eq 2) 'Deux vagues attendues'
