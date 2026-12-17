@@ -7,6 +7,8 @@
 
 Présenter versions de l’application, du schéma et des modèles, état de CUDA, espace disponible, files de travaux, dernière sauvegarde et erreurs agrégées. Afficher les sources sous identifiants opaques dans les rapports.
 
+Le rapport expurgé utilise les codes du registre, agrège les erreurs et représente les sources par UUID. Un composant arrêté fournit un état d’indisponibilité explicite. L’export en création exclusive reprend le contenu de l’aperçu.
+
 ## Critères d’acceptation
 
 - [ ] Le diagnostic fonctionne lorsque le processus IA est arrêté et signale les composants injoignables.
