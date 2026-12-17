@@ -408,3 +408,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé le SHA-256 du Cargo.lock de SRC-001-K, comparé l’archive Cargo au verrou et vérifié les 1 023 octets du LICENSE-MIT contre le texte joint. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve serde_core 1.0.225 dans tokenizers.pyd et valide 10 notices installées et 31 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré et INT-015 attend OBJ-007, OBJ-008 et SEC-007.
 - Suite — Comparer l’archive de serde_json 1.0.145 à son entrée du verrou des bindings et examiner ses attributions. L’audit retrouve le chemin de cette version dans tokenizers.pyd.
+
+- [x] **SRC-001-AJ** Vérifier la licence MIT de serde_json 1.0.145 et joindre l’attribution de son module lexical au lot Windows qualifié.
+
+### Reprise après SRC-001-AJ
+
+- Fichiers — A0 en série sur main depuis febf187. Réservation du 17 décembre 2026 de 03:08 à 03:28 UTC, dont cinq minutes de revue, libérée après contrôle. Ce suivi et, sous worker/semantic, evaluation.md, audit_windows_notices.py et notices/tokenizers-0.22.1/serde_json-1.0.145-NOTICE.
+- Tests — Python a vérifié les SHA-256 du Cargo.lock et de l’archive, l’identité binaire du texte MIT et l’attribution dans src/lexical/mod.rs. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve serde_json 1.0.145 dans tokenizers.pyd et valide 10 notices installées et 32 pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Comparer l’archive de once_cell 1.21.3 à son entrée du verrou des bindings et examiner ses attributions. Le chemin de cette version apparaît dans tokenizers.pyd.
