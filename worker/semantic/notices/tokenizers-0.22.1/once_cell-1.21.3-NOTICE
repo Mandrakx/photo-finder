@@ -10,3 +10,12 @@ once_cell-1.21.3/LICENSE-MIT byte for byte.
 src/imp_std.rs identifies Rust's std::sync::Once as the source of its
 adapted synchronization code. src/lib.rs also credits lazy_static and
 lazy_cell as bases for the implementation.
+
+Rust standard library adaptation: Copyright (c) The Rust Project Contributors.
+once_cell commit 39c5a442dab990e0b0be2af1ffda557d0b6fdc82 introduced the
+adaptation. Its Waiter declaration matches src/libstd/sync/once.rs in
+Rust 1.37.0 (eae3437dfe991621e8afdc82734f4a172d7ddf9b). The import
+does not identify the exact upstream revision used.
+
+Rust's COPYRIGHT at that revision offers the MIT option. The accompanying
+dary_heap-0.3.8-LICENSE-MIT-NOTICE reproduces its LICENSE-MIT verbatim.

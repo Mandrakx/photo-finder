@@ -426,3 +426,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé les empreintes du verrou SRC-001-K et de l’archive Cargo, comparé les 1 023 octets de LICENSE-MIT au texte joint et vérifié la référence à std::sync::Once dans src/imp_std.rs. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve once_cell 1.21.3 dans tokenizers.pyd et valide 10 notices installées et 33 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Remonter l’historique de src/imp_std.rs jusqu’à l’import de std::sync::Once, identifier la source Rust correspondante et vérifier les mentions à joindre pour cette adaptation.
+
+- [x] **SRC-001-AL** Identifier l’import de std::sync::Once dans once_cell et rattacher l’attribution de Rust au texte MIT du lot Windows.
+
+### Reprise après SRC-001-AL
+
+- Fichiers — A0 en série sur main depuis ed92cc5. Réservation du 17 décembre 2026 de 03:13 à 03:33 UTC, budget de 20 minutes dont cinq de revue, libérée après contrôle. Ce suivi et, sous worker/semantic, evaluation.md, audit_windows_notices.py et notices/tokenizers-0.22.1/once_cell-1.21.3-NOTICE.
+- Tests — `git log --follow` puis `git show` identifient l’import 39c5a44. Python vérifie son ascendance dans v1.21.3, les 174 octets communs de Waiter et l’identité du LICENSE-MIT. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve once_cell et valide 10 notices installées et 33 pièces supplémentaires. Aucun original ouvert.
+- Limites — La révision Rust exacte copiée reste inconnue. SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian). INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Confronter l’inventaire des notices au graphe Cargo Windows de SRC-001-K pour identifier les dépendances restantes, y compris celles sans chemin visible dans tokenizers.pyd.
