@@ -336,3 +336,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé les SHA-256 du Cargo.lock de SRC-001-K et de l’archive verrouillée, puis comparé les 1 099 octets de LICENSE-MIT à la notice de crossbeam-deque. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve crossbeam-epoch 0.9.18 dans tokenizers.pyd et valide 10 notices installées et 23 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure sur corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré et INT-015 attend OBJ-007, OBJ-008 et SEC-007.
 - Suite — Comparer l’archive de crossbeam-utils à son entrée du verrou et examiner ses mentions. Le verrou la rattache à crossbeam-epoch. L’audit ne relève aucun chemin de crossbeam-utils dans tokenizers.pyd.
+
+- [x] **SRC-001-AB** Vérifier la provenance de crossbeam-utils 0.8.21 et rattacher sa licence MIT au texte commun du lot Windows.
+
+### Reprise après SRC-001-AB
+
+- Fichiers — A0 en série sur main depuis 66d93dc. Réservation du 17 décembre 2026 de 02:47 à 03:07 UTC, dont cinq minutes de revue, libérée après contrôle. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/crossbeam-utils-0.8.21-NOTICE.
+- Tests — Python a vérifié le SHA-256 du Cargo.lock de SRC-001-K, celui de l’archive verrouillée et l’identité des 1 099 octets de LICENSE-MIT avec la notice de crossbeam-deque. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` valide 10 notices installées et 24 pièces supplémentaires. Aucun original ouvert.
+- Limites — Le graphe Windows atteste la dépendance à crossbeam-utils. Sa présence dans le binaire reste indéterminée. SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian).
+- Suite — Comparer l’archive de compact_str 0.9.0 à son entrée du verrou des bindings et examiner ses mentions. L’audit retrouve cette version dans tokenizers.pyd. INT-014 est livré et INT-015 attend OBJ-007, OBJ-008 et SEC-007.

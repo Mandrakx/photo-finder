@@ -309,3 +309,7 @@ Le graphe Windows relie rayon-core 1.13.0 à crossbeam-deque 0.8.6. Le SHA-256 d
 ## SRC-001-AA · Licence de crossbeam-epoch 0.9.18
 
 Le verrou des bindings de SRC-001-K relie crossbeam-deque à crossbeam-epoch 0.9.18. L’archive correspond à son SHA-256 verrouillé. Pour l’option MIT du manifeste, les 1 099 octets de LICENSE-MIT sont identiques à la notice déjà jointe pour crossbeam-deque, attribution de 2019 comprise. L’audit contrôle le chemin de cette version dans tokenizers.pyd ainsi que les empreintes de la fiche de provenance et du texte commun. [Fiche de provenance](notices/tokenizers-0.22.1/crossbeam-epoch-0.9.18-NOTICE) · [Notice MIT commune](notices/tokenizers-0.22.1/crossbeam-deque-0.8.6-LICENSE-MIT-NOTICE)
+
+## SRC-001-AB · Licence de crossbeam-utils 0.8.21
+
+Le graphe Windows rattache crossbeam-utils 0.8.21 à crossbeam-epoch, crossbeam-deque et rayon-core. Le SHA-256 de l’archive correspond au verrou de SRC-001-K. Le manifeste autorise l’option MIT et les 1 099 octets de LICENSE-MIT correspondent à la notice de crossbeam-deque. L’audit contrôle la fiche de provenance et le texte commun. La recherche de chemins dans tokenizers.pyd laisse la présence de crossbeam-utils dans le binaire indéterminée. [Graphe Windows](notices/tokenizers-0.22.1/windows-cargo-tree.txt) · [Fiche de provenance](notices/tokenizers-0.22.1/crossbeam-utils-0.8.21-NOTICE) · [Notice MIT commune](notices/tokenizers-0.22.1/crossbeam-deque-0.8.6-LICENSE-MIT-NOTICE)

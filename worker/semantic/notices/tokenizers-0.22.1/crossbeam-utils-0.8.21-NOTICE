@@ -1,0 +1,8 @@
+crossbeam-utils 0.8.21
+Source: https://static.crates.io/crates/crossbeam-utils/crossbeam-utils-0.8.21.crate
+Archive SHA-256: d0a5c400df2834b80a4c3327b3aad3a4c4cd4de0629063962b03235697506a28
+
+The qualification bundle uses the MIT option offered in Cargo.toml.
+Copyright (c) 2019 The Crossbeam Project Developers
+The accompanying crossbeam-deque-0.8.6-LICENSE-MIT-NOTICE reproduces
+crossbeam-utils-0.8.21/LICENSE-MIT byte for byte.
