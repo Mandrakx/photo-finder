@@ -212,6 +212,30 @@ Pour reproduire dans un espace dédié, préparer une copie de SRC-001-H avec se
 
 `--stdio --siglip2` accepte les requêtes texte. `--stdio --siglip2-preview JETON OCTETS` reçoit le JPEG avant les trames JSON et permet d’encoder aussi l’aperçu avec ce jeton. L’essai par flux porte sur un aperçu JPEG. Les trente vues de référence sont corrélées et ne mesurent pas la généralisation en photothèque. Le déclenchement dans Tauri, le maintien d’un worker entre les aperçus et la publication des vecteurs par révision de contenu restent à qualifier.
 
+## OBJ-005-A · Libellés de scène et abstention
+
+Le vocabulaire `scenes-fr-v1` définit huit catégories avec un identifiant stable, un libellé français et une phrase d'encodage. Le module calcule le cosinus entre le vecteur d'image de SRC-002 et les vecteurs texte de SigLIP 2. Il peut retenir plusieurs catégories et rend une liste vide si aucun score n'atteint le seuil reçu. Il contrôle la révision du modèle, la clé liée à chaque phrase et celle de l'aperçu. Le cosinus sert de score de similarité.
+
+La recette utilise quatre illustrations de calibration et neuf vues de validation, dont quatre illustrations et cinq copies photographiques d'[OBJ-001-B](../objects/qualification-rt-detr.md#obj-001-b--scènes-indépendantes-sous-windows-lpac-cpu). Aucune de ces vues ne figure dans SRC-001-AZ. Les catégories attendues décrivent ce que montre la vue. La façade est visible derrière le bus, la scène de Zidane se déroule sur un terrain de sport et la fleur cadrée de près, la texture de brique et le portrait sont des témoins sans catégorie. La crique synthétique combine plage, paysage et montagne. La calibration privilégie les seuils globaux sans faux positif sur la grille au centième, puis ceux avec le moins d'omissions. En cas d'égalité, elle retient le seuil le plus bas.
+
+La recette transmet les illustrations et les copies redécodées sous forme d'aperçus JPEG et les phrases via les flux du worker. Celui-ci vérifie les empreintes des deux graphes FP32 et du tokenizer avant chargement. Les cinq copies sont vérifiées par SHA-256 avant la passe. Noms, tailles, dates de modification et empreintes concordent après la passe. La vérification Windows indépendante confirme aussi les attributs et ACL.
+
+Pour rejouer, reprendre le `python.exe` du runtime de SRC-001-AZ et placer les cinq fichiers d'OBJ-001-B dans un nouveau dossier de copies dédié. Depuis la racine du dépôt, renseigner `$runtime` et `$copies` avec ces deux chemins absolus, puis exécuter :
+
+```powershell
+$env:PHOTO_FINDER_SCENES_WORKER = (Resolve-Path worker).Path
+& "$runtime/python.exe" -I -B -S -u -c "import os,runpy,sys;sys.path.insert(0,os.environ['PHOTO_FINDER_SCENES_WORKER']);runpy.run_module('semantic.qualify_scenes',run_name='__main__')" $copies
+```
+
+Le [rapport par vue](scene_results.json) contient les entrées attendues, les libellés proposés et les huit scores cosinus. Les valeurs sont liées aux graphes, au fournisseur et au vocabulaire identifiés dans ce rapport.
+
+| Corpus au seuil 0,06 | Vrais positifs | Faux positifs | Omissions | Abstentions | Témoins négatifs étiquetés |
+|---|---:|---:|---:|---:|---:|
+| Calibration, 4 vues | 5 | 0 | 0 | 1 | 0 sur 1 |
+| Validation indépendante, 9 vues | 6 | 4 | 1 | 3 | 2 sur 4 |
+
+La crique rend bien les trois catégories attendues. La plaine reçoit aussi « montagne » et la vue du bus reçoit aussi « événement ». L'aplat reçoit « paysage » et le mur recadré « bâtiment ». La vue du terrain de sport reste sans catégorie. Le seuil 0,06 est écarté pour l'activation dans Photo Finder. Jardin, repas et événement n'ont aucun exemple positif dans ces deux jeux. La prochaine mesure doit séparer la calibration et la validation sur des copies de scènes photographiques pour chaque catégorie, avec des témoins sans catégorie. Le classement du témoin SRC-001-AZ reste reproductible sur les 20 requêtes, avec un écart maximal de 7,8623 × 10⁻⁷ sur les 200 cosinus de référence.
+
 ## SRC-001-I · Notices de la copie Windows qualifiée
 
 Le 17 décembre 2026, `python -B worker/semantic/audit_windows_notices.py <racine-SRC-001-H>` a vérifié les SHA-256 des deux graphes ONNX, du tokenizer JSON et des cinq wheels. Le contrôle compare octet par octet les fichiers de licence et de mentions repérés par leur nom dans les wheels avec les fichiers installés dans `worker-runtime/packages`. La sortie JSON donne les chemins à conserver. Une liste vide signale une pièce à rechercher en amont.

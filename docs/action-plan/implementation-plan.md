@@ -1012,7 +1012,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
   - Prérequis — [SRC-002](#src-002)
   - Références — [REQ-OBJ-002](../requirements/05-object-recognition/scene-classification.md) · [ADR-0007](../adr/0007-semantic-search.md), [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Les scènes sont proposées à partir du vocabulaire versionné et les scores faibles ne sont pas imposés.
-  - Preuve — À renseigner.
+  - Preuve partielle — [OBJ-005-A](../../worker/semantic/evaluation.md#obj-005-a--libellés-de-scène-et-abstention). Huit libellés français versionnés, calcul multilibellé et abstention vérifiés avec le worker SigLIP 2 Windows CPU. Le seuil expérimental produit quatre faux positifs et une omission sur neuf vues indépendantes. Étendre le corpus avant de qualifier un seuil et de publier les scènes.
 
 ### OBJ-006
 

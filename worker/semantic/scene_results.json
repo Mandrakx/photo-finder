@@ -1,0 +1,265 @@
+{
+  "vocabulary": "scenes-fr-v1",
+  "model": {
+    "model": "siglip2",
+    "model_version": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+  },
+  "provider": "CPUExecutionProvider",
+  "onnxruntime": "1.23.0",
+  "python": "3.12.10",
+  "artifacts": {
+    "pixel_values.onnx": "37ec3aebbc791f1d65022796719a1202a5d87a09f5f96b015079894947bc0615",
+    "input_ids.onnx": "7a12dde4eec97824d3063625fce30bbafd3479eddc28e6196fdbe8c2111a06b1",
+    "tokenizer.json": "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322"
+  },
+  "threshold": 0.06,
+  "calibration": {
+    "metrics": {
+      "true_positives": 5,
+      "false_positives": 0,
+      "omissions": 0,
+      "abstentions": 1,
+      "negative_views_with_labels": 0
+    },
+    "views": {
+      "dune": {
+        "expected": [
+          "beach",
+          "landscape"
+        ],
+        "suggested": [
+          "beach",
+          "landscape"
+        ],
+        "cosines": {
+          "beach": 0.12561221420764923,
+          "landscape": 0.07948374003171921,
+          "mountain": 0.055081237107515335,
+          "activity": 0.042387668043375015,
+          "building": 0.03167245537042618,
+          "event": 0.010924763977527618,
+          "garden": -0.0005355887115001678,
+          "meal": -0.02120201289653778
+        }
+      },
+      "neve": {
+        "expected": [
+          "landscape",
+          "mountain"
+        ],
+        "suggested": [
+          "mountain",
+          "landscape"
+        ],
+        "cosines": {
+          "mountain": 0.11420547217130661,
+          "landscape": 0.06896339356899261,
+          "activity": 0.04458274692296982,
+          "building": 0.03277803957462311,
+          "beach": 0.013440098613500595,
+          "event": 0.011452864855527878,
+          "garden": 0.006144490092992783,
+          "meal": -0.019218672066926956
+        }
+      },
+      "maison": {
+        "expected": [
+          "building"
+        ],
+        "suggested": [
+          "building"
+        ],
+        "cosines": {
+          "building": 0.0762866958975792,
+          "landscape": 0.04661497846245766,
+          "activity": 0.043764855712652206,
+          "mountain": 0.035869766026735306,
+          "beach": 0.029434621334075928,
+          "event": 0.02283342555165291,
+          "garden": 0.021794531494379044,
+          "meal": -0.024340277537703514
+        }
+      },
+      "damier": {
+        "expected": [],
+        "suggested": [],
+        "cosines": {
+          "landscape": 0.03719118982553482,
+          "activity": 0.03204398974776268,
+          "building": 0.027177754789590836,
+          "mountain": 0.020231328904628754,
+          "beach": 0.018440071493387222,
+          "event": 0.011302070692181587,
+          "garden": 0.0007333755493164062,
+          "meal": -0.011893041431903839
+        }
+      }
+    }
+  },
+  "validation": {
+    "metrics": {
+      "true_positives": 6,
+      "false_positives": 4,
+      "omissions": 1,
+      "abstentions": 3,
+      "negative_views_with_labels": 2
+    },
+    "views": {
+      "crique": {
+        "expected": [
+          "beach",
+          "landscape",
+          "mountain"
+        ],
+        "suggested": [
+          "mountain",
+          "beach",
+          "landscape"
+        ],
+        "cosines": {
+          "mountain": 0.10588180273771286,
+          "beach": 0.0933692529797554,
+          "landscape": 0.0851365253329277,
+          "activity": 0.05467826500535011,
+          "building": 0.03430456295609474,
+          "event": 0.019394125789403915,
+          "garden": 0.007828488945960999,
+          "meal": -0.013853989541530609
+        }
+      },
+      "plaine": {
+        "expected": [
+          "landscape"
+        ],
+        "suggested": [
+          "landscape",
+          "mountain"
+        ],
+        "cosines": {
+          "landscape": 0.0863998532295227,
+          "mountain": 0.07647731155157089,
+          "beach": 0.04846867546439171,
+          "activity": 0.04725246503949165,
+          "building": 0.043063051998615265,
+          "garden": 0.023520905524492264,
+          "event": 0.017037851735949516,
+          "meal": -0.014404065907001495
+        }
+      },
+      "facade": {
+        "expected": [
+          "building"
+        ],
+        "suggested": [
+          "building"
+        ],
+        "cosines": {
+          "building": 0.10097747296094894,
+          "landscape": 0.0335172638297081,
+          "beach": 0.03181373327970505,
+          "activity": 0.02564207650721073,
+          "event": 0.022332731634378433,
+          "mountain": 0.016105875372886658,
+          "garden": 0.0036811567842960358,
+          "meal": -0.021859735250473022
+        }
+      },
+      "aplat": {
+        "expected": [],
+        "suggested": [
+          "landscape"
+        ],
+        "cosines": {
+          "landscape": 0.06038866564631462,
+          "beach": 0.05489305406808853,
+          "building": 0.051396921277046204,
+          "mountain": 0.04436180368065834,
+          "activity": 0.04426336660981178,
+          "event": 0.0432804673910141,
+          "garden": 0.034845154732465744,
+          "meal": 0.016827449202537537
+        }
+      },
+      "bus.jpg": {
+        "expected": [
+          "building"
+        ],
+        "suggested": [
+          "event",
+          "building"
+        ],
+        "cosines": {
+          "event": 0.07868601381778717,
+          "building": 0.061907172203063965,
+          "activity": 0.057420097291469574,
+          "landscape": 0.0363108292222023,
+          "mountain": 0.018658537417650223,
+          "garden": 0.0083700492978096,
+          "meal": -0.0051159486174583435,
+          "beach": -0.012821659445762634
+        }
+      },
+      "zidane.jpg": {
+        "expected": [
+          "activity"
+        ],
+        "suggested": [],
+        "cosines": {
+          "activity": 0.0280105322599411,
+          "event": 0.02702714130282402,
+          "building": 0.001356910914182663,
+          "landscape": -0.0032485313713550568,
+          "mountain": -0.017537817358970642,
+          "beach": -0.03736050799489021,
+          "garden": -0.04677610844373703,
+          "meal": -0.05443978309631348
+        }
+      },
+      "grace_hopper.jpg": {
+        "expected": [],
+        "suggested": [],
+        "cosines": {
+          "building": -0.014933854341506958,
+          "event": -0.015492286533117294,
+          "landscape": -0.027362169697880745,
+          "activity": -0.044950127601623535,
+          "beach": -0.047427449375391006,
+          "meal": -0.04931729659438133,
+          "mountain": -0.05835314095020294,
+          "garden": -0.0826219916343689
+        }
+      },
+      "flower.jpg": {
+        "expected": [],
+        "suggested": [],
+        "cosines": {
+          "garden": 0.05657820403575897,
+          "landscape": 0.03931838646531105,
+          "event": 0.01172357052564621,
+          "building": 0.01037120446562767,
+          "mountain": 0.002338297665119171,
+          "beach": -0.0011490657925605774,
+          "activity": -0.00535409152507782,
+          "meal": -0.03512435778975487
+        }
+      },
+      "brick.png": {
+        "expected": [],
+        "suggested": [
+          "building"
+        ],
+        "cosines": {
+          "building": 0.062102627009153366,
+          "landscape": 0.044149599969387054,
+          "beach": 0.03255055472254753,
+          "activity": 0.0214525293558836,
+          "event": 0.017523502930998802,
+          "mountain": 0.012918328866362572,
+          "garden": 0.010186579078435898,
+          "meal": -0.0056500621140003204
+        }
+      }
+    }
+  },
+  "copy_manifest_unchanged": true
+}

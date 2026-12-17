@@ -26,4 +26,6 @@ Les catégories absentes du détecteur peuvent rester accessibles via la recherc
 
 Le 16 décembre 2026, RT-DETR R50-vd (Apache-2.0) a retrouvé les huit instances annotées sur huit vues de qualification. Le lot de quatre a atteint 40,92 images/s sur RTX 3090 dans un environnement WSL2 hors ligne. Le corpus comprend cinq classes, deux témoins négatifs et un montage qui répète le même chat. L’adoption reste proposée en attendant des cas plus difficiles et l’inférence sous LPAC Windows, où l’import de PyTorch a échoué avec WinError 10013. [Mesures et protocole](../../worker/objects/qualification-rt-detr.md)
 
+Le 17 décembre 2026, OBJ-005-A valide le calcul multilibellé et l’abstention sur les vecteurs SigLIP 2 du worker Windows. Le premier seuil global (0,06) produit quatre faux positifs et une omission sur neuf vues indépendantes. Deux des quatre témoins sans scène reçoivent un libellé. Ce seuil est écarté pour l’activation locale. Une nouvelle calibration et une validation indépendante couvrant les huit catégories doivent précéder le raccordement. [Recette et résultats](../../worker/semantic/evaluation.md#obj-005-a--libellés-de-scène-et-abstention)
+
 [Tâches du plan](../action-plan/implementation-plan.md) — OBJ-001, OBJ-002, OBJ-005, AI-006.

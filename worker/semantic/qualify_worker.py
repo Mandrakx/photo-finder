@@ -16,8 +16,6 @@ from PIL import Image
 from core.stdio import encode, serve
 from semantic.stdio_encoder import ARTIFACTS, MODEL_ID, PROVIDER, REVISION, SiglipEncoder
 from semantic.vector_payload import read_payload_json
-from evaluation_corpus import FILES, corpus
-from windows_full_corpus import compare
 
 
 MODEL = {"model": MODEL_ID, "model_version": REVISION}
@@ -39,6 +37,8 @@ def checked_vector(item):
 
 
 def corpus_report(runtime, images, reference):
+    from windows_full_corpus import compare
+
     previews = {f"view-{index}": image for index, image in enumerate(images.values())}
     backend = SiglipEncoder(runtime / "siglip2", previews)
     tokens = iter(previews)
@@ -117,6 +117,8 @@ def sample_manifest(samples):
 
 
 def main():
+    from evaluation_corpus import FILES, corpus
+
     runtime = Path(sys.executable).resolve().parent
     qualification = Path(__file__).resolve().parent
     samples = qualification / "samples"
