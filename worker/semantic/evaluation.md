@@ -269,3 +269,7 @@ Dans le graphe Windows, unicode-normalization-alignments 0.1.12 dépend de small
 ## SRC-001-Q · Licence d’aho-corasick 1.1.3
 
 L’archive Cargo porte le SHA-256 `8e60d3430d3a69478ad0993f19238d2df97c507009a52b3c10addcd7f6bcb916` inscrit dans le verrou des bindings de SRC-001-K. Le manifeste et COPYING autorisent le choix entre Unlicense et MIT. Le lot retient MIT et reproduit les 1 081 octets de LICENSE-MIT, attribuée à Andrew Gallant en 2015. L’audit vérifie l’empreinte de cette copie et le chemin de version dans l’extension Windows qualifiée. [Archive Cargo](https://static.crates.io/crates/aho-corasick/aho-corasick-1.1.3.crate) · [Notice MIT](notices/tokenizers-0.22.1/aho-corasick-1.1.3-LICENSE-MIT-NOTICE)
+
+## SRC-001-R · Licence de memchr 2.7.5
+
+Le graphe Windows relie aho-corasick 1.1.3 à memchr 2.7.5. Le SHA-256 de l’archive de memchr correspond au verrou des bindings de SRC-001-K. Le manifeste et COPYING autorisent l’option MIT. Les 1 081 octets de LICENSE-MIT sont identiques à la notice déjà jointe pour aho-corasick, attribution à Andrew Gallant (2015) comprise. La fiche de provenance associe memchr à ce texte commun. L’audit contrôle les deux pièces et recherche le chemin de cette version dans l’extension Windows épinglée. [Fiche de provenance](notices/tokenizers-0.22.1/memchr-2.7.5-NOTICE) · [Notice MIT commune](notices/tokenizers-0.22.1/aho-corasick-1.1.3-LICENSE-MIT-NOTICE)

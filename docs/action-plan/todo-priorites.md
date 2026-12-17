@@ -247,3 +247,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé le SHA-256 du Cargo.lock de SRC-001-K et celui de l’archive, puis comparé la notice octet par octet à LICENSE-MIT. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve aho-corasick 1.1.3 dans tokenizers.pyd et vérifie dix notices installées et treize pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Comparer l’archive de memchr 2.7.5 au verrou des bindings et examiner ses mentions. Cette dépendance d’aho-corasick apparaît aussi dans l’extension qualifiée.
+
+- [x] **SRC-001-R** Vérifier la licence MIT de memchr 2.7.5 et rattacher cette dépendance à la notice commune du lot tokenizers Windows.
+
+### Reprise après SRC-001-R
+
+- Fichiers — A0 en série sur main depuis 9d2f7cb. Réservation du 17 décembre 2026 de 02:22 à 02:42 UTC (15 minutes de qualification et 5 de revue), libérée après contrôle. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/memchr-2.7.5-NOTICE.
+- Tests — Python a contrôlé le SHA-256 du Cargo.lock de SRC-001-K, comparé l’archive au verrou et vérifié l’identité des 1 081 octets de LICENSE-MIT avec la notice d’aho-corasick. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve memchr 2.7.5 dans l’extension et vérifie dix notices installées et quatorze pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend la clarification des droits de l’export ou une conversion traçable, puis une mesure sur corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Comparer l’archive de regex-automata 0.4.10 au verrou des bindings et examiner ses mentions. Le graphe Cargo et le chemin compilé dans tokenizers.pyd attestent cette version.
