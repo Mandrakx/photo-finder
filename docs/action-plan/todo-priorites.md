@@ -856,3 +856,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `python -X utf8 -m pytest semantic/test_encode_images.py -q` depuis `worker/` : 5 réussis et 1 ignoré sans `SIGLIP2_VISION_ONNX` ; 6 réussis avec le graphe `pixel_values.onnx` CPU : même image → vecteur strictement égal, norme 1, même clé ; un pixel modifié → autre clé et autre vecteur.
 - Limites — SRC-002 reste TODO : une machine, un processus, fournisseur CPU ; empreinte du graphe utilisé (dossier de qualification DIST-004) non comparée à celle de SRC-001-D ; images synthétiques ; pas de publication CAT-007.
 - Suite — Publier le vecteur par révision via CAT-007, puis OBJ-005 et SRC-004.
+
+- [x] **GEO-001-A** Normalisation des coordonnées GPS en degrés décimaux signés, sans position fictive.
+
+### Reprise après GEO-001-A
+
+- Fichiers — `crates/geo/src/gps.rs`, `crates/geo/src/lib.rs`, `crates/geo/tests/gps.rs` (`1c4df86d8949d9e66d17087e7633310aa5cc66f0`).
+- Tests — `cargo test --locked --manifest-path crates/geo/Cargo.toml` : 5 tests existants et 5 tests `gps` réussis ; fmt et Clippy strict OK. Couvre hémisphères S/O, bornes ±90/±180, absence, (0,0), axe unique, référence manquante ou invalide, valeurs non finies.
+- Limites — GEO-001 reste TODO : `normalize_gps` n’est branchée ni sur l’indexeur (`metadata.rs` garde sa propre conversion, moins stricte sur la référence) ni sur le catalogue ; un (0,0) réellement mesuré est traité comme une absence.
+- Suite — Brancher `normalize_gps` à l’import des métadonnées, puis GEO-002 et suivants.

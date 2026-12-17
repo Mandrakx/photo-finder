@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use source_access::{create_output, WritableRoot};
 
 mod boundaries;
+pub mod gps;
 mod spatial;
 
 pub use boundaries::{
