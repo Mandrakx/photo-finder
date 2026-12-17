@@ -273,3 +273,7 @@ L’archive Cargo porte le SHA-256 `8e60d3430d3a69478ad0993f19238d2df97c507009a5
 ## SRC-001-R · Licence de memchr 2.7.5
 
 Le graphe Windows relie aho-corasick 1.1.3 à memchr 2.7.5. Le SHA-256 de l’archive de memchr correspond au verrou des bindings de SRC-001-K. Le manifeste et COPYING autorisent l’option MIT. Les 1 081 octets de LICENSE-MIT sont identiques à la notice déjà jointe pour aho-corasick, attribution à Andrew Gallant (2015) comprise. La fiche de provenance associe memchr à ce texte commun. L’audit contrôle les deux pièces et recherche le chemin de cette version dans l’extension Windows épinglée. [Fiche de provenance](notices/tokenizers-0.22.1/memchr-2.7.5-NOTICE) · [Notice MIT commune](notices/tokenizers-0.22.1/aho-corasick-1.1.3-LICENSE-MIT-NOTICE)
+
+## SRC-001-S · Licence de regex-automata 0.4.10
+
+L’archive Cargo de regex-automata 0.4.10 porte le SHA-256 `6b9458fa0bfeeac22b5ca447c63aaf45f28439a709ccd244698632f9aa6394d6` du verrou des bindings vérifié en SRC-001-K. Le manifeste propose MIT ou Apache-2.0. Le lot retient MIT et reproduit les 1 071 octets de LICENSE-MIT, avec l’attribution de 2014 à The Rust Project Developers. L’audit vérifie l’empreinte de la notice et la présence de cette version dans les chemins compilés de tokenizers.pyd. [Archive Cargo](https://static.crates.io/crates/regex-automata/regex-automata-0.4.10.crate) · [Notice MIT](notices/tokenizers-0.22.1/regex-automata-0.4.10-LICENSE-MIT-NOTICE)
