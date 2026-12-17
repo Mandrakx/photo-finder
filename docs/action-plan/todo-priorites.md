@@ -937,3 +937,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `cargo test --locked --manifest-path crates/catalog/Cargo.toml` : 33 unitaires et 1 d’intégration OK ; fmt OK. Vecteur 768 flottants relu à l’identique, republication idempotente, contenu changé → nouvelle entrée sans toucher l’ancienne, résultat tardif refusé. Rejoué par A0.
 - Limites — SRC-002 reste TODO : `payload_json` opaque (dimension, norme, clé non contrôlées par Rust) ; la clé d’invalidation est dans le payload ; vecteur synthétique, `encode_images.py` non relié au catalogue ; pas de publication depuis le worker de production.
 - Suite — Brancher la publication depuis le worker (A0, Tauri), puis OBJ-005 et SRC-004.
+
+- [x] **DIST-004-D** Vérification du runtime embarqué câblée à la fin de la préparation du runtime.
+
+### Reprise après DIST-004-D
+
+- Fichiers — `worker/distribution/prepare-runtime.ps1` (`4f221f3bdbb3a4ae04c4692890e797865a48691c`).
+- Tests — Analyse syntaxique PowerShell de `prepare-runtime.ps1` : 0 erreur ; `verify-runtime.ps1 -Runtime <dossier vide>` : échec attendu, code 1, qui interrompt la préparation (`$ErrorActionPreference = 'Stop'`).
+- Limites — DIST-004 reste TODO : le chemin de succès de bout en bout n’a pas été exécuté (archive CPython 3.12.10 embarquée absente, aucun runtime préparé) ; aucun test automatisé ; pas de CI ni de poste vierge.
+- Suite — Rejouer `prepare-runtime.ps1` avec l’archive CPython sur l’hôte, puis DIST-005 (installateur) quand les prérequis sont DONE.

@@ -64,4 +64,6 @@ try {
 } finally {
     $process.Dispose()
 }
+# Re-verify a relocated copy with no system Python; a throw fails the preparation.
+& (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime | Write-Host
 $runtime
