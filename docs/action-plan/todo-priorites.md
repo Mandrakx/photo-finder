@@ -955,3 +955,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `python -X utf8 -B -m unittest discover -s worker/objects` : 42 tests OK dont 7 nouveaux (aller-retour depuis `regions()`, liste vide, bornes, provenance, libellé, `class_id`, revalidation, concordance exacte avec la constante ZONES du test catalogue). Rejoué par A0.
 - Limites — OBJ-003 reste TODO : concordance avec le catalogue vérifiée sur une chaîne recopiée, pas par un `PublishAnalysis` réel ; pas de publication depuis le worker de production ; tolérance de 1e-9 choisie pour les arrondis.
 - Suite — Brancher la publication depuis le worker (A0, Tauri), puis OBJ-006 avec OBJ-004 et OBJ-005.
+
+- [x] **SRC-002-D** Vecteur d’image validé et sérialisé en `payload_json` prêt à publier, relu avec contrôle de clé.
+
+### Reprise après SRC-002-D
+
+- Fichiers — `worker/semantic/vector_payload.py`, `worker/semantic/test_vector_payload.py` (`0628ce2d205f02adfbefed293ae7cf9da1a066de`).
+- Tests — `python -X utf8 -m pytest semantic -q` depuis `worker/` : 21 réussis, 2 ignorés (sans ONNX). Aller-retour float32 exact, dimension, NaN, norme, champs manquants, clé périmée. Rejoué par A0.
+- Limites — SRC-002 reste TODO : concordance avec Rust vérifiée sur la forme seulement (pas de `cargo test` croisé) ; vecteurs synthétiques ; pas de publication depuis le worker de production.
+- Suite — Brancher la publication depuis le worker (A0, Tauri), puis OBJ-005 et SRC-004.
