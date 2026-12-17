@@ -874,3 +874,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `cargo test --locked --manifest-path crates/indexer/Cargo.toml` OK (5 tests `raw` sur TIFF synthétiques : plus grand aperçu entre IFD0 et SubIFD, aperçu unique, sans aperçu, CR3 et boucle d’IFD en `Unsupported`, fichier tronqué, source inchangée) ; fmt et Clippy strict OK. Rejoué par A0 dans le worktree.
 - Limites — IDX-008 reste TODO : pas de décodage LibRaw (aucune dépendance native), CR3 et MakerNote non lus, orientation de l’IFD0 non appliquée, aucun vrai RAW testé, aperçu choisi par octets.
 - Suite — Décodage de repli LibRaw, raccordement à la galerie (INT-001) et recette QA-002 sur copies de RAW isolées.
+
+- [x] **DIST-004-C** Vérification du runtime Python embarqué copié, lancé sans Python système visible.
+
+### Reprise après DIST-004-C
+
+- Fichiers — `worker/distribution/verify-runtime.ps1` (`94f36e39be5f7e4a1e3fff7b47350c1bd84f889f`).
+- Tests — `pwsh -NoProfile -File worker/distribution/verify-runtime.ps1 -Runtime <worker-runtime préparé>` : code 0, négociation `hello` V1 réussie avec environnement vidé (CPython 3.12.10, `sys.prefix` dans la copie) ; sur un dossier sans `python.exe` : échec attendu. Rejoué par A0.
+- Limites — DIST-004 reste TODO : script autonome, non câblé dans la CI ni dans `prepare-runtime.ps1` ; le worker testé est celui de la préparation du runtime ; pas de paquet installé ni de poste vierge.
+- Suite — Câbler la vérification après `prepare-runtime.ps1`, puis DIST-005 (installateur) quand les prérequis sont DONE.
