@@ -802,3 +802,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `python -X utf8 -B -m unittest discover -s worker/objects` : 20 tests OK, dont 6 nouveaux sur tenseurs synthétiques (zéro, un, plusieurs classes, quatre occurrences, tenseur non fini).
 - Limites — OBJ-002 reste TODO : `evaluation_native.infer` garde sa copie de la logique et le worker de production n’appelle pas encore `detections()`. Pas de NMS.
 - Suite — Brancher `detections()` dans le worker de production, valider sous LPAC, puis OBJ-003 et OBJ-004.
+
+- [x] **IDX-013-A** Point de reprise persistant du dernier lot validé pour l’indexeur.
+
+### Reprise après IDX-013-A
+
+- Fichiers — `crates/indexer/src/resume.rs`, `src/lib.rs`, `tests/resume.rs` (`7e578751c0dcc8313a122b6138db36c72c8c16e1`).
+- Tests — `cargo test --locked --manifest-path crates/indexer/Cargo.toml` OK (4 nouveaux tests : reprise sans rejeu, absence, corruption, autre tâche). Fmt et Clippy strict OK dans le worktree.
+- Limites — IDX-013 reste TODO : pas de raccordement aux événements ni au job d’import, pas de fsync, un seul compteur de lots par tâche.
+- Suite — Raccorder le point de reprise à la boucle d’import (IDX-008 puis IDX-002).

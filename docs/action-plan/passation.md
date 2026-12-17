@@ -2,6 +2,10 @@
 
 Le [plan d’implémentation](implementation-plan.md) comptabilise **78 tâches V1 validées sur 160 (49 %)**. Il reste 75 tâches à faire, trois en revue, trois bloquées et une en pause. Le [suivi des parcours](todo-priorites.md#parcours-visibles) compte quatre validations sur sept.
 
+## Reprise du 17 décembre 2026 à 16 h 31 UTC (vague 1)
+
+OBJ-001 et SRC-001 adoptés pour l’usage local (`d9cc143`), 78/160. OBJ-002-A (`3b4630b`, post-traitement 0..N détections) et IDX-013-A (`7e57875`, point de reprise de l’indexeur) intégrés sur main. Aucun worktree actif, branches task/obj-002 et task/idx-013 supprimées. Première action suivante : brancher `detections()` dans le worker de production (OBJ-002), puis OBJ-004 ; raccorder `ResumePoint` à l’import (IDX-008, IDX-002). Vague 1 non terminée : OBJ-008 candidat 1, UI-010, DIST-001 et DIST-003 restent à lancer.
+
 ## Reprise du 17 décembre 2026 après IDX-009
 
 **Livré sur main.** La galerie et la visionneuse prennent en charge HEIC sur le poste équipé de libheif. Le cache conserve les miniatures orientées de 320 px et propose une limite initiale de 1 Gio. Les aperçus de 1 600 px restent à la demande. Les commits `bbc52f0`, `b063a00` et `0a50050` couvrent le décodage, le cache et les panoramas. [Résultats détaillés](implementation-plan.md#idx-007)
