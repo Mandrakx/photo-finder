@@ -261,3 +261,7 @@ Le lot de qualification retient l’option MIT proposée par les deux crates. Le
 ## SRC-001-O · Licence de unicode-normalization-alignments 0.1.12
 
 L’archive Cargo correspond au SHA-256 du verrou des bindings vérifié en SRC-001-K. Ses fichiers LICENSE-MIT et COPYRIGHT sont identiques octet pour octet aux deux textes déjà joints pour unicode-segmentation 1.12.0. La fiche de provenance associe ces textes à la crate et reprend l’attribution de la table générée dans `src/tables.rs`. L’audit vérifie les empreintes des trois pièces et la présence de la version dans les chemins compilés de l’extension Windows. [Fiche de provenance et pièces communes](notices/tokenizers-0.22.1/unicode-normalization-alignments-0.1.12-NOTICE)
+
+## SRC-001-P · Licence de smallvec 1.15.1
+
+Dans le graphe Windows, unicode-normalization-alignments 0.1.12 dépend de smallvec 1.15.1. L’archive Cargo de smallvec porte le SHA-256 `67b1b7a3b5fe4f1376887184045fcf45c69e92af734b7aaddc05fb777b6fbd03` du verrou des bindings de SRC-001-K. Le lot retient l’option MIT du manifeste et reproduit les 1 072 octets de LICENSE-MIT, avec l’attribution de 2018 à The Servo Project Developers. L’audit contrôle le chemin de cette version dans l’extension Windows épinglée et l’empreinte de la notice. [Archive Cargo](https://static.crates.io/crates/smallvec/smallvec-1.15.1.crate) · [Notice MIT](notices/tokenizers-0.22.1/smallvec-1.15.1-LICENSE-MIT-NOTICE)

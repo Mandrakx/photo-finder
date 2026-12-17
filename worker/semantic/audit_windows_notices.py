@@ -19,6 +19,7 @@ TOKENIZERS_NOTICES = {
     "onig-6.5.1-LICENSE.md": "e9c1238c5beb73c6cc130160418968058b21d486a7a445f0ceff27d51fbfdc44",
     "onig_sys-69.9.1-LICENSE.md": "71f321038b088358004bee991635ac09e4c703bec467d3c30c06992c0595f189",
     "onig_sys-69.9.1-oniguruma-COPYING": "70ba5469ea0bab6e18a32d7009068f996503168d27be57747e08da34337ff26f",
+    "smallvec-1.15.1-LICENSE-MIT-NOTICE": "0b28172679e0009b655da42797c03fd163a3379d5cfa67ba1f1655e974a2a1a9",
     "spm_precompiled-0.1.4-NOTICE": "49977a41455808bea37085b2f10e537d1788c5c0fb9171f3831a4d81d52c87a4",
     "unicode-normalization-alignments-0.1.12-NOTICE": "52da60a6d2b96c38b365296a074b0b695f521ddca6547ce1e36d910df43c4dfe",
     "unicode-segmentation-1.12.0-COPYRIGHT-NOTICE": "23860c2a7b5d96b21569afedf033469bab9fe14a1b24a35068b8641c578ce24d",
@@ -74,6 +75,7 @@ def audit(root):
     for package in (
         "base64-0.13.1",
         "onig-6.5.1",
+        "smallvec-1.15.1",
         "spm_precompiled-0.1.4",
         "unicode-normalization-alignments-0.1.12",
         "unicode-segmentation-1.12.0",

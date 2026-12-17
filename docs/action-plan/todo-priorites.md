@@ -229,3 +229,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a vérifié le SHA-256 du verrou, celui de l’archive Cargo et l’identité des octets de LICENSE-MIT et COPYRIGHT avec les notices déjà jointes. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve la version dans l’extension et vérifie dix fichiers installés et onze pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14). INT-014 est livré et INT-015 attend notamment OBJ-007, OBJ-008 et SEC-007.
 - Suite — Comparer l’archive de smallvec 1.15.1 au verrou des bindings et vérifier ses mentions. Cette dépendance de unicode-normalization-alignments figure dans le graphe Windows et les chemins compilés. Poursuivre ensuite les notices du graphe et des composants /rust/deps avant la décision d’adoption.
+
+- [x] **SRC-001-P** Vérifier et joindre la notice MIT de smallvec 1.15.1 au lot de qualification de tokenizers Windows.
+
+### Reprise après SRC-001-P
+
+- Fichiers — A0 en série sur main depuis 1ce99a1. Réservation du 17 décembre 2026 de 02:13 à 02:33 UTC (15 minutes de qualification et 5 de revue), libérée après vérification. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/smallvec-1.15.1-LICENSE-MIT-NOTICE.
+- Tests — Python a vérifié le SHA-256 du Cargo.lock de SRC-001-K, comparé l’archive au verrou et les 1 072 octets de la notice à LICENSE-MIT. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve smallvec 1.15.1 dans l’extension et vérifie dix fichiers installés et douze pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré et INT-015 attend OBJ-007, OBJ-008 et SEC-007.
+- Suite — Comparer l’archive de aho-corasick 1.1.3 au verrou des bindings et examiner ses mentions. Cette version est présente dans le graphe et dans l’extension. Poursuivre la revue des dépendances et des composants /rust/deps avant la décision d’adoption.
