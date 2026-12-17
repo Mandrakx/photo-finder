@@ -10,6 +10,9 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| INT-014 recette WebView2 | A8 | f8b762c | int-014-webview, src-tauri/tests/support/gallery_webview.rs et JS de recette | 23:25 UTC | 10 000 | DONE · libérée, voir la reprise du 16 décembre à 23 h 30 UTC |
+| INT-014 mesure précoce | A10 | 3a0dbcb | int-014-benchmark, qa/ et src-tauri/examples/ ; branche moteur à reprendre localement | 23:24 UTC | 10 000 | DONE · libérée, voir la reprise du 16 décembre à 23 h 30 UTC |
+| INT-014 raccordement | A0 | e016c7d / c32f9ad | int-014-files puis raccordement Tauri, manifestes, contrats et recette | 23:43 UTC | 25 000 | DONE · libérée, voir la reprise du 16 décembre à 23 h 30 UTC |
 | ARCH-001 | A0 | `d46669f` | `src-tauri/`, `.gitignore`, plan et registre | 2026-12-13 16:46 | 6 000 | DONE · libérée |
 | ARCH-002 | A0 | `6cb9e72` | `src/`, manifestes npm et frontend, `src-tauri/`, `.gitignore`, plan et registre | 2026-12-13 16:55 | 6 000 | DONE · libérée |
 | ARCH-003 | A0 | `fb315d8` | `worker/`, plan et registre | 2026-12-13 17:06 | 6 000 | DONE · libérée |
@@ -126,3 +129,37 @@ A0 réserve aussi les fichiers partagés tels que manifestes, verrous, contrats,
 2. A0 contrôle le résultat attendu, les critères pertinents, les effets sur les sources, les liens et les contrats. Une tâche expérimentale doit aussi consigner la conclusion dans l’ADR concerné. Si la solution est écartée, documenter son remplacement avant de débloquer les consommateurs.
 3. Intégrer dans l’ordre des dépendances. A0 seul inscrit DONE, coche la case et renseigne le commit ou rapport dans le plan. Reporter les critères satisfaits dans les fiches et actualiser les compteurs. Une tâche rouverte est décochée, ses dépendants sont réexaminés.
 4. Libérer la réservation et signaler les tâches désormais disponibles. Pour toute modification des prérequis, mettre à jour le graphe, les niveaux et la matrice. Une livraison est bloquée si la sécurité des originaux ou une exigence impérative reste sans preuve.
+
+### Reprise A0 à 23 h 30 UTC le 16 décembre
+
+Trois réservations interrompues reprises pour INT-014 en cours. A3 dans int-014-app (integration/int-014-app, 2ed562b puis 0c40208), raccordement src-tauri/src/{gallery,frontend_contract,main,source_selection}.rs et tests de commandes. A8 dans int-014-webview (task/int-014-webview à f8b762c), recette native dédiée dans src-tauri/tests. A10 dans int-014-benchmark (task/int-014-benchmark à 35f43bb), qa et src-tauri/examples pour la mesure précoce. Chacun a 10 minutes et 10 000 tokens, fin 23 h 41 UTC. A0 réserve src-tauri/tests/qualify-exiftool.ps1 dans int-014-app et le suivi partagé jusqu’à 00 h 14 min 35 s UTC.
+
+- 23 h 35 UTC · A0 réserve src-tauri/src/library.rs et library_tests.rs dans int-014-app (79006a8), protection du dossier Windows qui reçoit les profils LPAC au chargement du catalogue et à l'import. Fin 23 h 41 UTC, 6 000 tokens.
+
+- 23 h 38 UTC · Mission IPC A3 et sous-jalon moteur A0 libérés. OBJ-001 en REVIEW, A6 reprend task/obj-001 dans .worktrees/obj-001 à 71ac004 (propre), en exclusivité GPU jusqu’à 23 h 49 UTC, 10 000 tokens. Réservation worker/objects seulement. Cas difficiles synthétiques, évaluation hors ligne et rapport, adoption Windows encore ouverte.
+
+- 23 h 40 UTC · A0 réserve la mesure anticipée INT-014/QA-003 sur 1 000 copies synthétiques. Exécution dans un nouveau profil de qualification temporaire, depuis le futur commit du benchmark sur main, budget 20 minutes, fin 00 h 04 UTC. A8 et A10 disposent ensuite de la revue de quatre minutes prévue au TODO, jusqu’à 23 h 45 UTC, pour terminer les essais lancés, vérifier les résultats et committer.
+
+- 23 h 43 UTC · A6 OBJ-001 et A10 mesure précoce libérés. A6 OBJ-008 reprend task/obj-008, worktree obj-008 à 53e52ec propre. Nouveau candidat BLIP et traduction locale, worker/captions uniquement, GPU exclusif, fin 23 h 54 UTC, 10 000 tokens. A10 reprend la revue des tentatives de mutation sur le parcours INT-014, int-014-app à la tête locale de main, src-tauri/tests/ et qa/ dédiés à la qualification, 10 000 tokens, fin 23 h 54 UTC.
+
+- 23 h 46 UTC · INT-014 WebView2 A8 libérée (sélecteur ambigu). A0 reprend task/int-014-webview à f8b762c et ses deux scripts, validation du bouton natif du sélecteur. Fin 23 h 56 UTC, 10 000 tokens. A4 reprend SRC-001 en revue dans src-001 à 9fcf7de (propre), worker/semantic et rapport seulement, qualification Windows du candidat sur CPU, GPU déjà réservé. Fin 23 h 56 UTC, 10 000 tokens.
+
+- 23 h 49 UTC · A0 réserve crates/catalog/src/lib.rs dans int-014-webview (2b1d570) pour corriger le seul écart rustfmt du raccordement catalogue. Revue quatre minutes, 5 000 tokens.
+
+- 23 h 51 UTC · Réservations A6 OBJ-008 et A10 sonde INT-014 libérées après intégration. CPU SRC-001 et WebView2 poursuivent leur qualification.
+
+- 23 h 52 UTC · A0 réserve crates/indexer/Cargo.lock sur int-014-webview après refus de cargo test --locked sur main. Base 9a7a383, fin 23 h 56 UTC, 5 000 tokens.
+
+- 23 h 53 UTC · A6 reprend OBJ-001 natif sur task/obj-001 cc2506a, worker/objects seulement. Qualification de RT-DETR en environnement Windows LPAC, CPU ou GPU exclusif A6. Fichiers temporaires de qualification distincts de SRC-001. Fin 00 h 03 UTC, 10 000 tokens. A0 poursuit la recette WebView avec lecture du premier lot en cours d’import dans son worktree, fin 00 h 00 UTC.
+
+- 23 h 56 UTC · A4 arrêté à la limite du développement SRC-001. Revue de la qualification isolée siglip-cpu en cours de restitution, fin 00 h 00 UTC, 5 000 tokens. Worktree src-001 propre au relevé, modèle encore en revue.
+
+- 23 h 58 UTC · A10 QA-003, consultation après import INT-014, benchmark à chaud et au démarrage d’un nouveau processus. Reprise dans int-014-app à e36d104 propre, lequel contient le moteur et le benchmark intégrés ; qa/import_benchmark.py, src-tauri/examples/import_benchmark.rs et tests/rapport QA dédiés. Budget M 6 000 tokens, fin 00 h 04 UTC. Mesure sur catalogue synthétique uniquement.
+
+- 23 h 59 UTC · A0 réserve qa/import-metadata-1000-ssd.json dans int-014-webview, base 824c310, pour conserver la mesure réelle QA-003, clôture 00 h 03 UTC.
+
+- 00 h 00 UTC · Revue A4 SRC-001 libérée. INT-014 validée sur les commits de main et sous-jeux synthétiques. A0 réserve la mise à jour des références, cases et compteurs dans les documents de suivi.
+
+- 00 h 02 UTC · A6 natif et A10 recherche libérés. A0 réserve qa/import-metadata-1000-ssd.json dans le worktree WebView pour mesurer également la recherche sur les trois profils de 1 000 fichiers déjà créés, fin avant 00 h 06 UTC. Aucune autre attribution.
+
+- Clôture A0. Toutes les réservations de la session du 16–17 décembre sont libérées. INT-014 est DONE, INT-015 attend ses prérequis. Les preuves et limites sont dans la [passation](passation.md).

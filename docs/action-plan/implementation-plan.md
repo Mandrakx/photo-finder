@@ -6,14 +6,13 @@
 
 **Confidentialité et benchmark précoce** — [REQ-NFR-003](../requirements/11-non-functional/privacy.md) et [ADR-0001](../adr/0001-local-first.md) s’appliquent à chaque tâche. La photothèque réelle et tous ses dérivés restent sur le poste et le NAS. Exécuter le [benchmark sans interface](../../qa/README.md) dès que le pipeline d’indexation V1 publie ses résultats au catalogue, avant de développer la galerie complète. Le passage précoce de [QA-003](#qa-003) utilise l’adaptateur local sans attendre la recette de l’interface.
 
-## Point de reprise · 15 décembre 2026
+## Point de reprise · 17 décembre 2026
 
-**65 tâches V1 sur 161** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+**74 tâches V1 sur 164** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
 | [UI-010](#ui-010) | BLOCKED · persistance testée sur `task/ui-010` | Vérifier le sélecteur WebView2 et les consommateurs des réglages. |
-| [SEC-006](#sec-006) | BLOCKED · garde-fou testé sur `task/sec-006` | Prouver un lancement confiné de production avant AI-004, IDX-005, IDX-006 et SEC-014. |
 | [CAT-010](#cat-010) | BLOCKED · contrôles de lecture intégrés | Raccorder la reconstruction et vérifier la publication de la base dérivée et la sauvegarde. |
 | [DIST-001](#dist-001) | REVIEW · archive et échéance quotidienne testées | Raccorder le catalogue applicatif, les réglages, le déclenchement et la relance dans Tauri. |
 | [DIST-003](#dist-003) | REVIEW · diagnostic expurgé et segment borné testés | Raccorder les états réels et démontrer la rotation de cinq journaux sur des fichiers applicatifs identifiés. |
@@ -68,13 +67,19 @@ Le commit `7bad9bb` a confirmé l’écriture Git et le push du post-mortem sur 
 | ANN-004 | Les albums conservent les fiches et les annotations quand on retire une association ou un album. [Preuve ANN-004](#ann-004) |
 | UI-006 | Le panneau de la visionneuse indique la provenance des valeurs et les champs absents. [Preuve UI-006](#ui-006) |
 
-### Ordre proposé pour la reprise
+### Priorités produit du 16 décembre 2026
 
-1. Les lots [ANN-005](#ann-005), [AI-006](#ai-006) et [GEO-002](#geo-002) ont été revus et intégrés.
-2. Reprendre [SEC-006](#sec-006) pour débloquer [AI-004](#ai-004), [IDX-005](#idx-005), [IDX-006](#idx-006) et [SEC-014](#sec-014). Sur la priorité produit [UI-010](#ui-010), compléter les préférences et la recette native. [INT-001](#int-001) applique ensuite la sélection à l’import dès que ses prérequis sont validés.
-3. Selon les chemins et moyens de validation disponibles, poursuivre les tâches indépendantes. [Vérifications de lancement et ordre de reprise](execution-v1.md)
+**Premier parcours à livrer** — Importer un dossier local, ouvrir une fiche puis retrouver la même photo par ses métadonnées, sa description automatique ou ses mots-clés. CAT-006 et SRC-006 fournissent déjà le plein texte. Les trois jalons ci-dessous passent avant la carte, les visages, les quasi-doublons et la recherche par similarité. Les contrôles de sécurité restent obligatoires.
 
-Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark [QA-003](#qa-003) reste en attente du pipeline d’indexation.
+1. **Indexer les fichiers et leurs métadonnées.** Réaliser [IDX-005](#idx-005) et [IDX-006](#idx-006). Avec [IDX-011](#idx-011), vérifier qu’un second passage inchangé conserve les identifiants sans retraitement et qu’un fichier illisible ne bloque pas le lot. Livrer [INT-014](#int-014) dès ce stade pour rechercher les premières fiches pendant la suite de l’indexation.
+2. **Décrire et étiqueter chaque photo.** Lancer AI-004 puis AI-008 en parallèle de l’import. Pour les objets, enchaîner OBJ-001 à OBJ-004. Pour les scènes, réaliser SRC-001, SRC-002 puis OBJ-005. Réunir les libellés dans OBJ-006 et gérer les corrections dans OBJ-007. Évaluer séparément la génération de phrases [OBJ-008](#obj-008). Préparer AI-009 et AI-010 pour garder la recherche disponible pendant les analyses.
+3. **Rechercher dans la fiche enrichie.** Livrer [INT-015](#int-015) sans attendre la recherche unifiée INT-004. Le plein texte combine les termes des différents champs. Le filtre par mot-clé sélectionne un libellé complet et peut se combiner au texte. Afficher une seule occurrence par fiche, même si plusieurs champs correspondent.
+
+**Parcours de référence** — Utiliser des copies isolées annotées et des témoins sans correspondance. Une photo nommée « IMG_42.jpg » porte le mot-clé IPTC « Été ». La retrouver avec « ete » avant analyse. Après analyse, vérifier sur une sortie contrôlée « Un chien court sur le sable » et les tags « chien » et « plage ». La requête « ete sable » avec le filtre « plage » doit retrouver cette seule fiche. Un témoin qui mentionne « plage » uniquement dans sa description doit être exclu par le filtre. Corriger la phrase, rejeter le tag « plage », relancer et vérifier la disparition des anciennes correspondances et la conservation des ajouts manuels. Tester aussi le modèle réel sur le corpus annoté.
+
+**Index par photo** — Relier les champs à l’identifiant stable de la fiche. Conserver les données techniques structurées, les textes importés, les saisies humaines et les analyses versionnées séparément. Refuser les résultats d’une révision périmée. Deux copies peuvent partager une analyse et garder leurs corrections propres. Mesurer le coût des descriptions avec [QA-003](#qa-003) dès les premières publications. Comparer les sources avant et après chaque parcours et contrôler les tentatives d’écriture.
+
+Avant de commencer, vérifier `git status --short --branch`, actualiser `main` en avance rapide si nécessaire, puis réserver une tâche et ses chemins dans un worktree dédié. Après chaque tâche validée, consigner la preuve, mettre à jour le compteur, intégrer le commit identifié et pousser `main`. Les essais utilisent exclusivement des données synthétiques ou des copies dédiées. Le benchmark précoce [QA-003](#qa-003) couvre les métadonnées sur SSD. La mesure du pipeline complet reste ouverte.
 
 ### Repères pour l’interface
 
@@ -87,21 +92,21 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
-| [Protection des originaux](#lot-sec) | A12 | 9 / 15 | 60 % |
+| [Protection des originaux](#lot-sec) | A12 | 10 / 15 | 67 % |
 | [Catalogue](#lot-cat) | A1 | 9 / 10 | 90 % |
-| [Indexation](#lot-idx) | A2 | 4 / 16 | 25 % |
-| [Infrastructure IA](#lot-ai) | A3 | 6 / 10 | 60 % |
+| [Indexation](#lot-idx) | A2 | 7 / 16 | 44 % |
+| [Infrastructure IA](#lot-ai) | A3 | 10 / 10 | 100 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 4 / 12 | 33 % |
 | [Visages](#lot-fac) | A5 | 0 / 13 | 0 % |
-| [Objets et scènes](#lot-obj) | A6 | 0 / 7 | 0 % |
+| [Objets et scènes](#lot-obj) | A6 | 0 / 8 | 0 % |
 | [Géographie](#lot-geo) | A7 | 3 / 10 | 30 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
-| [Intégration](#lot-int) | A0 | 0 / 13 | 0 % |
+| [Intégration](#lot-int) | A0 | 1 / 15 | 7 % |
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **65 / 161** | **40 %** |
+| **V1 uniquement** | A0 | **74 / 164** | **45 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -256,12 +261,11 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-006
 
-- [ ] **Isoler les outils externes et l’IA** · A12 · P0 · M · BLOCKED
+- [x] **Isoler les outils externes et l’IA** · A12 · P0 · M · DONE
   - Prérequis — [SEC-005](#sec-005), [ARCH-007](#arch-007)
-  - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0020](../adr/0020-original-files-immutability.md)
+  - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0020](../adr/0020-original-files-immutability.md), [ADR-0024](../adr/0024-windows-worker-confinement.md)
   - Résultat attendu — Les processus reçoivent des flux ou copies temporaires confinés au cache, jamais un droit de mutation des sources.
-  - Preuve — Le test ARCH-007 ouvre Python avec les droits du parent. Hyper-V refuse l’accès au compte courant et le moteur Docker Desktop est indisponible sur le poste de validation. Reprendre avec un lanceur Windows isolé et prouver, sur des sources synthétiques inscriptibles, que seul le flux ou le dérivé transmis est accessible et que les mutations des sources sont refusées.
-  - Reprise locale — `ec811c9` sur `task/sec-006`. Le nouveau point d’entrée refuse le lancement avec `UNSAFE_DESTINATION` faute de confinement vérifié. Le test Rust du refus et le test Python du protocole en mémoire ont été rejoués. La sonde LPAC n’a pas lancé Python. Le provisionnement et la recette du lanceur restent à réaliser.
+  - Preuve — `cd170e9` sur main. [Recette Windows](../../src-tauri/tests/qualify-worker.ps1) validée deux fois avec CPython 3.12.9. Le lanceur vérifie le jeton LPAC avant exécution. Le worker négocie le protocole et la sonde traite le flux autorisé. Les lectures, ouvertures en écriture et énumérations de la source synthétique sont refusées. Noms, empreintes, dates de modification et droits sont préservés. Sept tests Rust et Clippy strict réussis.
 
 ### SEC-007
 
@@ -462,19 +466,19 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 ### IDX-005
 
-- [ ] **Extraire EXIF, IPTC et XMP** · A2 · P1 · M · TODO
+- [x] **Extraire EXIF, IPTC et XMP** · A2 · P0 · M · DONE
   - Prérequis — [IDX-004](#idx-004), [SEC-006](#sec-006)
   - Références — [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-GEO-001](../requirements/06-geolocation/gps-extraction.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0020](../adr/0020-original-files-immutability.md)
-  - Résultat attendu — ExifTool fournit dates, orientation, appareil et GPS normalisés, même si certains champs manquent.
-  - Preuve — À renseigner.
+  - Résultat attendu — Extraire avec ExifTool sur copie isolée les dates et leur provenance, le décalage disponible, l’appareil, l’objectif, les réglages, l’orientation, le GPS et les mots-clés. Préserver les champs lisibles si une valeur manque ou est invalide.
+  - Preuve — `8986aef` pour la normalisation et `e016c7d` pour l’extraction. Le JPEG synthétique lu en flux donne l’appareil EXIF « Appareil », « Été » en IPTC et « Voyage » en XMP avec ExifTool 13.69 et Strawberry Perl 5.40.5.1. La recette vérifie date de secours, révision, refus d’accès à la source, noms, SHA, dates et ACL. Le packaging du runtime près de l’exécutable reste nécessaire.
 
 ### IDX-006
 
-- [ ] **Décoder JPEG, PNG, WebP et TIFF** · A2 · P1 · M · TODO
+- [x] **Décoder JPEG, PNG, WebP et TIFF** · A2 · P0 · M · DONE
   - Prérequis — [IDX-004](#idx-004), [SEC-006](#sec-006)
   - Références — [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0013](../adr/0013-thumbnail-cache.md)
   - Résultat attendu — Les quatre formats donnent un aperçu orienté et un fichier tronqué produit une erreur isolée.
-  - Preuve — À renseigner.
+  - Preuve — `e9151d8` intègre le décodeur de `514bfcc`. Les tests comparent chaque pixel de quatre images asymétriques orientées et traitent le fichier valide après un JPEG tronqué. Les TIFF surdimensionnés sont refusés. Les 12 tests de l’indexeur combiné, le formatage et Clippy strict passent sur Windows. Accès par `open_original`, contenu, noms, dates et permissions des fixtures synthétiques contrôlés.
 
 ### IDX-007
 
@@ -510,11 +514,11 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 ### IDX-011
 
-- [ ] **Indexer les changements** · A2 · P1 · L · TODO
+- [x] **Indexer les changements** · A2 · P0 · L · DONE
   - Prérequis — [IDX-005](#idx-005), [IDX-010](#idx-010), [CAT-008](#cat-008)
   - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-CAT-002](../requirements/02-catalog/photo-lifecycle.md) · [ADR-0011](../adr/0011-incremental-indexing.md)
   - Résultat attendu — Un second parcours inchangé ne relance aucune analyse, les déplacements conservent les références.
-  - Preuve — À renseigner.
+  - Preuve — `c32f9ad`. Sur 36 fichiers synthétiques, une interruption à la 35e extraction laisse 32 fiches validées en une transaction. La reprise en traite quatre, le troisième passage zéro. Quatre essais couvrent transactions, déplacements et copies distinctes. Les 16 tests indexeur, 31 tests catalogue et Clippy strict passent.
 
 ### IDX-012
 
@@ -588,11 +592,11 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 ### AI-004
 
-- [ ] **Relier le processus à Rust** · A3 · P1 · L · TODO
+- [x] **Relier le processus à Rust** · A3 · P0 · L · DONE
   - Prérequis — [AI-003](#ai-003), [ARCH-009](#arch-009), [SEC-006](#sec-006)
   - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0004](../adr/0004-interprocess-communication.md)
   - Résultat attendu — Réponses concurrentes, annulation et rupture du flux sont attribuées au bon travail.
-  - Preuve — À renseigner.
+  - Preuve — `cb25fcb` intègre `eee90eb`. Qualification native LPAC sur CPython 3.12.9, deux requêtes simultanées, refus Windows sur la source synthétique et comparaison des noms, empreintes, dates et ACL. Les essais du transport couvrent négociation V1, taille de 64 Kio, ordre inversé, annulation logique, délai et rupture. Le backend qualifié est synthétique.
 
 ### AI-005
 
@@ -620,27 +624,27 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 ### AI-008
 
-- [ ] **Regrouper les inférences par lots** · A3 · P1 · L · TODO
+- [x] **Regrouper les inférences par lots** · A3 · P0 · L · DONE
   - Prérequis — [AI-004](#ai-004), [AI-007](#ai-007), [AI-006](#ai-006)
   - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Les sorties gardent leur association aux photos même dans un dernier lot incomplet.
-  - Preuve — À renseigner.
+  - Preuve — `446cdd6`, 19 tests Rust et 29 tests Python, plus la recette LPAC sur cinq révisions synthétiques en lots 2, 2 et 1. Les réponses inversées, une entrée illisible et un vecteur de dimension incorrecte conservent les associations et les autres sorties. Admission GPU vérifiée sur périphérique simulé.
 
 ### AI-009
 
-- [ ] **Prioriser les requêtes interactives** · A3 · P1 · M · TODO
+- [x] **Prioriser les requêtes interactives** · A3 · P0 · M · DONE
   - Prérequis — [AI-008](#ai-008)
   - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-NFR-001](../requirements/11-non-functional/performance.md) · [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Une recherche est servie entre deux lots et l’indexation reprend ensuite.
-  - Preuve — À renseigner.
+  - Preuve — `af2c0a3`. Sous LPAC, le compteur du backend CPython vérifie l’ordre lot actif, recherche interactive, puis lot de fond déjà en attente. Quatre essais d’ordonnancement vérifient également plusieurs producteurs, les délais et l’arrêt. Les 23 tests Rust, le formatage et Clippy strict passent.
 
 ### AI-010
 
-- [ ] **Reprendre après une erreur GPU** · A3 · P1 · M · TODO
+- [x] **Reprendre après une erreur GPU** · A3 · P0 · M · DONE
   - Prérequis — [AI-008](#ai-008), [CAT-008](#cat-008)
   - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-005](../requirements/11-non-functional/reliability.md), [REQ-API-005](../requirements/12-interfaces/error-handling.md) · [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Une saturation réduit le lot, puis suspend le travail après échecs bornés sans boucle.
-  - Preuve — À renseigner.
+  - Preuve — `a3e8ad5` et `4a86ffe`. Saturations simulées en lots 4, 2 et 1, suspension puis reprise explicite, conservation des succès et nouvelle présentation du checkpoint sans réinférence après échec d’enregistrement. La reprise utilise le même ordonnanceur que la recherche. Les suites Rust et Python ainsi que Clippy strict passent sur la base intégrée. L’acquittement transactionnel de bout en bout relève du consommateur SQLite.
 
 <a id="lot-ui"></a>
 
@@ -739,15 +743,16 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 
 ### SRC-001
 
-- [ ] **Évaluer puis intégrer SigLIP 2** · A4 · P1 · L · TODO
+- [ ] **Évaluer puis intégrer SigLIP 2** · A4 · P0 · L · REVIEW
   - Prérequis — [AI-008](#ai-008), [QA-001](#qa-001)
   - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0007](../adr/0007-semantic-search.md)
   - Résultat attendu — Le rapport compare des requêtes françaises à des images témoins et consigne la décision sur le modèle.
-  - Preuve — À renseigner.
+  - Preuve partielle — [Résultats SigLIP 2 et BM25](../../worker/semantic/evaluation.md), `12c0e80`. Sur vingt formulations françaises et trente vues corrélées, SigLIP 2 retrouve une vue pertinente au premier rang pour les vingt, contre dix pour BM25. L’adoption de production attend la qualification Windows LPAC.
+  - Qualification complémentaire — `a6733dc`, concordance du premier rang sur trois requêtes en CPU NumPy sous Windows LPAC. Qualifier le backend distribué et l’ensemble du corpus avant adoption.
 
 ### SRC-002
 
-- [ ] **Encoder les images** · A4 · P1 · M · TODO
+- [ ] **Encoder les images** · A4 · P0 · M · TODO
   - Prérequis — [SRC-001](#src-001), [CAT-007](#cat-007)
   - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0007](../adr/0007-semantic-search.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Une image inchangée conserve son vecteur normalisé avec l’identifiant du modèle.
@@ -952,15 +957,16 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-001
 
-- [ ] **Évaluer et intégrer RT-DETR** · A6 · P1 · L · TODO
+- [ ] **Évaluer et intégrer RT-DETR** · A6 · P0 · L · REVIEW
   - Prérequis — [AI-008](#ai-008), [QA-001](#qa-001)
   - Références — [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Le rapport mesure erreurs, latence et mémoire sur le corpus avant adoption.
-  - Preuve — À renseigner.
+  - Preuve partielle — [Mesure sur RTX 3090](../../worker/objects/qualification-rt-detr.md), `3925085`. Huit instances annotées retrouvées sur huit vues et cinq classes. Une prédiction de table est hors périmètre. Débit de 40,92 images/s par lots de quatre sous WSL2 confiné. Confirmer sur un corpus plus représentatif et sur le runtime de production Windows avant adoption.
+  - Qualification complémentaire — `89b644b`, précision 66,7 % et rappel 63,2 % sur douze vues difficiles. Windows LPAC retrouve les 32 régions sur vingt vues en CPU et avec DirectML, respectivement `fae0f3b` et `448d646`. La mesure mémoire et les limites de redistribution sont consignées en `da344ef`. Valider la qualité sur des scènes indépendantes et les droits de l’export avant adoption.
 
 ### OBJ-002
 
-- [ ] **Détecter plusieurs objets** · A6 · P1 · L · TODO
+- [ ] **Détecter plusieurs objets** · A6 · P0 · L · TODO
   - Prérequis — [OBJ-001](#obj-001)
   - Références — [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Un cliché peut renvoyer plusieurs occurrences ou aucune.
@@ -968,7 +974,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-003
 
-- [ ] **Enregistrer zones et scores** · A6 · P1 · M · TODO
+- [ ] **Enregistrer zones et scores** · A6 · P0 · M · TODO
   - Prérequis — [OBJ-002](#obj-002), [CAT-007](#cat-007)
   - Références — [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Chaque zone se superpose à l’aperçu orienté avec score et provenance.
@@ -976,7 +982,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-004
 
-- [ ] **Traduire les catégories** · A6 · P1 · M · TODO
+- [ ] **Traduire les catégories** · A6 · P0 · M · TODO
   - Prérequis — [OBJ-001](#obj-001)
   - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Les libellés français sont associés à des identifiants stables, y compris après traduction.
@@ -984,7 +990,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-005
 
-- [ ] **Classifier les scènes** · A6 · P1 · M · TODO
+- [ ] **Classifier les scènes** · A6 · P0 · M · TODO
   - Prérequis — [SRC-002](#src-002)
   - Références — [REQ-OBJ-002](../requirements/05-object-recognition/scene-classification.md) · [ADR-0007](../adr/0007-semantic-search.md), [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Les scènes sont proposées à partir du vocabulaire versionné et les scores faibles ne sont pas imposés.
@@ -992,7 +998,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-006
 
-- [ ] **Générer des mots-clés** · A6 · P1 · L · TODO
+- [ ] **Générer des mots-clés** · A6 · P0 · L · TODO
   - Prérequis — [OBJ-003](#obj-003), [OBJ-004](#obj-004), [OBJ-005](#obj-005)
   - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Les principaux objets et scènes reconnus avec un score suffisant reçoivent automatiquement des mots-clés français. Les libellés sont dédupliqués par photo, restent reliés à leur provenance et sont distingués des saisies humaines.
@@ -1001,11 +1007,20 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-007
 
-- [ ] **Corriger une classification** · A6 · P1 · M · TODO
+- [ ] **Corriger une classification** · A6 · P0 · M · TODO
   - Prérequis — [OBJ-006](#obj-006)
   - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Un rejet persiste après nouvelle analyse et un mot-clé manuel identique reste intact.
   - Preuve — À renseigner.
+
+### OBJ-008
+
+- [ ] **Produire une description automatique en français** · A6 · P0 · L · BLOCKED
+  - Prérequis — [AI-008](#ai-008), [CAT-007](#cat-007), [QA-001](#qa-001)
+  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0025](../adr/0025-local-captions.md)
+  - Résultat attendu — Générer localement une phrase courte sur le contenu visible. Comparer les descriptions aux images annotées, relever omissions, inventions, débit et mémoire. Documenter la licence et la version du modèle. En cas d’échec, laisser la description automatique absente et permettre une reprise ciblée.
+  - Preuve — `6f790a5` et `d02ac9f`. Sur sept images isolées, SmolVLM produit zéro phrase française fidèle. Avec deux consignes Qwen2-VL-2B produit deux phrases strictement utilisables sur sept pour chacune et projette plus de 24 h pour 60 000 photos. Reprendre avec un candidat qui satisfait la qualité et le débit. [Mesures](../../worker/captions/qualification-qwen.md)
+  - Qualification complémentaire — `7f12464` et `092ac4a`, BLIP puis Marian produisent quatre phrases françaises utilisables sur sept et couvrent deux détails attendus sur quatorze, en 0,378 s par photo sur RTX 3090 sous WSL2. Reprendre sur la fidélité des phrases avant activation. [Rapport](../../worker/captions/qualification-blip-marian.md)
 
 <a id="lot-geo"></a>
 
@@ -1197,7 +1212,7 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 ### INT-004
 
 - [ ] **Brancher la recherche unifiée** · A0 · P1 · L · TODO
-  - Prérequis — [INT-003](#int-003), [UI-008](#ui-008), [SRC-011](#src-011), [SRC-012](#src-012), [FAC-007](#fac-007), [GEO-008](#geo-008), [OBJ-006](#obj-006), [ANN-002](#ann-002), [GEO-006](#geo-006), [GEO-007](#geo-007)
+  - Prérequis — [INT-003](#int-003), [UI-008](#ui-008), [SRC-011](#src-011), [SRC-012](#src-012), [FAC-007](#fac-007), [GEO-008](#geo-008), [OBJ-006](#obj-006), [ANN-002](#ann-002), [GEO-006](#geo-006), [GEO-007](#geo-007), [INT-015](#int-015)
   - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-API-004](../requirements/12-interfaces/search-contract.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-UI-004](../requirements/08-user-interface/search-interface.md), [REQ-SRC-004](../requirements/03-search/combined-filters.md) · [ADR-0018](../adr/0018-natural-language-search.md)
   - Résultat attendu — Une phrase personne, objet, lieu et date donne des filtres éditables et des résultats cohérents.
   - Preuve — À renseigner.
@@ -1276,6 +1291,22 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
   - Résultat attendu — Une vue affiche les groupes, compare deux photos côte à côte et enregistre « pas des doublons » ou la référence. Aucune commande de suppression, de déplacement ni de corbeille n’existe.
   - Preuve — À renseigner.
 
+### INT-014
+
+- [x] **Rechercher dès le premier import local** · A0 · P0 · L · DONE
+  - Prérequis — [IDX-011](#idx-011), [IDX-006](#idx-006), [SRC-006](#src-006), [ANN-002](#ann-002), [UI-008](#ui-008), [UI-006](#ui-006)
+  - Références — [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md) · [REQ-SRC-003](../requirements/03-search/full-text-search.md)
+  - Résultat attendu — Depuis une source locale vérifiée, publier les fiches par lots et interroger FTS5 depuis la galerie. Afficher la fiche sélectionnée et filtrer par mot-clé exact. Vérifier la recherche sur nom, appareil et mots-clés importés après redémarrage, sans IA. Réutiliser ce parcours dans INT-001, INT-002 et INT-004.
+  - Preuve — Commandes Tauri intégrées en `a4ecdf9`. La [recette WebView2](../../src-tauri/tests/qualify-gallery-webview.ps1) en `562b679` retrouve 32 fiches pendant l’import de 61 copies. Recherche vide, ponctuation, nom, appareil, « ete », filtre exact « Été », ouverture de fiche et pagination fonctionnent après relance du processus. La recette moteur en `79006a8` contrôle les identifiants sans doublon. La sonde `b4e72b0` observe 15 ouvertures en lecture et zéro demande de mutation par le module hôte sur son JPEG synthétique. Le déploiement testé dispose du runtime ExifTool LPAC. Les miniatures relèvent d’INT-002.
+
+### INT-015
+
+- [ ] **Retrouver une photo par sa description et ses objets** · A0 · P0 · L · TODO
+  - Prérequis — [INT-014](#int-014), [OBJ-007](#obj-007), [OBJ-008](#obj-008), [AI-009](#ai-009), [AI-010](#ai-010), [SEC-007](#sec-007)
+  - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md), [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0025](../adr/0025-local-captions.md)
+  - Résultat attendu — Déclencher les analyses en arrière-plan à l’import et sur les fiches existantes. Afficher la provenance et publier chaque résultat valide avec son index dans la même transaction. Vérifier le parcours de référence ci-dessus, les corrections, les rejets et la reprise après échec. Réutiliser cette intégration dans INT-003 et INT-006.
+  - Preuve — À renseigner.
+
 <a id="lot-qa"></a>
 
 ## Validation
@@ -1306,7 +1337,7 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-NFR-001](../requirements/11-non-functional/performance.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md) · [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Le rapport contient les mesures SSD et NAS de trois passages avec catalogue neuf, depuis la lecture jusqu’aux résultats consultables. Il couvre décodage, miniatures, analyses d’images et de visages, détection d’objets et géocodage GPS local. Il retient la projection la plus lente pour la cible de 60 000 photos en 12 heures et demande un échantillon plus grand si des passages sont de part et d’autre du seuil. La recette intégrée mesure aussi la recherche à chaud et à froid.
   - Repli — Optimiser le goulot mesuré. Si le GPU reste limitant, comparer le matériel sur un corpus de référence indépendant uniquement. Voir le [protocole](../../qa/README.md).
-  - Preuve — À renseigner.
+  - Preuve — Mesure précoce `2649e6e` sur trois catalogues neufs, 1 000 PNG distincts sur SSD local. Premiers résultats après 6,96 à 9,68 s. Import des métadonnées terminé en 268,17 à 274,68 s. Sur ces mêmes catalogues, le processus neuf ouvre le catalogue et le lecteur en 41,14 à 46,62 ms, puis retrouve une fiche en 0,909 à 1,230 ms. Les trente recherches à chaud prennent 0,265 à 0,445 ms, avec le cache Windows en place (`9892f51`). Le NAS et les autres étapes du pipeline restent à mesurer. [Résultats et protocole](../../qa/import-metadata-1000-ssd.json)
 
 ### QA-004
 

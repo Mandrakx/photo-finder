@@ -1,6 +1,6 @@
 # Passation de session · Photo Finder V1
 
-Le [plan d’implémentation](implementation-plan.md) comptabilise **65 tâches V1 validées et intégrées sur 161**, soit **40 %**. Trois tâches sont bloquées et trois lots partiels restent en revue. [Procédure d’exécution V1](execution-v1.md) · [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
+Le [plan d’implémentation](implementation-plan.md) comptabilise **74 tâches V1 validées et intégrées sur 164**, soit **45 %**. INT-014 fonctionne sur les copies locales avec le runtime ExifTool qualifié. Trois tâches sont bloquées et cinq restent en revue. Les résultats du 17 décembre figurent à la fin de ce document. [Procédure d’exécution V1](execution-v1.md) · [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
 
 ## Derniers résultats
 
@@ -33,7 +33,7 @@ Les contrôles locaux couvrent le build Tauri côté interface, le parcours Chro
 2. Interroger Graphify avant les lectures de code. Par exemple, `graphify query "SEC-006 worker isolation IDX-005 IDX-006 AI-004"`. Les sorties locales de Graphify sont ignorées par Git. Après une modification de code, exécuter `graphify update .`.
 3. Réserver les tâches et chemins dans le [registre](agent-coordination.md), puis utiliser un worktree par chantier. Les changements de chaque tâche et ses tests vont dans un commit dédié. Le suivi partagé peut faire l’objet d’un commit documentaire. Intégrer en avance rapide et pousser `main` après validation.
 
-## Prochaines tâches
+## Prochaines tâches consignées avant la session du 17 décembre
 
 - **Priorité produit.** [UI-010](implementation-plan.md#ui-010) conserve `7512656` sur `task/ui-010`. La persistance a été rejouée sur un profil applicatif synthétique. Le sélecteur natif WebView2, les décodeurs, les consommateurs du quota et du périphérique et le registre de sources du catalogue restent à vérifier.
 - **Chemin critique.** [SEC-006](implementation-plan.md#sec-006) conserve `ec811c9` sur `task/sec-006`. Le point d’entrée refuse de lancer le worker sans confinement vérifié. La sonde LPAC n’a pas lancé Python. Qualifier le lancement Windows avec un flux ou dérivé autorisé et les refus d’accès sur des fichiers synthétiques. Les dépendants directs sont **AI-004**, **IDX-005**, **IDX-006** et **SEC-014**.
@@ -52,3 +52,85 @@ Pour AI-006, les URL, tailles, empreintes et licences suivantes ont été relev�
 |---|---|---:|---|
 | [YuNet 2023mar](https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2023mar.onnx) | MIT | 232 589 | `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4` |
 | [SFace 2021dec](https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface/face_recognition_sface_2021dec.onnx) | Apache-2.0 | 38 696 353 | `0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79` |
+
+### Reprise du 16 décembre à 23 h 30 UTC
+
+Main 0c40208, 73/164. Les écritures documentaires présentes à l’ouverture sont conservées. Worktrees int-014-app (2ed562b, quatre fichiers de raccordement dont gallery.rs non suivi, et tests/qualify-exiftool.ps1), int-014-webview (f8b762c propre), int-014-benchmark (35f43bb propre, moteur équivalent à 3dd673e). Les trois missions et chemins sont réservés au registre. Prochaine vérification à 23 h 39 UTC. Arrêt des nouvelles missions à 00 h 04 min 35 s.
+
+- 23 h 32 UTC · INT-014 verrou intégré sur main par avance rapide en da87bce, branche integration/int-014-app. Seul src-tauri/Cargo.lock ajoute serde au catalogue. cargo metadata --offline --locked --format-version 1 sur cible Windows et diff indexé --check réussis. A3 reprend le build, A8 la recette et A10 la mesure dans les trois worktrees réservés. Prochain contrôle du binaire et des tests à 23 h 39 UTC.
+
+- 23 h 35 UTC · 79006a8 sur integration/int-014-app, src-tauri/tests/qualify-exiftool.ps1. Deux exécutions -Gallery sur profils et jeux neufs, 36 copies, premier lot à 9,047 s puis 7,335 s, fin à 10,074 s puis 8,225 s, relecture après arrêt du processus, comparaison finale noms, tailles, dates, ACL et empreintes. Intégrer avec les tests Rust du commit IPC attendu. Main a passé le build Vite et 25 tests TypeScript. Prochain contrôle 23 h 39 UTC.
+
+- 23 h 38 UTC · Intégration locale vérifiée sur main depuis integration/int-014-app : 79006a8, src-tauri/tests/qualify-exiftool.ps1, recette 36 copies sur deux processus, deux passages réussis. Worktrees int-014-webview (f8b762c, deux scripts PowerShell), int-014-benchmark (35f43bb), int-014-app (a4ecdf9, propre). Prochain contrôle à 23 h 39 UTC.
+
+- 23 h 38 UTC · Intégration locale vérifiée sur main depuis integration/int-014-app : d1f0d37, src-tauri/src/library.rs et library_tests.rs, 4 tests moteur dont refus du recouvrement LPAC pour les catalogues neufs et existants. Worktrees int-014-webview (f8b762c, deux scripts PowerShell), int-014-benchmark (35f43bb), int-014-app (a4ecdf9, propre). Prochain contrôle à 23 h 39 UTC.
+
+- 23 h 38 UTC · Intégration locale vérifiée sur main depuis integration/int-014-app : a4ecdf9, src-tauri/src/{gallery,frontend_contract,main,source_selection}.rs, six tests Rust, fmt et Clippy strict, deux processus de qualification hors sandbox avec premier lot à 9,394 s et import à 11,074 s. Worktrees int-014-webview (f8b762c, deux scripts PowerShell), int-014-benchmark (35f43bb), int-014-app (a4ecdf9, propre). Prochain contrôle à 23 h 39 UTC.
+
+- 23 h 39 UTC · Contrôle à dix minutes. Main a4ecdf9, int-014-app a4ecdf9 propre (mission IPC libérée). int-014-benchmark 35f43bb, src-tauri/examples en cours. int-014-webview f8b762c, tests/qualify-gallery-webview.ps1 et tests/support/gallery-webview.ps1 en cours. obj-001 71ac004, A6 reprend le corpus difficile dans worker/objects. Le système indique No Auditing pour File System. Les instantanés synthétiques et contrôles du code sont disponibles, le relevé des demandes d’écriture reste à vérifier. Prochain relevé à 23 h 49 UTC, et revue des deux recettes à 23 h 41.
+
+- 23 h 43 UTC · Intégration de cc2506a sur main en 89b644b, task/obj-001, worker/objects (script, résultat JSON, rapport et test), deux tests réussis, calcul GPU terminé. int-014-app a4ecdf9 propre, obj-001 cc2506a propre, benchmark b9f4bf1 avec le verrou local, WebView f8b762c avec deux scripts en cours. Prochain contrôle à 23 h 45 UTC.
+
+- 23 h 43 UTC · Intégration de b9f4bf1 sur main en 2b1d570, task/int-014-benchmark, qa/{README.md,import_benchmark.py,indexing_benchmark.py} et src-tauri/examples/import_benchmark.rs, 7 tests QA et 3 x 33 PNG sous LPAC. int-014-app a4ecdf9 propre, obj-001 cc2506a propre, benchmark b9f4bf1 avec le verrou local, WebView f8b762c avec deux scripts en cours. Prochain contrôle à 23 h 45 UTC.
+
+- 23 h 46 UTC · A0 reprend les deux scripts WebView non commités. Source synthétique intacte après refus du bouton ambigu. Benchmark 3 × 1 000 en cours sur SSD CT2000P5PSSD8, racines temporaires unique et profiles dans photo-finder-int014-qa003-59294dd2b00446d0ba0908bf351f7db8. Main 2b1d570 a passé fmt, test et Clippy strict Tauri, le worker LPAC refuse les deux demandes d’accès en écriture du témoin et 30 tests Python passent. Point suivant à 23 h 49 UTC.
+
+- 23 h 49 UTC · Main 2b1d570. int-014-webview 2b1d570, deux scripts de recette : 61 fichiers importés, pagination et recherche confirmées, nouvelle vérification du bouton à bascule et du redémarrage en cours. int-014-app 2b1d570, qa/qualify_import_access.py, qa/README.md et sonde dans src-tauri/tests/support. obj-008 c9be816 (script BLIP+Marian, manifestes et mesures), rapport en cours. src-001 9fcf7de, qualification CPU attendue. Benchmark premier profil en cours. Source-access et catalog-storage : tests, fmt et Clippy strict réussis ; catalogue : ordre de deux exports à corriger. Prochain relevé à 23 h 59 UTC, revue des qualifications à 23 h 54 UTC.
+
+- 23 h 49 UTC · OBJ-008 c9be816 (task/obj-008) intégré sur main en 7f12464. worker/captions/{blip-marian-models.json,evaluate_blip_marian.py,results-blip-marian.json}. Contrôle des empreintes et sept sorties réelles, 2 tests de référence. Rapport qualitatif en cours sur la même branche. Autres worktrees inchangés depuis le relevé précédent. Prochaine vérification : rapport avant 23 h 54 UTC.
+
+- 23 h 51 UTC · Intégration de 9a7a383 sur main en bc5ebd4, task/int-014-webview, crates/catalog/src/lib.rs, fmt, 33 tests catalogue, Clippy strict. int-014-webview 9a7a383 (deux scripts en vérification), int-014-app e36d104 propre, obj-008 9504fc2 propre, src-001 9fcf7de. Benchmark 1 000 au deuxième profil. Prochaine vérification : WebView et CPU à 23 h 54 UTC.
+
+- 23 h 51 UTC · Intégration de 9504fc2 sur main en 092ac4a, task/obj-008, worker/captions/qualification-blip-marian.md, revue des 7 phrases et 14 détails, 4/7 utilisables et 2/14 détails, aucun modèle adopté. int-014-webview 9a7a383 (deux scripts en vérification), int-014-app e36d104 propre, obj-008 9504fc2 propre, src-001 9fcf7de. Benchmark 1 000 au deuxième profil. Prochaine vérification : WebView et CPU à 23 h 54 UTC.
+
+- 23 h 51 UTC · Intégration de e36d104 sur main en b4e72b0, integration/int-014-app, qa/{README.md,qualify_import_access.py}, src-tauri/tests/support/import_access_probe.rs, 15 ouvertures relatives des copies et zéro demande de mutation dans le module hôte, témoin positif et refusé, 7 tests QA. int-014-webview 9a7a383 (deux scripts en vérification), int-014-app e36d104 propre, obj-008 9504fc2 propre, src-001 9fcf7de. Benchmark 1 000 au deuxième profil. Prochaine vérification : WebView et CPU à 23 h 54 UTC.
+
+- 23 h 52 UTC · INT-014 WebView2 a44d785 sur task/int-014-webview intégré en 0c22f39. Deux scripts src-tauri/tests/{qualify-gallery-webview.ps1,support/gallery-webview.ps1}. Les deux processus sur le même profil isolé ont montré la liste vide de critères, la page suivante (60 puis 61), la ponctuation sans résultat, le nom, l’appareil, ete et le filtre exact Été. Les 61 fichiers et ACL sont identiques. Les vignettes présentent un substitut sans miniature. Autres travaux : benchmark 1 000, verrou crates/indexer et revue SRC-001. Prochaine vérification 23 h 56 UTC.
+
+- 23 h 53 UTC · 4b693bd sur task/int-014-webview intégré sur main en d315eca. Seul crates/indexer/Cargo.lock ajoute serde ; 16 tests, fmt et Clippy strict. Prochain contrôle du benchmark à 23 h 59 UTC. WebView propre, int-014-app e36d104 propre, src-001 en qualification, obj-001 cc2506a et obj-008 9504fc2 propres.
+
+- 23 h 59 UTC · Intégration de 824c310 sur main en 562b679, task/int-014-webview, src-tauri/tests/support/gallery-webview.ps1 ; sélection native, interrogation de 32 sur 61 pendant import, deux passages UI complets. int-014-webview 824c310 propre, int-014-app e36d104 (mesure recherche), obj-001 e1a4c87, src-001 9fcf7de (windows_cpu_probe.py). Prochaine revue à 00 h 03 UTC.
+
+- 23 h 59 UTC · Intégration de e1a4c87 sur main en fae0f3b, task/obj-001, worker/objects/{evaluation_native.py,resultats-rt-detr-lpac-cpu.json}. CPU Windows LPAC, 20 vues, 32 régions concordantes, IoU minimale 0,9996398. DirectML encore en revue. int-014-webview 824c310 propre, int-014-app e36d104 (mesure recherche), obj-001 e1a4c87, src-001 9fcf7de (windows_cpu_probe.py). Prochaine revue à 00 h 03 UTC.
+
+- 23 h 59 UTC · Relevé des trente minutes. Les trois passages du moteur intégré 2b1d570 sur 1 000 PNG synthétiques uniques du SSD NTFS CT2000P5PSSD8 sont terminés, 1 000 résultats chacun. Premiers lots à 8,480 / 9,677 / 6,961 s ; fin à 274,680 / 272,266 / 268,167 s. Comparaisons des empreintes, tailles, dates, attributs et ACL réussies. A0 archive la mesure dans qa. Aucune nouvelle mission à compter de 00 h 04 min 35 s. Prochain relevé au plus tard à 00 h 09 UTC.
+
+- 00 h 00 UTC · Intégration de 7d2e99d sur main en 2649e6e, task/int-014-webview, qa/import-metadata-1000-ssd.json, 3 x 1 000, débits et projections recalculés, 1 000 SHA-256 distincts. int-014-webview 7d2e99d propre ; int-014-app e36d104 (mesure recherche), obj-001 6ce5c61 (rapport en cours), src-001 (deux fichiers CPU). Prochaine revue à 00 h 03 UTC.
+
+- 00 h 00 UTC · Intégration de 6ce5c61 sur main en 448d646, task/obj-001, worker/objects/resultats-rt-detr-lpac-dml.json, 20 vues et 32 régions concordantes, fournisseurs DirectML et CPU, 20,41 images/s. int-014-webview 7d2e99d propre ; int-014-app e36d104 (mesure recherche), obj-001 6ce5c61 (rapport en cours), src-001 (deux fichiers CPU). Prochaine revue à 00 h 03 UTC.
+
+- 00 h 00 UTC · SRC-001 333d43a intégré en a6733dc, task/src-001 propre, worker/semantic/{evaluation.md,windows_cpu_probe.py}. Trois classements CPU FP32 sous LPAC, écart maximal 0,000000349 avec les scores CUDA arrondis ; qualification du backend distribué et du corpus complet à poursuivre. int-014-app poursuit QA-003, obj-001 la comparaison des fournisseurs. Prochain relevé 00 h 03 UTC.
+
+- 00 h 02 UTC · Intégration de 1cee37c sur main en 540b19c, integration/int-014-app, qa/{import_benchmark.py,test_search_benchmark.py,search-benchmark-int014.md} et exemple Rust ; 33 recherches, 3 catalogues, 10 tests QA. Tous les worktrees de développement sont libérés, sauf le verrou antérieur de benchmark, conservé en place. A0 vérifie les contrôles intégrés à 00 h 04 UTC.
+
+- 00 h 02 UTC · Intégration de 22fe60d sur main en da344ef, task/obj-001, worker/objects/{memoire-rt-detr-lpac.json,qualification-rt-detr.md,test_evaluation.py}, 3 tests de recalcul et 4 exécutions LPAC, pics de 377,4 et 473,4 Mio. Tous les worktrees de développement sont libérés, sauf le verrou antérieur de benchmark, conservé en place. A0 vérifie les contrôles intégrés à 00 h 04 UTC.
+
+- 00 h 03 UTC · QA-003 3b46302 intégré sur main en 9892f51, task/int-014-webview. qa/import-metadata-1000-ssd.json conserve les 33 recherches FTS5 de 0000, toujours une fiche qa-0000.png. Ouverture 41,14–46,62 ms, première recherche 0,909–1,230 ms, répétitions 0,265–0,445 ms. Cache Windows conservé, rendu de galerie exclu. A0 libère le worktree ; contrôles intégrés et passation avant 00 h 14 min 35 s.
+
+- 00 h 05 UTC · Contrôle de clôture : Tauri passe, mais la suite parallèle IDX-011 a rencontré AlreadyExists sur la création de son dossier temporaire (tests/reconcile.rs). La combinaison PID et horloge peut se répéter dans le même processus. A0 reprend la vérification dans int-014-webview à 3b46302 sur ce seul test ; les copies existantes sont conservées. Aucune nouvelle mission déléguée.
+
+- 00 h 06 UTC · IDX-011 ed0f512 sur task/int-014-webview intégré en 9dfecbd. crates/indexer/tests/reconcile.rs distingue les essais concurrents par compteur. Huit répétitions à quatre threads et Clippy strict passent. Seul le nom du dossier temporaire synthétique change. Prochaine vérification : suites intégrées avant clôture.
+
+### Clôture de la session du 17 décembre
+
+**INT-014 est validée sur Windows.** Avec le runtime ExifTool confiné installé à côté de l’exécutable, ouvrir Paramètres, choisir Ajouter un dossier, puis revenir à Photothèque. Les résultats s’affichent par lots. La fiche de la photo donne l’appareil et les mots-clés importés. Cliquer sur un mot-clé filtre la galerie. La recherche et les fiches sont disponibles après redémarrage. Le canal des miniatures reste associé à INT-002.
+
+| Travail | Worktree / branche | Dernier commit de travail | Reprise |
+|---|---|---|---|
+| Raccordement Tauri, sonde de fichiers et recherche QA-003 | int-014-app / integration/int-014-app | 1cee37c | Intégrés. Rejouer la sonde ciblée et le benchmark depuis main. |
+| Benchmark d’import initial | int-014-benchmark / task/int-014-benchmark | b9f4bf1 | Le seul changement local est la ligne serde de src-tauri/Cargo.lock, déjà intégrée sur main en da87bce. |
+| Recette WebView2, mesures sur SSD et fiabilité du test | int-014-webview / task/int-014-webview | ed0f512 | Intégrés. Les scripts de recette et les 33 mesures de recherche figurent sur main. |
+| Objets | obj-001 / task/obj-001 | 22fe60d | CPU et DirectML qualifiés sur 20 vues. Reprendre sur un corpus indépendant et vérifier les droits de redistribution de l’export ONNX. |
+| Recherche sémantique | src-001 / task/src-001 | 333d43a | Trois classements NumPy FP32 concordent sous LPAC. Qualifier le backend de production sur le corpus complet. |
+| Descriptions | obj-008 / task/obj-008 | 9504fc2 | BLIP + Marian conserve 2 détails sur 14. Comparer les prochaines sorties à la grille de fidélité avant activation. |
+| Lanceur d’évaluation antérieur | qualification-modeles / integration/qualification-modeles | cb25fcb | Les 29 lignes locales du test confiné dans src-tauri/src/worker/windows.rs restent dans ce worktree. Les rapports donnent le protocole de reproduction. |
+
+**Contrôles de reprise.** Depuis la racine, exécuter `python -X utf8 docs/action-plan/status-v1.py`, puis `npm run build`. Sous PowerShell, `./src-tauri/tests/qualify-gallery-webview.ps1 -RuntimeRoot <worker-runtime-qualifié>` crée un profil neuf et rejoue les deux passages. La commande et le format du profil du benchmark figurent dans [le protocole QA](../../qa/README.md). [Mesures 1 000 photos](../../qa/import-metadata-1000-ssd.json) · [Sonde des ouvertures](../../qa/qualify_import_access.py)
+
+**Intégrité.** Les contrôles portent sur des images synthétiques ou des copies publiques isolées. Les instantanés ont conservé noms, empreintes, dates de modification et droits. La sonde observe les demandes relatives du module source-access dans le processus hôte sur une source plate. Les refus d’accès directs du worker ont été vérifiés séparément sous LPAC.
+
+**Prochaine livraison.** INT-015 attend les mots-clés corrigibles d’OBJ-007 et la description qualifiée d’OBJ-008. L’adoption des modèles conditionne les tâches intermédiaires. Le benchmark complet QA-003 attend les mesures NAS, miniatures, IA et géocodage sur un échantillon représentatif. Le journal ci-dessus conserve les SHA de travail et d’intégration, les commandes, les fichiers et les limites. Toutes les réservations de la session sont libérées.
+
+**Relevé final à 00 h 09 UTC.** Main contient tous les jalons de code jusqu’à `9dfecbd`. Les six worktrees de cette session et leurs derniers commits figurent au tableau. Le verrou de benchmark et le lanceur antérieur de qualification restent les deux différences locales signalées. Aucun agent actif et aucune publication distante. La prochaine vérification à la reprise porte sur les droits de redistribution et le corpus indépendant pour OBJ-001, puis sur la fidélité des légendes pour OBJ-008.
+
+Les contrôles intégrés passent pour les crates Tauri, source-access, catalog-storage, catalog et indexer (format, tests verrouillés et Clippy strict). Le build Vite et les 25 tests TypeScript passent, ainsi que 10 tests QA, 3 contrôles de régions et 32 tests du worker et des légendes. Les tests spécialisés LPAC et WebView2 ont été exécutés séparément. La sonde de qualification a été rejouée sur `9dfecbd` avec 15 ouvertures en lecture et les deux témoins attendus. Le plan de travail et sa version indexée donnent 74/164. Le graphe de code local a été actualisé avec `graphify update .`.
