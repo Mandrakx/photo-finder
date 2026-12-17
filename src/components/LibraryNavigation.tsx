@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createLibrarySearch, type SearchState, type SearchTransport } from '../library-search';
-import type { DetailLookup } from '../photo-details';
+import type { DetailLookup, PhotoDetails, UpdatePersonalTag } from '../photo-details';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import { usePhotoDetails } from '../use-photo-details';
 import { ActionButton } from './ActionButton';
+import { PersonalTags } from './PersonalTags';
 import { PhotoViewer } from './PhotoViewer';
 import { SearchFilters } from './SearchFilters';
 import { StatusMessage } from './StatusMessage';
@@ -41,6 +42,7 @@ export function LibraryNavigation({
   collections = {},
   indexing,
   readDetails,
+  updatePersonalTag,
   loadThumbnail,
   loadPreview,
   importing,
@@ -52,6 +54,7 @@ export function LibraryNavigation({
   collections?: Partial<Record<GallerySection, readonly PhotoSummary[]>>;
   indexing: ReactNode;
   readDetails: DetailLookup;
+  updatePersonalTag: UpdatePersonalTag;
   loadThumbnail?: LoadPhotoImage;
   loadPreview?: LoadPhotoImage;
   importing: boolean;
@@ -147,7 +150,8 @@ export function LibraryNavigation({
 
   const target = viewedIndex >= 0 ? visible[viewedIndex]
     : showDetails && context.selection.size === 1 ? selected : undefined;
-  const detailState = usePhotoDetails(searching ? readDetails : undefined, target?.id);
+  const [sheetUpdate, setSheetUpdate] = useState<{ read: DetailLookup; details?: PhotoDetails }>();
+  const detailState = usePhotoDetails(searching ? readDetails : undefined, target?.id, sheetUpdate);
   const details = detailState?.details;
   const viewedPhoto = viewedIndex >= 0 ? visible[viewedIndex] : undefined;
 
@@ -156,6 +160,22 @@ export function LibraryNavigation({
     setViewer(null);
     if (viewport.current) viewport.current.scrollTop = 0;
     void search.submit(text, exact);
+  }
+
+  function filterByKeyword(word: string) {
+    setKeyword(word);
+    submitSearch(query, word);
+  }
+
+  async function changePersonalTag(photo: PhotoDetails, tag: string, add: boolean) {
+    try {
+      const updated = await updatePersonalTag(photo.photo_id, photo.annotation_revision, tag, add);
+      setSheetUpdate({ read: readDetails, details: updated });
+      void search.refresh(true);
+    } catch (error) {
+      setSheetUpdate({ read: readDetails });
+      throw error;
+    }
   }
 
   function openViewer(index: number) {
@@ -337,17 +357,22 @@ export function LibraryNavigation({
                 <p className="break-words font-medium">{details?.photo_id === selected.id ? details.name : selected.title}</p>
                 <p className="library-muted">{availabilityLabels[selected.availability]}</p>
                 {details?.photo_id === selected.id ? (
-                  <dl className="mt-4 grid gap-2">
-                    <dt className="font-semibold">Appareil</dt>
-                    <dd>{details.model || 'Non renseigné'}</dd>
-                    <dt className="font-semibold">Mots-clés importés</dt>
-                    <dd className="flex flex-wrap gap-2">
-                      {details.keywords.length ? details.keywords.map((word) => (
-                        <ActionButton key={word} aria-label={`Filtrer par le mot-clé exact ${word}`}
-                          onClick={() => { setKeyword(word); submitSearch(query, word); }}>{word}</ActionButton>
-                      )) : 'Aucun'}
-                    </dd>
-                  </dl>
+                  <>
+                    <dl className="mt-4 grid gap-2">
+                      <dt className="font-semibold">Appareil</dt>
+                      <dd>{details.model || 'Non renseigné'}</dd>
+                      <dt className="font-semibold">Mots-clés importés</dt>
+                      <dd className="flex flex-wrap gap-2">
+                        {details.imported_keywords.length ? details.imported_keywords.map((word) => (
+                          <ActionButton key={word} aria-label={`Filtrer par le mot-clé exact ${word}`}
+                            onClick={() => filterByKeyword(word)}>{word}</ActionButton>
+                        )) : 'Aucun'}
+                      </dd>
+                    </dl>
+                    <PersonalTags key={details.photo_id} tags={details.personal_keywords}
+                      onChange={(tag, add) => changePersonalTag(details, tag, add)}
+                      onFilter={filterByKeyword} />
+                  </>
                 ) : searching && !viewer && (
                   <p role="status">{detailState ? 'Fiche indisponible.' : 'Chargement de la fiche…'}</p>
                 )}
@@ -363,13 +388,14 @@ export function LibraryNavigation({
         <PhotoViewer
           loadPreview={searching ? loadPreview : undefined}
           importRevision={importRevision}
+          personalKeywords={details?.photo_id === viewedPhoto.id ? details.personal_keywords : undefined}
           photo={details?.photo_id === viewedPhoto.id ? {
             ...viewedPhoto,
             title: details.name,
             metadata: {
               ...viewedPhoto.metadata,
               camera: details.model ? { extracted: details.model } : undefined,
-              keywords: { extracted: details.keywords.join(', ') },
+              keywords: { extracted: details.imported_keywords.join(', ') },
             },
           } : viewedPhoto}
           index={viewedIndex}

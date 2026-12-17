@@ -15,13 +15,14 @@ type ViewerProps = {
   count: number;
   loadPreview?: LoadPhotoImage;
   importRevision?: number;
+  personalKeywords?: readonly string[];
   onStep: (offset: number) => void;
   onClose: () => void;
 };
 
 function ViewerContents({
   photo, index, count, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
-  metadataOpen, onToggleMetadata,
+  metadataOpen, onToggleMetadata, personalKeywords,
 }: ViewerProps & MetadataControls & { fullscreen: boolean; onFullscreen: () => void; fullscreenError: boolean }) {
   const [zoomIndex, setZoomIndex] = useState(0);
   const [offset, setOffset] = useState(centered);
@@ -153,7 +154,7 @@ function ViewerContents({
           </div>
         )}
       </div>
-      {metadataOpen && <PhotoMetadata metadata={photo.metadata} regions={photo.regions} />}
+      {metadataOpen && <PhotoMetadata metadata={photo.metadata} personalKeywords={personalKeywords} regions={photo.regions} />}
       <div className="viewer-controls">
         <div className="viewer-actions">
           <ActionButton disabled={index === 0} onClick={() => onStep(-1)}>Précédente</ActionButton>

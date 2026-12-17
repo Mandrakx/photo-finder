@@ -120,6 +120,93 @@ fn restores_identity_reuses_alias_and_preserves_original() {
 }
 
 #[test]
+fn personal_tags_update_both_searches_and_preserve_imported_keywords() {
+    let f = Fixture::new();
+    let original = f.source.join("fixture.jpg");
+    let bytes = fs::read(&original).unwrap();
+    let before = fs::metadata(&original).unwrap();
+    let library = Library::open(&f.profile).unwrap();
+    library
+        .import_with("one", &f.source, &f.identity, |_, _, _| {
+            Ok(normalize_exiftool(r#"[{"IPTC:Keywords":["Été"]}]"#.as_bytes(), None).unwrap())
+        })
+        .unwrap();
+    let mut reader = library.reader().unwrap();
+    let size = std::num::NonZeroU16::new(10).unwrap();
+    let id = reader
+        .search_gallery("", Some("Été"), None, size)
+        .unwrap()
+        .entries
+        .remove(0)
+        .photo_id;
+    let initial = reader.gallery_photo_details(&id).unwrap().unwrap();
+    assert_eq!(initial.imported_keywords, ["Été"]);
+    assert!(initial.personal_keywords.is_empty());
+    let added = library
+        .edit_personal_tag(&id, initial.annotation_revision, " Rivière ", true)
+        .unwrap();
+    assert_eq!(added.annotation_revision, initial.annotation_revision + 1);
+    assert_eq!(added.personal_keywords, ["Rivière"]);
+    assert_eq!(added.imported_keywords, ["Été"]);
+    assert_eq!(
+        library
+            .edit_personal_tag(&id, initial.annotation_revision, "Autre", true)
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::WouldBlock
+    );
+    assert_eq!(
+        library
+            .edit_personal_tag(&id, added.annotation_revision, "RIVIÈRE", true)
+            .unwrap(),
+        added
+    );
+    let matches = |reader: &mut CatalogReader, text, exact| {
+        reader
+            .search_gallery(text, exact, None, size)
+            .unwrap()
+            .entries
+            .into_iter()
+            .map(|card| card.photo_id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(matches(&mut reader, "riviere", None), [id.as_str()]);
+    assert_eq!(matches(&mut reader, "", Some("RIVIÈRE")), [id.as_str()]);
+    drop(reader);
+    drop(library);
+
+    let library = Library::open(&f.profile).unwrap();
+    let mut reader = library.reader().unwrap();
+    assert_eq!(reader.gallery_photo_details(&id).unwrap().unwrap(), added);
+    let removed = library
+        .edit_personal_tag(&id, added.annotation_revision, "Rivière", false)
+        .unwrap();
+    assert!(removed.personal_keywords.is_empty());
+    assert_eq!(removed.photo.keywords, ["Été"]);
+    assert!(matches(&mut reader, "riviere", None).is_empty());
+    assert!(matches(&mut reader, "", Some("Rivière")).is_empty());
+    assert_eq!(matches(&mut reader, "", Some("Été")), [id.as_str()]);
+
+    // Both origins survive a label collision; removal affects only the manual copy.
+    let both = library
+        .edit_personal_tag(&id, removed.annotation_revision, "ÉTÉ", true)
+        .unwrap();
+    assert_eq!(both.personal_keywords, ["ÉTÉ"]);
+    assert_eq!(both.imported_keywords, ["Été"]);
+    let imported_only = library
+        .edit_personal_tag(&id, both.annotation_revision, "été", false)
+        .unwrap();
+    assert_eq!(imported_only.photo.keywords, ["Été"]);
+    assert_eq!(imported_only.imported_keywords, ["Été"]);
+    assert!(imported_only.personal_keywords.is_empty());
+    let after = fs::metadata(&original).unwrap();
+    assert_eq!(fs::read(original).unwrap(), bytes);
+    assert_eq!(before.modified().unwrap(), after.modified().unwrap());
+    assert_eq!(before.permissions(), after.permissions());
+    assert_eq!(fs::read_dir(f.source).unwrap().count(), 1);
+}
+
+#[test]
 fn worker_profile_overlap_blocks_both_import_and_catalog_restore() {
     let f = Fixture::new();
     let library = Library::open_with_worker_profiles(&f.profile, f.source.clone()).unwrap();

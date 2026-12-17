@@ -191,16 +191,7 @@ impl CatalogReader {
             if !exists {
                 return Ok(None);
             }
-            let imported = read_labels(
-                catalog,
-                "SELECT item.value FROM main.files AS f JOIN main.file_metadata AS m
-                    ON m.file_id = f.file_id AND m.file_revision = f.file_revision
-                 JOIN json_each(m.extracted_json, '$.keywords') AS item
-                 WHERE f.photo_id = ?1 AND item.type = 'text'
-                   AND json_type(m.extracted_json, '$.keywords') IN ('text', 'array')
-                 ORDER BY f.file_id, item.key",
-                [photo_id],
-            )?;
+            let imported = imported_labels(catalog, photo_id)?;
             let suggestions = read_labels(
                 catalog,
                 "SELECT item.value FROM main.analyses AS a
@@ -221,7 +212,23 @@ impl CatalogReader {
     }
 }
 
-fn correction_labels(
+pub(crate) fn imported_labels(
+    catalog: &Connection,
+    photo_id: &str,
+) -> rusqlite::Result<Vec<String>> {
+    read_labels(
+        catalog,
+        "SELECT item.value FROM main.files AS f JOIN main.file_metadata AS m
+            ON m.file_id = f.file_id AND m.file_revision = f.file_revision
+         JOIN json_each(m.extracted_json, '$.keywords') AS item
+         WHERE f.photo_id = ?1 AND item.type = 'text'
+           AND json_type(m.extracted_json, '$.keywords') IN ('text', 'array')
+         ORDER BY f.file_id, item.key",
+        [photo_id],
+    )
+}
+
+pub(crate) fn correction_labels(
     catalog: &Connection,
     photo_id: &str,
     field: &str,

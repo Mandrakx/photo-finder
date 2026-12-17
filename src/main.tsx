@@ -7,7 +7,7 @@ import { IndexingDashboard } from './components/IndexingDashboard';
 import { LibraryNavigation } from './components/LibraryNavigation';
 import { indexFormats, SourceSettings, type IndexFormat, type Folder } from './components/SourceSettings';
 import { StatusMessage } from './components/StatusMessage';
-import { createDetailLookup } from './photo-details';
+import { createDetailLookup, type UpdatePersonalTag } from './photo-details';
 import { createPhotoImageLoader } from './photo-image-loader';
 import type { SearchTransport } from './library-search';
 import { createIndexingMonitor, type IndexingTransport, type IndexingView } from './indexing-monitor';
@@ -71,6 +71,20 @@ function App() {
   const [importNotice, setImportNotice] = useState<{ failed: boolean; message: string }>();
   const [importRevision, setImportRevision] = useState(0);
   const readDetails = useMemo(() => createDetailLookup((photoId) => invoke('photo_details', { photoId })), [importRevision]);
+  const activeLookup = useRef(readDetails);
+  useEffect(() => { activeLookup.current = readDetails; }, [readDetails]);
+  const updatePersonalTag: UpdatePersonalTag = async (photoId, expectedRevision, tag, add) => {
+    try {
+      const value = await invoke('edit_personal_tag', { photoId, expectedRevision, tag, add });
+      return readDetails.accept(photoId, value);
+    } catch (error) {
+      readDetails.invalidate(photoId);
+      throw error;
+    } finally {
+      // An import can replace the cache while the annotation is being saved.
+      if (activeLookup.current !== readDetails) activeLookup.current.invalidate(photoId);
+    }
+  };
 
   async function importFolder({ id, label }: Folder) {
     if (busySources.current.has(id)) return;
@@ -123,6 +137,7 @@ function App() {
     <LibraryNavigation
       searchPhotos={searchPhotos}
       readDetails={readDetails}
+      updatePersonalTag={updatePersonalTag}
       loadThumbnail={loadThumbnail}
       loadPreview={loadPreview}
       importing={importing.size > 0}

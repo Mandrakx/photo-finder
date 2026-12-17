@@ -152,8 +152,16 @@ test('a tile and its sheet share one read and reject details for a different pho
   await assert.rejects(tile);
   const retry = read('photo_1');
   assert.equal(pending.length, 2);
-  const details = { photo_id: 'photo_1', name: 'IMG_42.jpg', model: 'Synth', keywords: ['Été'] };
+  const details = { photo_id: 'photo_1', name: 'IMG_42.jpg', model: 'Synth', keywords: ['Été'],
+    imported_keywords: ['Été'], personal_keywords: [], annotation_revision: 0 };
   pending[1].resolve(details);
   assert.deepEqual(await retry, details);
   assert.equal(await read('photo_1'), details);
+  const edited = { ...details, personal_keywords: ['Rivière'], keywords: ['Rivière', 'Été'], annotation_revision: 1 };
+  assert.equal(read.accept('photo_1', edited), edited);
+  assert.equal(await read('photo_1'), edited);
+  read.invalidate('photo_1');
+  const reopened = read('photo_1');
+  pending[2].resolve(details);
+  assert.equal(await reopened, details);
 });

@@ -1,9 +1,13 @@
 use std::num::NonZeroU16;
 
-use rusqlite::{params_from_iter, OptionalExtension, Result, Row, ToSql};
+use rusqlite::{params_from_iter, Connection, OptionalExtension, Result, Row, ToSql};
 use serde::Serialize;
 
-use crate::{keywords::normalize, repository::literal_fts_query, CatalogReader};
+use crate::{
+    keywords::{correction_labels, imported_labels, normalize},
+    repository::literal_fts_query,
+    CatalogReader,
+};
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct GalleryPhoto {
@@ -11,6 +15,15 @@ pub struct GalleryPhoto {
     pub name: String,
     pub model: Option<String>,
     pub keywords: Vec<String>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct GalleryPhotoDetails {
+    #[serde(flatten)]
+    pub photo: GalleryPhoto,
+    pub annotation_revision: i64,
+    pub personal_keywords: Vec<String>,
+    pub imported_keywords: Vec<String>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -138,11 +151,32 @@ impl CatalogReader {
     }
 
     pub fn gallery_photo(&mut self, photo_id: &str) -> Result<Option<GalleryPhoto>> {
+        self.snapshot(|tx| gallery_photo(tx, photo_id))
+    }
+
+    pub fn gallery_photo_details(&mut self, photo_id: &str) -> Result<Option<GalleryPhotoDetails>> {
         self.snapshot(|tx| {
-            let mut statement = tx.prepare_cached(&format!("{CARD_SELECT} WHERE p.photo_id=?1"))?;
-            statement.query_row([photo_id], read_card).optional()
+            let Some(photo) = gallery_photo(tx, photo_id)? else {
+                return Ok(None);
+            };
+            let annotation_revision = tx.query_row(
+                "SELECT annotation_revision FROM main.photos WHERE photo_id=?1",
+                [photo_id],
+                |row| row.get(0),
+            )?;
+            Ok(Some(GalleryPhotoDetails {
+                photo,
+                annotation_revision,
+                personal_keywords: correction_labels(tx, photo_id, "keywords")?,
+                imported_keywords: imported_labels(tx, photo_id)?,
+            }))
         })
     }
+}
+
+fn gallery_photo(catalog: &Connection, photo_id: &str) -> Result<Option<GalleryPhoto>> {
+    let mut statement = catalog.prepare_cached(&format!("{CARD_SELECT} WHERE p.photo_id=?1"))?;
+    statement.query_row([photo_id], read_card).optional()
 }
 
 fn read_card(row: &Row<'_>) -> Result<GalleryPhoto> {

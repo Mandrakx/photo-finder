@@ -1,4 +1,4 @@
-"""Qualify source opens during import, grid and viewer display on Windows."""
+"""Qualify source opens during import, grid and viewer display, and personal tag edits on Windows."""
 import argparse
 import io
 import json
@@ -60,6 +60,9 @@ def instrument(scratch, tree):
             if !preview.starts_with(&[0xff, 0xd8]) {
                 return Err("expected a viewer preview".into());
             }
+            let details = reader.gallery_photo_details(&photo.photo_id)?.ok_or("missing photo")?;
+            let edited = library.edit_personal_tag(&photo.photo_id, details.annotation_revision, "Rivière", true)?;
+            library.edit_personal_tag(&photo.photo_id, edited.annotation_revision, "Rivière", false)?;
         }
 """ + marker)
     example.with_name("qualify_import_access.rs").write_text(text, encoding="utf-8")
@@ -138,7 +141,7 @@ def main():
     print("Witness write opens: 1 successful, 1 rejected (sharing violation)")
     for (target, access, disposition, options, status), count in sorted(events.items()):
         print(f"{target}: access={access:#x} disposition={disposition} options={options:#x} status={status:#x} count={count}")
-    print("1 photo published, JPEG thumbnail and preview read, 0 mutation requests observed, source snapshot identical")
+    print("1 photo published, JPEG thumbnail and preview read, personal tag added and removed, 0 mutation requests observed, source snapshot identical")
 
 
 if __name__ == "__main__":

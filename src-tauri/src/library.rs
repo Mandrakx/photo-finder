@@ -1,7 +1,8 @@
 //! Accès au catalogue local, protégé par les identités des racines et fichiers.
 use catalog_storage::{CatalogStorage, LogicalFile};
 use photo_finder_catalog::{
-    migrate_snapshot, CatalogReader, CatalogWriter, SourceRegistrationError,
+    migrate_snapshot, AnnotationEditError, CatalogReader, CatalogWriter, GalleryPhotoDetails,
+    KeywordEdit, SourceRegistrationError,
 };
 use photo_finder_indexer::{
     decode::{render_original, DisplaySize},
@@ -130,6 +131,53 @@ impl Library {
 
     pub fn reader(&self) -> io::Result<CatalogReader> {
         reader(&self.storage)
+    }
+
+    pub fn edit_personal_tag(
+        &self,
+        photo_id: &str,
+        expected_revision: i64,
+        tag: &str,
+        add: bool,
+    ) -> io::Result<GalleryPhotoDetails> {
+        // Imports and edits share the writer lock. Pin the verified application
+        // destination and registered sources through the final WAL checkpoint.
+        let registry = self
+            .registry
+            .lock()
+            .map_err(|_| io::Error::other("Catalogue indisponible."))?;
+        let _destination = registry.application_root(&self.profile).map_err(denied)?;
+        let mut reader = self.reader()?;
+        if reader
+            .gallery_photo(photo_id)
+            .map_err(io::Error::other)?
+            .is_none()
+        {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        let mut writer =
+            CatalogWriter::configure(self.storage.open_writer().map_err(io::Error::other)?)
+                .map_err(io::Error::other)?;
+        let edit = if add {
+            KeywordEdit::Add(tag)
+        } else {
+            KeywordEdit::Remove(tag)
+        };
+        writer
+            .edit_photo_keyword(photo_id, expected_revision, edit)
+            .map_err(|error| {
+                let kind = match error {
+                    AnnotationEditError::RevisionConflict { .. } => io::ErrorKind::WouldBlock,
+                    AnnotationEditError::UnknownPhoto => io::ErrorKind::NotFound,
+                    AnnotationEditError::InvalidKeyword => io::ErrorKind::InvalidInput,
+                    _ => io::ErrorKind::Other,
+                };
+                io::Error::new(kind, error)
+            })?;
+        reader
+            .gallery_photo_details(photo_id)
+            .map_err(io::Error::other)?
+            .ok_or(io::ErrorKind::NotFound.into())
     }
 
     pub fn thumbnail(&self, photo_id: &str) -> io::Result<Vec<u8>> {

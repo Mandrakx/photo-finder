@@ -1,7 +1,7 @@
 use crate::{error::PublicError, source_selection::SourceSelection};
 use photo_finder::frontend_contract::{Filters, Request, SearchParams};
 use photo_finder::library::Library;
-use photo_finder_catalog::GalleryPhoto;
+use photo_finder_catalog::GalleryPhotoDetails;
 use photo_finder_indexer::ScanReport;
 use serde_json::{json, Value};
 use source_access::{open_original, RootRegistry, SourceRef};
@@ -202,20 +202,43 @@ async fn gallery_image(
 pub(crate) async fn photo_details(
     window: WebviewWindow,
     photo_id: String,
-) -> Result<GalleryPhoto, PublicError> {
+) -> Result<GalleryPhotoDetails, PublicError> {
     with_library(window, move |library| lookup_photo(library, &photo_id)).await
 }
 
-fn lookup_photo(library: &Library, photo_id: &str) -> Result<GalleryPhoto, PublicError> {
+fn lookup_photo(library: &Library, photo_id: &str) -> Result<GalleryPhotoDetails, PublicError> {
     if !photo_finder::frontend_contract::is_photo_id(photo_id) {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }
     library
         .reader()
         .map_err(io_error)?
-        .gallery_photo(photo_id)
+        .gallery_photo_details(photo_id)
         .map_err(|_| internal())?
         .ok_or_else(|| PublicError::from_code("INVALID_REQUEST"))
+}
+
+#[tauri::command]
+pub(crate) async fn edit_personal_tag(
+    window: WebviewWindow,
+    photo_id: String,
+    expected_revision: i64,
+    tag: String,
+    add: bool,
+) -> Result<GalleryPhotoDetails, PublicError> {
+    if !photo_finder::frontend_contract::is_photo_id(&photo_id) || expected_revision < 0 {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    with_library(window, move |library| {
+        library
+            .edit_personal_tag(&photo_id, expected_revision, &tag, add)
+            .map_err(|error| match error.kind() {
+                io::ErrorKind::WouldBlock => PublicError::from_code("REVISION_CONFLICT"),
+                io::ErrorKind::NotFound => PublicError::from_code("INVALID_REQUEST"),
+                _ => io_error(error),
+            })
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -368,9 +391,9 @@ mod tests {
         assert_eq!(item["availability"], "available");
         let details = lookup_photo(library, item["photo_id"].as_str().unwrap())
             .unwrap_or_else(|_| panic!("missing recipe photo"));
-        assert_eq!(details.name, "fixture.jpg");
-        assert_eq!(details.model.as_deref(), Some("Appareil"));
-        assert!(details.keywords.contains(&"Été".to_string()));
+        assert_eq!(details.photo.name, "fixture.jpg");
+        assert_eq!(details.photo.model.as_deref(), Some("Appareil"));
+        assert!(details.imported_keywords.contains(&"Été".to_string()));
         let mut ids = BTreeSet::new();
         let mut cursor = Value::Null;
         loop {
