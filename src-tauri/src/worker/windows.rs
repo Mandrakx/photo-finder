@@ -655,16 +655,38 @@ mod tests {
     #[test]
     #[ignore = "requires an isolated RT-DETR deployment with the OBJ-001-H fixtures"]
     fn confined_oriented_detector_batch() {
+        let report = prepared_detector_pair(["oriented", "blank"]);
+        assert_eq!(
+            report["views"]["blank"]["detections"],
+            serde_json::json!([])
+        );
+        let regions = report["views"]["oriented"]["detections"]
+            .as_array()
+            .unwrap();
+        assert_eq!(regions.len(), 5);
+        assert_eq!(regions.iter().filter(|r| r["class_id"] == 5).count(), 1);
+        assert_eq!(regions.iter().filter(|r| r["class_id"] == 0).count(), 4);
+        println!("OBJ-001-H {report}");
+    }
+
+    #[test]
+    #[ignore = "requires the isolated OBJ-001-K airplane fixtures and DirectML runtime"]
+    fn confined_airplane_detector_batch() {
+        let report = prepared_detector_pair(["airplane", "masked-airplane"]);
+        println!("OBJ-001-K {report}");
+    }
+
+    fn prepared_detector_pair(names: [&str; 2]) -> serde_json::Value {
         use super::super::{photo_batches, AnalysisSpec, PhotoInput, PhotoRevision};
 
         let exe = std::env::current_exe().unwrap();
         let runtime = exe.parent().unwrap().join("worker-runtime");
-        let (bus, bus_hash, bus_preview) = prepare_detector_input("oriented.jpg");
-        let (blank, blank_hash, blank_preview) = prepare_detector_input("blank.jpg");
-        assert_ne!(bus_hash, blank_hash);
+        let [(first, first_hash, first_preview), (second, second_hash, second_preview)] =
+            names.map(|name| prepare_detector_input(&format!("{name}.jpg")));
+        assert_ne!(first_hash, second_hash);
         let child = launch(
             &runtime,
-            &format!("{WORKER} --qualify-rt-detr {bus} {blank}"),
+            &format!("{WORKER} --qualify-rt-detr {first} {second}"),
         )
         .unwrap();
         let session = connect(child).expect("prepared batch handshake");
@@ -677,8 +699,8 @@ mod tests {
             vector_dimension: None,
         };
         let photos = [
-            ("blank", &blank_hash, &blank),
-            ("oriented", &bus_hash, &bus),
+            (names[1], &second_hash, &second),
+            (names[0], &first_hash, &first),
         ]
         .map(|(name, hash, token)| PhotoInput {
             revision: PhotoRevision {
@@ -700,19 +722,12 @@ mod tests {
         for ((result, photo), preview) in results
             .into_iter()
             .zip(photos)
-            .zip([blank_preview, bus_preview])
+            .zip([second_preview, first_preview])
         {
             assert_eq!(result.revision, photo.revision);
             assert_eq!(result.analysis, spec);
             let output = result.output.unwrap();
             let regions = output["detections"].as_array().unwrap();
-            if result.revision.photo_id == "blank" {
-                assert!(regions.is_empty());
-            } else {
-                assert_eq!(regions.len(), 5);
-                assert_eq!(regions.iter().filter(|r| r["class_id"] == 5).count(), 1);
-                assert_eq!(regions.iter().filter(|r| r["class_id"] == 0).count(), 4);
-            }
             views.insert(
                 result.revision.photo_id.into(),
                 serde_json::json!({
@@ -721,12 +736,9 @@ mod tests {
                 }),
             );
         }
-        println!(
-            "OBJ-001-H {}",
-            serde_json::json!({
-                "views": views, "model": spec.model, "revision": spec.model_version, "provider": caps.devices[0]
-            })
-        );
+        serde_json::json!({
+            "views": views, "model": spec.model, "revision": spec.model_version, "provider": caps.devices[0]
+        })
     }
 
     include!("detector_revision_test.rs");

@@ -1,0 +1,74 @@
+{
+  "model": "rt-detr-r50vd",
+  "provider": "DmlExecutionProvider",
+  "revision": "b5266597ef253407995497df94da34f244bbec05",
+  "views": {
+    "airplane": {
+      "content_blake3": "228782b635a320cded6b53c2f2d6c00535bc6715c1ca0d891f8bf0695f4717da",
+      "detections": [
+        {
+          "class": "aeroplane",
+          "class_id": 4,
+          "score": 0.9468982815742492,
+          "xyxy_pixels": [
+            26.902618408203125,
+            128.3592758178711,
+            509.6563415527344,
+            292.55753326416016
+          ]
+        },
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.5774917602539062,
+          "xyxy_pixels": [
+            364.39160537719727,
+            206.0716142654419,
+            378.71435165405273,
+            224.9073896408081
+          ]
+        }
+      ],
+      "preview_blake3": "7a2d23e092e7817d53b6081997694a4be1aa6bd134db73efa1c33feeff435747"
+    },
+    "masked-airplane": {
+      "content_blake3": "69711f2f92d7337832bfe8dd8815e09af775a3b385f481fbab5f109b2252b782",
+      "detections": [
+        {
+          "class": "aeroplane",
+          "class_id": 4,
+          "score": 0.9363318085670472,
+          "xyxy_pixels": [
+            25.660987854003903,
+            128.3605728149414,
+            194.3412094116211,
+            292.8757858276367
+          ]
+        },
+        {
+          "class": "aeroplane",
+          "class_id": 4,
+          "score": 0.8620304465293884,
+          "xyxy_pixels": [
+            323.68428802490234,
+            189.6824722290039,
+            510.64701080322266,
+            270.4858627319336
+          ]
+        },
+        {
+          "class": "person",
+          "class_id": 0,
+          "score": 0.520006000995636,
+          "xyxy_pixels": [
+            364.85325288772583,
+            205.9978256225586,
+            378.2339663505554,
+            224.7481155395508
+          ]
+        }
+      ],
+      "preview_blake3": "40d91ca637e0ba606e991eba9944d7333e6fc2d8bc74bde9b0a632946cb48654"
+    }
+  }
+}

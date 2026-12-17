@@ -1,5 +1,5 @@
 # Exécuter dans une copie de qualification dédiée, après préparation du runtime.
-param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$OrientedBatch, [switch]$StalePublication)
+param([Parameter(Mandatory)][string]$QualificationRoot, [switch]$OrientedBatch, [switch]$StalePublication, [switch]$AirplaneBatch)
 $ErrorActionPreference = 'Stop'
 $root = (Get-Item -LiteralPath $QualificationRoot).FullName
 $source = Join-Path $root 'source'
@@ -17,8 +17,15 @@ function Get-FixtureState {
     }
 }
 
-if ($OrientedBatch -and $StalePublication) { throw 'Choisir une seule recette.' }
-if ($OrientedBatch -or $StalePublication) {
+if ((@($OrientedBatch, $StalePublication, $AirplaneBatch) | Where-Object { $_ }).Count -gt 1) { throw 'Choisir une seule recette.' }
+if ($AirplaneBatch) {
+    $expected = @{
+        'airplane.jpg' = '1f20d7e6cae8381c15cfea7de8e8985c3acbd2a5c6915cbcc54ebb193412a135'
+        'masked-airplane.jpg' = '6336916e0ad9e56c0b72f53f4fd154326e77102fa9a43c669f03a62d8d8e0b64'
+    }
+    $test = 'worker::windows::tests::confined_airplane_detector_batch'
+    $prefix = 'OBJ-001-K '
+} elseif ($OrientedBatch -or $StalePublication) {
     $expected = @{
         'blank.jpg' = '548e196782fe159a79e4a0d996ae372cf4871a208f4ad43ec302d73dafecaf03'
         'oriented.jpg' = '9fc9fa6db98eddbabc37457535152d0150eb0705050a1d21a0005271e3cc32d5'

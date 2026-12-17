@@ -186,6 +186,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — La transition entre deux contenus de la même fiche est simulée dans le catalogue après préparation des aperçus. Les copies restent en lecture seule. La création du profil LPAC requiert ici l’exécution sur l’hôte. L’adoption locale, le lancement automatique et le parcours Tauri restent ouverts.
 - Suite — Annoter un nouveau véhicule sur une scène indépendante du bus et de la moto, fixer sa boîte et celle de sa variante occultée avant inférence, puis mesurer faux positifs et omissions face au témoin négatif existant.
 
+- [x] **OBJ-001-K** Comparer aux sorties DirectML de J les régions de l’avion intact et occulté, après préparation des aperçus orientés par Rust et passage par le worker sous Windows LPAC.
+
+### Reprise après OBJ-001-K
+
+- Fichiers — A0 en série depuis `aebd9d2`. Registre, ce suivi, `src-tauri/src/worker/windows.rs` et, sous `worker/objects`, `qualify-prepared.ps1`, `qualification-rt-detr.md`, `resultats-rt-detr-avion-apercus-dml.json` et `test_evaluation.py`. Réservation et GPU libérés.
+- Tests — Deux passages de `qualify-prepared.ps1 -AirplaneBatch -QualificationRoot <copie>` sur l’hôte. Cinq régions sur cinq appariées à J, IoU minimale 0,95793 et écart maximal de score 0,03163 (bornes arrondies). Intégrité des deux copies vérifiée. `cargo test --manifest-path src-tauri/Cargo.toml --locked --lib` passe 32 tests, 8 spécialisés ignorés par défaut. `cargo fmt --manifest-path src-tauri/Cargo.toml --check` réussit. `python -X utf8 -B -m unittest discover -s worker/objects -v` passe 12 tests et, avec PYTHONPATH=worker, `python -X utf8 -B -m pytest -q -p no:cacheprovider worker/tests` en passe 34.
+- Limites — Un même avion sur deux vues. Le masque produit deux fragments et l’avion entier est omis. Le profil LPAC a nécessité l’exécution sur l’hôte. Le worker charge le modèle via son option de qualification. OBJ-001 reste en revue. Aucun original utilisé.
+- Suite — Tester une nouvelle scène indépendante avec plusieurs avions annotés, dont un petit ou partiellement occulté, et un témoin sans avion. Fixer les boîtes avant inférence et comparer CPU et DirectML avant la décision d’usage local.
+
 - [x] **OBJ-001-J** Mesurer RT-DETR sur un avion indépendant, sa variante occultée et un témoin négatif sous Windows LPAC.
 
 ### Reprise après OBJ-001-J

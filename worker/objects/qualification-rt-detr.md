@@ -223,3 +223,16 @@ Dupliquer la recette isolée F dans une racine neuve. Placer les copies `airplan
 | DirectML | 1 / 2 / 1 | 9,17 images/s | 470 138 880 octets | 1 501 073 408 octets |
 
 Chaque fournisseur retrouve l’avion intact. Sous le masque, les deux boîtes suivent les fragments visibles et manquent le seuil d’IoU avec l’avion entier. Une région de classe personne sur chacune des deux vues positives reste hors périmètre. L’herbe ne produit aucune région. Pour la classe avion, la précision vaut 1/3 et le rappel 1/2. Les deux vues positives représentent le même avion. Le débit couvre une passe après chauffe sur les images décodées. Les pics concernent le processus Windows, avec 140 observations CPU et 103 DirectML. La mémoire dédiée du GPU et le déclenchement dans Tauri restent à mesurer. [Sorties par vue et compteurs Windows](resultats-rt-detr-avion.json)
+
+## OBJ-001-K · Deux aperçus orientés de l’avion transmis au worker
+
+Le moteur Rust a validé chaque révision source par BLAKE3, appliqué l’orientation EXIF et écrit les aperçus JPEG dans le runtime isolé. Le point d’entrée habituel du worker, démarré avec l’option de qualification RT-DETR, a traité les deux jetons sous Windows LPAC avec DirectML. La comparaison porte sur toutes les prédictions de J, y compris les deux régions de classe personne hors annotation. [Sortie du lot](resultats-rt-detr-avion-apercus-dml.json)
+
+| Vue | Régions appariées à J | IoU minimale | Écart maximal de score |
+|---|---:|---:|---:|
+| Avion intact | 2 sur 2 | 0,965979 | 0,006160 |
+| Avion occulté | 3 sur 3 | 0,957931 | 0,031621 |
+
+L’avion intact compte un vrai positif. Sous le masque, les deux fragments restent des faux positifs face à la boîte de l’avion entier, qui compte une omission. Les aperçus conservent donc le résultat de J sur ces deux vues après réorientation et recompression.
+
+Pour reproduire, préparer une nouvelle racine avec le runtime DirectML de H et le binaire de test compilé depuis K. Vérifier le SHA-256 de la copie PNG de J avec la valeur dans `evaluation_airplane.py`. Avec Pillow 11.1.0, convertir cette copie en RGB et créer en mémoire la variante avec le masque de J. Sur les deux vues, appliquer `transpose(Image.Transpose.ROTATE_90)`, puis encoder chaque image dans un nouveau fichier JPEG avec `quality=98, subsampling=0` et un `Image.Exif()` neuf où la clé 274 vaut 6. Placer les deux fixtures obtenues dans le dossier isolé `source` sous les noms `airplane.jpg` et `masked-airplane.jpg`. Exécuter `worker/objects/qualify-prepared.ps1 -AirplaneBatch -QualificationRoot <copie>`. Le script vérifie les empreintes attendues et compare noms, empreintes, dates de modification, attributs et ACL avant et après le test. La prise en charge automatique dans Tauri reste ouverte.

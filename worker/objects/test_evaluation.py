@@ -114,6 +114,27 @@ class IndependentCorpusTests(unittest.TestCase):
                     self.assertEqual(row["counts"], counts)
                     self.assertEqual(tuple(counts[k] for k in ("tp", "fp", "fn")), expected[name])
 
+    def test_airplane_previews_match_directml_and_frozen_annotations(self):
+        directory = Path(__file__).parent
+        batch = json.loads((directory / "resultats-rt-detr-avion-apercus-dml.json").read_text("utf-8"))
+        runs = json.loads((directory / "resultats-rt-detr-avion.json").read_text("utf-8"))
+        reference, = (run["inference"] for run in runs if run["inference"]["requested"] == "DmlExecutionProvider")
+        self.assertEqual(batch["provider"], reference["requested"])
+        self.assertEqual(batch["revision"], reference["revision"])
+        self.assertEqual(batch["model"], "rt-detr-r50vd")
+        self.assertEqual(set(batch["views"]), {"airplane", "masked-airplane"})
+        for name, view in batch["views"].items():
+            with self.subTest(view=name):
+                key = "airplane.png" if name == "airplane" else name
+                direct = reference["images"][key]
+                detections = view["detections"]
+                parity = compare(detections, direct["detections"], iou)
+                self.assertEqual((parity["extra"], parity["missing"]), (0, 0))
+                self.assertGreaterEqual(parity["min_iou"], 0.95)
+                self.assertLessEqual(parity["max_score_delta"], 0.035)
+                counts = score_image(detections, AIRPLANE_TRUTH[key], classes={"aeroplane"})
+                self.assertEqual(counts, direct["counts"])
+
     def test_prepared_preview_matches_dml_reference(self):
         directory = Path(__file__).parent
         prepared = json.loads((directory / "resultats-rt-detr-apercu-dml.json").read_text())
