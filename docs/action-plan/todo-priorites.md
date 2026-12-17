@@ -848,3 +848,11 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — OBJ-004 reste TODO : seuls 12 identifiants sont confirmés par des résultats archivés, le `id2label` du modèle n’est pas disponible localement ; libellés au singulier (ex. « ballon »), non relus par un francophone ; pas de raccordement à OBJ-006.
 - Suite — Confirmer l’ordre des 80 classes contre le `config.json` du modèle adopté, puis fusionner les libellés dans OBJ-006 avec OBJ-003 et OBJ-005.
 
+- [x] **SRC-002-B** Égalité exacte du vecteur d’image rejouée sur l’encodeur ONNX CPU réel.
+
+### Reprise après SRC-002-B
+
+- Fichiers — `worker/semantic/test_encode_images.py` (`3a377842e3621df6b9f6aa8a39fc907f3094cbdd`).
+- Tests — `python -X utf8 -m pytest semantic/test_encode_images.py -q` depuis `worker/` : 5 réussis et 1 ignoré sans `SIGLIP2_VISION_ONNX` ; 6 réussis avec le graphe `pixel_values.onnx` CPU : même image → vecteur strictement égal, norme 1, même clé ; un pixel modifié → autre clé et autre vecteur.
+- Limites — SRC-002 reste TODO : une machine, un processus, fournisseur CPU ; empreinte du graphe utilisé (dossier de qualification DIST-004) non comparée à celle de SRC-001-D ; images synthétiques ; pas de publication CAT-007.
+- Suite — Publier le vecteur par révision via CAT-007, puis OBJ-005 et SRC-004.

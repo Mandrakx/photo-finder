@@ -65,6 +65,14 @@ def test_real_onnx_deterministic():
     import onnxruntime as ort
 
     s = ort.InferenceSession(os.environ["SIGLIP2_VISION_ONNX"], providers=["CPUExecutionProvider"])
-    a = encode_image(img((90, 120, 30)), s, "siglip2", "r")["vector"]
-    b = encode_image(img((90, 120, 30)), s, "siglip2", "r")["vector"]
-    assert np.array_equal(a, b)
+    rng = np.random.default_rng(1)
+    base = Image.fromarray(rng.integers(0, 256, (48, 64, 3), dtype=np.uint8))
+    a = encode_image(base, s, "siglip2", "r")
+    b = encode_image(base.copy(), s, "siglip2", "r")
+    assert np.array_equal(a["vector"], b["vector"]) and a["key"] == b["key"]
+    assert abs(float(np.linalg.norm(a["vector"])) - 1.0) < 1e-5
+    assert (a["model_id"], a["revision"]) == ("siglip2", "r")
+    edited = base.copy()
+    edited.putpixel((0, 0), (255 - edited.getpixel((0, 0))[0], 0, 0))
+    c = encode_image(edited, s, "siglip2", "r")
+    assert c["key"] != a["key"] and not np.array_equal(c["vector"], a["vector"])
