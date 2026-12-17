@@ -10,6 +10,19 @@
 
 **Vérification des licences en pause sur décision de l’utilisateur.** Jusqu’à demande explicite, suspendre DIST-007 et tout travail de vérification des licences, d’attribution et de redistribution dans les autres lots. Les notes anciennes sur les notices sont archivées. Conserver les pièces acquises et les contrôles automatiques existants. La validation locale porte sur la qualité, le débit, la mémoire et le fonctionnement confiné. Réserver la revue de redistribution à une future décision de distribution. Une utilisation locale incertaine reste en attente.
 
+## Exécution parallèle · revue du 17 décembre 2026
+
+La [revue](revue-2026-12-17.md) constate que la boucle « un jalon par contexte » a produit 63 sous-jalons de SRC-001 et d’OBJ-001 sans aucune décision d’adoption. Les tâches d’évaluation reçoivent désormais un **critère de sortie**. L’exécution passe par **vagues de quatre voies parallèles**, un commit par jalon, intégrés par cherry-pick. [Vagues et critères](todo-priorites.md#vagues-parallèles) · [Lanceur Claude](lancer-implementation-claude.ps1)
+
+| Ordre | Action | Débloque |
+|---|---|---|
+| 0 | Décider OBJ-001 et SRC-001 selon leurs critères. Les preuves commitées les remplissent. | OBJ-002, OBJ-004, SRC-002, SRC-003, puis toute la chaîne des tags |
+| 1 | Quatre voies : objets et scènes, descriptions (deux vagues au plus), import, catalogue et exploitation | INT-015-OBJETS, INT-001, DIST-002, DIST-006 |
+| 2 | A0 raccorde dans Tauri les lots techniquement prouvés : DIST-001, DIST-003, UI-010, IDX-002, puis CAT-010 | Sortie de 5 tâches REVIEW ou BLOCKED |
+| 3 | INT-015 selon la décision D1 sur OBJ-008, puis la suite V1 dans l’ordre de `status-v1.py` | Parcours phare, puis INT-002 à INT-013 |
+
+**Décisions utilisateur attendues.** D1 : si OBJ-008 n’est pas qualifiée après deux vagues, choisir entre une phrase gabarit issue des tags et le retrait d’OBJ-008 des prérequis d’INT-015. D2 : committer les changements de suivi en attente et retirer les worktrees déjà fusionnés.
+
 ## Prochaines fonctionnalités visibles · LON-003
 
 **Prochaine livraison — retrouver une photo par un objet détecté.** La [liste des parcours](todo-priorites.md#parcours-visibles) compte quatre validations sur sept. Les trois parcours restants concernent la recherche enrichie [INT-015](#int-015). Seule une action reproduite dans l’application permet de cocher un parcours.
@@ -30,12 +43,12 @@ La file de travail détaille l’ordre des jalons, les preuves réutilisables et
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
-| [OBJ-001](#obj-001) | REVIEW · objets | Confirmer RT-DETR sur des scènes indépendantes sous Windows. Mesurer erreurs, mémoire et débit avant adoption. |
-| [SRC-001](#src-001) | REVIEW · scènes | Rejouer les requêtes françaises sur le moteur Windows confiné et vérifier la qualité et les ressources. |
-| [OBJ-008](#obj-008) | BLOCKED · descriptions | Reprendre sur preuve de progrès en fidélité et en débit. Avancer sur les tags sans attendre les phrases. |
-| [UI-010](#ui-010) | BLOCKED · persistance testée sur `task/ui-010` | Vérifier le sélecteur WebView2 et les consommateurs des réglages. |
-| [CAT-010](#cat-010) | BLOCKED · contrôles de lecture intégrés | Raccorder la reconstruction et vérifier la publication de la base dérivée et la sauvegarde. |
-| [DIST-001](#dist-001) | REVIEW · archive et échéance quotidienne testées | Raccorder le catalogue applicatif, les réglages, le déclenchement et la relance dans Tauri. |
+| [OBJ-001](#obj-001) | REVIEW · objets | Vague 0 : décider selon le critère de sortie de la fiche. Les mesures complémentaires ne sont plus requises. |
+| [SRC-001](#src-001) | REVIEW · scènes | Vague 0 : décider selon le critère de sortie de la fiche. |
+| [OBJ-008](#obj-008) | BLOCKED · descriptions | Un candidat par vague, deux vagues au plus, puis décision D1. Avancer sur les tags sans attendre les phrases. |
+| [UI-010](#ui-010) | BLOCKED · sélecteur WebView2 et relance vérifiés sur `task/ui-010` | Raccorder les décodeurs, les consommateurs des réglages et le registre du catalogue. |
+| [CAT-010](#cat-010) | BLOCKED · lecture bornée vérifiée sur `task/cat-010` | Raccorder la reconstruction et vérifier la publication de la base dérivée et la sauvegarde. |
+| [DIST-001](#dist-001) | REVIEW · archive, échéance et reprise testées sur `task/dist-001` | Raccorder le catalogue applicatif, les réglages, le déclenchement et la relance dans Tauri. |
 | [DIST-003](#dist-003) | REVIEW · diagnostic expurgé et segment borné testés | Raccorder les états réels et démontrer la rotation de cinq journaux sur des fichiers applicatifs identifiés. |
 | [IDX-002](#idx-002) | REVIEW · identité UNC et lecteur mappé comparées sous Windows | Raccorder l’inventaire et l’inscription au catalogue après preuve de séparation entre sources réseau et destinations. |
 
@@ -194,7 +207,7 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [ARCH-005](#arch-005)
   - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0004](../adr/0004-interprocess-communication.md)
   - Résultat attendu — Une demande, sa réponse et une erreur sont corrélées par identifiant sur les flux standard.
-  - Preuve — [Schéma du worker V1](../../contracts/v1/worker.schema.json) et [test Rust/Python](../../src-tauri/tests/worker_protocol.rs). Sous Windows avec CPython 3.12.9, le test Rust reçoit sur le même flux une réponse `hello`, `VERSION_MISMATCH` et `INVALID_REQUEST` avec les identifiants attendus. Le schéma refuse les chemins transmis comme références, et les essais de cadrage confirment les refus UTF-8, les limites de taille et les diagnostics expurgés. Les tests utilisent des requêtes synthétiques. AI-003 et AI-004 réaliseront l’inférence et le raccordement au moteur.
+  - Preuve — [Schéma du worker V1](../../contracts/v1/worker.schema.json) et [test Rust/Python](../../src-tauri/tests/qualify-worker.ps1). Sous Windows avec CPython 3.12.9, le test Rust reçoit sur le même flux une réponse `hello`, `VERSION_MISMATCH` et `INVALID_REQUEST` avec les identifiants attendus. Le schéma refuse les chemins transmis comme références, et les essais de cadrage confirment les refus UTF-8, les limites de taille et les diagnostics expurgés. Les tests utilisent des requêtes synthétiques. AI-003 et AI-004 réaliseront l’inférence et le raccordement au moteur.
 
 ### ARCH-008
 
@@ -447,6 +460,7 @@ A1 · `crates/catalog/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-CAT-005](../requirements/02-catalog/derived-databases.md), [REQ-CAT-003](../requirements/02-catalog/database-migrations.md) · [ADR-0022](../adr/0022-derived-databases.md), [ADR-0015](../adr/0015-background-jobs.md), [ADR-0017](../adr/0017-backup-and-recovery.md)
   - Résultat attendu — Chaque base dérivée porte version de schéma et version minimale requise. Un schéma plus récent est refusé sans écriture avec un message explicite. Une base absente ou illisible se reconstruit en tâche de fond sans toucher au catalogue. La sauvegarde exclut ces bases.
   - Preuve partielle — Commit `fd79535`. Le catalogue vérifie les versions et le schéma dans la transaction de lecture remise au consommateur. Les essais synthétiques couvrent les deux versions trop récentes, le mauvais type de base et un fichier tronqué, avec comparaison des octets. Les 24 tests Rust et les 5 tests Python passent, ainsi que Clippy.
+  - Reprise locale — `cf6721f` et `7ec0dac` sur `task/cat-010`. La reconstruction d’une base absente publie sous un nom libre. Le correctif borne la lecture d’une base existante avant allocation. L’essai synthétique vérifie le refus au-delà de la limite et la préservation des octets. Les 28 tests du catalogue, les 25 contrôles d’accès source, le formatage et Clippy strict sur le catalogue passent.
   - Reprise — Raccorder le recalcul aux producteurs IDX-015 et SRC-004 et publier la base reconstruite avec remplacement sécurisé du fichier applicatif endommagé. Le stockage actuel permet uniquement la création exclusive. Vérifier la sauvegarde et la restauration avec DIST-001 et DIST-002.
 
 <a id="lot-idx"></a>
@@ -758,7 +772,8 @@ A8 · `src/` · [Tableau de bord](#tableau-de-bord)
   - Premier parcours — Sélecteur de dossier, liste des sources et cases à cocher pour JPEG, PNG, WebP, TIFF, HEIC et RAW. Signaler les formats dont le décodage est indisponible sur le poste. Utiliser des exemples synthétiques pour la recette du volet.
   - Preuve partielle — Commit `d652918` sur `task/ui-010`. Le sélecteur Windows alimente une liste de dossiers de session. Rust vérifie leur identité locale, leur séparation avec le profil applicatif et élimine les inscriptions en double. Les formats restent sélectionnés pendant la navigation. Les tests Rust sur le corpus synthétique, TypeScript, Node et le parcours Chromium avec IPC simulé passent.
   - Reprise locale — `7512656` sur `task/ui-010` publie des révisions de réglages sans écrasement. Le build frontend, neuf tests Tauri et 25 tests d’accès source ont été rejoués. Le test isolé vérifie la persistance du dossier, des formats, du quota et du périphérique ainsi que le refus d’un lien physique.
-  - Reste à valider — Le sélecteur dans WebView2, la persistance sécurisée des sources et préférences, la disponibilité des décodeurs et la prise en compte du quota et du périphérique par leurs moteurs. L’application du périmètre à l’import relève d’INT-001.
+  - Recette native — Sous Windows, le build `7512656` avec un identifiant Tauri de recette et un profil WebView2 dédié a ouvert le sélecteur natif. Un dossier de test vide et la désactivation du format RAW sont réapparus après fermeture puis relance du même profil.
+  - Reste à valider — Le registre de sources du catalogue, le signalement des décodeurs indisponibles et la prise en compte du quota et du périphérique par leurs moteurs. L’application du périmètre à l’import relève d’INT-001.
 
 <a id="lot-src"></a>
 
@@ -774,6 +789,7 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
   - Résultat attendu — Le rapport compare des requêtes françaises à des images témoins et consigne la décision sur le modèle.
   - Preuve partielle — [Résultats SigLIP 2 et BM25](../../worker/semantic/evaluation.md), `12c0e80`. Sur vingt formulations françaises et trente vues corrélées, SigLIP 2 retrouve une vue pertinente au premier rang pour les vingt, contre dix pour BM25. L’adoption de production attend la qualification Windows LPAC.
   - Qualification complémentaire — `a6733dc`, concordance du premier rang sur trois requêtes en CPU NumPy sous Windows LPAC. Le commit `9e3ae5b` reproduit les vingt classements de référence avec les encodeurs ONNX sous LPAC. Examiner ces résultats et les limites du corpus pour décider de l’adoption locale avant SRC-002.
+  - Critère de sortie — Adopter pour l’usage local si au moins 18 requêtes sur 20 placent une vue pertinente au rang 1, si les encodeurs ONNX reproduisent les classements sous LPAC et si la mémoire est mesurée avec la galerie ouverte. Ces trois points sont acquis (`12c0e80`, `9e3ae5b`, `d4031a6`). Sinon, passer en BLOCKED en nommant le critère manquant.
 
 ### SRC-002
 
@@ -988,6 +1004,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
   - Résultat attendu — Le rapport mesure erreurs, latence et mémoire sur le corpus avant adoption.
   - Preuve partielle — [Mesure sur RTX 3090](../../worker/objects/qualification-rt-detr.md), `3925085`. Huit instances annotées retrouvées sur huit vues et cinq classes. Une prédiction de table est hors périmètre. Débit de 40,92 images/s par lots de quatre sous WSL2 confiné. Confirmer sur un corpus plus représentatif et sur le runtime de production Windows avant adoption.
   - Qualification complémentaire — `89b644b`, précision 66,7 % et rappel 63,2 % sur douze vues difficiles. Windows LPAC retrouve les 32 régions sur vingt vues en CPU et avec DirectML, respectivement `fae0f3b` et `448d646`. La mesure mémoire et les limites de redistribution sont consignées en `da344ef`. Valider la qualité sur des scènes indépendantes pour la décision d’usage local. La revue de redistribution est suspendue.
+  - Critère de sortie — Adopter pour l’usage local si l’inférence passe par le worker de production sous LPAC sur des aperçus préparés par Rust, si un résultat périmé est refusé et si la précision, le rappel, la mémoire et le débit sont mesurés. Ces points sont acquis (`cfbfe2f`, `6c0356c`, `a7c5766`, `89b644b`, `da344ef`). Les fragmentations sous occultation sont des limites consignées, corrigeables via OBJ-007. Les tests sur d’autres véhicules ne bloquent pas l’adoption.
 
 ### OBJ-002
 
@@ -1046,6 +1063,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
   - Résultat attendu — Générer localement une phrase courte sur le contenu visible. Comparer les descriptions aux images annotées, relever omissions, inventions, débit et mémoire. Documenter la version du modèle. La vérification de licence est en pause. En cas d’échec, laisser la description automatique absente et permettre une reprise ciblée.
   - Preuve — `6f790a5` et `d02ac9f`. Sur sept images isolées, SmolVLM produit zéro phrase française fidèle. Avec deux consignes Qwen2-VL-2B produit deux phrases strictement utilisables sur sept pour chacune et projette plus de 24 h pour 60 000 photos. Reprendre avec un candidat qui satisfait la qualité et le débit. [Mesures](../../worker/captions/qualification-qwen.md)
   - Qualification complémentaire — `7f12464` et `092ac4a`, BLIP puis Marian produisent quatre phrases françaises utilisables sur sept et couvrent deux détails attendus sur quatorze, en 0,378 s par photo sur RTX 3090 sous WSL2. Reprendre sur la fidélité des phrases avant activation. [Rapport](../../worker/captions/qualification-blip-marian.md)
+  - Critère de sortie (proposé, à confirmer) — Au moins 70 % de phrases françaises utilisables sur le corpus annoté, aucun objet inventé sur les témoins négatifs, au plus 0,4 s par photo sur RTX 3090. Un candidat par vague, deux vagues au plus. Sinon, décision utilisateur D1.
 
 <a id="lot-geo"></a>
 
@@ -1472,7 +1490,8 @@ A11 · `crates/admin/ et packaging/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [CAT-008](#cat-008), [SEC-005](#sec-005)
   - Références — [REQ-ADM-001](../requirements/10-administration/backup.md), [REQ-CAT-003](../requirements/02-catalog/database-migrations.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0017](../adr/0017-backup-and-recovery.md)
   - Résultat attendu — Une sauvegarde cohérente inclut les corrections pendant une écriture et ne copie pas les originaux.
-  - Preuve partielle — `febe3e4` sur `task/dist-001`. 28 tests Rust, cinq tests de schéma, format et Clippy strict validés. Archive SQLite cohérente en WAL, manifeste SHA-256, corruption et conflit de nom refusés, relance sous un nom libre et état quotidien restauré à partir d’une archive vérifiée. Le déclenchement au démarrage puis périodiquement, la découverte de la dernière archive et la relance depuis l’interface attendent le raccordement au catalogue et au profil applicatifs.
+  - Preuve partielle — `febe3e4` sur `task/dist-001`. Archive SQLite cohérente en WAL, manifeste SHA-256, corruption et conflit de nom refusés, relance sous un nom libre et état quotidien restauré à partir d’une archive vérifiée.
+  - Reprise locale — `cf27866` retrouve la dernière archive valide après relance, dans une racine applicative réservée et sous un budget explicite de lecture. L’essai écarte une archive plus récente tronquée et refuse un dossier source. Les 28 tests du catalogue, les 25 contrôles d’accès source et Clippy strict passent. Le démarrage, le déclenchement périodique et la relance depuis l’interface attendent le raccordement au catalogue et au profil applicatifs dans Tauri.
 
 ### DIST-002
 

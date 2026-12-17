@@ -10,6 +10,18 @@ Le lanceur long suit par défaut INT-015 et ses prérequis. Le mode `-Simulation
 
 Pour une commande intégrée limitée à une heure, `./docs/action-plan/lancer-priorites.ps1` conserve le mode borné de 45 minutes. Les deux lanceurs partagent le même verrou. [Incident de délai](post-mortem-timeout-priorites-2026-12-17.md)
 
+## Variante Claude Code · exécution par vagues
+
+Le lanceur Claude est une copie adaptée du lanceur long. Chaque contexte neuf de Claude Code lance une vague de quatre sous-agents au plus, un par voie et par worktree. A0 intègre chaque jalon par cherry-pick, un commit par jalon. La boucle enchaîne les vagues jusqu’à la réserve de clôture. Elle s’appuie sur la section [Vagues parallèles](todo-priorites.md#vagues-parallèles) et sur la [revue du 17 décembre](revue-2026-12-17.md).
+
+```powershell
+pwsh -NoProfile -File .\docs\action-plan\lancer-implementation-claude.ps1 -Minutes 240
+pwsh -NoProfile -File .\docs\action-plan\lancer-implementation-claude.ps1 -Simulation   # mission et commande, sans appel
+pwsh -NoProfile -File .\docs\action-plan\test-implementation-claude.ps1                 # recette hors ligne
+```
+
+Options : `-Objectif INT-015` restreint le périmètre, `-Agents` vaut 1 à 6, `-Model` et `-Effort` règlent le modèle (opus et high par défaut), `-Permissions` vaut auto par défaut, `-Edgee` passe par `edgee launch claude`. Le lanceur refuse de démarrer si la TODO ou le plan ont des changements non commités. Il partage le verrou des lanceurs Codex. Chaque vague écrit `sortie-N.json`, avec le coût et l’identifiant `claude --resume`, et `session-N.md` dans `target/priorites/`. Le rapport déclare tous les commits dans `JALONS:`. Un commit non déclaré, une fusion ou un fichier de notice font échouer le contrôle.
+
 Pour reprendre la réalisation jusqu’à la livraison, utiliser la [procédure d’exécution V1](execution-v1.md). Elle couvre les worktrees à récupérer, les vérifications de lancement et la mise à jour du suivi à chaque intégration.
 
 1. Ouvrir le [tableau de bord](implementation-plan.md) et repérer le lot concerné.

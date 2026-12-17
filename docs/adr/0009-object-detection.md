@@ -24,4 +24,6 @@ Les catégories absentes du détecteur peuvent rester accessibles via la recherc
 
 Évaluer précision, objets manqués et débit par lot sur des scènes variées. Vérifier les droits de redistribution avant de retenir les poids.
 
+Le 16 décembre 2026, RT-DETR R50-vd (Apache-2.0) a retrouvé les huit instances annotées sur huit vues de qualification. Le lot de quatre a atteint 40,92 images/s sur RTX 3090 dans un environnement WSL2 hors ligne. Le corpus comprend cinq classes, deux témoins négatifs et un montage qui répète le même chat. L’adoption reste proposée en attendant des cas plus difficiles et l’inférence sous LPAC Windows, où l’import de PyTorch a échoué avec WinError 10013. [Mesures et protocole](../../worker/objects/qualification-rt-detr.md)
+
 [Tâches du plan](../action-plan/implementation-plan.md) — OBJ-001, OBJ-002, OBJ-005, AI-006.

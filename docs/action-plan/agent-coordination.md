@@ -22,9 +22,34 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | OBJ-001-D | A0 | `d9b41f3` | `.worktrees/obj-001-d` (worker/objects, test Windows du transport, registre et suivi), copie temporaire dédiée | 2026-12-17 14:25 UTC | 12 000 | DONE · réservation de 13:50 UTC libérée après validation du lot RT-DETR sous LPAC |
 | OBJ-001-C | A0 | `5afe046` | `.worktrees/obj-001-c/worker/objects`, suivi A0 et copie temporaire pf-obj001-c-5afe046 | 2026-12-17 14:15 UTC | 8 000 | DONE · réservation de 13:43 UTC libérée après validation des huit vues sous LPAC DirectML |
 | OBJ-001-B | A0 | `9fb68c3` | `.worktrees/obj-001-b/worker/objects`, suivi A0 et copie temporaire pf-obj001-b-9fb68c3 | 2026-12-17 14:00 UTC | 12 000 | DONE · qualification CPU LPAC en série, réservation de 13:34 UTC libérée après validation |
+| PLAN-INT-015 | A0 | `fcccc73` | `.worktrees/plan-int-015/docs/action-plan/` et suivi A0 | 2026-12-17 12:30 UTC | 4500 | DONE · 9fb68c3 · simulation et recette hors ligne, réservation libérée |
+| PLAN-IDX | A0 | `0a50050` | `.worktrees/plan-idx/docs/action-plan/` et suivi A0 | 2026-12-17 11:10 UTC | 6 000 | DONE · fcccc73 · statut et recette hors ligne, réservation libérée |
+| IDX-007 et IDX-009 galerie | A0 | `59bf94b` | `.worktrees/idx-007-009` indexer, src-tauri, src, tests et suivi A0 | 2026-12-17 10:15 UTC | 32 000 | DONE · bbc52f0, b063a00, 0a50050 · 394 miniatures sur 394, réservation libérée |
+| IDX-005 | A2 | cd170e9 | idx-005, metadata.rs et test, A0 manifeste/module | 22:21 UTC | 6 000 | BLOCKED · libérée, normalisation intégrée en 8986aef, extraction LPAC à qualifier |
+| IDX-005 raccordement | A2 | a3e8ad5 | idx-005, transport ExifTool Tauri, recette Windows, module extraction et manifeste/verrou | 22:56 UTC | 10 000 | DONE · libérée, 040ab76 intégré en e016c7d |
+| IDX-011 | A2 | e016c7d | idx-011, crates/indexer et méthodes de réconciliation dédiées dans crates/catalog, manifestes des crates concernés, tests | 23:06 UTC | 10 000 | DONE · c32f9ad, libérée |
+| INT-014 galerie | A8 | c32f9ad | int-014-ui, src/ et tests frontend | 23:16 UTC | 10 000 | DONE · libérée, f8b762c |
 | INT-014 recette WebView2 | A8 | f8b762c | int-014-webview, src-tauri/tests/support/gallery_webview.rs et JS de recette | 23:25 UTC | 10 000 | DONE · libérée, voir la reprise du 16 décembre à 23 h 30 UTC |
+| INT-014 recherche | A1 | c32f9ad | int-014-search, crates/catalog, migrations et tests associés | 23:16 UTC | 10 000 | DONE · libérée, 3a0dbcb |
 | INT-014 mesure précoce | A10 | 3a0dbcb | int-014-benchmark, qa/ et src-tauri/examples/ ; branche moteur à reprendre localement | 23:24 UTC | 10 000 | DONE · libérée, voir la reprise du 16 décembre à 23 h 30 UTC |
 | INT-014 raccordement | A0 | e016c7d / c32f9ad | int-014-files puis raccordement Tauri, manifestes, contrats et recette | 23:43 UTC | 25 000 | DONE · libérée, voir la reprise du 16 décembre à 23 h 30 UTC |
+| IDX-006 | A2 | cd170e9 | idx-006, decode.rs et test, A0 manifeste/module | 22:21 UTC | 6 000 | DONE · libérée, 514bfcc intégré en e9151d8 |
+| AI-004 | A3 | cd170e9 | ai-004, worker.rs, worker/, tests transport et qualification, lib.rs délégué par A0 | 22:25 UTC | 10 000 | DONE · libérée, eee90eb intégré en cb25fcb |
+| AI-008 | A3 | cb25fcb | ai-008, worker/core et API Rust des lots, qualification Windows | 22:35 UTC | 10 000 | DONE · libérée, 446cdd6 |
+| AI-009 | A3 | 446cdd6 | ai-009, scheduler.rs, tests et sonde LPAC | 22:43 UTC | 6 000 | DONE · libérée, af2c0a3 |
+| SRC-001 | A4 | af2c0a3 | src-001, worker/semantic et rapport ; GPU après OBJ-001 | 22:53 UTC | 10 000 | REVIEW · libérée, 9fcf7de intégré en 12c0e80 |
+| Revue préalable INT-014 | A1 | 12c0e80 | lecture seule des API catalogue et source-access depuis src-001, plan du répertoire principal | 22:55 UTC | 5 000 | Libérée · VFS Win32 standard non qualifié pour les auxiliaires |
+| Préparation stockage INT-014 | A1 | e016c7d | int-014-storage, crate indépendante crates/catalog-storage (VFS WAL, tests, manifestes privés) ; A0 prépare les handles protégés | 23:08 UTC | 10 000 | DONE · libérée, 2ed562b |
+| INT-014 moteur | A3 | 2ed562b | int-014-engine, src-tauri/src/library.rs, lib.rs, Cargo.toml et Cargo.lock, test moteur dédié | 23:18 UTC | 10 000 | DONE · libérée, 3dd673e |
+| AI-010 | A3 | 446cdd6 | ai-010, recovery.rs, batches.py et tests | 22:43 UTC | 6 000 | DONE · libérée, d7db520 intégré en a3e8ad5 ; ordonnanceur commun dans 4a86ffe |
+| OBJ-008 | A6 | a3e8ad5 | obj-008, worker/captions et rapport ; GPU après SRC-001 | 22:54 UTC | 10 000 | REVIEW · première évaluation livrée, 92505f3, candidat écarté |
+| OBJ-008 candidat multilingue | A6 | 92505f3 | obj-008, worker/captions et rapport Qwen2-VL ; GPU exclusif | 23:02 UTC | 10 000 | BLOCKED · libérée, d02ac9f, qualité et débit insuffisants |
+| OBJ-001 | A6 | 446cdd6 | obj-001, worker/objects, recette RT-DETR et rapport, créneau GPU exclusif | 22:47 UTC | 10 000 | REVIEW · libérée, 71ac004 intégré en 3925085 ; adoption Windows ouverte |
+| Préparation OBJ-001 / SRC-001 / OBJ-008 | A0 | cb25fcb | qualification-modeles, recette Windows LPAC de mesure dans src-tauri/src/worker/windows.rs et tests, copies d’évaluation temporaires | 22:39 UTC | 10 000 | Libérée · refus Winsock sous LPAC, environnement indépendant WSL2 sans réseau préparé ; GPU attribué successivement |
+| SEC-006 | A0 (A12) | `86faeb1` | `.worktrees/sec-006/src-tauri/`, worker, ADR, suivi | 2026-12-16 22:25 UTC | 20 000 | DONE · `cd170e9`, lancement LPAC et refus sur source synthétique validés, réservation libérée |
+| LON-003 | A0 | `1f549e0` | `.worktrees/lon-003/docs/action-plan/` et suivi A0 | 2026-12-17 07:40 UTC | 10 000 | DONE · 07e2f3d · simulations et recette hors ligne, réservation libérée |
+| LON-002 | A0 | `175e610` | `.worktrees/lon-002/docs/action-plan/` et suivi A0 | 2026-12-17 07:25 UTC | 8 000 | DONE · 1f549e0 · pause des audits de licences, réservation libérée |
+| LON-001 | A0 | `622cc27` | `.worktrees/lon-001/docs/action-plan/` scripts, TODO et README | 2026-12-17 01:05 UTC | 20 000 | DONE · 11653da · deux contextes Edgee sur dépôt synthétique, réservation libérée |
 | ARCH-001 | A0 | `d46669f` | `src-tauri/`, `.gitignore`, plan et registre | 2026-12-13 16:46 | 6 000 | DONE · libérée |
 | ARCH-002 | A0 | `6cb9e72` | `src/`, manifestes npm et frontend, `src-tauri/`, `.gitignore`, plan et registre | 2026-12-13 16:55 | 6 000 | DONE · libérée |
 | ARCH-003 | A0 | `fb315d8` | `worker/`, plan et registre | 2026-12-13 17:06 | 6 000 | DONE · libérée |
@@ -41,6 +66,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | CAT-001 | A0 (rôle A1) | `eebcf18` | `crates/catalog/`, plan et registre | 2026-12-13 18:57 | 6 000 | DONE · libérée |
 | CAT-002 | A0 (rôle A1) | `c403cac` | `crates/catalog/`, `crates/source-access/src/root_registry.rs`, plan et registre | 2026-12-13 19:04 | 6 000 | DONE · libérée |
 | CAT-003 | A0 (rôle A1) | `cb9c124` | `crates/catalog/`, plan et registre | 2026-12-13 19:20 | 6 000 | DONE · libérée |
+| SEC-006 | A0 (A12) | `ec811c9` | worktree sec-006, sonde LPAC, ADR et registre | 2026-12-16 21:28 UTC | 10 000 | BLOCKED · réservation libérée, création LPAC réussie, Python quitte avec 0xC0000135 puis 0xC0000022 sur copie isolée |
 | SEC-006 | A0 (A12) | `ce5d728` | `crates/source-access/`, `docs/adr/`, plan et registre | 2026-12-13 19:44:59 | 6 000 | BLOCKED · libérée |
 | CAT-004 | A0 (A1) | `dbb0d40` | `crates/catalog/`, plan et registre | 2026-12-13 19:51:09 | 10 000 | DONE · libérée |
 | CAT-005 | A0 (A1) | `ac4bd91` | `crates/catalog/`, plan et registre | 2026-12-13 20:03:32 | 6 000 | DONE · libérée |
@@ -102,6 +128,11 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 | DIST-003 | A0 (A11) | `6810f3d` | `crates/admin/`, tests et exigences de diagnostic | 2026-12-15 00:25:00 | 10 000 | REVIEW · socle `202712e` testé, réservation libérée |
 | IDX-002 | A0 (A2 et A12) | `6810f3d` | `crates/source-access/`, REQ-IDX-007 | 2026-12-15 00:25:00 | 6 000 | REVIEW · inspection `6b99b27` testée, réservation libérée |
 | QA-001 | A0 (A10) | `0d4ac51` | `qa/reference_corpus.py`, `qa/test_reference_corpus.py` | 2026-12-15 00:33:30 | 6 000 | DONE · libérée · horodatage ZIP déterministe dans `c037318` |
+| DIST-001 | A0 (A11, coordination A12) | `febe3e4` | `.worktrees/dist-001/crates/catalog/`, `.worktrees/dist-001/crates/source-access/`, suivi A0 | 2026-12-15 06:45:00 | 6 000 | REVIEW · repérage des primitives d’accès terminé, réservation libérée |
+| DIST-001 | A0 (A11, coordination A12) | `febe3e4` | `.worktrees/dist-001/crates/catalog/`, `.worktrees/dist-001/crates/source-access/`, suivi A0 | 2026-12-15 07:03:00 | 6 000 | REVIEW · découverte d’archives vérifiée dans `cf27866`, réservation libérée |
+| CAT-010 | A0 (A1, coordination A12) | `cf6721f` | `.worktrees/cat-010/crates/catalog/src/derived/rebuild.rs`, `.worktrees/cat-010/crates/source-access/src/application_file.rs`, suivi A0 | 2026-12-15 07:03:00 | 5 000 | BLOCKED · correctif vérifié dans `7ec0dac`, producteurs et recette applicative attendus, réservation libérée |
+| UI-010 | A0 (A8) | `7512656` | `.worktrees/ui-010/src-tauri/target/`, profil et source synthétiques de recette, suivi A0 | 2026-12-15 07:09:00 | 5 000 | BLOCKED · configuration de recette préparée, reprise interrompue, réservation libérée |
+| UI-010 | A0 (A8) | `7512656` | `.worktrees/ui-010/src-tauri/target/`, profil et source synthétiques de recette, suivi A0 | 2026-12-15 13:55:00 | 5 000 | BLOCKED · sélecteur WebView2 et relance vérifiés, intégration des réglages ouverte, réservation libérée |
 
 Les lignes de réservation conservent l’historique des reprises. Le statut courant est celui du [plan](implementation-plan.md). Un lot en `REVIEW` avec un commit en attente doit être repris dans son worktree avant la revue d’intégration. Les preuves et états du plan partagé sont tenus par A0.
 

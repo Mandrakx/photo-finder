@@ -12,6 +12,16 @@ Le [plan d’implémentation](implementation-plan.md) comptabilise **76 tâches 
 
 ## Historique des sessions
 
+[Priorités produit](implementation-plan.md#priorités-produit-du-16-décembre-2026) — SEC-006 débloque l’import des métadonnées et les analyses locales. Viser INT-014 puis INT-015.
+
+### Session A0 du 16 décembre, ouverte à 22:14 UTC
+
+La base de départ est `cd170e9` sur `main`. Les branches `task/idx-005`, `task/idx-006` et `task/ai-004` disposent chacune de leur dossier homonyme sous `.worktrees/`. Les changements documentaires présents à l’ouverture sont conservés dans le répertoire principal. Cette session prévoit uniquement des intégrations locales.
+
+- **IDX-005.** Le normaliseur et ses sept nouveaux tests sont intégrés dans `8986aef`. Les fichiers sont `crates/indexer/{Cargo.toml,Cargo.lock,src/lib.rs,src/metadata.rs,tests/metadata.rs}`. Les deux tentatives de récupération de la distribution Windows x64 13.69 depuis SourceForge ont donné HTTP 503. Reprendre avec une archive vérifiée, une exécution LPAC et une image synthétique comportant un appareil connu et le mot-clé IPTC « Été ». IDX-011 et INT-014 attendent cette qualification.
+- **IDX-006.** Le commit de tâche `514bfcc` est intégré en `e9151d8` avec le manifeste et le verrou communs. Fichiers propres au décodeur : `crates/indexer/src/decode.rs` et `crates/indexer/tests/decode.rs`. Les quatre formats donnent les pixels orientés attendus, et un JPEG tronqué laisse traiter l’image suivante. Les seuils de l’API sont 128 Mio en entrée, 32 768 pixels par côté et 512 Mio pour les tampons de pixels.
+- **Contrôles communs.** Depuis `main`, `cargo fmt --manifest-path crates/indexer/Cargo.toml --check`, `cargo test --locked --manifest-path crates/indexer/Cargo.toml` (12 tests) et `cargo clippy --locked --manifest-path crates/indexer/Cargo.toml --all-targets -- -D warnings` réussissent. La suite `cargo test --locked --manifest-path crates/source-access/Cargo.toml` passe aussi, ainsi que les sept essais du corpus et du benchmark avec `python -B -m pytest qa -p no:cacheprovider -q`. Le worker de base passe 22 tests sur Python 3.12 avec la commande uv du README, en mode hors ligne.
+
 | Tâche | Résultat et vérification |
 |---|---|
 | IDX-004 | Présélection des formats par en-tête, via une lecture d’au plus 4 Kio sur un handle vérifié. Les essais Windows couvrent la casse, les exclusions et les contenus incompatibles. |
@@ -44,8 +54,8 @@ Les contrôles locaux couvrent le build Tauri côté interface, le parcours Chro
 ## Prochaines tâches consignées avant la session du 17 décembre
 
 - **Priorité produit.** [UI-010](implementation-plan.md#ui-010) conserve `7512656` sur `task/ui-010`. La persistance a été rejouée sur un profil applicatif synthétique. Le sélecteur natif WebView2, les décodeurs, les consommateurs du quota et du périphérique et le registre de sources du catalogue restent à vérifier.
-- **Chemin critique.** [SEC-006](implementation-plan.md#sec-006) conserve `ec811c9` sur `task/sec-006`. Le point d’entrée refuse de lancer le worker sans confinement vérifié. La sonde LPAC n’a pas lancé Python. Qualifier le lancement Windows avec un flux ou dérivé autorisé et les refus d’accès sur des fichiers synthétiques. Les dépendants directs sont **AI-004**, **IDX-005**, **IDX-006** et **SEC-014**.
-- **Coordination ADR.** Les branches UI-010 et SEC-006 utilisent toutes deux le numéro 0023 pour des décisions distinctes. Attribuer des numéros distincts et mettre à jour les liens à l’intégration.
+- **Chemin critique.** SEC-006 validée dans `cd170e9`. IDX-005, IDX-006 et AI-004 sont prioritaires.
+- **Coordination ADR.** Le confinement utilise ADR-0024. UI-010 conserve ADR-0023.
 - **Lots intégrés.** [ANN-005](implementation-plan.md#ann-005) `6d9cdb7`, [AI-006](implementation-plan.md#ai-006) `5cf953d` et [GEO-002](implementation-plan.md#geo-002) `d4814b3` avec la CI `030f81a`. Les changements de coordination du worktree ANN-005 et les préférences locales d’UI-010 ont été préservés.
 - **Sauvegarde en revue.** [DIST-001](implementation-plan.md#dist-001) conserve `febe3e4` dans `.worktrees/dist-001`. L’archive quotidienne est vérifiée avec un catalogue WAL synthétique. Raccorder le déclenchement dans Tauri après ouverture vérifiée du catalogue et du profil, puis rejouer les contrôles avec le schéma intégré.
 - **Diagnostics en revue.** [DIST-003](implementation-plan.md#dist-003) conserve `202712e` dans `.worktrees/dist-003`. Aperçu, export et segments bornés sont vérifiés sur données synthétiques. Le collecteur de production et la rotation à cinq fichiers restent à raccorder.

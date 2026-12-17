@@ -12,8 +12,10 @@ Le catalogue alimente l’index de texte dans la même transaction que les modif
 - [ ] Modifier une description retire les termes obsolètes et rend les nouveaux disponibles sans recalcul des vecteurs.
 - [ ] Une requête vide rend la galerie filtrée ou la photothèque si aucun filtre n’est actif.
 
+- [ ] Dès l’import, retrouver une fiche par appareil ou mot-clé intégré. Après analyse, combiner texte importé, description automatique active et filtre par mot-clé exact. Une mention dans le seul texte ne satisfait pas ce filtre.
+
 ## Traçabilité
 
-- [Tâches](../../action-plan/implementation-plan.md) · CAT-006, SRC-006
-- ADR · [ADR-0005](../../adr/0005-sqlite-catalog.md), [ADR-0018](../../adr/0018-natural-language-search.md)
+- [Tâches](../../action-plan/implementation-plan.md) · CAT-006, SRC-006, INT-014, INT-015
+- ADR · [ADR-0025](../../adr/0025-local-captions.md), [ADR-0005](../../adr/0005-sqlite-catalog.md), [ADR-0018](../../adr/0018-natural-language-search.md)
 - [REQ-SEC-001 — Intégrité des originaux](../11-non-functional/original-files-immutability.md)

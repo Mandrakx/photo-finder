@@ -12,6 +12,6 @@ Lire localement EXIF, IPTC et XMP avec ExifTool en mode lecture. Séparer valeur
 
 ## Traçabilité
 
-- [Tâches](../../action-plan/implementation-plan.md) · IDX-005, SEC-006, SEC-012
+- [Tâches](../../action-plan/implementation-plan.md) · IDX-005, INT-014, SEC-006, SEC-012
 - ADR · [ADR-0010](../../adr/0010-local-geocoding.md), [ADR-0011](../../adr/0011-incremental-indexing.md), [ADR-0020](../../adr/0020-original-files-immutability.md)
 - [REQ-SEC-001 — Intégrité des originaux](../11-non-functional/original-files-immutability.md)

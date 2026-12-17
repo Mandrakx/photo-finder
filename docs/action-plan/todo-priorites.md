@@ -6,6 +6,49 @@ A0 pilote le développement sur Windows. INT-014 est livré. Le lanceur long sui
 
 L’audit des licences et notices est en pause jusqu’à demande explicite, y compris les travaux de redistribution de SRC-001 et OBJ-001. Cette décision remplace les anciennes suites relatives aux licences. Conserver les justificatifs acquis. Les anciennes rubriques chronométrées et les suites de jalons restent des références techniques. Les actions ci-dessous priment.
 
+## Vagues parallèles
+
+Section lue par le [lanceur Claude](lancer-implementation-claude.ps1). Pour ce lanceur, elle prime sur la file INT-015 et sur les suites des anciennes notes de reprise. Source : [revue du 17 décembre](revue-2026-12-17.md).
+
+**Règles anti-dérive**
+
+- Un jalon livre du code produit testé ou une décision consignée. Une mesure ou une note seule ne compte pas comme jalon si les critères de sortie sont déjà évaluables.
+- Au plus deux sous-jalons par tâche et par vague. Au troisième, décider : DONE, ou BLOCKED avec la condition de reprise. On peut aussi changer de voie.
+- Une évaluation se ferme sur ses critères de sortie, pas sur l’exhaustivité. Les limites mesurées passent dans la fiche et la tâche suivante en tient compte.
+- Les licences restent en pause : DIST-007, notices et attributions.
+- Un seul agent à la fois sur le GPU, avec le jeton noté dans la réservation. Les recettes LPAC s’exécutent sur l’hôte. Le bac à sable de l’agent ne crée pas de profil LPAC.
+- A0 garde `src-tauri/src/lib.rs`, `main.rs`, les manifestes et verrous Cargo et npm, `contracts/` et les fichiers de suivi. Les agents livrent leur code dans leurs crates ou modules. A0 fait le raccordement Tauri.
+
+**Critères de sortie des évaluations**
+
+| Tâche | Adopter si | Sinon |
+|---|---|---|
+| OBJ-001 RT-DETR | Inférence par le worker de production sous LPAC sur des aperçus préparés par Rust (G, H, M), refus d’un résultat périmé (I), précision et rappel mesurés sur des vues difficiles (`89b644b`), mémoire et débit relevés. Les limites d’occultation sont consignées et corrigeables par OBJ-007. | BLOCKED avec le critère manquant |
+| SRC-001 SigLIP 2 | Au moins 18 sur 20 requêtes françaises avec une vue pertinente au rang 1, contre 10 pour BM25 (`12c0e80`). Classements reproduits par les encodeurs ONNX sous LPAC (`9e3ae5b`). Mémoire mesurée avec la galerie ouverte (`d4031a6`). | BLOCKED avec le critère manquant |
+| OBJ-008 descriptions | *Proposition à confirmer par l’utilisateur.* Au moins 70 % de phrases utilisables sur le corpus annoté, aucun objet inventé sur les témoins négatifs, au plus 0,4 s par photo sur RTX 3090. | Après deux vagues sans candidat qualifié, arrêter. A0 demande la décision D1 : phrase gabarit tirée des tags d’OBJ-006, ou retrait d’OBJ-008 des prérequis d’INT-015. |
+
+**Voies.** Prérequis du plan obligatoires. On recalcule après chaque intégration avec `status-v1.py`.
+
+| Voie | Séquence | Chemins principaux | GPU |
+|---|---|---|---|
+| 1 · Objets et scènes | Décision OBJ-001 → OBJ-002 → OBJ-003, avec OBJ-004 dès la décision. Décision SRC-001 → SRC-002 → OBJ-005, puis SRC-003 et SRC-004. Ensuite OBJ-006 → OBJ-007 → INT-015-OBJETS (A0). | `worker/objects/`, `worker/semantic/`, `crates/catalog` (résultats) | Oui |
+| 2 · Descriptions | Un candidat OBJ-008 par vague, deux vagues au plus, puis décision. INT-015-PHRASE (A0) après validation. | `worker/captions/` | Quand la voie 1 le libère |
+| 3 · Import | UI-010 (décodeurs et registre) et IDX-013 → IDX-008 → IDX-002 → IDX-012 → IDX-014 → INT-001 → INT-002 et INT-008 | `crates/indexer/`, `crates/source-access/`, `src/` | Non |
+| 4 · Catalogue et exploitation | DIST-001 → DIST-002, DIST-003, DIST-004 → DIST-006, IDX-015 → IDX-016, CAT-010 après IDX-015 et SRC-004 | `crates/catalog/`, `crates/catalog-storage/`, `worker/` (embarquement) | Non |
+| Réserve | GEO-001 → GEO-005 et GEO-007. FAC-001 → FAC-002 → FAC-011 et FAC-012. QA-002 dès IDX-008. | `crates/geo/`, `worker/faces/`, `qa/` | FAC seulement |
+
+**Vagues prévues**
+
+| Vague | A0 | Agents en parallèle (au plus 4) |
+|---|---|---|
+| 0 | Décision OBJ-001 et SRC-001 selon les critères. Un commit de décision par tâche, avec la fiche, le statut et les compteurs. | Lancer la vague 1 dans la même session dès les décisions prises. |
+| 1 | Raccordement Tauri de DIST-001 et DIST-003 | OBJ-002 + OBJ-004 · OBJ-008 candidat 1 · UI-010 + IDX-013 · DIST-001 + DIST-003 (côté crates) |
+| 2 | Raccordement UI-010 et IDX-002. Intégration d’OBJ-003. | OBJ-003 puis SRC-002 · OBJ-008 candidat 2 ou décision · IDX-008 + IDX-002 · DIST-002 + DIST-004 |
+| 3 | INT-015-OBJETS dès OBJ-007 | OBJ-005 → OBJ-006 → OBJ-007 · réserve GEO-001 · IDX-012 → IDX-014 · DIST-006 + IDX-015 |
+| 4 | INT-001, puis INT-015-PHRASE et INT-015 selon D1 | INT-002 · INT-008 · QA-002 · CAT-010 ou FAC-001 |
+
+Ensuite, poursuivre la V1 dans l’ordre de `status-v1.py`, en gardant quatre voies actives tant qu’il reste des tâches prêtes.
+
 ## Reprise après la galerie locale
 
 Les quatre premiers parcours sont validés. La [recette HEIC et cache](implementation-plan.md#idx-007) a affiché les 394 images de contrôle, panorama inclus. Conserver cette recette lors des changements de rendu. L’indexation des métadonnées et les annotations personnelles sont déjà intégrées.

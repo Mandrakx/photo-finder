@@ -30,6 +30,9 @@ Les 17 décisions `Accepted` fixent les règles de conception. Les 5 décisions 
 | [ADR-0020](0020-original-files-immutability.md) | Garantir la lecture seule absolue des originaux | Accepted |
 | [ADR-0021](0021-near-duplicates.md) | Proposer les quasi-doublons visuels sans jamais les supprimer | Proposed |
 | [ADR-0022](0022-derived-databases.md) | Séparer le catalogue de référence des bases dérivées reconstructibles | Proposed |
+| [ADR-0024](0024-windows-worker-confinement.md) | Confiner le worker Windows avec LPAC | Accepted |
+| [ADR-0025](0025-local-captions.md) | Décrire les photos localement et indexer les descriptions | Proposed |
+| [ADR-0026](0026-local-gallery-storage.md) | Ouvrir le catalogue local sur des handles vérifiés | Accepted |
 
 ## Faire évoluer une décision
 
