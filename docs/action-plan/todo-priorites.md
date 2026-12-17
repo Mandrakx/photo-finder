@@ -793,3 +793,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `python -X utf8 docs/action-plan/status-v1.py` donne 78/160 DONE. Critères acquis par `12c0e80` (20/20 contre 10 BM25), `9e3ae5b` (ONNX sous LPAC), `d4031a6` (mémoire).
 - Limites — Corpus de trente vues corrélées. Redistribution en pause.
 - Suite — SRC-002 puis OBJ-005, SRC-003 et SRC-004.
+
+- [x] **OBJ-002-A** Post-traitement du détecteur renvoyant zéro à N détections par vue.
+
+### Reprise après OBJ-002-A
+
+- Fichiers — `worker/objects/detections.py`, `worker/objects/test_detections.py` (`3b4630b60239415d083bba8b360178189ea5ecb2`).
+- Tests — `python -X utf8 -B -m unittest discover -s worker/objects` : 20 tests OK, dont 6 nouveaux sur tenseurs synthétiques (zéro, un, plusieurs classes, quatre occurrences, tenseur non fini).
+- Limites — OBJ-002 reste TODO : `evaluation_native.infer` garde sa copie de la logique et le worker de production n’appelle pas encore `detections()`. Pas de NMS.
+- Suite — Brancher `detections()` dans le worker de production, valider sous LPAC, puis OBJ-003 et OBJ-004.
