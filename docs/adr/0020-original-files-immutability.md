@@ -18,10 +18,10 @@ Un avertissement ou une comparaison textuelle de préfixes ne protège pas des a
 
 ## Conséquences
 
-Valider les racines dans les deux sens à l’inscription et avant chaque mutation. Vérifier les identités réelles, les parents et la cible par des handles stables, y compris pour les chemins réseau. Refuser les redirections douteuses, les fichiers partagés par liens physiques et toute identité indémontrable. Créer les exports exclusivement sans écrasement. Limiter le retrait et les doublons au catalogue. Bloquer l’opération dès qu’une garantie manque.
+Ouvrir les sources en lecture seule. Écrire uniquement dans le profil applicatif ou un dossier d’export distinct des sources, sans écrasement. Limiter le retrait et les doublons au catalogue. Les moyens sont proportionnés à un usage personnel local selon [ADR-0027](0027-proportionate-security.md) : pas de preuve d’identité par handles, de cas adverses ni de confinement obligatoire pour les nouveaux travaux.
 
 ## Validation et réexamen
 
-Condition de livraison permanente. Vérifier droits demandés, tentatives de mutation, noms, contenus, métadonnées et arborescences sur des jeux synthétiques, y compris en cas de panne. Seuls les mécanismes de protection peuvent être révisés, jamais l’invariant.
+Condition de livraison permanente. Vérifier noms, tailles, dates et empreintes d’un dossier de copies avant et après les parcours (SEC-011). Seuls les mécanismes de protection peuvent être révisés, jamais l’invariant.
 
-[Tâches du plan](../action-plan/implementation-plan.md) — SEC-001 à SEC-015, QA-012.
+[Tâches du plan](../action-plan/implementation-plan.md) — SEC-001 à SEC-011, SEC-013.

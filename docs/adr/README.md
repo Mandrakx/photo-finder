@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [Plan de travail](../action-plan/implementation-plan.md) · [Modèle](0000-template.md)
 
-**[ADR-0020](0020-original-files-immutability.md) s’applique à toutes les décisions.** Les originaux et leurs dossiers restent strictement en lecture seule. Toute ambiguïté bloque la mutation.
+**[ADR-0020](0020-original-files-immutability.md) s’applique à toutes les décisions.** Les originaux et leurs dossiers restent strictement en lecture seule. [ADR-0027](0027-proportionate-security.md) limite la sécurité à cet invariant.
 
 Les 17 décisions `Accepted` fixent les règles de conception. Les 5 décisions `Proposed` désignent des technologies candidates à valider sur la machine cible. Le statut indique le choix technique, indépendamment de l’avancement du code.
 
@@ -33,6 +33,7 @@ Les 17 décisions `Accepted` fixent les règles de conception. Les 5 décisions 
 | [ADR-0024](0024-windows-worker-confinement.md) | Confiner le worker Windows avec LPAC | Accepted |
 | [ADR-0025](0025-local-captions.md) | Décrire les photos localement et indexer les descriptions | Proposed |
 | [ADR-0026](0026-local-gallery-storage.md) | Ouvrir le catalogue local sur des handles vérifiés | Accepted |
+| [ADR-0027](0027-proportionate-security.md) | Proportionner la sécurité à un usage personnel local | Accepted |
 
 ## Faire évoluer une décision
 

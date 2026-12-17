@@ -20,7 +20,7 @@ pwsh -NoProfile -File .\docs\action-plan\lancer-implementation-claude.ps1 -Simul
 pwsh -NoProfile -File .\docs\action-plan\test-implementation-claude.ps1                 # recette hors ligne
 ```
 
-Options : `-Objectif INT-015` restreint le périmètre, `-Agents` vaut 1 à 6, `-Model` et `-Effort` règlent le modèle (opus et high par défaut), `-Permissions` vaut auto par défaut, `-Edgee` passe par `edgee launch claude`. Le lanceur refuse de démarrer si la TODO ou le plan ont des changements non commités. Il partage le verrou des lanceurs Codex. Chaque vague écrit `sortie-N.json`, avec le coût et l’identifiant `claude --resume`, et `session-N.md` dans `target/priorites/`. Le rapport déclare tous les commits dans `JALONS:`. Un commit non déclaré, une fusion ou un fichier de notice font échouer le contrôle.
+Options : `-Objectif INT-015` restreint le périmètre, `-Agents` vaut 1 à 6, `-Model` et `-Effort` règlent le modèle de A0 et des sous-agents (`claude-sonnet-5-5` et medium par défaut), `-Permissions` vaut auto par défaut, `-Edgee` passe par `edgee launch claude`. Le lanceur refuse de démarrer si la TODO ou le plan ont des changements non commités. Il partage le verrou des lanceurs Codex. Chaque vague écrit `sortie-N.json`, avec le coût et l’identifiant `claude --resume`, et `session-N.md` dans `target/priorites/`. Le rapport déclare tous les commits dans `JALONS:`. Un commit non déclaré, une fusion ou un fichier de notice font échouer le contrôle.
 
 Pour reprendre la réalisation jusqu’à la livraison, utiliser la [procédure d’exécution V1](execution-v1.md). Elle couvre les worktrees à récupérer, les vérifications de lancement et la mise à jour du suivi à chaque intégration.
 

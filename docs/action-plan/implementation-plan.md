@@ -2,7 +2,7 @@
 
 [Coordination](agent-coordination.md) · [Dépendances](dependencies.md) · [Matrice](../requirements/traceability-matrix.md) · [ADR](../adr/README.md) · [Passation](passation.md) · [Exécution V1](execution-v1.md)
 
-**Règle permanente** — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) et [ADR-0020](../adr/0020-original-files-immutability.md) s’appliquent à chaque tâche. Les originaux et leurs dossiers restent strictement en lecture seule. Tout doute bloque l’écriture.
+**Règle permanente** — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) et [ADR-0020](../adr/0020-original-files-immutability.md) s’appliquent à chaque tâche. Les originaux et leurs dossiers restent strictement en lecture seule. La sécurité se limite à cet invariant ([ADR-0027](../adr/0027-proportionate-security.md)). N’ajouter aucun contrôle, confinement ni scénario d’attaque au-delà.
 
 **Confidentialité et benchmark précoce** — [REQ-NFR-003](../requirements/11-non-functional/privacy.md) et [ADR-0001](../adr/0001-local-first.md) s’appliquent à chaque tâche. La photothèque réelle et tous ses dérivés restent sur le poste et le NAS. Exécuter le [benchmark sans interface](../../qa/README.md) dès que le pipeline d’indexation V1 publie ses résultats au catalogue, avant de développer la galerie complète. Le passage précoce de [QA-003](#qa-003) utilise l’adaptateur local sans attendre la recette de l’interface.
 
@@ -39,7 +39,7 @@ La file de travail détaille l’ordre des jalons, les preuves réutilisables et
 
 ## Point de reprise · 17 décembre 2026
 
-**76 tâches V1 sur 164** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+**76 tâches V1 sur 160** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
@@ -128,7 +128,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | Lot | Responsable | Fait / total | Progression |
 |---|---|---:|---:|
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
-| [Protection des originaux](#lot-sec) | A12 | 10 / 15 | 67 % |
+| [Protection des originaux](#lot-sec) | A12 | 10 / 12 | 83 % |
 | [Catalogue](#lot-cat) | A1 | 9 / 10 | 90 % |
 | [Indexation](#lot-idx) | A2 | 9 / 16 | 56 % |
 | [Infrastructure IA](#lot-ai) | A3 | 10 / 10 | 100 % |
@@ -139,10 +139,10 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Géographie](#lot-geo) | A7 | 3 / 10 | 30 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
 | [Intégration](#lot-int) | A0 | 1 / 15 | 7 % |
-| [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
+| [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **76 / 164** | **46 %** |
+| **V1 uniquement** | A0 | **76 / 160** | **48 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -309,7 +309,7 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [ANN-001](#ann-001), [ANN-002](#ann-002), [ANN-006](#ann-006)
   - Références — [REQ-ANN-001](../requirements/07-annotations/manual-annotations.md), [REQ-GEO-005](../requirements/06-geolocation/manual-geolocation.md), [REQ-ANN-002](../requirements/07-annotations/tags.md), [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md), [REQ-ANN-005](../requirements/07-annotations/batch-editing.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0014](../adr/0014-non-destructive-annotations.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Toute correction persiste en base, aucun fichier annexe n’apparaît dans les sources.
-  - Preuve — Audit A0 sur `0a44d04`. Les corrections, dates, mots-clés, préférences, zones et associations passent par les connexions SQLite. Le test combiné écrit uniquement dans le catalogue et vérifie octets, dates, permissions et liste de fichiers sur une source synthétique inscriptible. Les modules qui ajouteront d’autres corrections restent soumis au même invariant. QA-012 contrôle les parcours intégrés.
+  - Preuve — Audit A0 sur `0a44d04`. Les corrections, dates, mots-clés, préférences, zones et associations passent par les connexions SQLite. Le test combiné écrit uniquement dans le catalogue et vérifie octets, dates, permissions et liste de fichiers sur une source synthétique inscriptible. Les modules qui ajouteront d’autres corrections restent soumis au même invariant. SEC-011 contrôle les parcours intégrés.
 
 ### SEC-008
 
@@ -337,18 +337,10 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 ### SEC-011
 
-- [ ] **Comparer les empreintes des originaux** · A12 · P0 · L · TODO
-  - Prérequis — [INT-003](#int-003), [INT-008](#int-008), [QA-001](#qa-001)
+- [ ] **Vérifier l’intégrité des originaux dans la CI** · A12 · P0 · M · TODO
+  - Prérequis — [INT-003](#int-003), [INT-008](#int-008), [QA-001](#qa-001), [ARCH-012](#arch-012)
   - Références — [REQ-CAT-004](../requirements/02-catalog/data-integrity.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
-  - Résultat attendu — Le manifeste BLAKE3 des fichiers témoins est identique avant et après indexation, analyse et correction.
-  - Preuve — À renseigner.
-
-### SEC-012
-
-- [ ] **Contrôler les noms, dates et métadonnées** · A12 · P0 · M · TODO
-  - Prérequis — [SEC-011](#sec-011), [INT-010](#int-010)
-  - Références — [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
-  - Résultat attendu — L’inventaire des noms, dates de modification, attributs et EXIF reste identique, sans fichier supplémentaire.
+  - Résultat attendu — Sur un dossier de copies, le manifeste (noms, tailles, dates de modification, empreintes) est identique avant et après import, analyse et correction, et aucun fichier n’est ajouté. Le test tourne dans la CI Windows. Reprend SEC-012 et SEC-015 ([ADR-0027](../adr/0027-proportionate-security.md)).
   - Preuve — À renseigner.
 
 ### SEC-013
@@ -356,23 +348,7 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Valider une source SMB en lecture seule** · A12 · P0 · M · TODO
   - Prérequis — [INT-001](#int-001), [QA-009](#qa-009)
   - Références — [REQ-IDX-007](../requirements/01-indexing/network-storage.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0012](../adr/0012-network-storage.md), [ADR-0020](../adr/0020-original-files-immutability.md)
-  - Résultat attendu — L’import et la consultation réussissent sur un partage témoin qui refuse toute écriture.
-  - Preuve — À renseigner.
-
-### SEC-014
-
-- [ ] **Éprouver les contournements et pannes** · A12 · P0 · L · TODO
-  - Prérequis — [SEC-006](#sec-006), [SEC-007](#sec-007), [SEC-008](#sec-008), [SEC-009](#sec-009), [SEC-010](#sec-010), [DIST-002](#dist-002)
-  - Références — [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0017](../adr/0017-backup-and-recovery.md), [ADR-0020](../adr/0020-original-files-immutability.md)
-  - Résultat attendu — Liens, jonctions, fichiers existants, chemins UNC ambigus, restauration mal ciblée et panne à mi-export sont bloqués sans mutation.
-  - Preuve — À renseigner.
-
-### SEC-015
-
-- [ ] **Bloquer les régressions dans la CI** · A12 · P0 · L · TODO
-  - Prérequis — [ARCH-012](#arch-012), [SEC-012](#sec-012), [SEC-013](#sec-013), [SEC-014](#sec-014)
-  - Références — [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
-  - Résultat attendu — La livraison est bloquée si la suite d’intégrité échoue ou si une preuve obligatoire manque.
+  - Résultat attendu — L’import et la consultation fonctionnent sur un partage NAS monté en lecture seule.
   - Preuve — À renseigner.
 
 <a id="lot-cat"></a>
@@ -1385,7 +1361,7 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
 ### QA-004
 
 - [ ] **Mesurer sur 60 000 photos** · A10 · P0 · L · TODO
-  - Prérequis — [QA-003](#qa-003), [SEC-013](#sec-013), [SEC-014](#sec-014)
+  - Prérequis — [QA-003](#qa-003), [SEC-013](#sec-013)
   - Références — [REQ-NFR-001](../requirements/11-non-functional/performance.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0012](../adr/0012-network-storage.md), [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Sur copies isolées, documenter débit, latence, cache et différence entre SSD et NAS.
   - Preuve — À renseigner.
@@ -1446,14 +1422,6 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
   - Résultat attendu — Relever pics et retour au repos lors d’une recherche en cours d’indexation.
   - Preuve — À renseigner.
 
-### QA-012
-
-- [ ] **Auditer l’intégrité des originaux** · A10 · P0 · M · TODO
-  - Prérequis — [SEC-015](#sec-015)
-  - Références — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0020](../adr/0020-original-files-immutability.md)
-  - Résultat attendu — Les preuves couvrent copies locales et SMB, échecs compris, sans changement de contenu ou de structure.
-  - Preuve — À renseigner.
-
 ### QA-013
 
 - [ ] **Valider l’autonomie hors ligne** · A10 · P0 · M · TODO
@@ -1473,7 +1441,7 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
 ### QA-015
 
 - [ ] **Vérifier la couverture de la V1** · A10 · P0 · L · TODO
-  - Prérequis — [QA-005](#qa-005), [QA-006](#qa-006), [QA-007](#qa-007), [QA-008](#qa-008), [QA-009](#qa-009), [QA-010](#qa-010), [QA-011](#qa-011), [QA-012](#qa-012), [QA-014](#qa-014), [DIST-008](#dist-008), [DIST-009](#dist-009)
+  - Prérequis — [QA-005](#qa-005), [QA-006](#qa-006), [QA-007](#qa-007), [QA-008](#qa-008), [QA-009](#qa-009), [QA-010](#qa-010), [QA-011](#qa-011), [SEC-011](#sec-011), [QA-014](#qa-014), [DIST-008](#dist-008), [DIST-009](#dist-009)
   - Références — [REQ-PRD-002](../requirements/00-product/scope-v1.md) · [ADR-0019](../adr/0019-windows-distribution.md), [ADR-0020](../adr/0020-original-files-immutability.md)
   - Résultat attendu — Le rapport associe à chaque exigence V1 son résultat, ses preuves et les éventuels écarts bloquants.
   - Preuve — À renseigner.
@@ -1507,7 +1475,7 @@ A11 · `crates/admin/ et packaging/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [ARCH-009](#arch-009), [ARCH-010](#arch-010), [SEC-005](#sec-005)
   - Références — [REQ-ADM-003](../requirements/10-administration/logging.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md), [REQ-API-005](../requirements/12-interfaces/error-handling.md) · [ADR-0001](../adr/0001-local-first.md), [ADR-0019](../adr/0019-windows-distribution.md)
   - Résultat attendu — Le bilan expose versions, état du GPU et erreurs utiles sans contenu privé ni chemin source brut.
-  - Preuve partielle — `202712e` sur `task/dist-003`. Aperçu sérialisé expurgé, codes publics agrégés, UUID des sources, état du worker et segments JSONL de 5 Mio maximum. Test Windows et Clippy strict validés. Aucun chemin UNC, nom, coordonnées ni identifiant de connexion injecté ne ressort. Reste à raccorder le diagnostic réel dans Tauri et à vérifier la rotation sûre de cinq fichiers.
+  - Preuve partielle — `202712e`, fusionné sur `main` le 17 décembre (crate `crates/admin`, 1 test passant). Aperçu sérialisé expurgé, codes publics agrégés, UUID des sources, état du worker et segments JSONL de 5 Mio maximum. Test Windows et Clippy strict validés. Aucun chemin UNC, nom, coordonnées ni identifiant de connexion injecté ne ressort. Reste à raccorder le diagnostic réel dans Tauri et à vérifier la rotation sûre de cinq fichiers.
 
 ### DIST-004
 
@@ -1545,7 +1513,7 @@ A11 · `crates/admin/ et packaging/` · [Tableau de bord](#tableau-de-bord)
 ### DIST-008
 
 - [ ] **Valider une installation vierge** · A11 · P0 · L · TODO
-  - Prérequis — [DIST-005](#dist-005), [DIST-006](#dist-006), [DIST-007](#dist-007), [QA-012](#qa-012)
+  - Prérequis — [DIST-005](#dist-005), [DIST-006](#dist-006), [DIST-007](#dist-007), [SEC-011](#sec-011)
   - Références — [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0019](../adr/0019-windows-distribution.md)
   - Résultat attendu — Sur une machine Windows sans outils de développement, démarrage, import témoin et recherche aboutissent.
   - Preuve — À renseigner.

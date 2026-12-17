@@ -1,6 +1,6 @@
 # Passation de session · Photo Finder V1
 
-Le [plan d’implémentation](implementation-plan.md) comptabilise **76 tâches V1 validées sur 164 (46 %)**. Il reste 79 tâches à faire, cinq en revue, trois bloquées et une en pause. Le [suivi des parcours](todo-priorites.md#parcours-visibles) compte quatre validations sur sept.
+Le [plan d’implémentation](implementation-plan.md) comptabilise **76 tâches V1 validées sur 160 (48 %)**. Il reste 75 tâches à faire, cinq en revue, trois bloquées et une en pause. Le [suivi des parcours](todo-priorites.md#parcours-visibles) compte quatre validations sur sept.
 
 ## Reprise du 17 décembre 2026 après IDX-009
 

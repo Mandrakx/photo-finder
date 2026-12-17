@@ -16,7 +16,8 @@ Section lue par le [lanceur Claude](lancer-implementation-claude.ps1). Pour ce l
 - Au plus deux sous-jalons par tâche et par vague. Au troisième, décider : DONE, ou BLOCKED avec la condition de reprise. On peut aussi changer de voie.
 - Une évaluation se ferme sur ses critères de sortie, pas sur l’exhaustivité. Les limites mesurées passent dans la fiche et la tâche suivante en tient compte.
 - Les licences restent en pause : DIST-007, notices et attributions.
-- Un seul agent à la fois sur le GPU, avec le jeton noté dans la réservation. Les recettes LPAC s’exécutent sur l’hôte. Le bac à sable de l’agent ne crée pas de profil LPAC.
+- Un seul agent à la fois sur le GPU, avec le jeton noté dans la réservation.
+- Sécurité limitée à la lecture seule des originaux ([ADR-0027](../adr/0027-proportionate-security.md)). N’ajouter ni contrôle d’identité, ni cas adverse, ni confinement. Si LPAC ou un contrôle existant bloque une recette, le simplifier dans le jalon concerné plutôt que le contourner par des essais répétés.
 - A0 garde `src-tauri/src/lib.rs`, `main.rs`, les manifestes et verrous Cargo et npm, `contracts/` et les fichiers de suivi. Les agents livrent leur code dans leurs crates ou modules. A0 fait le raccordement Tauri.
 
 **Critères de sortie des évaluations**

@@ -4,7 +4,9 @@
 
 Aucun agent, composant, traitement, migration, outil de maintenance ou test ne doit modifier, supprimer, remplacer, déplacer ou renommer une photographie originale. Les dossiers sources sont strictement en lecture seule. Interdiction de créer des fichiers annexes, de changer les EXIF, dates ou permissions et de mettre un doublon à la corbeille. Aucune option ne lève cette règle.
 
-Toute écriture utilise un espace applicatif distinct ou une destination d’export extérieure, vérifiés avant écriture. Si l’identité de la cible est incertaine, bloquer l’opération et signaler le motif. Pour les essais, employer des données synthétiques ou copies isolées. Lire [REQ-SEC-001](docs/requirements/11-non-functional/original-files-immutability.md), [ADR-0020](docs/adr/0020-original-files-immutability.md) et le [contrat fichiers](docs/requirements/12-interfaces/filesystem-access-contract.md).
+Écrire uniquement dans le profil applicatif ou un dossier d’export choisi par l’utilisateur. Pour les essais, employer des données synthétiques ou copies isolées.
+
+**Sécurité proportionnée.** Cette règle est la seule exigence de sécurité du projet. Ne pas ajouter de contrôles d’identité, de confinement, de cas adverses ni de campagnes d’attaque au-delà. Voir [ADR-0027](docs/adr/0027-proportionate-security.md). Lire [REQ-SEC-001](docs/requirements/11-non-functional/original-files-immutability.md), [ADR-0020](docs/adr/0020-original-files-immutability.md) et le [contrat fichiers](docs/requirements/12-interfaces/filesystem-access-contract.md).
 
 ## Avant de développer
 

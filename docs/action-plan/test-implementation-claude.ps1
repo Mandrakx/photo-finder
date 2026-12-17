@@ -12,8 +12,8 @@ function Assert-WaveFailure([scriptblock]$Action, [string]$Pattern) {
     throw "Échec attendu : $Pattern"
 }
 $preview = (& (Join-Path $PSScriptRoot 'lancer-implementation-claude.ps1') -Minutes 120 -Simulation) -join "`n"
-foreach ($item in 'claude -p','--permission-mode auto','--effort high','Bash(git push*)','## Vagues parallèles',
-    'Critères de sortie','Audit des licences en pause','cherry-pick --no-commit','JALONS:','au plus 4 tâches','réserve 20 min') {
+foreach ($item in 'claude -p','--permission-mode auto','--model claude-sonnet-5-5','--effort medium','effort medium)','Bash(git push*)','## Vagues parallèles',
+    'Critères de sortie','Audit des licences en pause','cherry-pick --no-commit','git worktree remove','0027-proportionate-security','JALONS:','au plus 4 tâches','réserve 20 min') {
     Assert-Wave ($preview.Contains($item)) "Simulation incomplète : $item"
 }
 $focused = (& (Join-Path $PSScriptRoot 'lancer-implementation-claude.ps1') -Objectif INT-015 -Agents 2 -Edgee -Simulation) -join "`n"
