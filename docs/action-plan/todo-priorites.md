@@ -829,3 +829,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `python -X utf8 -B -m unittest discover -s worker/objects` : 24 tests OK, dont zéro, une et plusieurs détections via `open_detector().infer` avec session ONNX simulée.
 - Limites — OBJ-002 reste TODO : pas de rejeu LPAC ni DirectML ni comparaison aux JSON archivés ; `detections.py` doit être livré à côté de `evaluation_native.py` dans le runtime LPAC (recette non mise à jour) ; tri stable des scores égaux.
 - Suite — Rejouer la recette LPAC avec `detections.py` présent pour clore OBJ-002, puis OBJ-003 (CAT-007) et OBJ-006 avec OBJ-004.
+
+- [x] **IDX-013-B** Boucle par lots avec arrêt coopératif et reprise après le dernier lot validé.
+
+### Reprise après IDX-013-B
+
+- Fichiers — `crates/indexer/src/resume.rs`, `src/lib.rs`, `tests/batches.rs` (`5d1afb5b67cf5750eadd3efb10bd513a2455dfdb`).
+- Tests — `cargo test --locked --manifest-path crates/indexer/Cargo.toml` OK ; fmt et Clippy strict OK dans le worktree. Dix entrées synthétiques, lots de 3, arrêt après 2 lots, reprise sans rejeu, ensemble final `0..10` sans doublon.
+- Limites — IDX-013 reste TODO : `process_in_batches` n’est branchée sur aucun import réel ni sur les événements REQ-API-003 ; pas de simulation d’arrêt brutal au milieu d’un lot (le lot est rejoué) ; batch_size 0 ramené à 1.
+- Suite — Brancher `process_in_batches` à l’import (IDX-008 puis IDX-002) et exposer pause/reprise par les événements.

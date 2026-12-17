@@ -65,3 +65,29 @@ impl ResumePoint {
         batches.into_iter().enumerate().skip(self.validated)
     }
 }
+
+/// Traite `items` par lots de `batch_size`, en reprenant après le dernier lot validé.
+/// `stop` est consulté avant chaque lot (arrêt/pause coopératif) ; le lot en cours va à son terme.
+/// Le point de reprise est enregistré après chaque lot traité sans erreur.
+/// Rend le nombre de lots traités pendant cet appel.
+pub fn process_in_batches<T>(
+    items: &[T],
+    batch_size: usize,
+    point: &mut ResumePoint,
+    stop: impl Fn() -> bool,
+    mut process: impl FnMut(&[T]) -> io::Result<()>,
+) -> io::Result<usize> {
+    let mut processed = 0;
+    for (index, batch) in point
+        .pending(items.chunks(batch_size.max(1)))
+        .collect::<Vec<_>>()
+    {
+        if stop() {
+            break;
+        }
+        process(batch)?;
+        point.commit(index)?;
+        processed += 1;
+    }
+    Ok(processed)
+}

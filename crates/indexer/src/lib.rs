@@ -12,4 +12,4 @@ pub use selection::{select_photos, PhotoSelection, SelectionEntry, SelectionIssu
 mod reconcile;
 mod resume;
 pub use reconcile::{reconcile_source, ScanReport};
-pub use resume::ResumePoint;
+pub use resume::{process_in_batches, ResumePoint};
