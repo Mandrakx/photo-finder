@@ -1,8 +1,11 @@
 #Requires -Version 7.0
+param([Parameter(Mandatory, ValueFromRemainingArguments)]
+    [ValidateSet('docs/action-plan','src','src-tauri/src','crates','worker','qa','target/priorites')]
+    [string[]]$Dossiers)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
-foreach ($relative in 'docs/action-plan','src','src-tauri/src','crates','worker','qa','target/priorites') {
+foreach ($relative in $Dossiers) {
     $dir = $root
     foreach ($segment in $relative.Split('/')) {
         $dir = Join-Path $dir $segment

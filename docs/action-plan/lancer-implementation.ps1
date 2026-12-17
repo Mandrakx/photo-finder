@@ -14,7 +14,22 @@ $development = [TimeSpan]::FromMinutes($Minutes - $reserve)
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 . (Join-Path $PSScriptRoot 'reprise-implementation.ps1')
 $run = 'target/priorites/' + $start.ToString('yyyyMMdd-HHmmss-fff') + '-' + $PID
-$permissions = @('-c','sandbox_mode=workspace-write')
+# Windows peut avoir des droits distincts sur des sous-dossiers déjà présents.
+# La vérification et le worker Codex utilisent exactement les mêmes racines.
+$folders = 'docs/action-plan','src','src-tauri/src','crates','worker','qa','target/priorites'
+$roots = foreach ($folder in $folders) {
+    $location = $repo
+    foreach ($segment in $folder.Split('/')) {
+        $location = Join-Path $location $segment
+        if ((Test-Path -LiteralPath $location) -and
+            ((Get-Item -LiteralPath $location -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Dossier de développement indirect refusé : $location"
+        }
+    }
+    if ($location.Contains("'")) { throw "Apostrophe incompatible avec une racine TOML littérale : $location" }
+    "'$location'"
+}
+$permissions = @('-c','sandbox_mode=workspace-write','-c', ("sandbox_workspace_write.writable_roots=[" + ($roots -join ',') + "]"))
 function New-ImplementationSession([int]$Number, [string]$Previous, [string]$Base) {
     $report = "$run/session-$Number.md"
     $hint = if ($Previous) { "Relis en priorité la section « Reprise après $Previous »." }
@@ -54,7 +69,7 @@ LIMITES: obstacles ou aucune
 SUITE: tâches et prochaine action ou fin
 "@
     $cli = @('launch','codex','exec','--approve-for-me','--model','gpt-6.2-astra',
-        '-c','model_reasoning_effort=medium','-c','agents.max_threads=4','--cd',$repo,'-o',$report,'-')
+        '-c','model_reasoning_effort=medium','-c','agents.max_threads=4') + $permissions + @('--cd',$repo,'-o',$report,'-')
     [pscustomobject]@{ Report=$report; Mission=$mission; Arguments=$cli }
 }
 
@@ -87,7 +102,7 @@ try {
         throw "Verrou indisponible. Vérifier les sessions actives dans $repo."
     }
     $check = Join-Path $PSScriptRoot 'verifier-acces-implementation.ps1'
-    & codex sandbox @permissions -- pwsh.exe -NoProfile -File $check
+    & codex sandbox @permissions -- pwsh.exe -NoProfile -File $check @folders
     if ($LASTEXITCODE -ne 0) { throw 'Échec du contrôle des accès dans le bac à sable Codex.' }
     if ($VerifierAcces) { $progress.Publier('Accès vérifiés.'); return }
     $edgee = (Get-Command edgee.exe -CommandType Application).Source

@@ -15,7 +15,7 @@ function Assert-LaunchFailure([scriptblock]$Action, [string]$Pattern) {
     throw "Échec attendu : $Pattern"
 }
 $preview = (& $launcher -Minutes 60 -Simulation) -join "`n"
-foreach ($item in 'gpt-6.2-astra','model_reasoning_effort=medium','Réserve de 12 minutes','--approve-for-me','Reprise après ID') {
+foreach ($item in 'gpt-6.2-astra','model_reasoning_effort=medium','Réserve de 12 minutes','--approve-for-me','sandbox_workspace_write.writable_roots','Reprise après ID') {
     Assert-LaunchCondition ($preview.Contains($item)) "Simulation incomplète : $item"
 }
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('photo-finder-lon-' + [guid]::NewGuid().ToString('N'))
