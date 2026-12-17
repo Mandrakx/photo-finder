@@ -13,6 +13,8 @@ from windows_onnx_corpus import GRAPHS
 HERE = Path(__file__).resolve().parent
 TOKENIZERS_NOTICES = {
     "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "esaxx-rs-0.1.10-esa.hxx-NOTICE": "7e6dbcf882430fbe59c89128cb73df53adf35ff930cafbb6669aabd9aefe948f",
+    "esaxx-rs-0.1.10-sais.hxx-NOTICE": "bfbc3b33a2032abd032c649637f9df62a7900e7379a474938c3b9adee65fe965",
     "onig-6.5.1-LICENSE.md": "e9c1238c5beb73c6cc130160418968058b21d486a7a445f0ceff27d51fbfdc44",
     "onig_sys-69.9.1-LICENSE.md": "71f321038b088358004bee991635ac09e4c703bec467d3c30c06992c0595f189",
     "onig_sys-69.9.1-oniguruma-COPYING": "70ba5469ea0bab6e18a32d7009068f996503168d27be57747e08da34337ff26f",
