@@ -928,3 +928,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `cargo test --locked --manifest-path crates/catalog/Cargo.toml` : 33 unitaires et 3 d’intégration OK ; fmt OK. Publication de 2 zones, relecture identique, idempotence, résultat tardif refusé après `ReviseFile`, `RegionNote` conservée. Rejoué par A0.
 - Limites — OBJ-003 reste TODO : `payload_json` opaque (aucune validation 0..1 ni provenance par zone côté catalogue) ; pas de table de zones d’objets ni de fusion avec `RegionNote` ; JSON copié à la main, `regions.py` non rejoué avec le catalogue ; pas de publication depuis le worker de production.
 - Suite — Brancher la publication depuis le worker (A0, Tauri), puis OBJ-006 avec OBJ-004 et OBJ-005.
+
+- [x] **SRC-002-C** Publication et relecture catalogue du vecteur d’image par révision de contenu prouvées.
+
+### Reprise après SRC-002-C
+
+- Fichiers — `crates/catalog/tests/image_vectors.rs` (`a381d0ff9a43a6128187334368d24f7977b138de`).
+- Tests — `cargo test --locked --manifest-path crates/catalog/Cargo.toml` : 33 unitaires et 1 d’intégration OK ; fmt OK. Vecteur 768 flottants relu à l’identique, republication idempotente, contenu changé → nouvelle entrée sans toucher l’ancienne, résultat tardif refusé. Rejoué par A0.
+- Limites — SRC-002 reste TODO : `payload_json` opaque (dimension, norme, clé non contrôlées par Rust) ; la clé d’invalidation est dans le payload ; vecteur synthétique, `encode_images.py` non relié au catalogue ; pas de publication depuis le worker de production.
+- Suite — Brancher la publication depuis le worker (A0, Tauri), puis OBJ-005 et SRC-004.

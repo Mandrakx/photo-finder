@@ -2,6 +2,10 @@
 
 Le [plan d’implémentation](implementation-plan.md) comptabilise **79 tâches V1 validées sur 160 (49 %)**. Il reste 74 tâches à faire, trois en revue, trois bloquées et une en pause. Le [suivi des parcours](todo-priorites.md#parcours-visibles) compte quatre validations sur sept.
 
+## Reprise du 17 décembre 2026 à 17 h 10 UTC (vague 2, INT-015)
+
+Jalons intégrés sur main : SRC-002-B, GEO-001-A, IDX-008-A, DIST-004-C, OBJ-002-C, OBJ-003-A, SRC-003-A, IDX-015-A, OBJ-003-B, SRC-002-C (SHA dans `git log 66263ab..HEAD`). OBJ-002 est DONE : 79/160. Aucun worktree actif hors `lon-wave-report` (préexistant) ; branches `task/cat-010`, `task/dist-001`, `task/idx-002`, `task/ui-010` inchangées. Première action suivante : publier depuis le worker de production les zones d’objets (OBJ-003) et les vecteurs d’image (SRC-002) via CAT-007 (raccordement Tauri, A0), ce qui ouvre OBJ-005, OBJ-006 puis OBJ-007 et INT-015-OBJETS. En parallèle : décodage de repli LibRaw (IDX-008), câblage de `verify-runtime.ps1` (DIST-004), branchement de `normalize_gps` (GEO-001) et stockage de l’empreinte dHash (IDX-015).
+
 ## Reprise du 17 décembre 2026 à 17 h 55 UTC (vague 1, INT-015)
 
 Jalons intégrés sur main : SRC-002-A `e1eef0d`, OBJ-002-B `613e497`, IDX-013-B `70b797f`, OBJ-004-A (commit suivant). Compteur inchangé, 78/160 : aucune tâche entièrement validée. Worktrees `obj-002`, `obj-004`, `src-002`, `idx-013` retirés ; `lon-wave-report` et `visible-grid-qa` préexistants conservés. Première action suivante : rejouer la recette LPAC d'OBJ-002 avec `detections.py` livré à côté d'`evaluation_native.py`, confirmer l'ordre des 80 classes d'OBJ-004 contre le `config.json` du modèle, rejouer SRC-002 sur l'ONNX CPU, puis OBJ-003 et OBJ-005.
