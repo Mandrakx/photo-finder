@@ -1,0 +1,8 @@
+serde_core 1.0.225
+Source: https://static.crates.io/crates/serde_core/serde_core-1.0.225.crate
+Archive SHA-256: 659356f9a0cb1e529b24c01e43ad2bdf520ec4ceaf83047b83ddcc2251f96383
+Authors listed in Cargo.toml: Erick Tryzelaar and David Tolnay.
+
+The qualification bundle uses the MIT option offered in Cargo.toml.
+The accompanying dary_heap-0.3.8-LICENSE-MIT-NOTICE reproduces
+serde_core-1.0.225/LICENSE-MIT byte for byte.
