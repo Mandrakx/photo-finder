@@ -221,3 +221,18 @@ La redistribution reste en attente du lot de notices et de la revue des dépenda
 La [copie locale des notices](notices/tokenizers-0.22.1/) contient la licence de la révision tokenizers identifiée en SRC-001-I, les deux fichiers LICENSE.md des crates onig 6.5.1 et onig_sys 69.9.1 et le fichier oniguruma/COPYING de cette dernière. Les quatre textes conservent leurs octets amont. Les SHA-256 des archives des crates ont été comparés aux entrées correspondantes du verrou des bindings Python avant extraction. [Verrou épinglé](https://github.com/huggingface/tokenizers/blob/afaae088837b277c19f90604a1111a272838857b/bindings/python/Cargo.lock) · [Archive onig](https://static.crates.io/crates/onig/onig-6.5.1.crate) · [Archive onig_sys](https://static.crates.io/crates/onig_sys/onig_sys-69.9.1.crate)
 
 La commande d’audit de SRC-001-I vérifie aussi ces quatre textes et compare l’extension installée à celle de la wheel épinglée. Le champ `tokenizers_native_path_evidence` énumère 42 noms de crates avec version repérés dans des chemins compilés, dont onig-6.5.1. La version d’onig_sys provient du verrou amont. Les chemins visibles donnent une borne inférieure. Les dépendances sans chemin conservé et les bibliothèques natives embarquées demandent encore une revue de la configuration de compilation.
+
+## SRC-001-K · Graphe des bindings Python sur Windows x64
+
+Le [graphe Cargo conservé](notices/tokenizers-0.22.1/windows-cargo-tree.txt) contient 101 couples nom/version, racine comprise. Il conserve les arêtes et les fonctionnalités résolues pour la cible MSVC x64. La bibliothèque tokenizers active notamment `onig` et `esaxx_fast`. Cette dernière entraîne la compilation C++ de `esaxx-rs 0.1.10`. Le lot de notices doit donc couvrir aussi les sources natives embarquées dans cette crate.
+
+Pour reproduire le relevé, vérifier le SHA-256 de la [distribution source PyPI 0.22.1](https://pypi.org/project/tokenizers/0.22.1/#files) (`61de6522785310a309b3407bac22d99c4db5dba349935e99e4d15ea2226af2d9`), puis extraire l’archive dans un dossier de qualification vide. Le verrou `bindings/python/Cargo.lock` porte le SHA-256 `6670f2b198a5016e8c75d704d2808745d30f39657f391055f2a3d81cc955ea68`. À la racine extraite, avec Cargo 1.90.0 :
+
+```powershell
+cargo fetch --locked --manifest-path bindings/python/Cargo.toml --target x86_64-pc-windows-msvc
+cargo tree --locked --offline --manifest-path bindings/python/Cargo.toml --target x86_64-pc-windows-msvc --edges normal,no-proc-macro --charset ascii --format '{p}|{f}' --features pyo3/extension-module
+```
+
+La commande reprend la fonctionnalité maturin du pyproject.toml et les fonctionnalités par défaut du manifeste. Le relevé omet les chemins absolus des deux paquets locaux. Cargo marque les sous-arbres déjà développés par `(*)`. Les arêtes de développement, de build et de macros procédurales sont exclues. Une dépendance normale peut être éliminée à l’édition de liens.
+
+Sur les 42 couples extraits de la wheel vérifiée en SRC-001-J, 40 figurent dans le graphe. Les deux autres apparaissent dans le binaire sous `/rust/deps\hashbrown-0.15.4\src\raw\mod.rs` et `/rust/deps\rustc-demangle-0.1.25\src\legacy.rs`. Conserver ces deux composants dans la revue des mentions de la chaîne Rust. Ce rapprochement ne démontre ni l’identité du compilateur utilisé par l’éditeur ni l’exhaustivité des composants liés.
