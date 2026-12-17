@@ -480,3 +480,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé le SHA-256 de l’archive Cargo et comparé quatre sources au tag. `git merge-base --is-ancestor` confirme l’ascendance de la fusion. La comparaison de params.rs retrouve 136 lignes consécutives de vte. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` valide 10 notices installées et 37 pièces supplémentaires, dont les deux notices d’anstyle-parse. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Comparer l’archive Cargo de console 0.15.11 au verrou des bindings et examiner ses mentions. Le paquet figure parmi les 14 dépendances sans pièce dont le chemin apparaît dans tokenizers.pyd.
+
+- [x] **SRC-001-AR** Vérifier l’archive de console 0.15.11 et rattacher sa licence MIT au lot Windows qualifié.
+
+### Reprise après SRC-001-AR
+
+- Fichiers — A0 en série sur main depuis 6029c12. Réservation du 17 décembre 2026 de 03:30 à 03:45 UTC, budget de 15 minutes, libérée après contrôle. Ce suivi et, sous worker/semantic, evaluation.md, audit_windows_notices.py et notices/tokenizers-0.22.1/console-0.15.11-LICENSE-NOTICE.
+- Tests — Python a contrôlé le SHA-256 du Cargo.lock de SRC-001-K et celui de l’archive, puis comparé les 1 112 octets du LICENSE à la notice. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve console dans tokenizers.pyd et rattache sa notice au paquet attendu. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. INT-015 attend OBJ-007, OBJ-008 et SEC-007.
+- Suite — Comparer l’archive Cargo d’env_filter 0.1.3 au verrou des bindings et examiner ses mentions. Son chemin apparaît dans tokenizers.pyd parmi les 13 paquets encore sans pièce dont le chemin est visible.
