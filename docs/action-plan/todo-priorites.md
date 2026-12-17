@@ -327,3 +327,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a vérifié les SHA-256 du Cargo.lock de SRC-001-K, de l’archive verrouillée et des 1 099 octets de LICENSE-MIT. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve crossbeam-deque 0.8.6 dans tokenizers.pyd et valide 10 notices installées et 22 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. INT-015 attend OBJ-007, OBJ-008 et SEC-007.
 - Suite — Comparer l’archive de crossbeam-epoch 0.9.18 au verrou des bindings et examiner ses mentions. Le graphe Windows la rattache à crossbeam-deque et l’audit retrouve sa version dans tokenizers.pyd.
+
+- [x] **SRC-001-AA** Rattacher crossbeam-epoch 0.9.18 à la notice MIT commune et vérifier sa présence dans l’extension Windows qualifiée.
+
+### Reprise après SRC-001-AA
+
+- Fichiers — A0 en série sur main depuis bc27566. Chemins réservés le 17 décembre 2026 de 02:45 à 03:05 UTC (15 minutes de qualification, 5 de revue), libérés après contrôle. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/crossbeam-epoch-0.9.18-NOTICE.
+- Tests — Python a contrôlé les SHA-256 du Cargo.lock de SRC-001-K et de l’archive verrouillée, puis comparé les 1 099 octets de LICENSE-MIT à la notice de crossbeam-deque. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve crossbeam-epoch 0.9.18 dans tokenizers.pyd et valide 10 notices installées et 23 pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure sur corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré et INT-015 attend OBJ-007, OBJ-008 et SEC-007.
+- Suite — Comparer l’archive de crossbeam-utils à son entrée du verrou et examiner ses mentions. Le verrou la rattache à crossbeam-epoch. L’audit ne relève aucun chemin de crossbeam-utils dans tokenizers.pyd.

@@ -1,0 +1,8 @@
+crossbeam-epoch 0.9.18
+Source: https://static.crates.io/crates/crossbeam-epoch/crossbeam-epoch-0.9.18.crate
+Archive SHA-256: 5b82ac4a3c2ca9c3460964f020e1402edd5753411d7737aa39c3714ad1b5420e
+
+The qualification bundle uses the MIT option offered in Cargo.toml.
+Copyright (c) 2019 The Crossbeam Project Developers
+The accompanying crossbeam-deque-0.8.6-LICENSE-MIT-NOTICE reproduces
+crossbeam-epoch-0.9.18/LICENSE-MIT byte for byte.
