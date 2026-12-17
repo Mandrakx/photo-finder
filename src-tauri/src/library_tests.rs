@@ -511,7 +511,10 @@ fn unsafe_cache_location_keeps_memory_rendering_and_existing_file_intact() {
 
 impl Library {
     /// Indexe les deux copies immuables de la recette dans un profil de test neuf.
-    pub(crate) fn detector_test_catalog(profile: &Path, source: &Path) -> (Self, CatalogWriter) {
+    pub(crate) fn image_analysis_test_catalog(
+        profile: &Path,
+        source: &Path,
+    ) -> (Self, CatalogWriter) {
         let library = Self::open(profile).unwrap();
         let identity = library
             .registry

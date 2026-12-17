@@ -19,7 +19,7 @@ fn detector_publication(positive_name: &str, negative_name: &str, normalized: bo
     let base = exe.parent().unwrap();
     let source = base.join("source");
     let profile = base.join(format!("catalog-{}", Uuid::new_v4()));
-    let (library, mut writer) = Library::detector_test_catalog(&profile, &source);
+    let (library, mut writer) = Library::image_analysis_test_catalog(&profile, &source);
     let mut reader = library.reader().unwrap();
     let files = reader
         .indexed_files("fixtures", source.to_str().unwrap())
@@ -188,7 +188,7 @@ fn library_publishes_streamed_object_regions() {
     let base = exe.parent().unwrap();
     let source = base.join("source");
     let profile = base.join(format!("catalog-{}", Uuid::new_v4()));
-    let (library, writer) = Library::detector_test_catalog(&profile, &source);
+    let (library, writer) = Library::image_analysis_test_catalog(&profile, &source);
     drop(writer);
     let files = library
         .reader()

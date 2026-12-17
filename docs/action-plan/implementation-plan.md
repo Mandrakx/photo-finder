@@ -133,7 +133,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Indexation](#lot-idx) | A2 | 9 / 16 | 56 % |
 | [Infrastructure IA](#lot-ai) | A3 | 10 / 10 | 100 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
-| [Recherche](#lot-src) | A4 | 4 / 12 | 33 % |
+| [Recherche](#lot-src) | A4 | 5 / 12 | 42 % |
 | [Visages](#lot-fac) | A5 | 0 / 13 | 0 % |
 | [Objets et scènes](#lot-obj) | A6 | 3 / 8 | 38 % |
 | [Géographie](#lot-geo) | A7 | 3 / 10 | 30 % |
@@ -142,7 +142,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **80 / 160** | **50 %** |
+| **V1 uniquement** | A0 | **81 / 160** | **51 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -769,11 +769,11 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 
 ### SRC-002
 
-- [ ] **Encoder les images** · A4 · P0 · M · TODO
+- [x] **Encoder les images** · A4 · P0 · M · DONE
   - Prérequis — [SRC-001](#src-001), [CAT-007](#cat-007)
   - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0007](../adr/0007-semantic-search.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Une image inchangée conserve son vecteur normalisé avec l’identifiant du modèle.
-  - Preuve — À renseigner.
+  - Preuve — [Recette SRC-002](todo-priorites.md#reprise-après-src-002). Tauri transmet l’aperçu au worker SigLIP 2 CPU et publie le vecteur de 768 valeurs via CAT-007. La recette Windows confirme le rejeu sans doublon, le refus d’une publication périmée, le calcul sur le contenu suivant et la conservation du vecteur après réouverture.
 
 ### SRC-003
 

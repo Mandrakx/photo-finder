@@ -1,0 +1,116 @@
+use super::{DisplaySize, Library};
+use crate::{worker, PublicError};
+use photo_finder_catalog::{Analysis, CatalogChange, CatalogWriter, FileLocation, GalleryOriginal};
+use serde::de::IgnoredAny;
+use std::io;
+
+fn internal() -> PublicError {
+    PublicError::from_code("INTERNAL_ERROR")
+}
+
+impl Library {
+    /// Analyse l'aperçu du fichier principal et publie pour la révision lue.
+    /// La valeur de retour est le nombre de régions publiées.
+    pub fn analyze_objects(&self, photo_id: &str) -> Result<usize, PublicError> {
+        let _model = self.image_analysis.lock().map_err(|_| internal())?;
+        let location = self.analysis_source(photo_id)?;
+        let file = &location.file;
+        let analysis = self
+            .infer_image(&location, worker::OBJECTS)?
+            .into_object_analysis()
+            .map_err(worker::preview_worker_error)?;
+        self.publish_image_analysis(file, &analysis)?;
+        // CAT-007 conserve un résultat déjà publié pour le même modèle et contenu.
+        let stored = self
+            .stored_image_analysis(file, worker::OBJECTS)?
+            .ok_or_else(internal)?;
+        let regions: Vec<IgnoredAny> =
+            serde_json::from_str(&stored.payload_json).map_err(|_| internal())?;
+        Ok(regions.len())
+    }
+
+    /// Encode le fichier principal avec SigLIP 2 et conserve un vecteur par contenu et modèle.
+    pub fn encode_image(&self, photo_id: &str) -> Result<(), PublicError> {
+        // Un seul modèle d'image chargé à la fois pour ce profil.
+        let _model = self.image_analysis.lock().map_err(|_| internal())?;
+        let location = self.analysis_source(photo_id)?;
+        let file = &location.file;
+        let spec = worker::IMAGE_VECTOR;
+        let analysis = match self.stored_image_analysis(file, spec)? {
+            Some(stored) => stored,
+            None => self
+                .infer_image(&location, spec)?
+                .into_image_vector()
+                .map_err(worker::preview_worker_error)?,
+        };
+        // CAT-007 valide la révision même si le vecteur est déjà présent.
+        self.publish_image_analysis(file, &analysis)
+    }
+
+    fn analysis_source(&self, photo_id: &str) -> Result<GalleryOriginal, PublicError> {
+        self.reader()
+            .map_err(|_| internal())?
+            .gallery_original(photo_id)
+            .map_err(|_| internal())?
+            .ok_or_else(|| PublicError::from_code("INVALID_REQUEST"))
+    }
+
+    fn infer_image<'a>(
+        &self,
+        location: &'a GalleryOriginal,
+        spec: worker::AnalysisSpec<'static>,
+    ) -> Result<worker::PhotoResult<'a>, PublicError> {
+        let preview = self
+            .render_snapshot(location, DisplaySize::Preview)
+            .map_err(|error| {
+                PublicError::from_code(match error.kind() {
+                    io::ErrorKind::PermissionDenied => "UNSAFE_DESTINATION",
+                    io::ErrorKind::NotFound => "SOURCE_OFFLINE",
+                    _ => "INTERNAL_ERROR",
+                })
+            })?;
+        let file = &location.file;
+        worker::infer_preview(
+            worker::PhotoRevision {
+                file_id: &file.file_id,
+                photo_id: &file.photo_id,
+                file_revision: file.revision,
+                content_id: &file.content_id,
+            },
+            spec,
+            preview,
+        )
+    }
+
+    fn publish_image_analysis(
+        &self,
+        file: &FileLocation,
+        analysis: &Analysis,
+    ) -> Result<(), PublicError> {
+        // Ne pas tenir le verrou d'écriture du catalogue pendant l'inférence.
+        let registry = self.registry.lock().map_err(|_| internal())?;
+        let _destination = registry
+            .application_root(&self.profile)
+            .map_err(|_| PublicError::from_code("UNSAFE_DESTINATION"))?;
+        let mut writer =
+            CatalogWriter::configure(self.storage.open_writer().map_err(|_| internal())?)
+                .map_err(|_| internal())?;
+        writer
+            .apply_changes(&[CatalogChange::PublishAnalysis { file, analysis }])
+            .map_err(|error| match error {
+                rusqlite::Error::QueryReturnedNoRows => PublicError::from_code("REVISION_CONFLICT"),
+                _ => internal(),
+            })
+    }
+
+    fn stored_image_analysis(
+        &self,
+        file: &FileLocation,
+        spec: worker::AnalysisSpec<'_>,
+    ) -> Result<Option<Analysis>, PublicError> {
+        self.reader()
+            .map_err(|_| internal())?
+            .analysis_for_content(&file.content_id, spec.kind, spec.model, spec.model_version)
+            .map_err(|_| internal())
+    }
+}

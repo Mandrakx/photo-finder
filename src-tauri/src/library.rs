@@ -1,11 +1,10 @@
 //! Accès au catalogue local, protégé par les identités des racines et fichiers.
-mod object_analysis;
+mod image_analysis;
 mod thumbnail_cache;
 use catalog_storage::{CatalogStorage, LogicalFile};
 use photo_finder_catalog::{
     migrate_snapshot, AnnotationEditError, CatalogReader, CatalogWriter, GalleryOriginal,
-    GalleryPhotoDetails,
-    KeywordEdit, SourceRegistrationError, TextEdit, TextEdits,
+    GalleryPhotoDetails, KeywordEdit, SourceRegistrationError, TextEdit, TextEdits,
 };
 use photo_finder_indexer::{
     decode::{render_original, DisplaySize},
@@ -98,7 +97,7 @@ pub struct Library {
     storage: CatalogStorage,
     registry: Mutex<RootRegistry>,
     image_decoder: Mutex<()>,
-    object_detector: Mutex<()>,
+    image_analysis: Mutex<()>,
     cache: thumbnail_cache::Cache,
     cache_error: std::sync::atomic::AtomicBool,
     prefetch: Mutex<()>,
@@ -134,7 +133,7 @@ impl Library {
             storage,
             registry: Mutex::new(restored),
             image_decoder: Mutex::new(()),
-            object_detector: Mutex::new(()),
+            image_analysis: Mutex::new(()),
             cache: Default::default(),
             cache_error: Default::default(),
             prefetch: Mutex::new(()),
@@ -241,7 +240,11 @@ impl Library {
         self.render_snapshot(&location, size)
     }
 
-    fn render_snapshot(&self, location: &GalleryOriginal, size: DisplaySize) -> io::Result<Vec<u8>> {
+    fn render_snapshot(
+        &self,
+        location: &GalleryOriginal,
+        size: DisplaySize,
+    ) -> io::Result<Vec<u8>> {
         let fingerprint = ExactFingerprint {
             byte_size: location.byte_size,
             blake3: location.blake3,

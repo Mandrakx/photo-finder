@@ -8,6 +8,7 @@ mod objects;
 mod protocol;
 pub mod scheduler;
 mod transport;
+mod vectors;
 
 pub use batches::{
     photo_batches, AnalysisSpec, PhotoBatch, PhotoInput, PhotoResult, PhotoRevision,
@@ -20,6 +21,7 @@ pub use protocol::{
 };
 use std::time::Duration;
 pub use transport::WorkerRequest;
+pub use vectors::IMAGE_VECTOR;
 
 pub struct WorkerSession {
     #[cfg(windows)]
@@ -86,7 +88,58 @@ pub fn start_object_worker(tokens: &[uuid::Uuid]) -> Result<WorkerSession, Publi
 }
 
 #[cfg(windows)]
-pub(crate) use objects::{infer_objects, object_worker_error};
+pub(crate) fn preview_worker_error(error: WorkerError) -> PublicError {
+    PublicError::from_code(match error {
+        WorkerError::VersionMismatch => "VERSION_MISMATCH",
+        WorkerError::Remote(ref error) => &error.code,
+        _ => "INTERNAL_ERROR",
+    })
+}
+
+/// Send a single oriented preview without passing any source path to Python.
+#[cfg(windows)]
+pub(crate) fn infer_preview<'a>(
+    revision: PhotoRevision<'a>,
+    spec: AnalysisSpec<'a>,
+    preview: Vec<u8>,
+) -> Result<PhotoResult<'a>, PublicError> {
+    const MAX_PREVIEW_BYTES: usize = 8 * 1024 * 1024;
+    if preview.is_empty() || preview.len() > MAX_PREVIEW_BYTES {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    let mode = match spec {
+        OBJECTS => "--rt-detr-preview",
+        IMAGE_VECTOR => "--siglip2-preview",
+        _ => return Err(PublicError::from_code("INVALID_REQUEST")),
+    };
+    let runtime =
+        installed_runtime().ok_or_else(|| PublicError::from_code("UNSAFE_DESTINATION"))?;
+    let token = uuid::Uuid::new_v4();
+    let reference = token.to_string();
+    let inputs = [PhotoInput {
+        revision,
+        input_ref: &reference,
+    }];
+    let batch = photo_batches(&inputs, spec, std::num::NonZeroUsize::MIN)
+        .map_err(preview_worker_error)?
+        .next()
+        .ok_or_else(|| PublicError::from_code("INTERNAL_ERROR"))?;
+    let session = windows::start_preview(&runtime, mode, token, preview)?;
+    if spec == IMAGE_VECTOR && session.capabilities().devices != ["CPUExecutionProvider"] {
+        return Err(PublicError::from_code("VERSION_MISMATCH"));
+    }
+    let result = session
+        .infer_photo_batch(batch, Duration::from_secs(60))
+        .map_err(preview_worker_error)?
+        .into_iter()
+        .next()
+        .ok_or_else(|| PublicError::from_code("INTERNAL_ERROR"))?;
+    Ok(PhotoResult {
+        revision,
+        analysis: spec,
+        output: result.output,
+    })
+}
 
 pub mod recovery;
 #[cfg(windows)]

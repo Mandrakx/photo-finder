@@ -475,15 +475,16 @@ fn connect(child: Child) -> Result<super::WorkerSession, super::WorkerError> {
     connect_with_preview(child, Vec::new())
 }
 
-pub(super) fn start_object_preview(
+pub(super) fn start_preview(
     runtime: &Path,
+    mode: &str,
     token: Uuid,
     preview: Vec<u8>,
 ) -> Result<super::WorkerSession, crate::PublicError> {
-    let args = format!("{WORKER} --rt-detr-preview {token} {}", preview.len());
+    let args = format!("{WORKER} {mode} {token} {}", preview.len());
     let child =
         launch(runtime, &args).map_err(|_| crate::PublicError::from_code("UNSAFE_DESTINATION"))?;
-    connect_with_preview(child, preview).map_err(super::object_worker_error)
+    connect_with_preview(child, preview).map_err(super::preview_worker_error)
 }
 
 fn connect_with_preview(
@@ -790,6 +791,7 @@ mod tests {
     }
 
     include!("detector_revision_test.rs");
+    include!("vector_revision_test.rs");
 
     #[test]
     #[ignore = "run tests/qualify-worker.ps1 to prepare an isolated deployment"]

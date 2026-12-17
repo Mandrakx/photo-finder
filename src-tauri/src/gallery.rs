@@ -223,6 +223,17 @@ pub(crate) async fn analyze_photo_objects(
 }
 
 #[tauri::command]
+pub(crate) async fn encode_photo_image(
+    window: WebviewWindow,
+    photo_id: String,
+) -> Result<(), PublicError> {
+    if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    with_library(window, move |library| library.encode_image(&photo_id)).await
+}
+
+#[tauri::command]
 pub(crate) async fn photo_details(
     window: WebviewWindow,
     photo_id: String,
