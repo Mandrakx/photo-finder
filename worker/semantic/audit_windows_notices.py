@@ -15,6 +15,7 @@ TOKENIZERS_NOTICES = {
     "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "aho-corasick-1.1.3-LICENSE-MIT-NOTICE": "0f96a83840e146e43c0ec96a22ec1f392e0680e6c1226e6f3ba87e0740af850f",
     "anstream-0.6.20-LICENSE-MIT-NOTICE": "6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6",
+    "anstyle-1.0.11-LICENSE-MIT-NOTICE": "6efb0476a1cc085077ed49357026d8c173bf33017278ef440f222fb9cbcb66e6",
     "base64-0.13.1-LICENSE-MIT-NOTICE": "0dd882e53de11566d50f8e8e2d5a651bcf3fabee4987d70f306233cf39094ba7",
     "compact_str-0.9.0-LICENSE-NOTICE": "0d52feec79589df30138dad3800323fe5686b764b73347330a2dfef8ac83efe8",
     "compact_str-0.9.0-rust-num-NOTICE": "9bb205842adac33668bebbe18a2fc310288ed9dd84928d344ef30fec1d516c0a",
@@ -128,6 +129,7 @@ def audit(root):
     for package in (
         "aho-corasick-1.1.3",
         "anstream-0.6.20",
+        "anstyle-1.0.11",
         "base64-0.13.1",
         "compact_str-0.9.0",
         "crossbeam-deque-0.8.6",

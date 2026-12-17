@@ -453,3 +453,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé les SHA-256 du Cargo.lock et de l’archive, puis comparé les 1 062 octets de la notice au LICENSE-MIT amont. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve anstream dans tokenizers.pyd et valide 10 notices installées et 34 pièces supplémentaires. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Vérifier l’archive d’anstyle 1.0.11 contre le verrou des bindings et examiner ses licences. Cette version est l’un des 16 paquets encore sans pièce dont le chemin apparaît dans tokenizers.pyd.
+
+- [x] **SRC-001-AO** Vérifier l’archive d’anstyle 1.0.11 et rattacher sa licence MIT au lot Windows qualifié.
+
+### Reprise après SRC-001-AO
+
+- Fichiers — A0 en série sur main depuis 96005a1. Réservation du 17 décembre 2026 de 03:22 à 03:42 UTC, budget de 20 minutes dont cinq de revue, libérée après contrôle. Ce suivi, worker/semantic/evaluation.md, worker/semantic/audit_windows_notices.py et worker/semantic/notices/tokenizers-0.22.1/anstyle-1.0.11-LICENSE-MIT-NOTICE.
+- Tests — Python a vérifié le SHA-256 du Cargo.lock de SRC-001-K, comparé l’archive au checksum d’anstyle et confirmé l’identité des 1 062 octets de LICENSE-MIT. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve le chemin de version dans tokenizers.pyd et valide 10 notices installées et 35 pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Vérifier l’archive d’anstyle-parse 0.2.7 contre le verrou des bindings et examiner ses licences. Son chemin apparaît dans tokenizers.pyd et le paquet figure parmi les 15 encore sans pièce dont le chemin est visible.
