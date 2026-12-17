@@ -1,0 +1,6 @@
+spm_precompiled 0.1.4
+Package author: Nicolas Patry <patry.nicolas@protonmail.com>
+Source: https://github.com/huggingface/spm_precompiled/tree/effe52a6d6f5d8312b1d096ab712cf4cc20b59b6
+Crate: https://static.crates.io/crates/spm_precompiled/spm_precompiled-0.1.4.crate
+Crate SHA-256: 5851699c4033c63636f7ea4cf7b7c1f1bf06d0cc03cfb42e711de5a5c46cf326
+License: Apache-2.0. The accompanying LICENSE reproduces the crate's LICENSE.

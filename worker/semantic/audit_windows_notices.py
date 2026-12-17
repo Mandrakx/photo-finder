@@ -18,6 +18,7 @@ TOKENIZERS_NOTICES = {
     "onig-6.5.1-LICENSE.md": "e9c1238c5beb73c6cc130160418968058b21d486a7a445f0ceff27d51fbfdc44",
     "onig_sys-69.9.1-LICENSE.md": "71f321038b088358004bee991635ac09e4c703bec467d3c30c06992c0595f189",
     "onig_sys-69.9.1-oniguruma-COPYING": "70ba5469ea0bab6e18a32d7009068f996503168d27be57747e08da34337ff26f",
+    "spm_precompiled-0.1.4-NOTICE": "49977a41455808bea37085b2f10e537d1788c5c0fb9171f3831a4d81d52c87a4",
 }
 
 
@@ -66,8 +67,9 @@ def audit(root):
                     raise ValueError(f"Installed notice differs: {name}")
                 notices.append(name)
         report[requirement] = notices
-    if "onig-6.5.1" not in native_paths:
-        raise ValueError("Missing expected onig-6.5.1 source path in qualified tokenizers extension")
+    for package in ("onig-6.5.1", "spm_precompiled-0.1.4"):
+        if package not in native_paths:
+            raise ValueError(f"Missing expected {package} source path in qualified tokenizers extension")
     for name, expected in TOKENIZERS_NOTICES.items():
         if sha256(HERE / "notices" / "tokenizers-0.22.1" / name) != expected:
             raise ValueError(f"Upstream notice differs: {name}")

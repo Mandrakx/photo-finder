@@ -202,3 +202,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — SHA-256 de l’archive Cargo comparé au verrou, licence Apache identique au texte conservé et deux commentaires MIT complets extraits. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` réussit sur la copie isolée (dix fichiers de licence installés et six notices supplémentaires vérifiées). Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré et INT-015 attend notamment OBJ-007, OBJ-008 et SEC-007.
 - Suite — Inventorier les licences des autres crates du graphe Windows à partir des archives verrouillées, en commençant par spm_precompiled 0.1.4 observée dans la wheel. Examiner ensuite les composants /rust/deps avant la décision dans ADR-0007 et le registre.
+
+- [x] **SRC-001-M** Vérifier la licence de spm_precompiled 0.1.4 et joindre sa provenance aux notices de tokenizers Windows.
+
+### Reprise après SRC-001-M
+
+- Fichiers — A0 en série sur main depuis 088229b. Réservation du 17 décembre 2026 de 02:02 à 02:22 UTC (15 minutes de qualification et 5 de revue), libérée après vérification. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/spm_precompiled-0.1.4-NOTICE.
+- Tests — Comparaison Python du verrou épinglé, du SHA-256 de l’archive Cargo et des octets de LICENSE réussie. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve spm_precompiled dans la copie isolée et vérifie dix fichiers de licence installés et sept pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend une conversion traçable et un corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré et INT-015 attend notamment OBJ-007, OBJ-008 et SEC-007.
+- Suite — Vérifier dans le verrou les archives de base64 0.13.1 et unicode-segmentation 1.12.0, dépendances de spm_precompiled visibles dans l’extension. Poursuivre les notices du graphe Windows et des composants /rust/deps avant la décision dans ADR-0007 et le registre.
