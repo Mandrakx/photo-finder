@@ -543,3 +543,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a vérifié les SHA-256 du Cargo.lock et de l’archive, l’identité de LICENSE-MIT et le texte du bloc SciPy. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve ndarray dans tokenizers.pyd et lui rattache les deux notices. L’audit valide 46 pièces supplémentaires et rattache au moins une pièce à 38 des 101 paquets. Aucun original ouvert.
 - Limites — SRC-001 reste en revue pour la redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Vérifier l’archive Cargo de numpy 0.25.0 contre le verrou des bindings et examiner ses mentions. C’est le premier des sept paquets encore sans pièce dont le chemin est visible dans tokenizers.pyd.
+
+- [x] **SRC-001-AY** Rattacher la licence BSD-2-Clause de la crate numpy 0.25.0 à l’inventaire du lot Windows qualifié.
+
+### Reprise après SRC-001-AY
+
+- Fichiers — A0 en série sur main depuis 55d0606. Réservation du 17 décembre 2026 à 03:47:50 UTC, 40 secondes pour l’archive puis clôture sur la réserve de 15 minutes (échéance 04:03:30 UTC). Chemins libérés après contrôle : ce suivi, worker/semantic/evaluation.md, worker/semantic/audit_windows_notices.py et worker/semantic/notices/tokenizers-0.22.1/numpy-0.25.0-LICENSE-NOTICE.
+- Tests — Python a contrôlé les empreintes du verrou de SRC-001-K et de l’archive, puis comparé la notice octet par octet au LICENSE. Sur copie isolée, `python -X utf8 -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve numpy dans tokenizers.pyd et rattache sa notice. Résultat : 47 pièces supplémentaires, 39 paquets sur 101 avec pièce. Aucun original ouvert.
+- Limites — SRC-001 reste en revue pour redistribution. OBJ-001 attend des droits d’export établis ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué avec 2 détails conservés sur 14 pour BLIP + Marian. INT-014 est livré ; INT-015 attend OBJ-007, OBJ-008 et SEC-007.
+- Suite — Comparer l’archive Cargo de pyo3 0.25.1 au verrou des bindings et examiner ses mentions. C’est le premier des six paquets encore visibles dans le binaire sans pièce rattachée.
