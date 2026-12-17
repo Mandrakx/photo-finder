@@ -293,3 +293,7 @@ Le SHA-256 de l’archive Cargo d’itertools 0.14.0, `2b192c782037fadd9cfa75548
 ## SRC-001-W · Licence d’either 1.15.0
 
 Dans le graphe Cargo Windows, itertools 0.14.0, rayon 1.11.0 et rayon-cond 0.4.0 dépendent d’either 1.15.0. Le verrou des bindings de SRC-001-K confirme l’empreinte de l’archive. Son manifeste propose MIT ou Apache-2.0. Les 1 043 octets de LICENSE-MIT sont identiques à la notice déjà jointe pour itertools. L’audit vérifie la fiche de provenance et cette notice commune. La recherche de chemins dans tokenizers.pyd retrouve itertools et rayon. La présence d’either dans le binaire reste indéterminée. [Graphe Windows](notices/tokenizers-0.22.1/windows-cargo-tree.txt) · [Fiche de provenance](notices/tokenizers-0.22.1/either-1.15.0-NOTICE) · [Notice MIT commune](notices/tokenizers-0.22.1/itertools-0.14.0-LICENSE-MIT-NOTICE)
+
+## SRC-001-X · Licence de rayon 1.11.0
+
+Le SHA-256 de l’archive Cargo de rayon 1.11.0, `368f01d005bf8fd9b1206fb6fa653e6c4a81ceb1466406b81792d87c5677a58f`, correspond au verrou des bindings vérifié en SRC-001-K. Le lot retient l’option MIT du manifeste et reproduit les 1 071 octets de LICENSE-MIT, avec l’attribution de 2010 à The Rust Project Developers. L’audit contrôle leur empreinte et retrouve le chemin de rayon 1.11.0 dans l’extension Windows qualifiée. [Archive Cargo](https://static.crates.io/crates/rayon/rayon-1.11.0.crate) · [Notice MIT](notices/tokenizers-0.22.1/rayon-1.11.0-LICENSE-MIT-NOTICE)

@@ -300,3 +300,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a contrôlé le SHA-256 du Cargo.lock de SRC-001-K, comparé l’archive à son entrée verrouillée et vérifié les 1 043 octets de LICENSE-MIT contre la notice d’itertools. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` valide 10 notices installées et 19 pièces supplémentaires. Aucun original ouvert.
 - Limites — Le graphe Windows atteste la dépendance à either. Sa présence dans le binaire reste indéterminée. SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure indépendante. OBJ-008 reste bloqué sur la fidélité des légendes (2 détails sur 14 pour BLIP + Marian).
 - Suite — Comparer l’archive de rayon 1.11.0 au verrou des bindings et examiner ses mentions. Le graphe Windows et un chemin de tokenizers.pyd attestent cette version. INT-014 est livré ; INT-015 attend OBJ-007, OBJ-008 et SEC-007.
+
+- [x] **SRC-001-X** Vérifier et joindre la notice MIT de rayon 1.11.0 pour l’extension tokenizers Windows.
+
+### Reprise après SRC-001-X
+
+- Fichiers — A0 en série sur main depuis 643f7ba. Réservation du 17 décembre 2026 de 02:38 à 02:58 UTC, budget de 20 minutes, libérée après vérification. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/rayon-1.11.0-LICENSE-MIT-NOTICE.
+- Tests — Python a contrôlé le SHA-256 du Cargo.lock de SRC-001-K, comparé l’archive à son entrée verrouillée et vérifié la copie des 1 071 octets de LICENSE-MIT. Sur copie isolée, `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve rayon 1.11.0 dans tokenizers.pyd et valide 10 notices installées et 20 pièces supplémentaires. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure sur corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. INT-015 attend OBJ-007, OBJ-008 et SEC-007.
+- Suite — Comparer l’archive de rayon-core 1.13.0 au verrou des bindings et examiner ses mentions. Le graphe Windows relie rayon à rayon-core et le chemin de cette version apparaît dans tokenizers.pyd.
