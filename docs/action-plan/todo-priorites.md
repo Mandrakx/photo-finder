@@ -85,3 +85,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `pwsh -NoProfile -File worker/distribution/prepare-runtime.ps1 -Archive <zip officiel>` réussit sur Windows x64 avec CPython 3.12.10 épinglé, le registre d’erreurs embarqué et une réponse hello V1 corrélée sur PATH vide. Avec `-Archive AGENTS.md`, rejet pour empreinte incorrecte. Sorties sous target, aucun accès aux sources photo.
 - Limites — DIST-004 reste ouverte. La négociation porte sur un dossier de préparation, hors installateur et hors LPAC. INT-014 est livré. OBJ-001 attend un export traçable et un corpus indépendant, SRC-001 la qualification du backend distribué sur tout le corpus et OBJ-008 une meilleure fidélité des légendes.
 - Suite — Placer le runtime préparé à côté du binaire de qualification, lui attribuer les droits RX du profil restreint et rejouer le transport sous LPAC avant le raccordement au paquet Windows. INT-015 attend toujours ses prérequis.
+
+- [x] **DIST-004-B** Qualifier le transport Rust sous LPAC avec la distribution embarquée de CPython 3.12.10 sur Windows x64.
+
+### Reprise après DIST-004-B
+
+- Fichiers — A0 en série sur `main` depuis `c53fb51`, réservation 01:10–01:40 UTC (30 minutes), libérée à 01:12 UTC le 17 décembre 2026. `src-tauri/tests/qualify-worker.ps1`, `worker/README.md` et ce suivi.
+- Tests — `pwsh -NoProfile -File src-tauri/tests/qualify-worker.ps1 -Archive target/dist004-input-16ef31af66d9426ba7fb8748afef9e63/python.zip` réussit sur l’hôte Windows après un échec au lancement LPAC dans le bac à sable (0x80070002). Un test Rust réussi, transport V1 de production et inférence synthétique. La sonde observe le refus de lecture, d’écriture et d’énumération. Noms, empreinte, date et ACL de la fixture restent identiques. Aucun original utilisé.
+- Limites — DIST-004 reste ouverte pour la distribution installée. INT-014 est livré. OBJ-001 attend la traçabilité de l’export et un corpus indépendant, SRC-001 la mesure du backend distribué sur tout le corpus et OBJ-008 une légende française fidèle. INT-015 attend ces prérequis indirects et directs.
+- Suite — Raccorder le runtime préparé au paquet Windows avec les droits RX requis, puis vérifier le lancement du worker depuis l’application installée sur un poste sans Python de développement.

@@ -89,4 +89,10 @@ Depuis la racine du dépôt, sous PowerShell 7.4 ou ultérieur, passer au script
 ./worker/distribution/prepare-runtime.ps1 -Archive C:/build-inputs/python-3.12.10-embed-amd64.zip
 ```
 
-Le script affiche le chemin de `worker-runtime` après une réponse corrélée à `hello` V1. Il lance le `python.exe` du dossier avec les arguments du lanceur Rust et un PATH vide. Le raccordement au paquet Windows et la qualification de cet artefact sous LPAC restent à réaliser.
+Le script affiche le chemin de `worker-runtime` après une réponse corrélée à `hello` V1. Il lance le `python.exe` du dossier avec les arguments du lanceur Rust et un PATH vide.
+
+Pour vérifier le lancement sous LPAC, exécuter la recette sur un hôte Windows x64 qui autorise la création du profil restreint. Elle prépare le même ZIP, copie le runtime à côté du binaire de test Rust et ajoute les sondes uniquement dans cette copie. Elle attribue les droits de lecture et d’exécution au profil restreint, vérifie la négociation du lanceur de production et compare la source synthétique avant et après le test.
+
+```powershell
+./src-tauri/tests/qualify-worker.ps1 -Archive C:/build-inputs/python-3.12.10-embed-amd64.zip
+```
