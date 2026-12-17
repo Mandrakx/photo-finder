@@ -22,7 +22,7 @@ Ces étapes prolongent [INT-014](#int-014) et préparent [INT-015](#int-015). Le
 
 ## Point de reprise · 17 décembre 2026
 
-**74 tâches V1 sur 164** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+**75 tâches V1 sur 164** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
@@ -108,7 +108,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Fondations et contrats](#lot-arch) | A0 | 12 / 12 | 100 % |
 | [Protection des originaux](#lot-sec) | A12 | 10 / 15 | 67 % |
 | [Catalogue](#lot-cat) | A1 | 9 / 10 | 90 % |
-| [Indexation](#lot-idx) | A2 | 7 / 16 | 44 % |
+| [Indexation](#lot-idx) | A2 | 8 / 16 | 50 % |
 | [Infrastructure IA](#lot-ai) | A3 | 10 / 10 | 100 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 4 / 12 | 33 % |
@@ -120,7 +120,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 15 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **74 / 164** | **45 %** |
+| **V1 uniquement** | A0 | **75 / 164** | **46 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -496,11 +496,11 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 ### IDX-007
 
-- [ ] **Décoder HEIC** · A2 · P1 · M · TODO
+- [x] **Décoder HEIC** · A2 · P1 · M · DONE
   - Prérequis — [IDX-006](#idx-006)
   - Références — [REQ-IDX-002](../requirements/01-indexing/supported-formats.md) · [ADR-0013](../adr/0013-thumbnail-cache.md)
   - Résultat attendu — libheif extrait l’image principale et signale un codec absent.
-  - Preuve — À renseigner.
+  - Preuve — Windows x64, libheif 1.19.8 avec HEVC fournie par GIMP 3. Les 20 tests de l’indexeur passent, dont la mire HEIC synthétique, les deux tailles de rendu, le refus d’un fichier invalide et d’une empreinte périmée. Quatre copies HEIC isolées ont produit un aperçu de 1 600 × 977 et trois miniatures de 240 × 320. Disponibilité signalée dans Paramètres. [Recette](../../src-tauri/README.md#affichage-heic-local).
 
 ### IDX-008
 

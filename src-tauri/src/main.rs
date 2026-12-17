@@ -9,6 +9,13 @@ mod source_selection;
 
 use error::PublicError;
 
+#[tauri::command]
+async fn heic_available() -> bool {
+    tauri::async_runtime::spawn_blocking(photo_finder_indexer::decode::heic_available)
+        .await
+        .unwrap_or(false)
+}
+
 #[derive(Deserialize)]
 struct HealthRequest {
     version: u32,
@@ -49,6 +56,7 @@ fn main() -> tauri::Result<()> {
             gallery::set_personal_text,
             gallery::photo_thumbnail,
             gallery::photo_preview,
+            heic_available,
             gallery::import_source,
             source_selection::selected_folders,
             source_selection::choose_folder,

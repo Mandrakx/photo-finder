@@ -2405,6 +2405,7 @@ dependencies = [
  "serde",
  "serde_json",
  "source-access",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

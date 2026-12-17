@@ -1,3 +1,5 @@
+mod heic;
+pub use heic::heic_available;
 use std::fmt;
 use std::io::{Cursor, Read};
 
@@ -93,13 +95,6 @@ fn decode(
     format: PhotoFormat,
     fingerprint: Option<ExactFingerprint>,
 ) -> Result<DynamicImage, DecodeError> {
-    let codec = match format {
-        PhotoFormat::Jpeg => ImageFormat::Jpeg,
-        PhotoFormat::Png => ImageFormat::Png,
-        PhotoFormat::Webp => ImageFormat::WebP,
-        PhotoFormat::Tiff => ImageFormat::Tiff,
-        _ => return Err(DecodeError::Unsupported),
-    };
     let (mut original, metadata) = open_original(source).map_err(|_| DecodeError::Read)?;
     if metadata.len() > MAX_INPUT {
         return Err(DecodeError::LimitExceeded);
@@ -116,6 +111,15 @@ fn decode(
     if fingerprint.is_some_and(|expected| expected.blake3 != *blake3::hash(&bytes).as_bytes()) {
         return Err(DecodeError::Read);
     }
+    let codec = match format {
+        PhotoFormat::Jpeg => ImageFormat::Jpeg,
+        PhotoFormat::Png => ImageFormat::Png,
+        PhotoFormat::Webp => ImageFormat::WebP,
+        PhotoFormat::Tiff => ImageFormat::Tiff,
+        PhotoFormat::Heic if format.matches_header(&bytes) => return heic::decode(&bytes),
+        PhotoFormat::Heic => return Err(DecodeError::InvalidImage),
+        _ => return Err(DecodeError::Unsupported),
+    };
     let png_orientation = match codec {
         ImageFormat::Jpeg if !complete_jpeg(&bytes) => return Err(DecodeError::InvalidImage),
         ImageFormat::Png => Some(png_orientation(&bytes).ok_or(DecodeError::InvalidImage)?),

@@ -26,12 +26,17 @@ export function SourceSettings({
 }) {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [operation, setOperation] = useState<FolderOperation | null>(null);
+  const [heic, setHeic] = useState<boolean>();
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
     if (!engineReady) return;
     let active = true;
+    void invoke<boolean>('heic_available').then(
+      (available) => { if (active) setHeic(available); },
+      () => { if (active) setHeic(undefined); },
+    );
     void invoke<Folder[]>('selected_folders').then(
       (result) => {
         if (active) {
@@ -108,6 +113,10 @@ export function SourceSettings({
       <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border)] p-4">
         <legend className="px-2 font-semibold">Préférences de formats</legend>
         <p className="library-muted">L’import local traite tous les formats pris en charge.</p>
+        {heic === false && <StatusMessage tone="error">
+          Décodeur HEIC indisponible. Les fiches restent consultables. Pour voir les images, vérifiez l’installation de libheif et du codec HEVC, puis redémarrez Photo Finder.
+        </StatusMessage>}
+        {heic && <p className="library-muted">Décodage HEIC disponible.</p>}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {indexFormats.map((format) => (
             <label key={format} className="flex min-h-11 items-center gap-2">

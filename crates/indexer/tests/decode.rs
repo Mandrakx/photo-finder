@@ -215,3 +215,42 @@ fn gallery_and_viewer_render_oriented_jpegs_at_their_respective_bounds() {
     assert_eq!(fs::read(source.join("panorama.png")).unwrap(), bytes);
     assert_eq!(fs::read_dir(source).unwrap().count(), 1);
 }
+
+#[test]
+fn heic_rejects_invalid_input_and_a_stale_revision() {
+    let source = fixture(&[("bad.heic", b"not an image")]);
+    let file = SourceRef::from_path(source.join("bad.heic")).unwrap();
+    assert_eq!(
+        decode_original(&file, PhotoFormat::Heic).unwrap_err(),
+        DecodeError::InvalidImage
+    );
+    let stale = ExactFingerprint {
+        byte_size: 12,
+        blake3: [0; 32],
+    };
+    assert_eq!(
+        thumbnail_original(&file, PhotoFormat::Heic, stale),
+        Err(DecodeError::Read)
+    );
+}
+
+#[test]
+#[ignore = "Windows avec libheif et HEVC installés"]
+fn heic_primary_image_and_both_jpeg_sizes() {
+    // Mire synthétique 96 × 64 à deux plages, encodée par libheif 1.19.8.
+    let bytes = include_bytes!("blocks.heic");
+    let source = fixture(&[("blocks.heic", bytes)]);
+    let file = SourceRef::from_path(source.join("blocks.heic")).unwrap();
+    let fp = ExactFingerprint {
+        byte_size: bytes.len() as u64,
+        blake3: *blake3::hash(bytes).as_bytes(),
+    };
+    for size in [DisplaySize::Thumbnail, DisplaySize::Preview] {
+        let data = render_original(&file, PhotoFormat::Heic, fp, size).unwrap();
+        let image = image::load_from_memory(&data).unwrap().to_rgb8();
+        assert_eq!(image.dimensions(), (96, 64));
+        assert!(image.get_pixel(10, 32)[0] > 200);
+        assert!(image.get_pixel(84, 32)[1] > 200);
+    }
+    assert_eq!(fs::read(source.join("blocks.heic")).unwrap(), bytes);
+}
