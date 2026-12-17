@@ -265,3 +265,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — Python a vérifié le SHA-256 du Cargo.lock de SRC-001-K et celui de l’archive Cargo, puis comparé les 1 071 octets de la notice à LICENSE-MIT. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve regex-automata 0.4.10 dans l’extension et vérifie dix notices installées et quinze pièces supplémentaires sur copie isolée. Aucun original ouvert.
 - Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable, puis une mesure sur corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
 - Suite — Comparer l’archive de regex-syntax 0.8.6 au verrou des bindings et examiner ses mentions. regex-automata dépend de cette crate et son chemin de version apparaît dans tokenizers.pyd.
+
+- [x] **SRC-001-T** Vérifier les licences de regex-syntax 0.8.6 et joindre la notice de ses tables Unicode au lot de qualification Windows.
+
+### Reprise après SRC-001-T
+
+- Fichiers — A0 en série sur main depuis 6369d39. Réservation du 17 décembre 2026 de 02:27 à 02:47 UTC (15 minutes de qualification et 5 de revue), libérée après vérification. Ce suivi et, sous worker/semantic, audit_windows_notices.py, evaluation.md et notices/tokenizers-0.22.1/regex-syntax-0.8.6-LICENSE-UNICODE-NOTICE.
+- Tests — Python a vérifié les SHA-256 du verrou de SRC-001-K et de l’archive Cargo, puis comparé les 1 071 octets de LICENSE-MIT à la notice commune. `python -B worker/semantic/audit_windows_notices.py target/dist004-051f3ab8a68b4046bea2c80c303796a8` retrouve regex-syntax 0.8.6 dans l’extension et vérifie dix notices installées et seize pièces supplémentaires, dont les 2 847 octets de LICENSE-UNICODE. Aucun original ouvert.
+- Limites — SRC-001 reste en REVIEW pour la redistribution. OBJ-001 attend des droits d’export clarifiés ou une conversion traçable et une mesure sur corpus indépendant. Pour OBJ-008, BLIP + Marian conserve 2 détails sur 14. INT-014 est livré. OBJ-007, OBJ-008 et SEC-007 restent ouverts pour INT-015.
+- Suite — Comparer l’archive de regex 1.11.2 au verrou des bindings et vérifier ses mentions. Cette version figure dans le graphe Windows et les chemins de tokenizers.pyd.
