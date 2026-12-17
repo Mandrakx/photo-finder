@@ -14,7 +14,7 @@ CASES = {
 }
 
 
-def run():
+def run(compare_corpus=None):
     import numpy as np
     from PIL import Image
     from tokenizers import Tokenizer
@@ -25,9 +25,15 @@ def run():
         "model.safetensors": reference["model_sha256"]["model.safetensors"],
         "tokenizer.json": reference["model_sha256"]["tokenizer.json"],
     }
-    expected.update(
-        {name + ".png": reference["samples_sha256"][name + ".png"] for name in CASES}
-    )
+    if compare_corpus is not None:
+        from evaluation_corpus import FILES, corpus
+
+        for name in FILES:
+            expected[Path("samples") / name] = reference["samples_sha256"][name]
+    else:
+        for case in CASES:
+            name = case + ".png"
+            expected[name] = reference["samples_sha256"][name]
     for name, checksum in expected.items():
         with open(name, "rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != checksum:
@@ -90,12 +96,11 @@ def run():
             x = x + mlp(norm(x, layer + ".layer_norm2"), layer + ".mlp")
         return x
 
-    def image_vector(name):
-        with Image.open(name + ".png") as image:
-            rgb = np.asarray(
-                image.convert("RGB").resize((224, 224), Image.Resampling.BILINEAR),
-                dtype=np.float32,
-            )
+    def image_vector(image):
+        rgb = np.asarray(
+            image.convert("RGB").resize((224, 224), Image.Resampling.BILINEAR),
+            dtype=np.float32,
+        )
         normalized = (rgb / 255.0 - 0.5) / 0.5
         patches = (
             normalized.reshape(14, 16, 14, 16, 3)
@@ -118,16 +123,27 @@ def run():
     tokenizer.enable_padding(
         length=64, pad_id=tokenizer.token_to_id("<pad>"), pad_token="<pad>"
     )
-    vectors = np.stack([image_vector(name) for name in CASES])
-    results = []
-    for case, phrase in CASES.items():
+
+    def text_vector(phrase):
         ids = tokenizer.encode(phrase).ids
         x = w("text_model.embeddings.token_embedding.weight")[ids] + w(
             "text_model.embeddings.position_embedding.weight"
         )
         x = norm(encode(x, "text_model"), "text_model.final_layer_norm")
         pooled = linear(x[-1], "text_model.head")
-        scores = vectors @ (pooled / np.linalg.norm(pooled))
+        return pooled / np.linalg.norm(pooled)
+
+    if compare_corpus is not None:
+        return compare_corpus(corpus(Path("samples")), reference, image_vector, text_vector)
+
+    images = []
+    for case in CASES:
+        with Image.open(case + ".png") as image:
+            images.append(image_vector(image))
+    vectors = np.stack(images)
+    results = []
+    for case, phrase in CASES.items():
+        scores = vectors @ text_vector(phrase)
         row = next(r for r in reference["rankings"] if r["query"] == phrase)
         expected_score = dict(row["cosine_top10"])[case + "/base"]
         results.append(
