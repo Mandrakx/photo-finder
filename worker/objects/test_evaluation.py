@@ -111,6 +111,27 @@ class IndependentCorpusTests(unittest.TestCase):
                 self.assertEqual(counts, expected["counts"])
                 self.assertEqual(counts, row["counts"])
 
+    def test_transport_returns_reference_regions_by_input(self):
+        directory = Path(__file__).parent
+        transport = json.loads((directory / "resultats-rt-detr-transport-dml.json").read_text(encoding="utf-8"))
+        direct = json.loads((directory / "resultats-rt-detr-independants-dml.json").read_text(encoding="utf-8"))
+        self.assertEqual(transport["model"], "rt-detr-r50vd")
+        self.assertEqual(transport["revision"], direct["revision"])
+        self.assertEqual(transport["device"], direct["requested"])
+        self.assertEqual(transport["unknown"], "INVALID_REQUEST")
+        self.assertEqual(set(transport["images"]), {Path(name).stem for name in direct["images"]})
+        for name, row in direct["images"].items():
+            with self.subTest(view=name):
+                actual = transport["images"][Path(name).stem]["detections"]
+                parity = compare(actual, row["detections"], iou)
+                self.assertEqual(parity["matched"], len(row["detections"]))
+                self.assertEqual((parity["extra"], parity["missing"]), (0, 0))
+                if actual:
+                    self.assertGreaterEqual(parity["min_iou"], 0.999)
+                    self.assertLessEqual(parity["max_score_delta"], 0.0001)
+                self.assertEqual(score_image(actual, INDEPENDENT_TRUTH[name.removeprefix("masked-")]),
+                                 row["counts"])
+
     def test_cpu_archive_matches_frozen_annotations(self):
         archive = Path(__file__).with_name("resultats-rt-detr-independants-cpu.json")
         report = json.loads(archive.read_text(encoding="utf-8"))

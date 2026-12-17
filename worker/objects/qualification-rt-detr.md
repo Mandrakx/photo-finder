@@ -142,3 +142,15 @@ Les 25 régions toutes classes confondues retrouvent leur correspondante CPU de 
 | Pic paginé observé du processus | 904 101 888 octets | 1 518 772 224 octets |
 
 Les 157 relevés DirectML ciblent le chemin exact de l’interpréteur de la copie dédiée avec une attente de 50 ms entre interrogations. Une seule passe par fournisseur sur cet hôte, images déjà décodées et un appel par vue après chauffe. ONNX Runtime 1.24.4 déclare DirectML puis CPU. La répartition des opérateurs et la mémoire dédiée du GPU restent inconnues. Le raccordement au worker de production reste à qualifier avant adoption.
+
+## OBJ-001-D · Négociation et inférence par le transport Rust/Python
+
+Le client Rust de production a négocié `rt-detr-r50vd` et la révision du graphe sous LPAC avec DirectML en première position. Une seule requête `infer` a transporté huit références de vues isolées et un témoin inconnu. Le serveur `core.stdio.serve` a découpé le lot en appels unitaires. Les 25 régions reçues par Rust ont les mêmes classes, scores et coordonnées que la passe DirectML directe, vue par vue. Le témoin a reçu `INVALID_REQUEST` et les deux vues négatives ont rendu une liste vide. [Réponse du client Rust](resultats-rt-detr-transport-dml.json)
+
+Pour reproduire dans une copie neuve de la recette OBJ-001-C avec `DmlExecutionProvider` :
+
+1. Compiler le binaire avec `cargo test --manifest-path src-tauri/Cargo.toml --locked --lib --no-run` et le copier sous `qualify.exe` à côté du répertoire `worker-runtime`.
+2. Dans ce runtime seul, placer `worker/core` et `contracts/v1/error-codes.json` aux mêmes chemins relatifs que dans le dépôt. Copier à sa racine `transport_probe.py`, `evaluation_native.py` et `evaluation_independent.py`. Garder `reference.py`, les configurations, le graphe et les cinq copies de la recette précédente. Accorder au LPAC la lecture et l’exécution sur ce runtime. Relever noms, SHA-256, dates de modification, attributs et ACL des copies.
+3. Exécuter `qualify.exe --ignored --exact worker::windows::tests::confined_detector_batch --nocapture`. Le JSON qui suit le préfixe `OBJ-001-D ` est la réponse décodée par Rust. Pour vérifier une nouvelle exécution, placer ce JSON dans une copie de travail sous le nom de l’archive liée ci-dessus et lancer `python -X utf8 -B -m unittest discover -s worker/objects -v`. Recontrôler l’intégrité des cinq copies.
+
+La sonde utilise le serveur et le transport du worker standard. Son adaptateur de recette résout les jetons dans un dictionnaire fermé des huit vues en mémoire. Le démarrage ordinaire reste sans modèle déclaré. Le provisionnement du backend et la résolution de dérivés préparés par Rust restent à qualifier avant adoption.

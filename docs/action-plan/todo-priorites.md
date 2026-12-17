@@ -150,6 +150,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — OBJ-001 reste en REVIEW. Une seule catégorie positive annotée, trois variantes masquées corrélées et une mesure par vue. La sonde LPAC utilise DirectML avec CPU disponible. Le worker de production ne déclare encore aucun modèle.
 - Suite — Qualifier RT-DETR via la négociation et l’inférence par lot du worker de production sur des dérivés isolés, avec contrôle du graphe et du fournisseur, avant de décider de l’adoption locale.
 
+- [x] **OBJ-001-D** Reproduire les 25 régions indépendantes de RT-DETR par un lot du transport Rust/Python sous Windows LPAC.
+
+### Reprise après OBJ-001-D
+
+- Fichiers — A0 en série sur `d9b41f3`, worktree `obj-001-d`, réservation de 13:50 à 14:25 UTC (12 000 tokens) libérée après contrôle. Test dans `src-tauri/src/worker/windows.rs`, sonde, chargeur, archive JSON, comparaison et recette sous `worker/objects/`, registre et ce suivi.
+- Tests — `qualify.exe --ignored --exact worker::windows::tests::confined_detector_batch --nocapture` réussi. Négociation DirectML, 25 régions identiques sur huit vues, deux témoins négatifs vides et une référence inconnue refusée individuellement. Les six tests de `python -X utf8 -B -m unittest discover -s worker/objects -v` et les 30 tests de `python -X utf8 -B -m pytest -q -p no:cacheprovider tests` depuis worker réussissent. Noms, SHA-256, dates, attributs et ACL des cinq copies identiques avant et après. Aucun original ouvert.
+- Limites — OBJ-001 reste en REVIEW. Adaptateur et références propres au corpus, un appel ONNX par vue, une seule catégorie positive annotée. Le worker installé démarre toujours sans modèle enregistré.
+- Suite — Qualifier le chargement explicite du backend par l’entrée standard du worker et la résolution d’un jeton de dérivé préparé par Rust. Rejouer le lot et le refus d’un jeton inconnu sous LPAC avant de décider de l’adoption locale.
+
 ### Reprise après INT-014-GRILLE
 
 - Fichiers — À 07:40 UTC, le catalogue, le décodeur IDX-006, Library et l’IPC Tauri étaient raccordés à la grille React. Les changements couvrent aussi la CSP, le CSS, le test des chargements asynchrones en CI, la sonde d’accès, le JPEG EXIF 6 et les deux scripts de recette. [Réservations](agent-coordination.md#réservation-int-014-grille-du-17-décembre-2026)

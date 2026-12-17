@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| OBJ-001-D | A0 | `d9b41f3` | `.worktrees/obj-001-d` (worker/objects, test Windows du transport, registre et suivi), copie temporaire dédiée | 2026-12-17 14:25 UTC | 12 000 | DONE · réservation de 13:50 UTC libérée après validation du lot RT-DETR sous LPAC |
 | OBJ-001-C | A0 | `5afe046` | `.worktrees/obj-001-c/worker/objects`, suivi A0 et copie temporaire pf-obj001-c-5afe046 | 2026-12-17 14:15 UTC | 8 000 | DONE · réservation de 13:43 UTC libérée après validation des huit vues sous LPAC DirectML |
 | OBJ-001-B | A0 | `9fb68c3` | `.worktrees/obj-001-b/worker/objects`, suivi A0 et copie temporaire pf-obj001-b-9fb68c3 | 2026-12-17 14:00 UTC | 12 000 | DONE · qualification CPU LPAC en série, réservation de 13:34 UTC libérée après validation |
 | INT-014 recette WebView2 | A8 | f8b762c | int-014-webview, src-tauri/tests/support/gallery_webview.rs et JS de recette | 23:25 UTC | 10 000 | DONE · libérée, voir la reprise du 16 décembre à 23 h 30 UTC |

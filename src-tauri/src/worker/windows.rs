@@ -510,6 +510,62 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires the isolated OBJ-001-D runtime"]
+    fn confined_detector_batch() {
+        use super::super::{InferenceBatch, InferenceInput, InferenceItem};
+
+        let exe = std::env::current_exe().unwrap();
+        let runtime = exe.parent().unwrap().join("worker-runtime");
+        let child = launch(&runtime, "-I -B -S -u transport_probe.py").expect("LPAC detector");
+        let session = connect(child).expect("detector handshake");
+        let caps = session.capabilities();
+        let revision = "b5266597ef253407995497df94da34f244bbec05";
+        assert_eq!(caps.models.len(), 1);
+        assert_eq!(caps.models[0].model, "rt-detr-r50vd");
+        assert_eq!(caps.models[0].model_version, revision);
+        assert_eq!(caps.devices, ["DmlExecutionProvider"]);
+        let views = [
+            "bus",
+            "masked-bus",
+            "unknown",
+            "brick",
+            "zidane",
+            "masked-zidane",
+            "flower",
+            "grace_hopper",
+            "masked-grace_hopper",
+        ];
+        let items: Vec<_> = views
+            .iter()
+            .map(|view| InferenceItem {
+                item_id: view,
+                input: InferenceInput::InputRef(view),
+            })
+            .collect();
+        let batch = InferenceBatch {
+            model: "rt-detr-r50vd",
+            model_version: revision,
+            items: &items,
+        };
+        let mut results = session
+            .infer(&batch, None, Duration::from_secs(60))
+            .unwrap()
+            .wait()
+            .unwrap();
+        let error = results.remove("unknown").unwrap().unwrap_err();
+        assert_eq!(error.code, "INVALID_REQUEST");
+        let mut images = serde_json::Map::new();
+        for (view, item) in results {
+            images.insert(view, serde_json::Value::Object(item.unwrap()));
+        }
+        let report = serde_json::json!({
+            "model": batch.model, "revision": revision, "device": caps.devices[0],
+            "unknown": error.code, "images": images,
+        });
+        println!("OBJ-001-D {report}");
+    }
+
+    #[test]
     #[ignore = "run tests/qualify-worker.ps1 to prepare an isolated deployment"]
     fn confined_transport() {
         let home = std::env::current_exe().unwrap();

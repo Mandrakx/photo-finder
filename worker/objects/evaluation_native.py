@@ -6,6 +6,7 @@ import statistics
 import sys
 import time
 import traceback
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -51,8 +52,8 @@ def parity_cases(root, Image, reference):
     return images, truth, expected
 
 
-def evaluate(make_cases=None):
-    root = Path(__file__).resolve().parent
+@contextmanager
+def open_detector(root):
     packages = root / "eval-packages"
     sys.path[:0] = [str(root), str(packages)]
     dlls = os.add_dll_directory(str(packages / "onnxruntime" / "capi"))
@@ -66,11 +67,6 @@ def evaluate(make_cases=None):
         raise ValueError("Fournisseur inconnu.")
     reference.verify_files(root, {"model.onnx": MODEL_SHA256, "config.json": reference.MODEL_FILES["config.json"],
                                   "preprocessor_config.json": reference.MODEL_FILES["preprocessor_config.json"]})
-    if make_cases is None:
-        images, truth, expected = parity_cases(root, Image, reference)
-    else:
-        images, truth = make_cases(root, Image, reference)
-        expected = None
     if requested not in ort.get_available_providers():
         raise RuntimeError(f"Fournisseur indisponible : {requested}")
     ort.disable_telemetry_events()
@@ -106,21 +102,38 @@ def evaluate(make_cases=None):
                          "score": score, "xyxy_pixels": box})
         return rows
 
-    infer(next(iter(images.values())))
-    results = {}
-    elapsed = []
-    for name, image in images.items():
-        start = time.perf_counter()
-        detections = infer(image)
-        elapsed.append(time.perf_counter() - start)
-        results[name] = {"detections": detections, "seconds": elapsed[-1],
-                         "counts": reference.score_image(detections, truth[name])}
-        if expected is not None:
-            results[name]["comparison"] = compare(detections, expected[name], reference.iou)
-    dlls.close()
-    return dict(ok=True, model=MODEL, revision=REVISION, sha256=MODEL_SHA256, backend=ort.__version__,
-                numpy=np.__version__, pillow=pillow_version, requested=requested, providers=active,
-                load_seconds=load_s, median_seconds=statistics.median(elapsed),
+    metadata = dict(model=MODEL, revision=REVISION, sha256=MODEL_SHA256, backend=ort.__version__,
+                    numpy=np.__version__, pillow=pillow_version, requested=requested, providers=active,
+                    load_seconds=load_s)
+    try:
+        yield infer, metadata
+    finally:
+        dlls.close()
+
+
+def evaluate(make_cases=None):
+    root = Path(__file__).resolve().parent
+    with open_detector(root) as (infer, metadata):
+        from PIL import Image
+        import reference
+
+        if make_cases is None:
+            images, truth, expected = parity_cases(root, Image, reference)
+        else:
+            images, truth = make_cases(root, Image, reference)
+            expected = None
+        infer(next(iter(images.values())))
+        results = {}
+        elapsed = []
+        for name, image in images.items():
+            start = time.perf_counter()
+            detections = infer(image)
+            elapsed.append(time.perf_counter() - start)
+            results[name] = {"detections": detections, "seconds": elapsed[-1],
+                             "counts": reference.score_image(detections, truth[name])}
+            if expected is not None:
+                results[name]["comparison"] = compare(detections, expected[name], reference.iou)
+    return dict(ok=True, **metadata, median_seconds=statistics.median(elapsed),
                 images_per_second=len(elapsed)/sum(elapsed), images=results)
 
 
