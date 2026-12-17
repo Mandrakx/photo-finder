@@ -168,6 +168,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Limites — Une seule instance distincte de bus, observée sur quatre vues. Le masque central scinde la prédiction en deux. Les trois vues ajoutées passent par la sonde directe. OBJ-001 reste en revue.
 - Suite — Qualifier le chargement explicite du backend à l’entrée standard du worker. Faire résoudre un jeton de dérivé préparé par Rust et vérifier sous LPAC le refus individuel d’un jeton inconnu avant adoption locale.
 
+- [x] **OBJ-001-F** Mesurer sous LPAC la détection de la moto sur une paire stéréo, une occultation et un témoin négatif.
+
+### Reprise après OBJ-001-F
+
+- Fichiers — A0 en série depuis `df7064c`, réservation libérée. Registre, ce suivi et, sous `worker/objects`, recette, `evaluation_native.py`, `evaluation_motorcycle.py`, `measure-motorcycle.ps1`, `test_evaluation.py` et archive `resultats-rt-detr-moto.json`.
+- Tests — `measure-motorcycle.ps1 -QualificationRoot <copie>` lance `confined_model_evaluation` sous LPAC. CPU et DirectML donnent chacun 2 vrais positifs, 2 faux positifs et 1 omission. Débits de 1,25 et 11,55 images/s après chauffe, pics résidents de 395 976 704 et 475 766 784 octets. Intégrité des trois copies vérifiée. `python -X utf8 -B -m unittest discover -s worker/objects -v` passe les huit tests.
+- Limites — Une moto distincte. L’occultation produit deux boîtes partielles. Le premier dépouillement utilisait un libellé absent du graphe. Les passes archivées utilisent la classe 3 `motorbike` avec les annotations et seuils initiaux. OBJ-001 reste en revue.
+- Suite — Qualifier le chargement explicite du backend à l’entrée standard du worker. Faire résoudre sous LPAC un jeton de dérivé préparé par Rust et vérifier le refus individuel d’un jeton inconnu avant toute adoption locale.
+
 ### Reprise après INT-014-GRILLE
 
 - Fichiers — À 07:40 UTC, le catalogue, le décodeur IDX-006, Library et l’IPC Tauri étaient raccordés à la grille React. Les changements couvrent aussi la CSP, le CSS, le test des chargements asynchrones en CI, la sonde d’accès, le JPEG EXIF 6 et les deux scripts de recette. [Réservations](agent-coordination.md#réservation-int-014-grille-du-17-décembre-2026)

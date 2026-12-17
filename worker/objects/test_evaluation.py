@@ -9,6 +9,7 @@ from PIL import Image
 
 from evaluation import difficult_cases, iou, score_image, summarize
 from evaluation_independent import MASKS, SAMPLES, TRUTH as INDEPENDENT_TRUTH
+from evaluation_motorcycle import TRUTH as MOTORCYCLE_TRUTH
 from evaluation_native import MODEL_SHA256, compare
 
 
@@ -88,6 +89,32 @@ class DifficultCasesTests(unittest.TestCase):
 
 
 class IndependentCorpusTests(unittest.TestCase):
+    def test_motorcycle_counts_and_resource_measurements(self):
+        measurements = json.loads(Path(__file__).with_name("resultats-rt-detr-moto.json").read_text(encoding="utf-8"))
+        providers = ["CPUExecutionProvider", "DmlExecutionProvider"]
+        self.assertEqual([m["inference"]["requested"] for m in measurements], providers)
+        truth = {**MOTORCYCLE_TRUTH, "masked-left": MOTORCYCLE_TRUTH["motorcycle_left.png"]}
+        for measurement in measurements:
+            report = measurement["inference"]
+            self.assertTrue(report["ok"])
+            self.assertEqual(report["providers"][0], report["requested"])
+            self.assertEqual(report["sha256"], MODEL_SHA256)
+            for key in ("process_samples", "peak_working_set_bytes", "peak_paged_memory_bytes"):
+                self.assertGreater(measurement[key], 0)
+            images = report["images"]
+            self.assertEqual(images.keys(), truth.keys())
+            seconds = sum(row["seconds"] for row in images.values())
+            self.assertAlmostEqual(report["images_per_second"], len(images) / seconds)
+            for name, row in images.items():
+                with self.subTest(provider=report["requested"], view=name):
+                    detections = row["detections"]
+                    self.assertTrue(all(d["class_id"] == 3 and d["class"] == "motorbike"
+                                        and d["score"] > 0.5 for d in detections))
+                    counts = score_image(detections, truth[name], classes={"motorbike"})
+                    self.assertEqual(row["counts"], counts)
+                    expected = (0, 2, 1) if name == "masked-left" else (len(truth[name]), 0, 0)
+                    self.assertEqual(tuple(counts[k] for k in ("tp", "fp", "fn")), expected)
+
     def test_bus_scores_and_transport(self):
         directory = Path(__file__).parent
         transport = json.loads((directory / "resultats-rt-detr-transport-dml.json").read_text(encoding="utf-8"))

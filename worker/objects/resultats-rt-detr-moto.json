@@ -1,0 +1,223 @@
+[
+  {
+    "inference": {
+      "backend": "1.24.4",
+      "images": {
+        "grass.png": {
+          "counts": {
+            "fn": 0,
+            "fp": 0,
+            "outside_scope": 0,
+            "tp": 0
+          },
+          "detections": [],
+          "seconds": 0.8189352000190411
+        },
+        "masked-left": {
+          "counts": {
+            "fn": 1,
+            "fp": 2,
+            "outside_scope": 0,
+            "tp": 0
+          },
+          "detections": [
+            {
+              "class": "motorbike",
+              "class_id": 3,
+              "score": 0.955209732055664,
+              "xyxy_pixels": [
+                493.8164785802364,
+                12.069478631019592,
+                685.1546844542027,
+                453.5864144563675
+              ]
+            },
+            {
+              "class": "motorbike",
+              "class_id": 3,
+              "score": 0.9297603964805604,
+              "xyxy_pixels": [
+                90.00503316521645,
+                143.32033693790436,
+                249.97377428412435,
+                404.1552394628525
+              ]
+            }
+          ],
+          "seconds": 0.7944944999762811
+        },
+        "motorcycle_left.png": {
+          "counts": {
+            "fn": 0,
+            "fp": 0,
+            "outside_scope": 0,
+            "tp": 1
+          },
+          "detections": [
+            {
+              "class": "motorbike",
+              "class_id": 3,
+              "score": 0.951455056667328,
+              "xyxy_pixels": [
+                92.331002086401,
+                11.6843581199646,
+                685.5513044893742,
+                454.4025659561157
+              ]
+            }
+          ],
+          "seconds": 0.8213015999936033
+        },
+        "motorcycle_right.png": {
+          "counts": {
+            "fn": 0,
+            "fp": 0,
+            "outside_scope": 0,
+            "tp": 1
+          },
+          "detections": [
+            {
+              "class": "motorbike",
+              "class_id": 3,
+              "score": 0.9512114524841307,
+              "xyxy_pixels": [
+                45.965612053871155,
+                31.503915786743164,
+                629.5147014856339,
+                454.8341631889343
+              ]
+            }
+          ],
+          "seconds": 0.7735639999737032
+        }
+      },
+      "images_per_second": 1.2467680266360124,
+      "load_seconds": 0.84114520001458,
+      "median_seconds": 0.8067148499976611,
+      "model": "onnx-community/rtdetr_r50vd",
+      "numpy": "2.5.5",
+      "ok": true,
+      "pillow": "13.0.0",
+      "providers": [
+        "CPUExecutionProvider"
+      ],
+      "requested": "CPUExecutionProvider",
+      "revision": "b5266597ef253407995497df94da34f244bbec05",
+      "sha256": "b1a6aa26c56b7838b02c2b5fa66d312deee1295095ea5e85f5679a6f41eee855"
+    },
+    "process_samples": 116,
+    "peak_working_set_bytes": 395976704,
+    "peak_paged_memory_bytes": 892383232
+  },
+  {
+    "inference": {
+      "backend": "1.24.4",
+      "images": {
+        "grass.png": {
+          "counts": {
+            "fn": 0,
+            "fp": 0,
+            "outside_scope": 0,
+            "tp": 0
+          },
+          "detections": [],
+          "seconds": 0.07211769997957163
+        },
+        "masked-left": {
+          "counts": {
+            "fn": 1,
+            "fp": 2,
+            "outside_scope": 0,
+            "tp": 0
+          },
+          "detections": [
+            {
+              "class": "motorbike",
+              "class_id": 3,
+              "score": 0.9552099704742432,
+              "xyxy_pixels": [
+                493.8164896219969,
+                12.069463729858398,
+                685.1546734124422,
+                453.5863697528839
+              ]
+            },
+            {
+              "class": "motorbike",
+              "class_id": 3,
+              "score": 0.9297602772712708,
+              "xyxy_pixels": [
+                90.00510493665934,
+                143.32033693790436,
+                249.9738350138068,
+                404.15529906749725
+              ]
+            }
+          ],
+          "seconds": 0.05413180001778528
+        },
+        "motorcycle_left.png": {
+          "counts": {
+            "fn": 0,
+            "fp": 0,
+            "outside_scope": 0,
+            "tp": 1
+          },
+          "detections": [
+            {
+              "class": "motorbike",
+              "class_id": 3,
+              "score": 0.9514549374580384,
+              "xyxy_pixels": [
+                92.33104625344276,
+                11.684328317642212,
+                685.5513486564159,
+                454.4025957584381
+              ]
+            }
+          ],
+          "seconds": 0.111050300009083
+        },
+        "motorcycle_right.png": {
+          "counts": {
+            "fn": 0,
+            "fp": 0,
+            "outside_scope": 0,
+            "tp": 1
+          },
+          "detections": [
+            {
+              "class": "motorbike",
+              "class_id": 3,
+              "score": 0.9512115120887756,
+              "xyxy_pixels": [
+                45.965589970350266,
+                31.50385618209839,
+                629.514679402113,
+                454.8341035842895
+              ]
+            }
+          ],
+          "seconds": 0.109046199999284
+        }
+      },
+      "images_per_second": 11.549144496930507,
+      "load_seconds": 1.1099829000013417,
+      "median_seconds": 0.0905819499894278,
+      "model": "onnx-community/rtdetr_r50vd",
+      "numpy": "2.5.5",
+      "ok": true,
+      "pillow": "13.0.0",
+      "providers": [
+        "DmlExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "requested": "DmlExecutionProvider",
+      "revision": "b5266597ef253407995497df94da34f244bbec05",
+      "sha256": "b1a6aa26c56b7838b02c2b5fa66d312deee1295095ea5e85f5679a6f41eee855"
+    },
+    "process_samples": 110,
+    "peak_working_set_bytes": 475766784,
+    "peak_paged_memory_bytes": 1488486400
+  }
+]

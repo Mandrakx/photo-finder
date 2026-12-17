@@ -111,7 +111,7 @@ def open_detector(root):
         dlls.close()
 
 
-def evaluate(make_cases=None):
+def evaluate(make_cases=None, *, classes=None):
     root = Path(__file__).resolve().parent
     with open_detector(root) as (infer, metadata):
         from PIL import Image
@@ -130,7 +130,8 @@ def evaluate(make_cases=None):
             detections = infer(image)
             elapsed.append(time.perf_counter() - start)
             results[name] = {"detections": detections, "seconds": elapsed[-1],
-                             "counts": reference.score_image(detections, truth[name])}
+                             "counts": reference.score_image(detections, truth[name],
+                                                             classes=reference.CLASSES if classes is None else classes)}
             if expected is not None:
                 results[name]["comparison"] = compare(detections, expected[name], reference.iou)
     return dict(ok=True, **metadata, median_seconds=statistics.median(elapsed),
