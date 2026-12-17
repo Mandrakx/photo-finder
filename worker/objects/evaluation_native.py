@@ -9,6 +9,8 @@ import traceback
 from contextlib import contextmanager
 from pathlib import Path
 
+from detections import detections
+
 
 MODEL = "onnx-community/rtdetr_r50vd"
 REVISION = "b5266597ef253407995497df94da34f244bbec05"
@@ -87,20 +89,7 @@ def open_detector(root):
         data = np.asarray(image.resize((640, 640), Image.Resampling.BILINEAR), dtype=np.float32)
         tensor = np.ascontiguousarray(data.transpose(2, 0, 1)[None] / np.float32(255))
         logits, regions = session.run(["logits", "pred_boxes"], {"pixel_values": tensor})
-        scores = 1 / (1 + np.exp(-logits[0]))
-        if not np.isfinite(scores).all() or not np.isfinite(regions).all():
-            raise ValueError("Prédiction non finie.")
-        rows = []
-        for flat in np.argsort(scores, axis=None)[::-1][:300]:
-            query, label = np.unravel_index(flat, scores.shape)
-            score = float(scores[query, label])
-            if score <= reference.SCORE:
-                break
-            x, y, w, h = regions[0, query].tolist()
-            box = [(x-w/2)*image.width, (y-h/2)*image.height, (x+w/2)*image.width, (y+h/2)*image.height]
-            rows.append({"class_id": int(label), "class": label_map[str(label)],
-                         "score": score, "xyxy_pixels": box})
-        return rows
+        return detections(logits[0], regions[0], image.width, image.height, label_map, reference.SCORE)
 
     metadata = dict(model=MODEL, revision=REVISION, sha256=MODEL_SHA256, backend=ort.__version__,
                     numpy=np.__version__, pillow=pillow_version, requested=requested, providers=active,

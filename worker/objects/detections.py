@@ -2,8 +2,7 @@
 
 import numpy as np
 
-from evaluation import SCORE
-
+SCORE = 0.50  # copie de evaluation.SCORE : le runtime LPAC y place un autre evaluation.py.
 MAX_QUERIES = 300  # RT-DETR émet 300 requêtes ; même borne que evaluation_native.
 
 

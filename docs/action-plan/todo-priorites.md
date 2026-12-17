@@ -820,3 +820,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `python -m pytest semantic/test_encode_images.py -q` depuis `worker/` : 5 réussis, 1 ignoré (ONNX réel). Session factice : norme 1, image inchangée → même vecteur et même clé, contenu ou révision modifiés → clé différente, embedding nul refusé.
 - Limites — SRC-002 reste TODO : encodeur ONNX CPU réel non rejoué (test ignoré sans `SIGLIP2_VISION_ONNX`), prétraitement copié de `windows_onnx_corpus.py`, pas de publication CAT-007 ni de raccordement au worker.
 - Suite — Rejouer l’égalité exacte sur l’ONNX CPU qualifié, publier le vecteur par révision via CAT-007, puis OBJ-005.
+
+- [x] **OBJ-002-B** Le chemin d’inférence natif du détecteur délègue son post-traitement à `detections()` (0..N détections).
+
+### Reprise après OBJ-002-B
+
+- Fichiers — `worker/objects/evaluation_native.py`, `detections.py`, `test_evaluation_native.py` (`ebe91007752515a4a617aa80aaff8e2f6a85b32c`).
+- Tests — `python -X utf8 -B -m unittest discover -s worker/objects` : 24 tests OK, dont zéro, une et plusieurs détections via `open_detector().infer` avec session ONNX simulée.
+- Limites — OBJ-002 reste TODO : pas de rejeu LPAC ni DirectML ni comparaison aux JSON archivés ; `detections.py` doit être livré à côté de `evaluation_native.py` dans le runtime LPAC (recette non mise à jour) ; tri stable des scores égaux.
+- Suite — Rejouer la recette LPAC avec `detections.py` présent pour clore OBJ-002, puis OBJ-003 (CAT-007) et OBJ-006 avec OBJ-004.
