@@ -102,3 +102,23 @@ Depuis le dépôt, lancer la commande suivante avec la racine isolée préparée
 ```powershell
 pwsh -NoProfile -File worker/semantic/measure-windows-memory.ps1 -QualificationRoot <racine-SRC-001-B>
 ```
+
+## SRC-001-D · Conversion ONNX des deux encodeurs
+
+La conversion locale utilise la configuration et les poids Google de la révision indiquée dans `results.json`. Le script vérifie les deux empreintes et charge strictement tous les paramètres. Les deux graphes opset 17 produisent chacun un vecteur FP32 normalisé de forme (1, 768). Le graphe image reçoit `pixel_values` en FP32 (1, 3, 224, 224), le graphe texte reçoit `input_ids` en INT64 (1, 64). Le prétraitement des images et la tokenisation restent externes aux graphes.
+
+Depuis la racine du dépôt Windows x64, dans un environnement virtuel CPython 3.13 dédié, installer les dépendances ci-dessous. Fournir des copies isolées de la configuration et des poids de la révision épinglée. Le script crée un répertoire neuf sous le dossier de qualification `target` du dépôt et affiche son chemin. Il écrit le manifeste seulement après validation des deux graphes. [Script de conversion](export_onnx.py)
+
+```powershell
+python -m pip install torch==2.9.0 transformers==4.56.2 safetensors==0.6.2 onnx==1.19.1 onnxruntime==1.23.0 numpy==2.5.5 pillow==11.1.0
+python -B worker/semantic/export_onnx.py <config.json> <model.safetensors>
+```
+
+Le 17 décembre 2026, le vérificateur ONNX a accepté les deux graphes. ONNX Runtime CPU a encodé une rampe de pixels et une séquence de 64 identifiants, chacune inversée sur son dernier axe par rapport à l’entrée de traçage. Le contrôle compare chacune des 768 composantes avec PyTorch, avec une tolérance absolue de 0,00001. Le tableau donne les écarts maximaux arrondis par excès.
+
+| Graphe | Octets | SHA-256 | Écart maximal |
+|---|---:|---|---:|
+| pixel_values.onnx | 371 682 381 | `37ec3aebbc791f1d65022796719a1202a5d87a09f5f96b015079894947bc0615` | 2,80 × 10⁻⁷ |
+| input_ids.onnx | 1 129 345 663 | `7a12dde4eec97824d3063625fce30bbafd3479eddc28e6196fdbe8c2111a06b1` | 5,97 × 10⁻⁸ |
+
+Les mesures sous LPAC du corpus complet, de la latence et de la mémoire restent à réaliser pour ces artefacts.
