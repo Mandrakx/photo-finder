@@ -146,7 +146,7 @@ fn creates_reuses_reconciles_and_preserves_annotations_and_distinct_copies() {
     let details = f.reader.photo_details(&a.photo_id).unwrap().unwrap();
     assert_eq!(details.files[0], *a);
     assert_eq!(details.corrections[0], correction);
-    assert_eq!(details.metadata[0].latitude, Some(0.0));
+    assert_eq!(details.metadata[0].latitude, None);
     // Seed a different older content revision at this path, keeping annotations.
     f.writer
         .apply_changes(&[CatalogChange::ReviseFile {

@@ -964,3 +964,12 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 - Tests — `python -X utf8 -m pytest semantic -q` depuis `worker/` : 21 réussis, 2 ignorés (sans ONNX). Aller-retour float32 exact, dimension, NaN, norme, champs manquants, clé périmée. Rejoué par A0.
 - Limites — SRC-002 reste TODO : concordance avec Rust vérifiée sur la forme seulement (pas de `cargo test` croisé) ; vecteurs synthétiques ; pas de publication depuis le worker de production.
 - Suite — Brancher la publication depuis le worker (A0, Tauri), puis OBJ-005 et SRC-004.
+
+- [x] **GEO-001-B** Normalisation GPS stricte branchée à l’import des métadonnées de l’indexeur.
+
+### Reprise après GEO-001-B
+
+- Fichiers — `crates/indexer/src/metadata.rs`, `crates/indexer/Cargo.toml`, `crates/indexer/Cargo.lock`, `crates/indexer/tests/gps_import.rs`, `crates/indexer/tests/metadata.rs`, `crates/indexer/tests/reconcile.rs` (`5c6b38e`).
+- Tests — `cargo test --locked --manifest-path crates/indexer/Cargo.toml` : tous les binaires OK (3 nouveaux tests `gps_import` : hémisphères, référence invalide ou hors bornes → absence, (0,0) et absence) ; fmt et Clippy strict OK. Rejoué par A0 (tests et fmt).
+- Limites — GEO-001 reste TODO : (0,0) et valeur négative avec référence S/O deviennent des absences, deux attentes existantes (`metadata.rs`, `reconcile.rs`) ont changé en conséquence ; XMP-exif et Composite acceptent une valeur signée sans référence ; DMS non utilisé ; aucune photo réelle ; catalogue non branché.
+- Suite — Stocker la position normalisée dans le catalogue, puis GEO-002 et suivants.

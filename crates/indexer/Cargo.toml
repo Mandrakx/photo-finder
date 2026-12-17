@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 photo-finder-catalog = { path = "../catalog" }
+photo-finder-geo = { path = "../geo" }
 serde = { version = "1", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "tiff"] }
 chrono = { version = "0.4", default-features = false, features = ["std"] }

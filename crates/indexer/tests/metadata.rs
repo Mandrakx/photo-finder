@@ -109,7 +109,7 @@ fn retains_other_fields_when_individual_values_are_unusable() {
 fn gps_checks_boundaries_signs_references_and_incomplete_pairs() {
     for (lat, lon, expected) in [
         (json!(-90), json!(180), Some((-90.0, 180.0))),
-        (json!(0), json!(0), Some((0.0, 0.0))),
+        (json!(0), json!(0), None),
         (json!(90.01), json!(0), None),
         (json!(0), json!(-180.1), None),
         (json!("illisible"), json!(0), None),

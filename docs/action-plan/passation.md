@@ -172,3 +172,7 @@ Après SRC-001-AY (`175e610`), l’utilisateur suspend les audits de licences, l
 ## Priorité aux parcours visibles · LON-003 · 17 décembre 2026
 
 Les deux lanceurs partent des [cases ouvertes](todo-priorites.md#parcours-visibles). Commencer par relier les images aux résultats de la galerie locale. La grille et la visionneuse existent déjà. Vérifier la photo affichée après import et après filtrage dans WebView2. Reporter les évaluations indépendantes de modèles au mode ciblé INT-015. La pause LON-002 reste applicable. Aucun parcours supplémentaire validé par ce changement de plan.
+
+## Vague 3 INT-015 · 17 décembre 2026
+
+Départ `6d2b285`. Jalons intégrés : DIST-004-D, OBJ-003-C, SRC-002-D, GEO-001-B (SHA dans `git log`). Les quatre worktrees `.worktrees/{dist-004-d,obj-003-c,src-002-d,geo-001-b}` et leurs branches sont retirés après cherry-pick ; réservations libérées. Aucun agent actif. Originaux non touchés (données synthétiques). Première action suivante : brancher la publication des zones et du vecteur depuis le worker (A0, Tauri) en s’appuyant sur `payload.py` et `vector_payload.py`, puis OBJ-005 et OBJ-006 ; rejouer `prepare-runtime.ps1` avec l’archive CPython sur l’hôte.

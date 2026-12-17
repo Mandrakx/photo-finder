@@ -2,6 +2,7 @@
 //! Les valeurs décrivent la révision lue, indépendamment des corrections utilisateur.
 
 use chrono::{NaiveDate, NaiveTime};
+use photo_finder_geo::gps::{normalize_gps, Angle};
 use serde_json::{Map, Value};
 use std::collections::HashSet;
 use std::fmt;
@@ -285,45 +286,44 @@ fn gps(tags: &Tags) -> Option<GpsMetadata> {
         if lat.is_none() && lon.is_none() && ns.is_none() && ew.is_none() {
             continue;
         }
-        let latitude = axis(lat, ns, "N", "S", 90.0, group == "GPS");
-        let longitude = axis(lon, ew, "E", "W", 180.0, group == "GPS");
+        let signed = group != "GPS"; // XMP/Composite peuvent porter un signe sans référence
+        let (lat_angle, lat_ref) = axis(lat, ns, "N", "S", signed);
+        let (lon_angle, lon_ref) = axis(lon, ew, "E", "W", signed);
+        let decimal_degrees =
+            normalize_gps(lat_angle, lat_ref.as_deref(), lon_angle, lon_ref.as_deref())
+                .ok()
+                .flatten();
         return Some(GpsMetadata {
             group,
             raw_latitude: lat.cloned(),
             raw_longitude: lon.cloned(),
             raw_latitude_ref: ns.cloned(),
             raw_longitude_ref: ew.cloned(),
-            decimal_degrees: latitude.zip(longitude),
+            decimal_degrees,
         });
     }
     None
 }
 
+/// Prépare un axe pour `normalize_gps` ; une référence illisible devient "?" (rejetée).
 fn axis(
     value: Option<&Value>,
     reference: Option<&Value>,
     plus: &str,
     minus: &str,
-    max: f64,
-    require_ref: bool,
-) -> Option<f64> {
-    let n = number(value?)?;
-    if n.abs() > max {
-        return None;
-    }
-    match reference {
-        Some(r) => {
-            let dir = r.as_str()?.trim();
-            if dir.eq_ignore_ascii_case(minus) {
-                Some(-n.abs())
-            } else if dir.eq_ignore_ascii_case(plus) && n >= 0.0 {
-                Some(n)
-            } else {
-                None
-            }
+    signed: bool,
+) -> (Option<Angle>, Option<String>) {
+    let n = value.and_then(number);
+    let reference = match reference {
+        Some(Value::Null) | None => None,
+        Some(r) => Some(r.as_str().unwrap_or("?").to_owned()),
+    };
+    match (n, reference) {
+        (Some(n), None) if signed => {
+            let r = if n < 0.0 { minus } else { plus };
+            (Some(Angle::Decimal(n.abs())), Some(r.to_owned()))
         }
-        None if !require_ref || n == 0.0 => Some(n),
-        None => None,
+        (n, r) => (n.map(Angle::Decimal), r),
     }
 }
 
