@@ -174,6 +174,11 @@ function ViewerContents({
     pan(0, 0, zoomLevels[next]);
   }
 
+  function resetZoom() {
+    setZoomIndex(0);
+    setOffset(centered);
+  }
+
   function useShortcut(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target instanceof HTMLElement && event.target.closest('.viewer-metadata')) return;
@@ -185,7 +190,7 @@ function ViewerContents({
       case '+':
       case '=': changeZoom(1); break;
       case '-': changeZoom(-1); break;
-      case '0': setZoomIndex(0); setOffset(centered); break;
+      case '0': resetZoom(); break;
       default: return;
     }
     event.preventDefault();
@@ -245,8 +250,7 @@ function ViewerContents({
             onLoad={({ currentTarget }) => setAspectRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)}
             onError={() => {
               setFailed((previous) => new Set([...previous, source.url]));
-              setZoomIndex(0);
-              setOffset(centered);
+              resetZoom();
               setAspectRatio(undefined);
             }}
           />
@@ -282,20 +286,27 @@ function ViewerContents({
       {metadataOpen && <PhotoMetadata metadata={photo.metadata} personalKeywords={personalKeywords}
         personalText={personalText} regions={photo.regions} />}
       <div className="viewer-controls">
-        <div className="viewer-actions">
+        <div className="viewer-actions" role="group" aria-label="Navigation entre les photos">
           <ActionButton disabled={index === 0} onClick={() => onStep(-1)}>Précédente</ActionButton>
           <ActionButton disabled={index === count - 1} onClick={() => onStep(1)}>Suivante</ActionButton>
-          <ActionButton disabled={!source || zoomIndex === 0} aria-label="Réduire le zoom" onClick={() => changeZoom(-1)}>−</ActionButton>
-          <span aria-label="Zoom">{zoom * 100} %</span>
-          <ActionButton disabled={!source || zoomIndex === zoomLevels.length - 1} aria-label="Agrandir le zoom" onClick={() => changeZoom(1)}>+</ActionButton>
-          <ActionButton aria-pressed={fullscreen} onClick={onFullscreen}>Plein écran</ActionButton>
+          <p className="library-muted whitespace-nowrap tabular-nums" role="status">{index + 1} / {count}</p>
         </div>
-        <p className="library-muted" role="status">
-          {source?.kind === 'thumbnail' && 'Aperçu de la miniature. '}
-          {photo.availability !== 'available' && `Original indisponible — ${availabilityLabels[photo.availability]}. `}
-          {fullscreenError && 'Le plein écran système est indisponible. '}
-          {index + 1} / {count}
-        </p>
+        <div className="viewer-actions" role="group" aria-label="Zoom">
+          <ActionButton disabled={!source || zoomIndex === 0} aria-label="Réduire le zoom" onClick={() => changeZoom(-1)}>−</ActionButton>
+          <ActionButton disabled={!source} className="whitespace-nowrap tabular-nums"
+            aria-label={`Zoom ${zoom * 100} %. Réinitialiser à 100 %`} onClick={resetZoom}>
+            {zoom * 100} %
+          </ActionButton>
+          <ActionButton disabled={!source || zoomIndex === zoomLevels.length - 1} aria-label="Agrandir le zoom" onClick={() => changeZoom(1)}>+</ActionButton>
+        </div>
+        <div className="viewer-actions viewer-display">
+          <ActionButton aria-pressed={fullscreen} onClick={onFullscreen}>Plein écran</ActionButton>
+          <p className="library-muted text-sm" role="status">
+            {source?.kind === 'thumbnail' && 'Aperçu de la miniature. '}
+            {photo.availability !== 'available' && `Original indisponible — ${availabilityLabels[photo.availability]}. `}
+            {fullscreenError && 'Le plein écran système est indisponible.'}
+          </p>
+        </div>
         {objectsOpen && (
           <section id="viewer-objects" aria-label="Objets détectés" className="viewer-objects">
             <ActionButton variant="primary" disabled={analyzing || (objects === undefined && !objectError) || photo.availability !== 'available'}
@@ -343,7 +354,7 @@ function ViewerContents({
           </section>
         )}
         <p id="viewer-help" className="sr-only">
-          Les flèches gauche et droite changent de photo. Les touches + et − modifient le zoom. Maintenez Maj et utilisez les flèches pour déplacer l’image. Échap ferme la visionneuse.
+          Les flèches gauche et droite changent de photo. Les touches + et − modifient le zoom, et 0 le réinitialise. Maintenez Maj et utilisez les flèches pour déplacer l’image. Échap ferme la visionneuse.
         </p>
       </div>
     </div>
