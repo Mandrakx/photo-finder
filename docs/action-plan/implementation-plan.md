@@ -16,6 +16,8 @@ La prochaine livraison permet de voir les visages sur une photo, de regrouper le
 
 Suivre la [file Visages et personnes](todo-priorites.md#visages-et-personnes). Le [flux de reconnaissance et ses règles de publication](../adr/0008-face-recognition.md#flux-du-premier-parcours-personnes) précisent le rôle du catalogue, du worker et de la revue humaine.
 
+**Revue du 18 décembre.** Livrer d’abord « je nomme un visage et je retrouve ses autres photos ». FAC-012 permet de nommer une zone dès la détection. FAC-005 devient indépendant du moteur sémantique SRC-004. FAC-006 livre le rapprochement avant le regroupement global. Évaluer la qualité dès FAC-001 et FAC-003, puis la vérifier dans l’application avec QA-007. Les [mesures CPU et critères proposés](../adr/0028-face-retrieval.md) orientent ces essais. La qualification des modèles reste ouverte.
+
 ## Exécution parallèle · revue antérieure du 17 décembre 2026
 
 La [revue](revue-2026-12-17.md) constate que la boucle « un jalon par contexte » a produit 63 sous-jalons de SRC-001 et d’OBJ-001 sans aucune décision d’adoption. Les tâches d’évaluation reçoivent désormais un **critère de sortie**. L’exécution passe par **vagues de quatre voies parallèles**, un commit par jalon, intégrés par cherry-pick. [Vagues et critères](todo-priorites.md#vagues-parallèles) · [Lanceur Claude](lancer-implementation-claude.ps1)
@@ -31,7 +33,7 @@ La [revue](revue-2026-12-17.md) constate que la boucle « un jalon par contexte 
 
 ## Prochaines fonctionnalités visibles · LON-003
 
-**Prochaine livraison — retrouver une photo par un objet détecté.** La [liste des parcours](todo-priorites.md#parcours-visibles) compte quatre validations sur sept. Les trois parcours restants concernent la recherche enrichie [INT-015](#int-015). Seule une action reproduite dans l’application permet de cocher un parcours.
+**Recherche par objet différée après les visages.** La [liste des parcours](todo-priorites.md#parcours-visibles) compte quatre validations sur sept. Les trois parcours restants concernent la recherche enrichie [INT-015](#int-015). Seule une action reproduite dans l’application permet de cocher un parcours.
 
 | Parcours | Résultat et preuve |
 |---|---|
@@ -43,9 +45,9 @@ Le décodage HEIC dépend de libheif et HEVC sur le poste testé. La recette hor
 
 La file de travail détaille l’ordre des jalons, les preuves réutilisables et les critères de passage à l’interface. [File INT-015](todo-priorites.md#file-de-travail-int-015)
 
-## Point de reprise · 17 décembre 2026
+## Historique de la reprise du 17 décembre 2026
 
-**80 tâches V1 sur 160** sont validées et intégrées sur `main`. [Registre des réservations](agent-coordination.md#réservation)
+À cette date, **80 tâches V1 sur 160** étaient intégrées sur `main`. Pour la reprise actuelle, suivre la [file Visages et personnes](todo-priorites.md#visages-et-personnes) et le [registre des réservations](agent-coordination.md#réservation).
 
 | Travaux ouverts | Statut | Condition de reprise |
 |---|---|---|
@@ -872,7 +874,8 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Évaluer et intégrer YuNet** · A5 · P0 · L · TODO
   - Prérequis — [AI-008](#ai-008), [QA-001](#qa-001)
   - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — La détection est mesurée sur portraits et groupes avec différentes orientations.
+  - Résultat attendu — Afficher les cadres sur une photo orientée et distinguer absence de visage, attente et erreur. Sur copies isolées annotées, mesurer séparément les petits visages manqués et les fausses détections, à deux résolutions. Les étiquettes simulées de QA-001 suffisent uniquement aux essais fonctionnels.
+  - Recette — Suivre le [protocole pilote](../adr/0028-face-retrieval.md#choisir-sur-mesures). Réserver les photos de test avant réglage. Isoler la détection du choix CPU ou CUDA. Tester le rattrapage des photos déjà importées.
   - Preuve — À renseigner.
 
 ### FAC-002
@@ -880,7 +883,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Aligner les visages détectés** · A5 · P0 · M · TODO
   - Prérequis — [FAC-001](#fac-001)
   - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Chaque zone correspond aux coordonnées de l’image affichée après orientation.
+  - Résultat attendu — Chaque zone correspond aux coordonnées de l’image affichée après orientation, du cadrage réduit au plein écran. Vérifier les cinq repères et le recadrage aligné sur des portraits inclinés, à différentes échelles.
   - Preuve — À renseigner.
 
 ### FAC-003
@@ -888,23 +891,23 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Évaluer et intégrer SFace** · A5 · P0 · L · TODO
   - Prérequis — [FAC-002](#fac-002)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Le seuil proposé est justifié par les erreurs sur paires identiques et distinctes.
+  - Résultat attendu — En plus des paires, mesurer la recherche parmi plusieurs personnes avec des inconnus. Fixer seuil et marge entre deux personnes sur la calibration. Tester sur des personnes et événements distincts. Comparer CPU et RTX 3090 à poids identiques, y compris les transferts et le repli CPU. Publier effectifs, erreurs et limites selon [ADR-0028](../adr/0028-face-retrieval.md).
   - Preuve — À renseigner.
 
 ### FAC-004
 
 - [ ] **Encoder chaque visage** · A5 · P0 · M · TODO
-  - Prérequis — [FAC-003](#fac-003), [CAT-007](#cat-007)
+  - Prérequis — [FAC-003](#fac-003), [FAC-012](#fac-012), [CAT-007](#cat-007)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
-  - Résultat attendu — Chaque empreinte est reliée au visage et au modèle qui l’a produite.
+  - Résultat attendu — Relier chaque empreinte à sa zone, sa révision, ses poids et son prétraitement. Une analyse interrompue reprend sans doublon. Vérifier un groupe dépassant 64 Kio de résultats sans perte de visage ni dépassement de trame du worker.
   - Preuve — À renseigner.
 
 ### FAC-005
 
 - [ ] **Indexer les empreintes faciales** · A5 · P0 · L · TODO
-  - Prérequis — [FAC-004](#fac-004), [SRC-004](#src-004)
+  - Prérequis — [FAC-004](#fac-004)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0006](../adr/0006-vector-search.md), [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — L’index des visages est séparé des photos et rechargeable depuis le catalogue.
+  - Résultat attendu — Recharger un index facial dédié. Mesurer la recherche exacte par blocs sur vecteurs compatibles, filtres inclus. Tester la reconstruction et les résultats au-delà des vingt premiers. Évaluer USearch/HNSW si nécessaire pour les groupes ou la latence, avec rappel comparé à l’exact. Le chantier sémantique SRC-004 reste indépendant.
   - Preuve — À renseigner.
 
 ### FAC-006
@@ -912,7 +915,9 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Regrouper les visages proches et proposer les personnes connues** · A5 · P0 · M · TODO
   - Prérequis — [FAC-005](#fac-005)
   - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Comparer chaque visage détecté aux empreintes compatibles des visages nommés manuellement. Une correspondance suffisamment fiable et non ambiguë produit une association automatique « À vérifier ». Les cas incertains restent sans identité et les visages isolés demeurent consultables. Seules les références nommées manuellement alimentent ces rapprochements.
+  - Résultat attendu — Une personne nommée est retrouvée dans les autres photos et les visages inconnus sont proposés par groupes révisables.
+  - FAC-006-A — Une identification manuelle déclenche une recherche dans les autres photos et les nouveaux imports sont comparés aux références confirmées. Proposer « À vérifier » uniquement pour une identité non ambiguë. Une correction pendant le calcul prime sur le résultat. Vérifier la persistance des rejets après reprise.
+  - FAC-006-B — Regrouper les inconnus en arrière-plan avec voisins réciproques et contrôle du groupe entier. Rejouer le cas A proche de B, B proche de C, A incompatible avec C. Respecter les séparations et les visages distincts de la même photo. Garder les isolés visibles. Les deux sous-jalons sont requis.
   - Preuve — À renseigner.
 
 ### FAC-007
@@ -920,7 +925,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Nommer un groupe** · A5 · P0 · M · TODO
   - Prérequis — [FAC-006](#fac-006)
   - Références — [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Une personne nommée devient recherchable et son identifiant résiste au renommage. Les zones de visage que l’utilisateur nomme dans le logiciel peuvent servir de références pour les analyses suivantes si leur empreinte est exploitable.
+  - Résultat attendu — Sélectionner tout ou partie d’un groupe, prévisualiser les visages et les photos distinctes, puis rattacher à une personne existante ou à créer. Réutiliser la confirmation par zone de FAC-012. Vérifier les homonymes, le renommage, les photos communes et la recherche avec les seules identités confirmées.
   - Preuve — À renseigner.
 
 ### FAC-008
@@ -958,10 +963,11 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-012
 
-- [ ] **Modéliser le visage et filtrer la qualité** · A5 · P1 · M · TODO
+- [ ] **Modéliser, nommer et évaluer un visage** · A5 · P0 · M · TODO
   - Prérequis — [FAC-002](#fac-002)
   - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md), [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
-  - Résultat attendu — Une ligne par visage conserve zone normalisée, origine (auto ou manuel), score, qualité, empreinte optionnelle, statut et clé de personne. Un visage sous les seuils de flou, de taille ou de confiance reste visible et nommable sans empreinte. Deux visages d’une même photo ne fusionnent jamais automatiquement. Seuils mesurés sur le corpus QA-007.
+  - Résultat attendu — Conserver par visage zone orientée, origine, score, qualité, empreinte optionnelle, statut et identité stable. Nommer deux zones indépendamment depuis la visionneuse, même sans empreinte. Protéger les liens historiques et actualiser la recherche par nom à chaque correction selon [ADR-0028](../adr/0028-face-retrieval.md). Vérifier que les suggestions sont absentes du plein texte et de l’export.
+  - Recette — Régler taille, flou et confiance sur le lot de calibration de FAC-001. Vérifier au redémarrage les confirmations et la file de rapprochement à traiter dès disponibilité des empreintes. Garder toute zone non exploitable visible et nommable.
   - Preuve — À renseigner.
 
 ### FAC-013
@@ -1396,7 +1402,7 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Mesurer les erreurs faciales** · A10 · P0 · L · TODO
   - Prérequis — [QA-001](#qa-001), [INT-005](#int-005)
   - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md), [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md) · [ADR-0008](../adr/0008-face-recognition.md)
-  - Résultat attendu — Fusions erronées et séparations abusives sont comptées avant et après correction.
+  - Résultat attendu — Rejouer en application le [protocole pilote](../adr/0028-face-retrieval.md#choisir-sur-mesures) des lots FAC sur un test indépendant. Mesurer précision, rappel de bout en bout, fausses propositions sur inconnus, fusions et séparations abusives avant et après correction. Distinguer latence de la fiche, premiers résultats après confirmation et durée totale. Consigner les limites et la décision sur les cibles proposées.
   - Preuve — À renseigner.
 
 ### QA-008

@@ -1,6 +1,6 @@
-# TODO parallèle — De l’import à la recherche par contenu
+# TODO parallèle — Visages et personnes
 
-A0 pilote le développement sur Windows. INT-014 est livré. Le lanceur long suit la file INT-015, y compris les prérequis. Le mode Visible suit les cases ouvertes. Les statuts et preuves se trouvent dans le [plan](implementation-plan.md), le [registre](agent-coordination.md) et la [passation](passation.md). Seul A0 coche les résultats après revue.
+A0 pilote le développement sur Windows. INT-014 est livré. La file active est celle des visages. Le mode Vagues la reprend. Les modes INT-015 et Visible restent consacrés à la recherche enrichie et sont différés. Les statuts et preuves se trouvent dans le [plan](implementation-plan.md), le [registre](agent-coordination.md) et la [passation](passation.md). Seul A0 coche les résultats après revue.
 
 ## Consigne active du 17 décembre 2026
 
@@ -12,23 +12,26 @@ L’audit des licences et notices est en pause jusqu’à demande explicite, y c
 
 | Ordre | Travail | Résultat observable |
 |---|---|---|
-| 1 | FAC-001 puis FAC-002. Préparer en parallèle le corpus QA-001 et les cas FAC-012. | Afficher zéro, un ou plusieurs cadres de visages sur une photo orientée. |
-| 2 | FAC-003 puis FAC-004. Préparer SRC-004 en parallèle pour FAC-005. | Produire et retrouver une empreinte par visage exploitable, avec modèle et version. |
-| 3 | FAC-006 puis FAC-007. | Regrouper les visages proches et associer le groupe ou un visage à une personne existante ou à créer. Le groupe reste une suggestion jusqu’à revue. |
-| 4 | Premier jalon INT-005 · Rapprochement après identification. | Nommer un visage relance automatiquement la recherche dans les empreintes existantes. Afficher les résultats à vérifier, confirmer ou rejeter. Vérifier deux personnes distinctes sur la même photo. |
-| 5 | FAC-008 à FAC-010, FAC-011 à FAC-013 et INT-005 complet avec ses prérequis. | Corriger et scinder les groupes, conserver les décisions après redémarrage et réanalyse, puis couvrir les modes d’analyse du plan. |
+| 1 | FAC-001 puis FAC-002. Dans FAC-001, préparer les copies annotées en parallèle du détecteur. | Afficher les cadres sur une photo ouverte. Voir la progression sur les anciennes photos et distinguer un échec d’une absence de visage. |
+| 2 | FAC-012 en parallèle de FAC-003. | Nommer deux visages séparément et retrouver la photo par chaque nom après redémarrage. Comparer SFace sur CPU et RTX 3090 avec des inconnus et des proches. |
+| 3 | FAC-004 puis FAC-005. | Calculer une empreinte par visage exploitable. Reprendre après interruption et rechercher dans les empreintes compatibles sans attendre SRC-004. |
+| 4 | FAC-006-A, première recette de la vue Personnes. | Nommer un visage déclenche la recherche dans les autres photos. Afficher les candidats à vérifier, confirmer ou rejeter. Refaire le test sur un nouvel import. |
+| 5 | FAC-006-B puis FAC-007. | Regrouper les inconnus sans bloquer la recherche. Choisir les visages d’un groupe et les lier à une personne existante ou à créer. |
+| 6 | FAC-008 à FAC-010, FAC-011, FAC-013, INT-005 complet avec ses prérequis puis QA-007. | Fusionner, scinder et ajouter une zone. Vérifier la réanalyse, les modes d’analyse et les mesures de qualité dans l’application. |
 
-Recette commune sur copies isolées. Importer une photo avec deux personnes, deux autres photos de ces personnes et un témoin ressemblant. Nommer un visage, retrouver sa proposition sur une autre photo, rejeter le témoin et identifier le second visage. Vérifier après redémarrage que la photo apparaît dans les deux fiches Personne et que le rejet est conservé. Valider chaque jalon dans un commit atomique avec ses preuves.
+**Recette commune sur copies isolées.** Importer une photo avec deux personnes, deux autres photos de ces personnes, un sosie ambigu et un inconnu. Nommer le premier visage, retrouver l’autre photo, vérifier que les deux témoins restent sans identité, puis nommer le second visage. Injecter séparément une proposition erronée pour tester le rejet pendant le calcul. Après reprise, vérifier les deux fiches, la photo commune unique, le rejet durable et les sources intactes. Réserver la validation de la qualité au [corpus annoté et au protocole pilote](../adr/0028-face-retrieval.md#choisir-sur-mesures). Valider chaque jalon dans un commit atomique avec ses preuves.
 
 Le mode Vagues suit la section active ci-dessous. Le mode explicite INT-015 correspond à la recherche enrichie et reste en attente pour la reprise courante.
 
 ## Vagues parallèles
 
-Reprendre la [file Visages et personnes](#visages-et-personnes) dans son ordre. Lors de la première vague, avancer sur FAC-001 et préparer les prérequis indépendants. Attribuer une seule qualification GPU à la fois. Après chaque jalon, recalculer les dépendances avant l’attribution suivante.
+Suivre exclusivement la [file Visages et personnes](#visages-et-personnes). FAC-001 puis FAC-002, ensuite FAC-003 et FAC-012 en parallèle, puis FAC-004, FAC-005, FAC-006-A, FAC-006-B et FAC-007. Recalculer les prérequis après chaque jalon. A0 coordonne les contrats et la visionneuse. Une seule qualification GPU à la fois.
+
+**Critères de sortie.** Livrer un résultat visible testé ou une décision de modèle étayée par les mesures de [l’ADR-0028](../adr/0028-face-retrieval.md). Les trois PNG de QA-001 utilisent des identités simulées. Si les copies annotées manquent, consigner le blocage de la qualification et poursuivre les essais fonctionnels indépendants. Garder les tâches incomplètes ouvertes. Aucune reprise d’INT-015 ni de l’audit des licences.
 
 ## Historique des vagues antérieures
 
-Section lue par le [lanceur Claude](lancer-implementation-claude.ps1). Pour ce lanceur, elle prime sur la file INT-015 et sur les suites des anciennes notes de reprise. Source : [revue du 17 décembre](revue-2026-12-17.md).
+Archives de la [revue du 17 décembre](revue-2026-12-17.md). La section Vagues parallèles ci-dessus pilote le [lanceur Claude](lancer-implementation-claude.ps1).
 
 **Règles anti-dérive**
 
@@ -74,7 +77,7 @@ Ensuite, poursuivre la V1 dans l’ordre de `status-v1.py`, en gardant quatre vo
 
 Les quatre premiers parcours sont validés. La [recette HEIC et cache](implementation-plan.md#idx-007) a affiché les 394 images de contrôle, panorama inclus. Conserver cette recette lors des changements de rendu. L’indexation des métadonnées et les annotations personnelles sont déjà intégrées.
 
-**Prochaine action réalisable.** En mode ciblé `-Objectif INT-015`, reprendre les deux évaluations en revue. Les deux chaînes ci-dessous peuvent avancer indépendamment. Partager le GPU à tour de rôle.
+**Reprise différée de la recherche enrichie.** Après le parcours Visages, recalculer les prérequis ouverts d’INT-015. Les deux chaînes ci-dessous peuvent avancer indépendamment. Partager le GPU à tour de rôle.
 
 | Travail | Séquence | Condition de passage à l’interface |
 |---|---|---|

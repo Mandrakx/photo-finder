@@ -12,8 +12,9 @@ flowchart TD
   A --> E[IA A3]
   S --> E
   E --> F[Recherche A4]
-  E --> G[Visages A5 et objets A6]
-  F --> G
+  E --> G[Visages A5]
+  B --> G
+  F --> AB
   B --> F
   B --> H[Annotations A9 et géographie A7]
   C --> H
@@ -49,6 +50,8 @@ flowchart TD
 ```
 
 Le graphe résume les échanges entre lots. La liste ci-dessous fait foi pour l’ordre des tâches avec le détail du plan. A10 prépare le corpus avant l’évaluation des modèles. A11 peut avancer sur la sauvegarde et la restauration avant la fin de l’intégration.
+
+**Priorité Visages.** Après FAC-002, exécuter FAC-003 et FAC-012 en parallèle. FAC-004 réunit les deux branches avec CAT-007. FAC-005 peut ensuite comparer les empreintes directement, indépendamment de SRC-004. Dans FAC-006, livrer le rapprochement après identification avant le regroupement des inconnus. Voir la [file active](todo-priorites.md#visages-et-personnes).
 
 | Niveau | Version | Tâches candidates |
 |---:|---|---|
