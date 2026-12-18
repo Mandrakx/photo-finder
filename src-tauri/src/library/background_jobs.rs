@@ -63,7 +63,7 @@ impl Library {
         self.write_background_jobs(|writer| {
             Ok(writer.pause_face_job(job_id)?.map(|(job, changed)| {
                 if changed {
-                    (self.publish_queued)(&job);
+                    (self.publish_job)(&job);
                     if let Some(wake) = &self.face_import_wake {
                         wake.notify();
                     }
@@ -95,7 +95,7 @@ impl Library {
         let resumed = self.write_background_jobs(|writer| {
             let resumed = writer.resume_face_job(job_id)?;
             if let Some(job) = &resumed {
-                (self.publish_queued)(job);
+                (self.publish_job)(job);
             }
             Ok(resumed)
         })?;
@@ -155,7 +155,7 @@ impl Library {
             )?;
             // The page is committed. Publish before another writer can claim a job.
             for job in &queued {
-                (self.publish_queued)(job);
+                (self.publish_job)(job);
             }
             Ok(last)
         })?;
@@ -167,6 +167,17 @@ impl Library {
 
     /// The sequence binds a publication to the state observed by this consumer.
     pub fn checkpoint_background_job(
+        &self,
+        job: &StoredJob,
+        checkpoint: JobCheckpoint,
+        changes: &[CatalogChange<'_>],
+    ) -> io::Result<StoredJob> {
+        let stored = self.store_job_checkpoint(job, checkpoint, changes)?;
+        (self.publish_job)(&stored);
+        Ok(stored)
+    }
+
+    pub(super) fn store_job_checkpoint(
         &self,
         job: &StoredJob,
         checkpoint: JobCheckpoint,

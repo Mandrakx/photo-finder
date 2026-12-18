@@ -694,6 +694,13 @@ assert product.is_cuda and (product == 1024).all().item()
         .unwrap();
     let dispatcher = BackgroundDispatcher::default();
     let wake = dispatcher.waker();
+    drop(library);
+    let snapshot = |job: &StoredJob| (job.spec.job_id.clone(), job.sequence, job.checkpoint);
+    let (events, published) = std::sync::mpsc::channel();
+    let library = Library::open_for_gallery(&fixture.profile, wake.clone(), move |job| {
+        events.send(snapshot(job)).unwrap();
+    })
+    .unwrap();
     let operation = "synthetic-cuda";
     let spec = JobSpec {
         job_id: "matrix-batch".into(),
@@ -747,6 +754,7 @@ assert product.is_cuda and (product == 1024).all().item()
                                     "resource": "GPU"
                                 })
                             );
+                            assert!(published.try_recv().is_err());
                             println!("Indexation: {wait_payload}");
                             println!(
                                 "job {} queued at attempt {}: {wait:?}",
@@ -766,6 +774,7 @@ assert product.is_cuda and (product == 1024).all().item()
                     },
                     &[],
                 )?;
+                assert_eq!(published.try_recv().unwrap(), snapshot(&running));
                 assert!(library.dispatched_job_wait()?.is_none());
                 let status = Command::new(&python)
                     .args(["-B", "-c", CUDA_CHECK])
@@ -790,6 +799,15 @@ assert product.is_cuda and (product == 1024).all().item()
     let reopened = Library::open(&fixture.profile).unwrap();
     let mut reader = reopened.reader().unwrap();
     let done = reader.job(&queued.spec.job_id).unwrap().unwrap();
+    assert_eq!(published.try_recv().unwrap(), snapshot(&done));
+    assert!(published.try_recv().is_err());
+    println!(
+        "Indexation: {} completed {}/{} at sequence {}",
+        done.spec.job_id,
+        done.checkpoint.completed,
+        done.checkpoint.total.unwrap(),
+        done.sequence
+    );
     assert_eq!(done.checkpoint.state, JobState::Completed);
     assert_eq!(
         (

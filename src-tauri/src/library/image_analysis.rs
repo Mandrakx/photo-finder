@@ -344,7 +344,7 @@ impl Library {
                     .map(|analysis| (&item.file, analysis))
             });
         match outcome {
-            Ok((file, analysis)) => self.checkpoint_background_job(
+            Ok((file, analysis)) => self.store_job_checkpoint(
                 running,
                 JobCheckpoint {
                     state: JobState::Completed,
@@ -359,7 +359,7 @@ impl Library {
             ),
             Err(error) => {
                 let offline = error.code() == "SOURCE_OFFLINE";
-                self.checkpoint_background_job(
+                self.store_job_checkpoint(
                     running,
                     JobCheckpoint {
                         state: if offline {
