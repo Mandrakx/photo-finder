@@ -6,7 +6,9 @@ param(
     [string]$Project = (Split-Path (Split-Path $PSScriptRoot)),
     [string]$FrontendDist = (Join-Path $Project 'dist'),
     [Parameter(ParameterSetName='Gallery')][string]$SemanticQualificationRoot,
-    [Parameter(Mandatory, ParameterSetName='Faces')][string]$FaceFixtures,
+    [Parameter(Mandatory, ParameterSetName='Faces')]
+    [Parameter(Mandatory, ParameterSetName='InstalledFaces')][string]$FaceFixtures,
+    [Parameter(Mandatory, ParameterSetName='InstalledFaces')][string]$ReleaseTargetDirectory,
     [Parameter(ParameterSetName='Faces')][ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
 )
@@ -27,10 +29,21 @@ try {
     if ([IO.Path]::IsPathRooted($frontend)) { throw 'Le frontend et le projet doivent partager le même volume.' }
     $env:TAURI_CONFIG = @{ identifier=$identifier; build=@{ frontendDist=$frontend.Replace('\','/') } } | ConvertTo-Json -Compress
     $manifest = Join-Path $Project 'src-tauri/Cargo.toml'
-    $build = cargo build --locked --manifest-path $manifest --bin photo-finder --message-format=json-render-diagnostics
+    $buildOptions = @()
+    if ($ReleaseTargetDirectory) { $buildOptions = @('--release', '--target-dir', $ReleaseTargetDirectory) }
+    $build = cargo build @buildOptions --locked --manifest-path $manifest --bin photo-finder --message-format=json-render-diagnostics
     if ($LASTEXITCODE) { throw 'Compilation de la recette impossible.' }
     $binary = $build | ConvertFrom-Json | Where-Object { $_.executable -and $_.target.name -eq 'photo-finder' } | Select-Object -ExpandProperty executable -Last 1
-    if ($FaceFixtures) {
+    if ($ReleaseTargetDirectory) {
+        $pack = Join-Path $Project 'worker/distribution/build-windows-installer.ps1'
+        $installer = & $pack -ReleaseDirectory (Split-Path $binary) | Select-Object -Last 1
+        $destination = Join-Path $base 'Photo Finder'
+        $setup = Start-Process -FilePath $installer.FullName -ArgumentList "/S /D=$destination" -Wait -PassThru -WindowStyle Hidden
+        if ($setup.ExitCode) { throw "Installation de recette en échec ($($setup.ExitCode))." }
+        $exe = (Get-Item -LiteralPath (Join-Path $destination 'photo-finder.exe')).FullName
+        Write-Output "Visionneuse installée : $exe"
+        $launch = @{ AppExecutable = $exe; FaceFixtures = $FaceFixtures }
+    } elseif ($FaceFixtures) {
         $runtime = Join-Path (Split-Path $binary) 'worker-runtime'
         if (!(Test-Path -LiteralPath (Join-Path $runtime 'python.exe') -PathType Leaf)) {
             throw "Python embarqué absent à côté du binaire Cargo : $runtime"
