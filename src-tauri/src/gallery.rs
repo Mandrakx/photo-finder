@@ -1,5 +1,4 @@
 use crate::{error::PublicError, source_selection::SourceSelection};
-use photo_finder::background_policy::BackgroundPolicy;
 use photo_finder::frontend_contract::{Filters, Request, SearchParams};
 use photo_finder::library::Library;
 use photo_finder::worker::scheduler::{BackgroundDispatcher, BackgroundWake};
@@ -78,11 +77,8 @@ impl Gallery {
                     }
                     std::thread::sleep(std::time::Duration::from_millis(50));
                 }
-                // ADR-0034: a profile without settings has no scheduling restrictions.
-                let mut policy = BackgroundPolicy::Disabled;
-                if let Err(error) = consumer_library.dispatch_face_jobs(
+                if let Err(error) = consumer_library.dispatch_profile_face_jobs(
                     dispatcher,
-                    &mut policy,
                     || chrono::Local::now().naive_local(),
                     publish,
                 ) {

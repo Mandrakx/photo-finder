@@ -183,6 +183,16 @@ impl Library {
         }
     }
 
+    pub fn dispatch_profile_face_jobs(
+        &self,
+        dispatcher: BackgroundDispatcher,
+        local_now: impl FnMut() -> NaiveDateTime,
+        publish: impl FnMut(&StoredJob),
+    ) -> io::Result<()> {
+        let mut policy = BackgroundPolicy::from_profile(&self.profile)?;
+        self.dispatch_face_jobs(dispatcher, &mut policy, local_now, publish)
+    }
+
     /// Réévalue l'admission avant chaque prise en charge, y compris après un réveil.
     pub fn dispatch_face_jobs(
         &self,

@@ -7,6 +7,84 @@ use chrono::{NaiveDate, TimeDelta, Weekday};
 use std::{fs, time::Instant};
 
 #[test]
+fn profile_schedule_keeps_face_job_queued_across_reopen() {
+    let fixture = Fixture::new();
+    let before = source_manifest(&fixture.source);
+    let library = Library::open(&fixture.profile).unwrap();
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let seed = BackgroundDispatcher::default().waker();
+    library.enqueue_imported_face_jobs(&seed).unwrap();
+    let jobs = library
+        .reader()
+        .unwrap()
+        .jobs_by_state(JobState::Queued, None, NonZeroU16::MIN)
+        .unwrap();
+    let [job] = jobs.as_slice() else {
+        panic!("Un travail facial attendu")
+    };
+    assert_eq!(job.attempts, 0);
+    let config = fixture.profile.join("config");
+    fs::create_dir_all(&config).unwrap();
+    let settings = serde_json::json!({
+        "version": 1,
+        "backgroundSchedule": {
+            "enabled": true,
+            "windows": [{"day": "Mon", "start": "22:00", "end": "07:00"}]
+        }
+    });
+    let path = config.join("settings.json");
+    fs::write(&path, settings.to_string()).unwrap();
+
+    let monday = NaiveDate::from_ymd_opt(2026, 12, 21).unwrap();
+    let policy = BackgroundPolicy::from_profile(&fixture.profile).unwrap();
+    assert_eq!(
+        policy.evaluate(
+            Instant::now(),
+            monday.and_hms_opt(22, 0, 0).unwrap(),
+            ComputeBackend::Cpu
+        ),
+        BackgroundDecision::Allowed
+    );
+    let closed = monday.and_hms_opt(21, 59, 59).unwrap();
+    drop(library);
+    for _ in 0..2 {
+        let current = Library::open(&fixture.profile).unwrap();
+        let dispatcher = BackgroundDispatcher::default();
+        let wake = dispatcher.waker();
+        let mut calls = 0;
+        current
+            .dispatch_profile_face_jobs(
+                dispatcher,
+                || {
+                    calls += 1;
+                    if calls == 1 {
+                        wake.notify();
+                    } else {
+                        wake.stop();
+                    }
+                    closed
+                },
+                |_| panic!("Lot engagé hors créneau"),
+            )
+            .unwrap();
+        assert_eq!(calls, 2);
+        assert_eq!(
+            current
+                .reader()
+                .unwrap()
+                .job(&job.spec.job_id)
+                .unwrap()
+                .as_ref(),
+            Some(job)
+        );
+    }
+    assert_eq!(fs::read_to_string(path).unwrap(), settings.to_string());
+    assert_eq!(source_manifest(&fixture.source), before);
+}
+
+#[test]
 fn facial_consumer_follows_viewer_navigation_close_and_manual_pause() {
     let fixture = Fixture::new();
     fs::write(fixture.source.join("second.jpg"), [255, 216, 255, 224, 2]).unwrap();
