@@ -66,9 +66,18 @@ impl Gallery {
         );
         let producer_wake = wake.clone();
         let consumer_library = Arc::clone(&library);
+        #[cfg(feature = "webview-face-job-qualification")]
+        let qualification_gate = (profile.join("hold-face-jobs"), wake.clone());
         let consumer = std::thread::Builder::new()
             .name("face-consumer".into())
             .spawn(move || {
+                #[cfg(feature = "webview-face-job-qualification")]
+                while qualification_gate.0.is_file() {
+                    if qualification_gate.1.is_stopped() {
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
                 // ADR-0034: a profile without settings has no scheduling restrictions.
                 let mut policy = BackgroundPolicy::Disabled;
                 if let Err(error) = consumer_library.dispatch_face_jobs(

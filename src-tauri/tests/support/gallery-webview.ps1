@@ -7,6 +7,7 @@ param(
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
     [string]$FaceJobFixtures,
+    [switch]$FaceJobControls,
     [string]$FaceReference,
     [ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [switch]$FolderTree
@@ -248,6 +249,39 @@ function Check-Gallery {
     Submit-Search 'ete' 'Ét' 'Aucune photo ne correspond à la recherche.'
 }
 
+function Read-FaceJobs {
+    $catalog = @(Get-ChildItem -LiteralPath $profile -Filter 'catalog-*.sqlite3' -File)
+    if ($catalog.Count -ne 1) { throw 'Catalogue de recette ambigu.' }
+    $rows = @'
+import json, pathlib, shutil, sqlite3, sys, tempfile
+catalog = pathlib.Path(sys.argv[1])
+# At each observation the consumer is held, idle with ISS paused, or finished.
+# The application VFS stores the WAL beside the database with a .wal extension.
+with tempfile.TemporaryDirectory() as folder:
+    snapshot = pathlib.Path(folder) / "snapshot.sqlite3"
+    shutil.copyfile(catalog, snapshot)
+    shutil.copyfile(catalog.with_suffix(".wal"), str(snapshot) + "-wal")
+    db = sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)
+    try:
+        db.row_factory = sqlite3.Row
+        rows = db.execute("""
+            SELECT f.relative_path, j.job_id, j.state, j.attempts, j.sequence
+            FROM background_jobs j JOIN files f ON f.file_id = j.target_id
+            AND f.file_revision = j.target_revision WHERE j.operation = 'faces'
+        """)
+        print(json.dumps([dict(row) for row in rows]))
+    finally:
+        db.close()
+'@ | & (Join-Path $runtime 'python.exe') - $catalog[0].FullName
+    if ($LASTEXITCODE) { throw 'Lecture des travaux faciaux impossible.' }
+    $jobs = @{}
+    foreach ($row in ($rows | ConvertFrom-Json)) { $jobs.Add($row.relative_path, $row) }
+    if ($jobs.Count -ne 2 -or !$jobs['S69-31739.jpg'] -or !$jobs['iss045e019776.jpg']) {
+        throw 'Travaux Apollo et ISS attendus.'
+    }
+    $jobs
+}
+
 $previousDpi = [GalleryPixels]::SetThreadDpiAwarenessContext(-4)
 $previousArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
@@ -255,6 +289,10 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($FaceOmission -or $FaceJobFixtures) { 1 } else { 1..2 }
+    if ($FaceJobControls) {
+        $null = New-Item -ItemType Directory -Path $profile
+        $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
+    }
     foreach ($pass in $passes) {
         $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
         try {
@@ -337,6 +375,28 @@ try {
                     Click-Control (Named $app 'Paramètres')
                     Click-Control (Named $app 'Importer le dossier photos-recette')
                     Click-Control (Named $app 'Indexation')
+                    if ($FaceJobControls) {
+                        $null = Named $app 'Mettre en pause'
+                        $jobs = Read-FaceJobs
+                        $iss = Find-Control $app $elementType::AutomationIdProperty "job-$($jobs['iss045e019776.jpg'].job_id)"
+                        $apollo = Find-Control $app $elementType::AutomationIdProperty "job-$($jobs['S69-31739.jpg'].job_id)"
+                        Click-Control (Named $iss 'Mettre en pause')
+                        $null = Named $iss 'Reprendre'
+                        Remove-Item -LiteralPath $gate.FullName
+                        $timer = [Diagnostics.Stopwatch]::StartNew()
+                        while ($apollo.Current.Name -notmatch 'Terminé\s*1 / 1 réussis · 0 en erreur') {
+                            if ($timer.Elapsed.TotalSeconds -ge 60) { throw "Apollo : $($apollo.Current.Name)" }
+                            Start-Sleep -Milliseconds 200
+                        }
+                        if ($iss.Current.Name -notmatch 'En pause\s*0 / 1 réussis · 0 en erreur') {
+                            throw "Pause ISS à 0/1 attendue : $($iss.Current.Name)"
+                        }
+                        $paused = Read-FaceJobs
+                        if ($paused['iss045e019776.jpg'].state -ne 'paused' -or
+                            $paused['iss045e019776.jpg'].attempts -ne 0 -or
+                            $paused['S69-31739.jpg'].attempts -ne 1) { throw 'Tentatives inattendues avant reprise.' }
+                        Click-Control (Named $iss 'Reprendre')
+                    }
                     $items = [Windows.Automation.PropertyCondition]::new(
                         $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem)
                     $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -351,6 +411,19 @@ try {
                         throw "Deux cartes d’analyse terminées à 1/1 attendues. Observées : $($cards -join ', ')."
                     }
                     Write-Output "PID $($process.Id) · deux cartes Analyse IA terminées à 1/1, zéro erreur."
+                    if ($FaceJobControls) {
+                        $done = Read-FaceJobs
+                        foreach ($name in $paused.Keys) {
+                            if ($done[$name].job_id -ne $paused[$name].job_id -or
+                                $done[$name].state -ne 'completed' -or $done[$name].attempts -ne 1) {
+                                throw "Une tentative terminée attendue pour $name."
+                            }
+                        }
+                        if ($done['S69-31739.jpg'].sequence -ne $paused['S69-31739.jpg'].sequence) {
+                            throw 'La reprise ISS a modifié le travail Apollo.'
+                        }
+                        Write-Output 'ISS en pause à 0/1 puis terminée à 1/1. Une tentative par photo, séquence Apollo conservée.'
+                    }
                     continue
                 }
                 if ($FolderTree) {

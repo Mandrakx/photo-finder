@@ -52,7 +52,7 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
               const command = canResume ? 'resume_job' : 'pause_job';
               const processed = job.completed + job.failed;
               return (
-                <li key={job.job_id} className="indexing-card grid gap-3 rounded-lg p-4">
+                <li key={job.job_id} id={`job-${job.job_id}`} className="indexing-card grid gap-3 rounded-lg p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-semibold">{stage}</h3>
                     <span className="indexing-state rounded-full border px-3 py-1 text-sm font-medium"

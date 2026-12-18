@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='Gallery')]
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$RuntimeRoot,
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$FaceJobFixtures,
+    [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobControls,
     [string]$Project = (Split-Path (Split-Path $PSScriptRoot)),
     [string]$FrontendDist = (Join-Path $Project 'dist'),
     [Parameter(ParameterSetName='Gallery')][string]$SemanticQualificationRoot,
@@ -33,6 +34,7 @@ try {
     $env:TAURI_CONFIG = @{ identifier=$identifier; build=@{ frontendDist=$frontend.Replace('\','/') } } | ConvertTo-Json -Compress
     $manifest = Join-Path $Project 'src-tauri/Cargo.toml'
     $buildOptions = @()
+    if ($FaceJobControls) { $buildOptions = @('--features', 'webview-face-job-qualification') }
     if ($ReleaseTargetDirectory) { $buildOptions = @('--release', '--target-dir', $ReleaseTargetDirectory) }
     $build = cargo build @buildOptions --locked --manifest-path $manifest --bin photo-finder --message-format=json-render-diagnostics
     if ($LASTEXITCODE) { throw 'Compilation de la recette impossible.' }
@@ -74,6 +76,7 @@ try {
         [IO.File]::Copy($binary, $exe, $false)
         $launch = @{ AppExecutable = $exe; RuntimeRoot = $RuntimeRoot; SemanticQualificationRoot = $SemanticQualificationRoot; FolderTree = $FolderTree }
         if ($FaceJobFixtures) { $launch.FaceJobFixtures = $FaceJobFixtures }
+        if ($FaceJobControls) { $launch.FaceJobControls = $true }
     }
 } finally { $env:TAURI_CONFIG = $previousConfig }
 
