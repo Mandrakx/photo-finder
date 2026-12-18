@@ -383,11 +383,25 @@ fn progress_payload(job: &StoredJob) -> Value {
 
 #[tauri::command]
 pub(crate) async fn unfinished_face_jobs(window: WebviewWindow) -> Result<Vec<Value>, PublicError> {
-    with_library(window, |library| {
+    unfinished_job_snapshots(window, Some("faces")).await
+}
+
+#[tauri::command]
+pub(crate) async fn unfinished_indexing_jobs(
+    window: WebviewWindow,
+) -> Result<Vec<Value>, PublicError> {
+    unfinished_job_snapshots(window, None).await
+}
+
+async fn unfinished_job_snapshots(
+    window: WebviewWindow,
+    operation: Option<&'static str>,
+) -> Result<Vec<Value>, PublicError> {
+    with_library(window, move |library| {
         let jobs = library
             .reader()
             .map_err(io_error)?
-            .unfinished_face_jobs()
+            .unfinished_jobs(operation)
             .map_err(|_| internal())?;
         Ok(jobs.iter().map(progress_payload).collect())
     })

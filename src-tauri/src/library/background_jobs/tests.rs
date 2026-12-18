@@ -66,7 +66,7 @@ fn profile_schedule_keeps_face_job_queued_across_reopen() {
                     }
                     closed
                 },
-                |_| panic!("Lot engagé hors créneau"),
+                |_| panic!("Lot engagÃ© hors crÃ©neau"),
             )
             .unwrap();
         assert_eq!(calls, 2);
@@ -328,7 +328,7 @@ fn face_detection_cpu_requests_survive_reopen_and_track_the_file_revision() {
 
     let library = Library::open(&fixture.profile).unwrap();
     assert_eq!(enqueue(&library, &photo.photo_id).unwrap(), paused);
-    // Changer seulement la révision cataloguée. La copie de la source ne bouge pas.
+    // Changer seulement la rÃ©vision cataloguÃ©e. La copie de la source ne bouge pas.
     library
         .write_background_jobs(|writer| {
             writer.apply_changes(&[CatalogChange::ReviseFile {
@@ -806,6 +806,7 @@ assert product.is_cuda and (product == 1024).all().item()
 #[test]
 fn unavailable_gpu_wait_is_scoped_until_profile_switches_to_hours() {
     use crate::background_policy::UsageSample;
+    use photo_finder_catalog::JobStage;
     use serde_json::json;
     use std::time::Duration;
 
@@ -834,6 +835,18 @@ fn unavailable_gpu_wait_is_scoped_until_profile_switches_to_hours() {
     };
     let gpu = enqueue("gpu-batch", "synthetic-gpu");
     let witness = enqueue("witness", "synthetic-control");
+    let mut reader = library.reader().unwrap();
+    let pending = reader.unfinished_jobs(None).unwrap();
+    let faces = reader.unfinished_face_jobs().unwrap();
+    assert_eq!(faces.len(), 1);
+    assert_eq!(faces[0].spec.operation, "faces");
+    assert_eq!(pending.len(), 3);
+    assert!(pending.contains(&faces[0]));
+    for job in [&gpu, &witness] {
+        assert!(pending.contains(job));
+        assert_eq!(job.checkpoint.stage, JobStage::Discovery);
+    }
+    drop(reader);
     let usage = |enabled| {
         serde_json::from_value(json!({
             "enabled": enabled, "idleSeconds": 10, "cpuResume": 20, "cpuSuspend": 40,
@@ -909,6 +922,9 @@ fn unavailable_gpu_wait_is_scoped_until_profile_switches_to_hours() {
         ),
         (1, 1, Some(1))
     );
-    assert_eq!(reader.job(&witness.spec.job_id).unwrap(), Some(witness));
+    let pending = reader.unfinished_jobs(None).unwrap();
+    assert_eq!(pending.len(), 2);
+    assert!(pending.contains(&witness));
+    assert!(pending.contains(&faces[0]));
     assert_eq!(source_manifest(&fixture.source), before);
 }

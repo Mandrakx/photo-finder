@@ -251,11 +251,15 @@ impl CatalogWriter {
 
 impl CatalogReader {
     pub fn unfinished_face_jobs(&mut self) -> Result<Vec<StoredJob>> {
+        self.unfinished_jobs(Some("faces"))
+    }
+
+    pub fn unfinished_jobs(&mut self, operation: Option<&str>) -> Result<Vec<StoredJob>> {
         self.snapshot(|connection| {
             let mut query = connection.prepare(&format!(
-                "{JOB_SELECT} WHERE operation='faces' AND state<>'completed' ORDER BY job_id"
+                "{JOB_SELECT} WHERE state<>'completed' AND (?1 IS NULL OR operation=?1) ORDER BY job_id"
             ))?;
-            let rows = query.query_map([], read_job)?;
+            let rows = query.query_map([operation], read_job)?;
             rows.collect()
         })
     }
