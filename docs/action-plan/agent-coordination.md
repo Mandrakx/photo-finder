@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| AI-011-G | A0 | `7e16b5f` | `.worktrees/ai-011-g` · jobs du catalogue, consommateur Tauri et suivi A0 · `target/priorites/ai-011-g/` | 2026-12-18 02:50:01 UTC | 12 000 | DONE · réservé à 02:44 UTC · recette SQLite et rejeu Windows CPU · réservation libérée, aucun créneau GPU · fin avant 03:05:01 UTC |
 | AI-011-F | A0 | `bdb1c5f` | `.worktrees/ai-011-f` · répartiteur, recette Windows et suivi A0 · `target/priorites/ai-011-f/` | 2026-12-18 02:50:01 UTC | 12 000 | DONE · réservé à 02:36 UTC · validation CPU Windows et point de reprise à 02:40 UTC · réservation libérée, aucun créneau GPU · fin avant 03:05:01 UTC |
 | AI-011-E | A0 | `37d70a4` | `.worktrees/ai-011-e` · ordonnanceur, transport, recette Windows et suivi A0 · `target/priorites/ai-011-e/` | 2026-12-18 02:50:01 UTC | 12 000 | DONE · réservé à 02:30 UTC · point de reprise et validation CPU Windows à 02:33 UTC · réservation libérée, aucun créneau GPU · fin avant 03:05:01 UTC |
 | AI-011-D | A0 | `024e508` | `.worktrees/ai-011-d` · ordonnanceur et tests Tauri, politique et suivi A0 · `target/priorites/ai-011-d/` | 2026-12-18 02:50:01 UTC | 12 000 | DONE · réservé à 02:19 UTC · point de reprise à 02:25 UTC · validé à 02:26 UTC sur CPU Windows · réservation libérée, aucun jeton GPU · fin avant 03:05:01 UTC |
