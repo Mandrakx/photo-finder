@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U02-T | A0 | 7db35e6 | runtime-check · support/gallery-faces.ps1 et suivi U02 | 2026-12-18 18:01 UTC | 6 000 | DONE pour l’index plein texte · réservé à 17:51 UTC après U02-S, libéré à 17:56 UTC · 04b527a intégré, contrôle en galerie à reprendre après deux essais |
 | U02-S | A0 | f83b1d2 | runtime-check · PhotoViewer.tsx et support/gallery-faces.ps1, suivi U02 | 2026-12-18 17:56 UTC | 6 000 | DONE · réservé après U02-R à 17:46 UTC, libéré à 17:50 UTC · 8b70ecc intégré, quatre passages WebView validés |
 | U02-R | A0 | e95c2f1 | runtime-check · recette WebView Visages (qualify-gallery-webview.ps1, support/gallery-{webview,faces}.ps1), library_tests.rs et suivi U02 | 2026-12-18 17:52 UTC | 6 000 | DONE · après U02-Q, libéré à 17:45 UTC · aa14260 intégré, quatre passages WebView réussis |
 | U02-Q | A0 | ba241c4 | runtime-check · src/{face-detection.ts,main.tsx,components/PhotoViewer.tsx}, recette WebView Visages et suivi U02 | 2026-12-18 17:46 UTC | 6 000 | DONE · réservé à 17:36 UTC après U02-P, libéré à 17:39 UTC après intégration de cb67dee et deux passages WebView |
