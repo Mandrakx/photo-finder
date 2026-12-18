@@ -802,3 +802,113 @@ assert product.is_cuda and (product == 1024).all().item()
     assert_eq!(reader.job(&witness.spec.job_id).unwrap(), Some(witness));
     assert_eq!(source_manifest(&fixture.source), manifest);
 }
+
+#[test]
+fn unavailable_gpu_wait_is_scoped_until_profile_switches_to_hours() {
+    use crate::background_policy::UsageSample;
+    use serde_json::json;
+    use std::time::Duration;
+
+    let fixture = Fixture::new();
+    let before = source_manifest(&fixture.source);
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let library = Library::open_for_gallery(&fixture.profile, wake.clone(), |_| {}).unwrap();
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let enqueue = |id: &str, operation: &str| {
+        library
+            .enqueue_background_job(
+                &JobSpec {
+                    job_id: id.into(),
+                    operation: operation.into(),
+                    source_id: "album".into(),
+                    target_id: id.into(),
+                    target_revision: 1,
+                    configuration: "qualification".into(),
+                },
+                &wake,
+            )
+            .unwrap()
+    };
+    let gpu = enqueue("gpu-batch", "synthetic-gpu");
+    let witness = enqueue("witness", "synthetic-control");
+    let usage = |enabled| {
+        serde_json::from_value(json!({
+            "enabled": enabled, "idleSeconds": 10, "cpuResume": 20, "cpuSuspend": 40,
+            "gpuResume": 10, "gpuSuspend": 30
+        }))
+        .unwrap()
+    };
+    let windows =
+        serde_json::from_value(json!([{"day":"Mon","start":"22:00","end":"23:00"}])).unwrap();
+    library
+        .save_background_settings(false, Some(windows), Some(usage(true)))
+        .unwrap();
+    let local = NaiveDate::from_ymd_opt(2026, 12, 21)
+        .unwrap()
+        .and_hms_opt(22, 30, 0)
+        .unwrap();
+    let now = Instant::now();
+    let sample = UsageSample {
+        idle_for: Some(Duration::from_secs(60)),
+        cpu_percent: Some(0),
+        gpu_percent: None,
+    };
+    let mut policy = library.face_policy.lock().unwrap();
+    policy
+        .as_mut()
+        .unwrap()
+        .observe(now - Duration::from_secs(4), sample);
+    policy.as_mut().unwrap().observe(now, sample);
+    drop(policy);
+
+    let mut passes = 0;
+    library.dispatch_background_jobs(dispatcher, &gpu.spec.operation, || local, |local, job| {
+        passes += 1;
+        assert!(passes <= 2);
+        assert_eq!(job, gpu);
+        if passes == 2 {
+            let payload = serde_json::to_value(library.dispatched_job_wait()?)?;
+            assert_eq!(payload, json!({"job_ids":["gpu-batch"],"reason":"load_unavailable","resource":"GPU"}));
+            assert_eq!(job.attempts, 0);
+            library.save_background_settings(true, None, Some(usage(false)))?;
+        }
+        let decision = library.face_policy.lock().unwrap().as_ref().unwrap()
+            .evaluate(now, local, ComputeBackend::Gpu);
+        if decision != BackgroundDecision::Allowed {
+            return Ok(DispatchStep::Waiting(BatchWait::Policy(decision)));
+        }
+        assert_eq!(passes, 2);
+        let running = library.checkpoint_background_job(&job, JobCheckpoint {
+            state: JobState::Running, ..job.checkpoint
+        }, &[])?;
+        assert!(library.dispatched_job_wait()?.is_none());
+        library.checkpoint_background_job(&running, JobCheckpoint {
+            state: JobState::Completed, completed: 1, total: Some(1), ..running.checkpoint
+        }, &[])?;
+        wake.stop();
+        Ok(DispatchStep::NextBatch)
+    }).unwrap();
+    drop(library);
+
+    let reopened = Library::open(&fixture.profile).unwrap();
+    assert!(matches!(
+        BackgroundPolicy::from_profile(&fixture.profile).unwrap(),
+        BackgroundPolicy::Hours(_)
+    ));
+    let mut reader = reopened.reader().unwrap();
+    let done = reader.job(&gpu.spec.job_id).unwrap().unwrap();
+    assert_eq!(done.checkpoint.state, JobState::Completed);
+    assert_eq!(
+        (
+            done.attempts,
+            done.checkpoint.completed,
+            done.checkpoint.total
+        ),
+        (1, 1, Some(1))
+    );
+    assert_eq!(reader.job(&witness.spec.job_id).unwrap(), Some(witness));
+    assert_eq!(source_manifest(&fixture.source), before);
+}
