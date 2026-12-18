@@ -43,7 +43,11 @@ import hashlib, json, os, sys
 from pathlib import Path
 
 root = Path(sys.argv[1]).resolve()
-sys.path[:0] = [str(root), str(root / "worker"), str(root / "packages"), str(root / "eval-packages")]
+runtime_paths = {Path(path).resolve() for path in sys.path if path}
+if (root / "packages").resolve() not in runtime_paths:
+    print("python312._pth ne rend pas les dépendances packages visibles au worker.", file=sys.stderr)
+    raise SystemExit(1)
+sys.path[:0] = [str(root), str(root / "worker")]
 for path in (root / "packages", root / "packages" / "cv2", root / "packages" / "numpy.libs",
              root / "eval-packages" / "onnxruntime" / "capi"):
     if path.is_dir():
@@ -72,6 +76,8 @@ import faces.stdio_detector
 import objects.stdio_detector
 import cv2
 import numpy
+
+sys.path.insert(0, str(root / "eval-packages"))
 import onnxruntime as ort
 from PIL import Image
 import reference
