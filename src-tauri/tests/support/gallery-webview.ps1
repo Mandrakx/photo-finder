@@ -10,6 +10,7 @@ param(
     [switch]$ScheduleSettings,
     [switch]$FaceJobControls,
     [switch]$FaceJobLowUsage,
+    [switch]$FaceJobActivity,
     [switch]$FaceJobSchedule,
     [switch]$FaceJobSchedulePause,
     [switch]$FaceJobScheduleOpening,
@@ -49,6 +50,9 @@ public static class GalleryWindows {
         if (!GetLastInputInfo(ref input)) throw new InvalidOperationException("GetLastInputInfo");
         return unchecked((uint)Environment.TickCount - input.Tick) / 1000;
     }
+    // Signal mouse activity without moving the pointer or pressing a button.
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+    public static void SignalActivity() { mouse_event(1, 0, 0, 0, UIntPtr.Zero); }
     private delegate bool Callback(IntPtr window, IntPtr param);
     [DllImport("user32.dll")] private static extern bool EnumWindows(Callback callback, IntPtr param);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
@@ -317,24 +321,42 @@ function Assert-FinishedFaceCards([int]$expected) {
     Write-Output "PID $($process.Id) · $expected carte(s) Analyse IA terminée(s) à 1/1, zéro erreur."
 }
 
-function Assert-FaceScheduleClosing {
+function Assert-FaceAdmissionInterrupted {
     $null = Named $app 'Mettre en pause'
+    if ($FaceJobActivity) {
+        $cards = foreach ($job in (Read-FaceJobs).Values) {
+            Find-Control $app $elementType::AutomationIdProperty "job-$($job.job_id)"
+        }
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while (!($cards | Where-Object { $_.Current.Name -match 'En cours' })) {
+            if ($timer.Elapsed.TotalSeconds -ge 60) { throw 'Premier lot non admis au repos.' }
+            Start-Sleep -Milliseconds 200
+        }
+    }
     $jobs = Read-FaceJobs
     $running = @($jobs.Values | Where-Object state -eq 'running')
     $queued = @($jobs.Values | Where-Object state -eq 'queued')
     if ($running.Count -ne 1 -or $queued.Count -ne 1 -or $queued[0].attempts -ne 0) {
-        throw 'Un lot engagé et un lot en file attendus pendant le créneau.'
+        throw 'Un lot engagé et un lot en file attendus.'
     }
     $first = Find-Control $app $elementType::AutomationIdProperty "job-$($running[0].job_id)"
     $second = Find-Control $app $elementType::AutomationIdProperty "job-$($queued[0].job_id)"
-    if ($first.Current.Name -notmatch 'En cours' -or (Get-Date) -ge $closing) {
-        throw 'Premier lot attendu en cours avant la fermeture.'
+    if ($first.Current.Name -notmatch 'En cours') { throw 'Premier lot attendu en cours.' }
+    if ($FaceJobActivity) {
+        $before = [GalleryWindows]::IdleSeconds()
+        if ($before -lt $idle) { throw "Poste au repos attendu avant le retour d’activité." }
+        [GalleryWindows]::SignalActivity()
+        if ([GalleryWindows]::IdleSeconds() -ge $idle) { throw 'Activité Windows non observée.' }
+        Write-Output "PID $($process.Id) · activité pendant le premier lot après $before s de repos (seuil $idle s)."
+    } else {
+        if ((Get-Date) -ge $closing) { throw 'Premier lot attendu avant la fermeture.' }
+        Write-Output "PID $($process.Id) · premier lot engagé, fermeture à $($closing.ToString('HH:mm')), réouverture à $start."
+        while ((Get-Date) -lt $closing) { Start-Sleep -Milliseconds 200 }
     }
-    Write-Output "PID $($process.Id) · premier lot engagé, fermeture à $($closing.ToString('HH:mm')), réouverture à $start."
-    while ((Get-Date) -lt $closing) { Start-Sleep -Milliseconds 200 }
     Remove-Item -LiteralPath $gate.FullName
     do {
-        if ((Get-Date) -ge $opening) { throw 'État intermédiaire absent avant la réouverture.' }
+        if (($FaceJobActivity -and [GalleryWindows]::IdleSeconds() -ge $idle) -or
+            ($FaceJobScheduleClosing -and (Get-Date) -ge $opening)) { throw 'État intermédiaire absent avant la reprise.' }
         Start-Sleep -Milliseconds 200
     } until ($first.Current.Name -match 'Terminé\s*1 / 1 réussis · 0 en erreur' -and $second.Current.Name.Contains($waitLabel))
     $between = Read-FaceJobs
@@ -345,9 +367,12 @@ function Assert-FaceScheduleClosing {
         throw 'Une publication et un travail en attente à zéro tentative attendus après fermeture.'
     }
     Write-Output "PID $($process.Id) · première publication, seconde carte à zéro tentative. $waitLabel"
-    while ((Get-Date) -lt $opening) {
+    while ($true) {
         $label = $second.Current.Name
-        if ((Get-Date) -lt $opening -and !$label.Contains($waitLabel)) { throw "Motif disparu trop tôt : $label" }
+        $stillWaiting = if ($FaceJobActivity) { [GalleryWindows]::IdleSeconds() -lt $idle } else { (Get-Date) -lt $opening }
+        if (!$stillWaiting) { break }
+        if (!$label.Contains($waitLabel)) { throw "Motif disparu trop tôt : $label" }
+        if ($FaceJobActivity -and $timer.Elapsed.TotalSeconds -gt 120) { throw 'Repos du poste non atteint.' }
         Start-Sleep -Milliseconds 200
     }
     Assert-FinishedFaceCards 2
@@ -372,6 +397,10 @@ try {
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
+    }
+    if ($FaceJobActivity) {
+        $null = New-Item -ItemType Directory -Path $profile
+        $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-running-face-job')
     }
     if ($FaceJobSchedule) {
         $config = New-Item -ItemType Directory -Path (Join-Path $profile 'config') -Force
@@ -561,7 +590,7 @@ try {
                         Set-Field (Named $app 'Seuil de suspension CPU (%)') '100'
                         Set-Field (Named $app 'Seuil de reprise CPU (%)') '95'
                         # Calibrer après la fermeture du sélecteur natif, qui peut réinitialiser l’inactivité.
-                        $idle = [GalleryWindows]::IdleSeconds() + 22
+                        $idle = if ($FaceJobActivity) { 22 } else { [GalleryWindows]::IdleSeconds() + 22 }
                         Set-Field (Named $app "Durée d’inactivité (secondes)") ([string]$idle)
                         Click-Control (Named $app 'Enregistrer les réglages')
                         $null = Named $app 'Réglages enregistrés.'
@@ -569,8 +598,8 @@ try {
                     }
                     Click-Control (Named $app 'Importer le dossier photos-recette')
                     Click-Control (Named $app 'Indexation')
-                    if ($FaceJobScheduleClosing) {
-                        Assert-FaceScheduleClosing
+                    if ($FaceJobScheduleClosing -or $FaceJobActivity) {
+                        Assert-FaceAdmissionInterrupted
                         continue
                     }
                     if ($FaceJobSchedule -or $FaceJobLowUsage) {

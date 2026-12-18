@@ -7,6 +7,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$FaceJobFixtures,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobControls,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobLowUsage,
+    [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobActivity,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobSchedule,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobSchedulePause,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobScheduleOpening,
@@ -25,7 +26,7 @@ param(
     [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
-if (@($FaceJobNavigation, $FaceJobViewerClose, $FaceJobControls, $FaceJobLowUsage, $FaceJobSchedule, $FaceJobSchedulePause, $FaceJobScheduleOpening, $FaceJobScheduleClosing).Where({ $_ }).Count -gt 1) {
+if (@($FaceJobNavigation, $FaceJobViewerClose, $FaceJobControls, $FaceJobLowUsage, $FaceJobActivity, $FaceJobSchedule, $FaceJobSchedulePause, $FaceJobScheduleOpening, $FaceJobScheduleClosing).Where({ $_ }).Count -gt 1) {
     throw 'Choisir une seule recette de travaux faciaux.'
 }
 # Build a unique native application identifier, so both launches share only this test's catalog.
@@ -45,7 +46,7 @@ try {
     $env:TAURI_CONFIG = @{ identifier=$identifier; build=@{ frontendDist=$frontend.Replace('\','/') } } | ConvertTo-Json -Compress
     $manifest = Join-Path $Project 'src-tauri/Cargo.toml'
     $buildOptions = @()
-    if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose -or $FaceJobScheduleClosing) { $buildOptions = @('--features', 'webview-face-job-qualification') }
+    if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose -or $FaceJobScheduleClosing -or $FaceJobActivity) { $buildOptions = @('--features', 'webview-face-job-qualification') }
     if ($ReleaseTargetDirectory) { $buildOptions = @('--release', '--target-dir', $ReleaseTargetDirectory) }
     $build = cargo build @buildOptions --locked --manifest-path $manifest --bin photo-finder --message-format=json-render-diagnostics
     if ($LASTEXITCODE) { throw 'Compilation de la recette impossible.' }
@@ -91,7 +92,8 @@ try {
         if ($FaceJobNavigation) { $launch.FaceJobNavigation = $true }
         if ($FaceJobViewerClose) { $launch.FaceJobViewerClose = $true }
         if ($FaceJobControls) { $launch.FaceJobControls = $true }
-        if ($FaceJobLowUsage) { $launch.FaceJobLowUsage = $true }
+        if ($FaceJobActivity) { $launch.FaceJobActivity = $true }
+        if ($FaceJobLowUsage -or $FaceJobActivity) { $launch.FaceJobLowUsage = $true }
         if ($FaceJobScheduleClosing) { $launch.FaceJobScheduleClosing = $true }
         if ($FaceJobScheduleOpening) { $launch.FaceJobScheduleOpening = $true }
         if ($FaceJobSchedule -or $FaceJobSchedulePause -or $FaceJobScheduleOpening -or $FaceJobScheduleClosing) { $launch.FaceJobSchedule = $true }
