@@ -21,6 +21,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0010_search_keyword_exclusions.sql"),
     include_str!("../migrations/0011_gallery_search.sql"),
     include_str!("../migrations/0012_legacy_photo_people.sql"),
+    include_str!("../migrations/0013_face_regions.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
@@ -371,6 +372,62 @@ mod tests {
                 .unwrap();
             assert_eq!(ids, ["one", "two"]);
         }
+    }
+
+    #[test]
+    fn assigns_persistent_ids_to_cached_yunet_regions_on_v12_upgrade() {
+        let mut previous = prototype();
+        migrate(&mut previous, &MIGRATIONS[..12], |_| Ok(())).unwrap();
+        previous
+            .execute_batch(
+                r#"
+            UPDATE files SET file_revision = 3 WHERE file_id = 'f1';
+            INSERT INTO analyses VALUES ('a1','c1','faces','yunet','2023mar',
+                '{"faces":[{"x":0.1,"y":0.2,"width":0.3,"height":0.4,"score":0.95},
+                           {"x":0.6,"y":0.3,"width":0.2,"height":0.5,"score":0.75}]}');
+        "#,
+            )
+            .unwrap();
+        migrate(&mut previous, MIGRATIONS, |backup| {
+            assert_eq!(version(backup), 12);
+            Ok(())
+        })
+        .unwrap();
+
+        let regions = |db: &Connection| {
+            db.prepare(
+                "SELECT face_id, detection_index, x, y, width, height, score FROM face_regions
+                 WHERE photo_id='p1' AND file_id='f1' AND file_revision=3 AND content_id='c1'
+                   AND model_id='yunet' AND model_version='2023mar' ORDER BY detection_index",
+            )
+            .unwrap()
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    [
+                        row.get::<_, f64>(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                        row.get(6)?,
+                    ],
+                ))
+            })
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap()
+        };
+        let before = regions(&previous);
+        assert_eq!(before.len(), 2);
+        assert_ne!(before[0].0, before[1].0);
+        assert_eq!((before[0].1, before[0].2), (0, [0.1, 0.2, 0.3, 0.4, 0.95]));
+        assert_eq!((before[1].1, before[1].2), (1, [0.6, 0.3, 0.2, 0.5, 0.75]));
+        let snapshot = previous.serialize(MAIN_DB).unwrap();
+        assert_eq!(
+            regions(&reopen(&migrate_snapshot(Some(&snapshot), None).unwrap())),
+            before
+        );
     }
 
     #[test]

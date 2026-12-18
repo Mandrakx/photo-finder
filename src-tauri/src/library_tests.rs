@@ -75,13 +75,14 @@ fn upgrades_v11_profile_once_and_preserves_person_links() {
             .import_with("one", &f.source, &f.identity, extract)
             .unwrap();
         let db = library.storage.open_writer().unwrap();
-        // Reverse the only schema change from v11 to v12 in this isolated profile.
+        // Reverse the v12 and v13 schema additions in this isolated profile.
         let version: i32 = db
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 12);
+        assert_eq!(version, 13);
         db.execute_batch(
             "BEGIN;
+            DROP TABLE face_regions;
             DROP TABLE legacy_photo_people;
             INSERT INTO people VALUES ('one','Camille'),('two','Camille');
             INSERT INTO photo_people SELECT photo_id,person_id FROM photos CROSS JOIN people;
