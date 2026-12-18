@@ -20,13 +20,13 @@ uv --no-cache python find --offline 3.12
 
 ## Ordre de reprise
 
-Le [tableau de bord](implementation-plan.md#tableau-de-bord) et les [parcours visibles](todo-priorites.md#parcours-visibles) priment sur les notes historiques. Au 17 décembre 2026, 76 tâches V1 sur 160 sont validées. INT-014, le décodage HEIC et le cache local sont intégrés. DIST-007 et les audits de redistribution restent en pause.
+Le [tableau de bord](implementation-plan.md#tableau-de-bord) et les [parcours visibles](todo-priorites.md#parcours-visibles) priment sur les notes historiques. INT-014, le décodage HEIC et le cache local sont intégrés. DIST-007 et les audits de redistribution restent en pause.
 
-1. **Préparer les tags automatiques.** Reprendre OBJ-001 et SRC-001 en revue sur Windows. Suivre les [deux chaînes de dépendances](todo-priorites.md#reprise-après-la-galerie-locale) jusqu’à OBJ-007. En parallèle, reprendre OBJ-008 si une piste améliore la qualité et le débit des descriptions.
+1. **Livrer le premier parcours [Visages et personnes](todo-priorites.md#visages-et-personnes).** Après FAC-007 et sa recette, suivre le [plan de recherche visuelle](recherche-visuelle.md). Commencer par les sessions persistantes, les vecteurs et la recherche par phrase, puis les objets, les scènes et les filtres.
 2. **Valider chaque résultat visible dès qu’il est prêt.** Après OBJ-007, rechercher un objet, le corriger ou le rejeter, puis relancer l’analyse. Après OBJ-008, vérifier une description, sa correction et la disparition des anciens termes de recherche.
 3. **Vérifier la recherche combinée.** Une fois tous les prérequis d’INT-015 acquis, tester « ete sable » avec le filtre exact « plage », un témoin négatif et un redémarrage. Vérifier la persistance des corrections et la présence d’une seule fiche par photo.
 
-Le mode ciblé permet de traiter les prérequis locaux encore ouverts. Depuis un terminal PowerShell 7 externe, utiliser la commande suivante.
+Pendant la phase de recherche enrichie, le mode ciblé permet de traiter les prérequis locaux encore ouverts d’INT-015. Depuis un terminal PowerShell 7 externe, utiliser la commande suivante.
 
 ```powershell
 pwsh -NoProfile -File .\docs\action-plan\lancer-implementation.ps1 -Minutes 60 -Objectif INT-015
@@ -56,7 +56,7 @@ Pour limiter la session aux parcours visibles prêts, choisir `-Objectif Visible
 
 ### État relevé le 15 décembre
 
-Le contrôle du plan affiche **66/164 tâches V1 validées**, trois lots `REVIEW`, deux `BLOCKED` et 93 `TODO`. Le diagnostic de reprise rapporte le build frontend et 22 tests TypeScript, 34 tests Python et 89 tests Rust réussis sur `main`. Il rapporte aussi un passage de 21 tests du worker et, dans CAT-010, 28 tests du catalogue, le formatage et Clippy strict. Ces résultats documentent les régressions contrôlées. La validation de chaque lot dépend de sa recette de production. [Plan](implementation-plan.md#point-de-reprise--15-décembre-2026)
+Le contrôle du plan affiche **66/164 tâches V1 validées**, trois lots `REVIEW`, deux `BLOCKED` et 93 `TODO`. Le diagnostic de reprise rapporte le build frontend et 22 tests TypeScript, 34 tests Python et 89 tests Rust réussis sur `main`. Il rapporte aussi un passage de 21 tests du worker et, dans CAT-010, 28 tests du catalogue, le formatage et Clippy strict. Ces résultats documentent les régressions contrôlées. La validation de chaque lot dépend de sa recette de production. [Plan](implementation-plan.md)
 
 | Lot et base de reprise | Preuve attendue pour l’intégration |
 | --- | --- |

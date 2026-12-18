@@ -1,6 +1,6 @@
 # ADR-0006 — Accélérer la recherche par similarité
 
-**Statut** — Proposed
+**Statut** — Superseded · Voir [ADR-0030](0030-hybrid-photo-search.md) pour les images et [ADR-0028](0028-face-retrieval.md) pour les visages.
 
 [Registre](README.md) · [Protection des originaux](0020-original-files-immutability.md)
 

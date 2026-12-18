@@ -23,7 +23,7 @@ Consulter le [plan d’action détaillé](plan-visages.md) pour les recettes de 
 
 **Recette commune sur copies isolées.** Importer une photo avec deux personnes, deux autres photos de ces personnes, un sosie ambigu et un inconnu. Nommer le premier visage, retrouver l’autre photo, vérifier que les deux témoins restent sans identité, puis nommer le second visage. Injecter séparément une proposition erronée pour tester le rejet pendant le calcul. Après reprise, vérifier les deux fiches, la photo commune unique, le rejet durable et les sources intactes. Réserver la validation de la qualité au [corpus annoté et au protocole pilote](../adr/0028-face-retrieval.md#choisir-sur-mesures). Valider chaque jalon dans un commit atomique avec ses preuves.
 
-Le mode Vagues suit la section active ci-dessous. Le mode explicite INT-015 correspond à la recherche enrichie et reste en attente pour la reprise courante.
+**Deuxième priorité après FAC-007 et la recette commune.** Suivre le [plan de recherche visuelle](recherche-visuelle.md). Les travaux Personnes qui exigent INT-004 reprennent après la recherche unifiée.
 
 ## Vagues parallèles
 
@@ -31,9 +31,9 @@ En parallèle de FAC-001, réserver AI-011 pour la [planification des calculs lo
 
 Lire le [plan d’action Visages et personnes](plan-visages.md) avant l’attribution des tâches. Il décrit les étapes suivantes jusqu’à INT-005 et QA-007.
 
-Suivre exclusivement la [file Visages et personnes](#visages-et-personnes). FAC-001 puis FAC-002, ensuite FAC-003 et FAC-012 en parallèle, puis FAC-004, FAC-005, FAC-006-A, FAC-006-B et FAC-007. Recalculer les prérequis après chaque jalon. A0 coordonne les contrats et la visionneuse. Une seule qualification GPU à la fois.
+Suivre la [file Visages et personnes](#visages-et-personnes) jusqu’à FAC-007 et à la recette commune. Enchaîner avec [la recherche visuelle](recherche-visuelle.md) dans l’ordre VIS-01 à VIS-11. Recalculer les prérequis après chaque jalon. A0 coordonne les contrats et la visionneuse. Une seule qualification GPU à la fois.
 
-**Critères de sortie.** Livrer un résultat visible testé ou une décision de modèle étayée par les mesures de [l’ADR-0028](../adr/0028-face-retrieval.md). Les trois PNG de QA-001 utilisent des identités simulées. Si les copies annotées manquent, consigner le blocage de la qualification et poursuivre les essais fonctionnels indépendants. Garder les tâches incomplètes ouvertes. Aucune reprise d’INT-015 ni de l’audit des licences.
+**Critères de sortie.** Livrer un résultat visible testé ou une décision de modèle étayée par les mesures du [parcours Personnes](../adr/0028-face-retrieval.md) ou de la [recette visuelle](recherche-visuelle.md#critères-de-recette). Les trois PNG de QA-001 utilisent des identités simulées. Si les copies annotées manquent, consigner le blocage de la qualification et poursuivre les essais fonctionnels indépendants. Garder les tâches incomplètes ouvertes. INT-015 suit la première recherche par phrase. L’audit des licences reste en pause.
 
 ## Historique des vagues antérieures
 
@@ -83,26 +83,26 @@ Ensuite, poursuivre la V1 dans l’ordre de `status-v1.py`, en gardant quatre vo
 
 Les quatre premiers parcours sont validés. La [recette HEIC et cache](implementation-plan.md#idx-007) a affiché les 394 images de contrôle, panorama inclus. Conserver cette recette lors des changements de rendu. L’indexation des métadonnées et les annotations personnelles sont déjà intégrées.
 
-**Reprise différée de la recherche enrichie.** Après le parcours Visages, recalculer les prérequis ouverts d’INT-015. Les deux chaînes ci-dessous peuvent avancer indépendamment. Partager le GPU à tour de rôle.
+**Après la recette Personnes.** Commencer par une recherche sans tag dans INT-014, puis suivre les étapes du [plan visuel](recherche-visuelle.md) pour enrichir les fiches.
 
 | Travail | Séquence | Condition de passage à l’interface |
 |---|---|---|
 | Objets | OBJ-001 → OBJ-002 → OBJ-003, avec OBJ-004 dès OBJ-001 | Valider détection, régions, scores et catégories françaises. |
 | Scènes | SRC-001 → SRC-002 → OBJ-005 | Vérifier les libellés sur un corpus indépendant et l’invalidation après changement de contenu. |
 | Tags | OBJ-003 + OBJ-004 + OBJ-005 → OBJ-006 → OBJ-007 | Dédupliquer et conserver rejets et corrections après réanalyse. |
-| Descriptions | OBJ-008, indépendant des tags | Débloquer la fidélité des phrases françaises et vérifier le temps de traitement. |
+| Descriptions | OBJ-007 → OBJ-008 | Produire la phrase standard à partir des catégories fiables. Vérifier son indexation et la priorité des corrections. |
 
 Le mode `Visible` reprend dès qu’un parcours est prêt. Tant que les prérequis manquent, il peut s’arrêter avec `A_REPRENDRE`. Les évaluations techniques ne cochent aucune case d’interface.
 
 ## File de travail INT-015
 
-1. **OBJ-001 · Détection.** Repartir des 32 régions reproduites sur 20 vues sous Windows LPAC. Tester des scènes indépendantes annotées, des occultations et des témoins négatifs. Mesurer faux positifs, omissions, débit et mémoire. Vérifier le raccordement au worker de production avant adoption. [Recette RT-DETR](../../worker/objects/qualification-rt-detr.md)
-2. **SRC-001 · Scènes.** En parallèle, repartir des résultats Windows sur les 30 vues et 20 requêtes françaises. Identifier les graphes et le fournisseur testés, comparer au témoin CPU et qualifier le backend choisi dans le worker de production. Partager le GPU à tour de rôle. [Évaluation SigLIP 2](../../worker/semantic/evaluation.md)
+1. **Prérequis de la recherche.** SRC-001 et OBJ-001 sont adoptés pour l’usage local. Reprendre [VIS-01 à VIS-04](recherche-visuelle.md) après le premier parcours Personnes. Vérifier la réutilisation des sessions, l’indexation progressive et la recherche sans tag.
+2. **Sujets et scènes.** Réutiliser les régions et les vecteurs publiés. Reprendre les [mesures de scènes](../../worker/semantic/evaluation.md) sur des copies indépendantes avec le vocabulaire élargi.
 3. **OBJ-002/003/004 et SRC-002/OBJ-005.** Après adoption des modèles concernés, produire régions, scores et libellés français. Vérifier l’invalidation après changement de contenu. Fusionner les libellés dans OBJ-006, conserver les rejets et corrections dans OBJ-007. Livrer INT-015-OBJETS dès que son parcours fonctionne dans Tauri.
-4. **OBJ-008 · Descriptions.** Voie indépendante. Comparer un nouveau candidat à une phrase issue des catégories sur un corpus annoté. Mesurer fidélité, omissions, inventions et temps ajouté. Une fois qualifiée, afficher la phrase et prouver qu’une correction modifie la recherche. [Critères](../adr/0025-local-captions.md)
+4. **OBJ-008 · Descriptions.** Après OBJ-007, produire une phrase standard en français. Vérifier la recherche, la correction et le rejet. Réserver les modèles génératifs à VIS-13. [Critères](../adr/0031-visual-tags-captions.md)
 5. **INT-015 · Recherche combinée.** Rejouer « ete sable » avec le filtre exact « plage » et un témoin qui mentionne « plage » seulement dans sa description. Vérifier corrections, rejets et résultats après réanalyse et redémarrage.
 
-La première session vérifie les worktrees et les preuves existantes, puis choisit OBJ-001 ou SRC-001 selon les ressources disponibles. Chaque session valide un jalon et laisse son SHA, ses tests et sa suite. En cas de blocage, choisir une opération dont les prérequis sont satisfaits. Si le budget est épuisé ou si aucun jalon réalisable ne subsiste, documenter le point de reprise.
+La première session vérifie les worktrees et les preuves existantes, puis reprend le premier jalon visuel ouvert dont les prérequis sont satisfaits. Chaque session valide un jalon et laisse son SHA, ses tests et sa suite. En cas de blocage, choisir une opération dont les prérequis sont satisfaits. Si le budget est épuisé ou si aucun jalon réalisable ne subsiste, documenter le point de reprise.
 
 ## Parcours visibles
 
@@ -114,7 +114,7 @@ La première session vérifie les worktrees et les preuves existantes, puis choi
 - [ ] **INT-015-PHRASE** Dès OBJ-008 validé, afficher une description française générée localement, la retrouver en plein texte, la corriger et préserver cette correction. En cas d’échec, afficher l’état et garder les autres champs consultables.
 - [ ] **INT-015** Après les deux parcours IA et tous les prérequis du plan, déclencher les analyses à l’import et depuis les fiches existantes. Actualiser les résultats à chaque publication. Vérifier le scénario combiné « ete sable » et filtre exact « plage » avec un témoin négatif, sans doublon. Rejouer après redémarrage et clôturer la fiche du plan sur preuves.
 
-**Réalisation.** A0 réserve le premier parcours réalisable et son raccordement. Répartir si utile le flux de données côté Rust, les contrôles React et la recette WebView2 sur des fichiers distincts. Pour les images, utiliser une lecture autorisée par identifiant et des aperçus bornés en mémoire. Aucun chemin source dans la vue. Pour les annotations, écrire uniquement au catalogue et vérifier l’index immédiatement et après redémarrage. Les deux sorties IA sont indépendantes jusqu’à la recette combinée. Une simulation seule ne qualifie aucun modèle.
+**Réalisation.** A0 réserve le premier parcours réalisable et son raccordement. Répartir si utile le flux de données côté Rust, les contrôles React et la recette WebView2 sur des fichiers distincts. Pour les images, utiliser une lecture autorisée par identifiant et des aperçus bornés en mémoire. Aucun chemin source dans la vue. Pour les annotations, écrire uniquement au catalogue et vérifier l’index immédiatement et après redémarrage. La description standard suit les tags actifs. Une simulation seule ne qualifie aucun modèle.
 
 **Validation.** Étendre la [recette galerie](../../src-tauri/tests/qualify-gallery-webview.ps1) ou reproduire le geste dans Tauri sur copies isolées. Consigner le geste, le résultat observé, les tests et la comparaison des sources. En cas de blocage, laisser la case ouverte, préciser le prérequis manquant et passer au prochain parcours indépendant. Si aucun n’est prêt, arrêter avec le point de reprise. Réserver les travaux techniques autonomes des modèles au mode explicite `-Objectif INT-015`.
 

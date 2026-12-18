@@ -1,6 +1,6 @@
 # ADR-0025 — Décrire les photos localement et indexer les descriptions
 
-**Statut** — Proposed
+**Statut** — Superseded · Remplacé le 18 décembre 2026 par [ADR-0031](0031-visual-tags-captions.md).
 
 ## Contexte
 

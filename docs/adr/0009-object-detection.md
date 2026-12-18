@@ -2,6 +2,8 @@
 
 **Statut** — Proposed
 
+[OBJ-001](../action-plan/implementation-plan.md#obj-001) consigne le choix local de RT-DETR. [ADR-0031](0031-visual-tags-captions.md) précise la publication des tags et les critères de réexamen des scènes.
+
 [Registre](README.md) · [Protection des originaux](0020-original-files-immutability.md)
 
 ## Contexte

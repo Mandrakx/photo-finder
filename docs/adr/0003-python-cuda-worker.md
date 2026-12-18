@@ -1,6 +1,6 @@
 # ADR-0003 — Isoler l’inférence dans un processus Python
 
-**Statut** — Accepted
+**Statut** — Superseded · Remplacé le 18 décembre 2026 par [ADR-0029](0029-persistent-visual-inference.md).
 
 [Registre](README.md) · [Protection des originaux](0020-original-files-immutability.md)
 

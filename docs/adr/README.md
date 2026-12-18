@@ -10,10 +10,10 @@ Les décisions `Accepted` fixent les règles de conception. Les décisions `Prop
 |---|---|---|
 | [ADR-0001](0001-local-first.md) | Garder les données sur le poste | Accepted |
 | [ADR-0002](0002-rust-tauri-react.md) | Séparer le moteur Windows et l’interface | Accepted |
-| [ADR-0003](0003-python-cuda-worker.md) | Isoler l’inférence dans un processus Python | Accepted |
+| [ADR-0003](0003-python-cuda-worker.md) | Isoler l’inférence dans un processus Python | Superseded · [0029](0029-persistent-visual-inference.md) |
 | [ADR-0004](0004-interprocess-communication.md) | Versionner les échanges entre Rust et Python | Accepted |
 | [ADR-0005](0005-sqlite-catalog.md) | Conserver le catalogue de référence dans SQLite | Accepted |
-| [ADR-0006](0006-vector-search.md) | Accélérer la recherche par similarité | Proposed |
+| [ADR-0006](0006-vector-search.md) | Accélérer la recherche par similarité | Superseded · [0030](0030-hybrid-photo-search.md) |
 | [ADR-0007](0007-semantic-search.md) | Aligner les images et les requêtes françaises | Proposed |
 | [ADR-0008](0008-face-recognition.md) | Proposer des groupes de visages à nommer | Accepted |
 | [ADR-0009](0009-object-detection.md) | Localiser les objets et classer les scènes | Proposed |
@@ -31,10 +31,13 @@ Les décisions `Accepted` fixent les règles de conception. Les décisions `Prop
 | [ADR-0021](0021-near-duplicates.md) | Proposer les quasi-doublons visuels sans jamais les supprimer | Proposed |
 | [ADR-0022](0022-derived-databases.md) | Séparer le catalogue de référence des bases dérivées reconstructibles | Proposed |
 | [ADR-0024](0024-windows-worker-confinement.md) | Confiner le worker Windows avec LPAC | Accepted |
-| [ADR-0025](0025-local-captions.md) | Décrire les photos localement et indexer les descriptions | Proposed |
+| [ADR-0025](0025-local-captions.md) | Décrire les photos localement et indexer les descriptions | Superseded · [0031](0031-visual-tags-captions.md) |
 | [ADR-0026](0026-local-gallery-storage.md) | Ouvrir le catalogue local sur des handles vérifiés | Accepted |
 | [ADR-0027](0027-proportionate-security.md) | Proportionner la sécurité à un usage personnel local | Accepted |
 | [ADR-0028](0028-face-retrieval.md) | Retrouver les autres photos après identification d’un visage | Proposed |
+| [ADR-0029](0029-persistent-visual-inference.md) | Garder les modèles visuels chargés sur le poste Windows | Accepted |
+| [ADR-0030](0030-hybrid-photo-search.md) | Combiner recherche exacte sur CPU, plein texte et filtres | Accepted |
+| [ADR-0031](0031-visual-tags-captions.md) | Identifier les sujets et les scènes, puis décrire la photo en français | Accepted |
 | [ADR-0032](0032-face-identities.md) | Conserver les identifications par visage dans le catalogue | Accepted |
 | [ADR-0033](0033-face-matching.md) | Déclencher la recherche locale dès la confirmation d’un visage | Accepted |
 | [ADR-0034](0034-background-scheduling.md) | Planifier les calculs lourds selon la disponibilité du poste | Accepted |

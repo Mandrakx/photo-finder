@@ -22,6 +22,12 @@ Suivre la [file Visages et personnes](todo-priorites.md#visages-et-personnes). L
 
 **Revue du 18 décembre.** Livrer d’abord « je nomme un visage et je retrouve ses autres photos ». FAC-012 permet de nommer une zone dès la détection. FAC-005 devient indépendant du moteur sémantique SRC-004. FAC-006 livre le rapprochement avant le regroupement global. Évaluer la qualité dès FAC-001 et FAC-003, puis la vérifier dans l’application avec QA-007. Les [mesures CPU et critères proposés](../adr/0028-face-retrieval.md) orientent ces essais. La qualification des modèles reste ouverte.
 
+## Deuxième priorité · Recherche visuelle sur RTX 3090
+
+Après la recette Personnes jusqu’à [FAC-007](#fac-007), suivre le [plan de recherche visuelle](recherche-visuelle.md). Réutiliser les sessions d’inférence, retrouver une image sans tag par une phrase, puis publier les objets et environnements, les filtres combinés et les descriptions françaises. La phrase issue des tags actifs résout D1 pour [OBJ-008](#obj-008). Les enrichissements génératifs passent en P2.
+
+[ADR-0029 · Exécution Windows](../adr/0029-persistent-visual-inference.md) · [ADR-0030 · Recherche hybride](../adr/0030-hybrid-photo-search.md) · [ADR-0031 · Tags et descriptions](../adr/0031-visual-tags-captions.md)
+
 ## Exécution parallèle · revue antérieure du 17 décembre 2026
 
 La [revue](revue-2026-12-17.md) constate que la boucle « un jalon par contexte » a produit 63 sous-jalons de SRC-001 et d’OBJ-001 sans aucune décision d’adoption. Les tâches d’évaluation reçoivent désormais un **critère de sortie**. L’exécution passe par **vagues de quatre voies parallèles**, un commit par jalon, intégrés par cherry-pick. [Vagues et critères](todo-priorites.md#vagues-parallèles) · [Lanceur Claude](lancer-implementation-claude.ps1)
@@ -33,7 +39,7 @@ La [revue](revue-2026-12-17.md) constate que la boucle « un jalon par contexte 
 | 2 | A0 raccorde dans Tauri les lots techniquement prouvés : DIST-001, DIST-003, UI-010, IDX-002, puis CAT-010 | Sortie de 5 tâches REVIEW ou BLOCKED |
 | 3 | INT-015 selon la décision D1 sur OBJ-008, puis la suite V1 dans l’ordre de `status-v1.py` | Parcours phare, puis INT-002 à INT-013 |
 
-**Décisions utilisateur attendues.** D1 : si OBJ-008 n’est pas qualifiée après deux vagues, choisir entre une phrase gabarit issue des tags et le retrait d’OBJ-008 des prérequis d’INT-015. D2 : committer les changements de suivi en attente et retirer les worktrees déjà fusionnés.
+**Suivi des décisions.** D1 est résolue par ADR-0031. D2 reste ouverte pour les changements de suivi antérieurs et le retrait des worktrees déjà fusionnés.
 
 ## Prochaines fonctionnalités visibles · LON-003
 
@@ -117,10 +123,10 @@ Le commit `7bad9bb` a confirmé l’écriture Git et le push du post-mortem sur 
 
 ### Parcours de référence et dépendances produit
 
-**Objectif fonctionnel** — Importer un dossier local, ouvrir une fiche puis retrouver la même photo par ses métadonnées, sa description automatique ou ses mots-clés. CAT-006 et SRC-006 fournissent déjà le plein texte. Les trois jalons ci-dessous passent avant la carte, les visages, les quasi-doublons et la recherche par similarité. Les contrôles de sécurité restent obligatoires.
+**Objectif fonctionnel** — Importer un dossier local, ouvrir une fiche puis retrouver la même photo par ses métadonnées, sa description automatique ou ses mots-clés. CAT-006 et SRC-006 fournissent déjà le plein texte. Les jalons suivants détaillent la fiche enrichie dans le [scénario de recherche visuelle](recherche-visuelle.md).
 
 1. **Préserver l’import local validé.** Rejouer [INT-014](#int-014) en cas de modification du catalogue, de l’index ou des images. Vérifier la réindexation sans doublon et la conservation des annotations.
-2. **Produire des tags corrigibles.** Après OBJ-001, avancer sur OBJ-002 puis OBJ-003 et traduire les catégories avec OBJ-004 en parallèle. Après SRC-001, réaliser SRC-002 et OBJ-005 pour les scènes. Réunir les libellés dans OBJ-006, conserver les corrections dans OBJ-007. Traiter [OBJ-008](#obj-008) indépendamment pour les phrases françaises.
+2. **Produire des tags corrigibles.** Après OBJ-001, avancer sur OBJ-002 puis OBJ-003 et traduire les catégories avec OBJ-004 en parallèle. Après SRC-001, réaliser SRC-002 et OBJ-005 pour les scènes. Réunir les libellés dans OBJ-006, conserver les corrections dans OBJ-007. Construire ensuite les phrases françaises avec [OBJ-008](#obj-008).
 3. **Rechercher dans la fiche enrichie.** Livrer [INT-015](#int-015) sans attendre la recherche unifiée INT-004. Le plein texte combine les termes des différents champs. Le filtre par mot-clé sélectionne un libellé complet et peut se combiner au texte. Afficher une seule occurrence par fiche, même si plusieurs champs correspondent.
 
 **Parcours de référence** — Utiliser des copies isolées annotées et des témoins sans correspondance. Une photo nommée « IMG_42.jpg » porte le mot-clé IPTC « Été ». La retrouver avec « ete » avant analyse. Après analyse, vérifier sur une sortie contrôlée « Un chien court sur le sable » et les tags « chien » et « plage ». La requête « ete sable » avec le filtre « plage » doit retrouver cette seule fiche. Un témoin qui mentionne « plage » uniquement dans sa description doit être exclu par le filtre. Corriger la phrase, rejeter le tag « plage », relancer et vérifier la disparition des anciennes correspondances et la conservation des ajouts manuels. Tester aussi le modèle réel sur le corpus annoté.
@@ -185,7 +191,7 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 - [x] **Initialiser Python avec uv** · A0 · P0 · M · DONE
   - Prérequis — Aucun
-  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md) · [ADR-0029](../adr/0029-persistent-visual-inference.md)
   - Résultat attendu — Le verrou de dépendances permet de recréer le processus IA dans un environnement vierge.
   - Preuve — Sous Windows, `uv --offline sync --locked` dans `worker/` a créé un environnement vierge avec CPython 3.12.9. Le démarrage par `uv --offline run --locked python -m core --check` a renvoyé le code 0. Un test par sous-processus a vérifié que la sortie standard restait vide et que le diagnostic arrivait sur le flux d’erreur. Le démarrage ne reçoit aucun chemin de source.
 
@@ -193,7 +199,7 @@ A0 · `racine, contracts/ et CI` · [Tableau de bord](#tableau-de-bord)
 
 - [x] **Délimiter les modules et leurs responsabilités** · A0 · P0 · M · DONE
   - Prérequis — [ARCH-001](#arch-001), [ARCH-003](#arch-003)
-  - Références — [REQ-PRD-002](../requirements/00-product/scope-v1.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Références — [REQ-PRD-002](../requirements/00-product/scope-v1.md), [REQ-API-001](../requirements/12-interfaces/frontend-backend-contract.md) · [ADR-0002](../adr/0002-rust-tauri-react.md), [ADR-0029](../adr/0029-persistent-visual-inference.md)
   - Résultat attendu — Le graphe des modules est acyclique et chaque interface a un propriétaire.
   - Preuve — [Modules et interfaces de la V1](../architecture/modules.md). Le tri topologique a vérifié les 16 modules et 29 dépendances, avec un propriétaire unique par nœud. Les liens relatifs ont été vérifiés. La revue a confirmé que les interfaces React et Python ne transportent aucun chemin original et que les écritures passent par des destinations validées.
 
@@ -311,7 +317,7 @@ A12 · `crates/source-access/` · [Tableau de bord](#tableau-de-bord)
 
 - [x] **Isoler les outils externes et l’IA** · A12 · P0 · M · DONE
   - Prérequis — [SEC-005](#sec-005), [ARCH-007](#arch-007)
-  - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0020](../adr/0020-original-files-immutability.md), [ADR-0024](../adr/0024-windows-worker-confinement.md)
+  - Références — [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md), [REQ-API-006](../requirements/12-interfaces/filesystem-access-contract.md), [REQ-NFR-004](../requirements/11-non-functional/security.md), [REQ-IDX-005](../requirements/01-indexing/metadata-extraction.md), [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) · [ADR-0029](../adr/0029-persistent-visual-inference.md), [ADR-0020](../adr/0020-original-files-immutability.md), [ADR-0024](../adr/0024-windows-worker-confinement.md)
   - Résultat attendu — Les processus reçoivent des flux ou copies temporaires confinés au cache, jamais un droit de mutation des sources.
   - Preuve — `cd170e9` sur main. [Recette Windows](../../src-tauri/tests/qualify-worker.ps1) validée deux fois avec CPython 3.12.9. Le lanceur vérifie le jeton LPAC avant exécution. Le worker négocie le protocole et la sonde traite le flux autorisé. Les lectures, ouvertures en écriture et énumérations de la source synthétique sont refusées. Noms, empreintes, dates de modification et droits sont préservés. Sept tests Rust et Clippy strict réussis.
 
@@ -583,7 +589,7 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 
 - [ ] **Regrouper les quasi-doublons** · A2 · P1 · L · TODO
   - Prérequis — [IDX-015](#idx-015), [IDX-010](#idx-010)
-  - Références — [REQ-IDX-009](../requirements/01-indexing/near-duplicate-detection.md) · [ADR-0021](../adr/0021-near-duplicates.md), [ADR-0006](../adr/0006-vector-search.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
+  - Références — [REQ-IDX-009](../requirements/01-indexing/near-duplicate-detection.md) · [ADR-0021](../adr/0021-near-duplicates.md), [ADR-0030](../adr/0030-hybrid-photo-search.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Les candidats par distance de Hamming sont confirmés par la similarité des vecteurs d’image. Les groupes distincts des doublons exacts portent score, raison et photo conseillée. « Pas des doublons » et la photo de référence choisis par l’utilisateur survivent au recalcul. Rappel et fausses fusions mesurés sur le corpus.
   - Preuve — À renseigner.
 
@@ -597,7 +603,7 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 - [x] **Préparer l’environnement d’inférence** · A3 · P1 · M · DONE
   - Prérequis — [ARCH-003](#arch-003)
-  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md) · [ADR-0029](../adr/0029-persistent-visual-inference.md)
   - Résultat attendu — Les bibliothèques nécessaires se chargent dans l’environnement verrouillé.
   - Preuve — Sous Windows avec CPython 3.12.9, les imports Torch 2.9.1 et NumPy 2.5.5 et un calcul synthétique passent sans réseau dans le groupe CPU. Le verrou sélectionne Torch CUDA 12.8 sous Windows x64. La vérification matérielle relève de AI-002. [Environnements verrouillés](../../worker/README.md#environnements-dinférence)
 
@@ -605,7 +611,7 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 - [x] **Détecter CUDA et la RTX 3090** · A3 · P1 · L · DONE
   - Prérequis — [AI-001](#ai-001)
-  - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md) · [ADR-0029](../adr/0029-persistent-visual-inference.md)
   - Résultat attendu — Le diagnostic indique périphérique et mémoire disponibles ou permet de poursuivre la consultation sans GPU.
   - Preuve — Sous Windows, le diagnostic local détecte la RTX 3090 avec CUDA 12.8 et mesure la mémoire disponible. Des calculs synthétiques passent en float32, float16 et bfloat16. Les tests couvrent aussi l’absence de CUDA et le démarrage minimal. [Diagnostic](../../worker/README.md#diagnostic-cuda)
 
@@ -613,7 +619,7 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 - [x] **Créer le processus d’inférence** · A3 · P1 · M · DONE
   - Prérequis — [AI-001](#ai-001), [ARCH-007](#arch-007)
-  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-API-002](../requirements/12-interfaces/rust-python-contract.md) · [ADR-0029](../adr/0029-persistent-visual-inference.md)
   - Résultat attendu — Le processus démarre, annonce ses capacités et s’arrête proprement sur demande.
   - Preuve — Le [worker V1](../../worker/README.md#protocole-rustpython) valide les demandes, corrèle les éléments, isole les erreurs et respecte la limite de trame de 64 Kio. Les essais utilisent un backend synthétique. Le raccordement au moteur et les modèles sont suivis par AI-004 à AI-006.
 
@@ -645,7 +651,7 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 - [x] **Réguler la mémoire vidéo** · A3 · P1 · M · DONE
   - Prérequis — [AI-002](#ai-002), [AI-003](#ai-003)
-  - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0029](../adr/0029-persistent-visual-inference.md)
   - Résultat attendu — Le budget configurable entraîne le déchargement des modèles inactifs avant saturation.
   - Preuve — Le [pool VRAM](../../worker/core/vram.py) tient compte du budget et de la réserve physique, décharge les modèles inactifs et protège les réservations en cours. Les neuf tests synthétiques du module et l’ensemble des 21 tests du worker passent sous Windows.
 
@@ -653,7 +659,7 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
 
 - [x] **Regrouper les inférences par lots** · A3 · P0 · L · DONE
   - Prérequis — [AI-004](#ai-004), [AI-007](#ai-007), [AI-006](#ai-006)
-  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0015](../adr/0015-background-jobs.md)
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md) · [ADR-0029](../adr/0029-persistent-visual-inference.md), [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Les sorties gardent leur association aux photos même dans un dernier lot incomplet.
   - Preuve — `446cdd6`, 19 tests Rust et 29 tests Python, plus la recette LPAC sur cinq révisions synthétiques en lots 2, 2 et 1. Les réponses inversées, une entrée illisible et un vecteur de dimension incorrecte conservent les associations et les autres sorties. Admission GPU vérifiée sur périphérique simulé.
 
@@ -806,17 +812,17 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 
 ### SRC-004
 
-- [ ] **Évaluer et construire l’index USearch** · A4 · P1 · L · TODO
+- [ ] **Construire la matrice de recherche exacte sur CPU** · A4 · P1 · L · TODO
   - Prérequis — [SRC-002](#src-002)
-  - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0006](../adr/0006-vector-search.md)
-  - Résultat attendu — Rappel et latence sont comparés à une recherche exhaustive et l’index peut être reconstruit après perte.
+  - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0030](../adr/0030-hybrid-photo-search.md)
+  - Résultat attendu — Reconstituer la matrice FP32 par génération compatible, vérifier les résultats exacts après mise à jour et mesurer le coût à 60 000 et 500 000 entrées. Évaluer USearch seulement si le balayage exact dépasse les objectifs de ressources ou de latence.
   - Preuve — À renseigner.
 
 ### SRC-005
 
 - [ ] **Rechercher par sens** · A4 · P1 · M · TODO
   - Prérequis — [SRC-003](#src-003), [SRC-004](#src-004)
-  - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0006](../adr/0006-vector-search.md), [ADR-0007](../adr/0007-semantic-search.md)
+  - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0030](../adr/0030-hybrid-photo-search.md), [ADR-0007](../adr/0007-semantic-search.md)
   - Résultat attendu — Le classement par proximité retrouve un concept absent des annotations.
   - Preuve — À renseigner.
 
@@ -865,14 +871,14 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 - [ ] **Ordonner et paginer les résultats** · A4 · P1 · M · TODO
   - Prérequis — [SRC-010](#src-010)
   - Références — [REQ-SRC-006](../requirements/03-search/result-ranking.md), [REQ-API-004](../requirements/12-interfaces/search-contract.md) · [ADR-0018](../adr/0018-natural-language-search.md)
-  - Résultat attendu — Deux pages successives sans modification ne contiennent ni doublon ni saut, même à score égal.
+  - Résultat attendu — Deux pages successives sans modification ne contiennent ni doublon ni saut, même à score égal. Fusionner par rang réciproque selon [ADR-0030](../adr/0030-hybrid-photo-search.md).
   - Preuve — À renseigner.
 
 ### SRC-012
 
 - [ ] **Rechercher depuis une image** · A4 · P1 · M · TODO
   - Prérequis — [SRC-004](#src-004)
-  - Références — [REQ-SRC-005](../requirements/03-search/similarity-search.md) · [ADR-0006](../adr/0006-vector-search.md)
+  - Références — [REQ-SRC-005](../requirements/03-search/similarity-search.md) · [ADR-0030](../adr/0030-hybrid-photo-search.md)
   - Résultat attendu — La photo de départ est exclue et les images proches restent accessibles hors ligne.
   - Preuve — À renseigner.
 
@@ -919,7 +925,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 - [ ] **Indexer les empreintes faciales** · A5 · P0 · L · TODO
   - Prérequis — [FAC-004](#fac-004)
-  - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0006](../adr/0006-vector-search.md), [ADR-0008](../adr/0008-face-recognition.md)
+  - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0028](../adr/0028-face-retrieval.md), [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Recharger un index facial dédié. Mesurer la recherche exacte par blocs sur vecteurs compatibles, filtres inclus. Tester la reconstruction et les résultats au-delà des vingt premiers. Évaluer USearch/HNSW si nécessaire pour les groupes ou la latence, avec rappel comparé à l’exact. Le chantier sémantique SRC-004 reste indépendant.
   - Preuve — À renseigner.
 
@@ -1033,10 +1039,10 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-005
 
-- [ ] **Classifier les scènes** · A6 · P0 · M · TODO
+- [ ] **Classifier les scènes** · A6 · P1 · M · TODO
   - Prérequis — [SRC-002](#src-002)
   - Références — [REQ-OBJ-002](../requirements/05-object-recognition/scene-classification.md) · [ADR-0007](../adr/0007-semantic-search.md), [ADR-0009](../adr/0009-object-detection.md)
-  - Résultat attendu — Les scènes sont proposées à partir du vocabulaire versionné et les scores faibles ne sont pas imposés.
+  - Résultat attendu — Les scènes sont proposées à partir du vocabulaire versionné et les scores faibles ne sont pas imposés. Valider plusieurs formulations et catégories de décor selon [ADR-0031](../adr/0031-visual-tags-captions.md).
   - Preuve partielle — [OBJ-005-A](../../worker/semantic/evaluation.md#obj-005-a--libellés-de-scène-et-abstention). Huit libellés français versionnés, calcul multilibellé et abstention vérifiés avec le worker SigLIP 2 Windows CPU. Le seuil expérimental produit quatre faux positifs et une omission sur neuf vues indépendantes. Étendre le corpus avant de qualifier un seuil et de publier les scènes.
   - Qualification complémentaire — [OBJ-005-B](../../worker/semantic/evaluation.md#obj-005-b--abstention-sur-des-scènes-photographiques). Deux lots de vingt copies photographiques couvrent chacun les huit catégories. Sur la validation, le seuil recalibré à 0,08 donne sept vrais positifs, un faux positif et douze omissions. Ce seuil est écarté pour la publication locale. Comparer les formulations ou les seuils par catégorie sur la calibration avant une nouvelle validation indépendante.
 
@@ -1044,16 +1050,16 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-006
 
-- [ ] **Générer des mots-clés** · A6 · P0 · L · TODO
+- [ ] **Générer des mots-clés** · A6 · P1 · L · TODO
   - Prérequis — [OBJ-003](#obj-003), [OBJ-004](#obj-004), [OBJ-005](#obj-005)
   - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Les principaux objets et scènes reconnus avec un score suffisant reçoivent automatiquement des mots-clés français. Les libellés sont dédupliqués par photo, restent reliés à leur provenance et sont distingués des saisies humaines.
-  - Approche — Le détecteur d’objets et le classificateur de scènes fournissent les libellés. Un modèle de segmentation de type SAM peut être évalué pour affiner les régions à étiqueter.
+  - Approche — Classer les objets principaux et les scènes validées. Conserver les régions et les identifiants des catégories. Évaluer les recadrages sélectifs en P2.
   - Preuve — À renseigner.
 
 ### OBJ-007
 
-- [ ] **Corriger une classification** · A6 · P0 · M · TODO
+- [ ] **Corriger une classification** · A6 · P1 · M · TODO
   - Prérequis — [OBJ-006](#obj-006)
   - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Un rejet persiste après nouvelle analyse et un mot-clé manuel identique reste intact.
@@ -1061,13 +1067,13 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-008
 
-- [ ] **Produire une description automatique en français** · A6 · P0 · L · BLOCKED
-  - Prérequis — [AI-008](#ai-008), [CAT-007](#cat-007), [QA-001](#qa-001)
-  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0025](../adr/0025-local-captions.md)
-  - Résultat attendu — Générer localement une phrase courte sur le contenu visible. Comparer les descriptions aux images annotées, relever omissions, inventions, débit et mémoire. Documenter la version du modèle. La vérification de licence est en pause. En cas d’échec, laisser la description automatique absente et permettre une reprise ciblée.
+- [ ] **Produire une description française à partir des tags actifs** · A6 · P1 · L · TODO
+  - Prérequis — [AI-008](#ai-008), [CAT-007](#cat-007), [QA-001](#qa-001), [OBJ-007](#obj-007)
+  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0031](../adr/0031-visual-tags-captions.md)
+  - Résultat attendu — Construire une phrase française avec les catégories visuelles fiables. Versionner le gabarit et les entrées, permettre l’abstention et la reprise ciblée. Indexer le texte actif et conserver les rejets et corrections. Les essais de modèles génératifs ci-dessous documentent l’ancienne voie.
   - Preuve — `6f790a5` et `d02ac9f`. Sur sept images isolées, SmolVLM produit zéro phrase française fidèle. Avec deux consignes Qwen2-VL-2B produit deux phrases strictement utilisables sur sept pour chacune et projette plus de 24 h pour 60 000 photos. Reprendre avec un candidat qui satisfait la qualité et le débit. [Mesures](../../worker/captions/qualification-qwen.md)
   - Qualification complémentaire — `7f12464` et `092ac4a`, BLIP puis Marian produisent quatre phrases françaises utilisables sur sept et couvrent deux détails attendus sur quatorze, en 0,378 s par photo sur RTX 3090 sous WSL2. Reprendre sur la fidélité des phrases avant activation. [Rapport](../../worker/captions/qualification-blip-marian.md)
-  - Critère de sortie (proposé, à confirmer) — Au moins 70 % de phrases françaises utilisables sur le corpus annoté, aucun objet inventé sur les témoins négatifs, au plus 0,4 s par photo sur RTX 3090. Un candidat par vague, deux vagues au plus. Sinon, décision utilisateur D1.
+  - Critère de sortie — Vérifier la fidélité aux catégories, la couverture et le coût sur copies annotées. Après une correction de tag, contrôler la phrase recalculée et FTS5, puis vérifier la priorité durable d’une correction de texte. La qualification générative relève de VIS-13.
 
 <a id="lot-geo"></a>
 
@@ -1252,8 +1258,8 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 
 - [ ] **Raccorder les traitements IA** · A0 · P1 · L · TODO
   - Prérequis — [INT-001](#int-001), [AI-009](#ai-009), [AI-010](#ai-010), [AI-011](#ai-011), [SRC-002](#src-002), [FAC-004](#fac-004), [OBJ-003](#obj-003)
-  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0015](../adr/0015-background-jobs.md)
-  - Résultat attendu — Les travaux persistants alimentent les trois analyses sans recalcul des résultats valides.
+  - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md) · [ADR-0029](../adr/0029-persistent-visual-inference.md), [ADR-0015](../adr/0015-background-jobs.md)
+  - Résultat attendu — Les travaux persistants alimentent les trois analyses sans recalcul des résultats valides. Réutiliser les sessions entre deux aperçus et mesurer la latence pendant le traitement de fond.
   - Preuve — À renseigner.
 
 ### INT-004
@@ -1348,9 +1354,9 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 
 ### INT-015
 
-- [ ] **Retrouver une photo par sa description et ses objets** · A0 · P0 · L · TODO
+- [ ] **Retrouver une photo par sa description et ses objets** · A0 · P1 · L · TODO
   - Prérequis — [INT-014](#int-014), [OBJ-007](#obj-007), [OBJ-008](#obj-008), [AI-009](#ai-009), [AI-010](#ai-010), [AI-011](#ai-011), [SEC-007](#sec-007)
-  - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md), [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0025](../adr/0025-local-captions.md)
+  - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md), [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0031](../adr/0031-visual-tags-captions.md)
   - Résultat attendu — Déclencher les analyses en arrière-plan à l’import et sur les fiches existantes. Afficher la provenance et publier chaque résultat valide avec son index dans la même transaction. Vérifier le parcours de référence ci-dessus, les corrections, les rejets et la reprise après échec. Réutiliser cette intégration dans INT-003 et INT-006.
   - Preuve — À renseigner.
 
@@ -1398,7 +1404,7 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
 
 - [ ] **Simuler 500 000 entrées** · A10 · P0 · L · TODO
   - Prérequis — [QA-004](#qa-004)
-  - Références — [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-UI-002](../requirements/08-user-interface/photo-gallery.md), [REQ-NFR-001](../requirements/11-non-functional/performance.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0006](../adr/0006-vector-search.md)
+  - Références — [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-UI-002](../requirements/08-user-interface/photo-gallery.md), [REQ-NFR-001](../requirements/11-non-functional/performance.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0005](../adr/0005-sqlite-catalog.md), [ADR-0030](../adr/0030-hybrid-photo-search.md)
   - Résultat attendu — Les mesures de pagination, mémoire et latence distinguent données simulées et photos décodées.
   - Preuve — À renseigner.
 
@@ -1446,7 +1452,7 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
 
 - [ ] **Mesurer RAM et VRAM** · A10 · P0 · L · TODO
   - Prérequis — [QA-004](#qa-004)
-  - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-NFR-001](../requirements/11-non-functional/performance.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md) · [ADR-0003](../adr/0003-python-cuda-worker.md)
+  - Références — [REQ-AI-002](../requirements/09-ai-engine/gpu-management.md), [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-NFR-001](../requirements/11-non-functional/performance.md), [REQ-ADM-004](../requirements/10-administration/diagnostics.md) · [ADR-0029](../adr/0029-persistent-visual-inference.md)
   - Résultat attendu — Relever pics et retour au repos lors d’une recherche en cours d’indexation.
   - Preuve — À renseigner.
 
@@ -1509,7 +1515,7 @@ A11 · `crates/admin/ et packaging/` · [Tableau de bord](#tableau-de-bord)
 
 - [ ] **Embarquer Python** · A11 · P0 · M · TODO
   - Prérequis — [AI-004](#ai-004), [AI-006](#ai-006)
-  - Références — [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0019](../adr/0019-windows-distribution.md)
+  - Références — [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0029](../adr/0029-persistent-visual-inference.md), [ADR-0019](../adr/0019-windows-distribution.md)
   - Résultat attendu — Le processus démarre sans installation système de Python.
   - Preuve — À renseigner.
 
@@ -1580,7 +1586,7 @@ A7 · `crates/geo/experimental/ et worker/geolocation/` · [Tableau de bord](#ta
 
 - [ ] **Comparer aux images déjà localisées** · A7 · P2 · M · TODO
   - Prérequis — [DIST-010](#dist-010)
-  - Références — [REQ-GEO-006](../requirements/06-geolocation/visual-geolocation-v2.md), [REQ-PRD-003](../requirements/00-product/scope-v2.md) · [ADR-0006](../adr/0006-vector-search.md), [ADR-0010](../adr/0010-local-geocoding.md)
+  - Références — [REQ-GEO-006](../requirements/06-geolocation/visual-geolocation-v2.md), [REQ-PRD-003](../requirements/00-product/scope-v2.md) · [ADR-0030](../adr/0030-hybrid-photo-search.md), [ADR-0010](../adr/0010-local-geocoding.md)
   - Résultat attendu — Les propositions de voisinage visuel indiquent leur provenance.
   - Preuve — À renseigner.
 

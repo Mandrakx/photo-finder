@@ -2,6 +2,8 @@
 
 **Statut** — Proposed
 
+Le choix local de SigLIP 2 est consigné dans [SRC-001](../action-plan/implementation-plan.md#src-001). Le déploiement Windows et le classement suivent [ADR-0029](0029-persistent-visual-inference.md) et [ADR-0030](0030-hybrid-photo-search.md).
+
 [Registre](README.md) · [Protection des originaux](0020-original-files-immutability.md)
 
 ## Contexte
