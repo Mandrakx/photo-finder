@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-X | A0 | 7362f62 | runtime-check · gallery.rs, main.rs, library/background_jobs.rs, worker/scheduler/dispatch.rs, tests et suivi U03 | 2026-12-18 19:49 UTC | 6 000 | DONE · après U03-V/W, libéré à 19:42 UTC après les cinq tests de 22cce82 sur main |
 | U03-W | A0 | 0f07ebc | runtime-check · src-tauri/src/library.rs, library/image_analysis.rs, worker/scheduler et library_tests.rs, suivi U03 | 2026-12-18 19:44 UTC | 6 000 | DONE · réservé à 19:35 UTC après U03-V et AI-011-F/H, libéré à 19:38 UTC après rejeu de 7e4d192 sur main, CPU |
 | U03-V | A0 | 2f3f4b5 | runtime-check · crates/catalog/src/sources.rs, src-tauri/src/gallery.rs, library/background_jobs.rs, library_tests.rs et suivi U03 | 2026-12-18 19:39 UTC | 6 000 | DONE · réservé à 19:30 UTC après U03-U, libéré à 19:34 UTC après rejeu de 4b98642 sur main |
 | U03-U | A0 | 4f9a9c9 | runtime-check · crates/catalog/src/jobs.rs, src-tauri/src/library/background_jobs.rs, src-tauri/src/library_tests.rs et suivi U03 | 2026-12-18 19:34 UTC | 6 000 | DONE · réservé à 19:25 UTC après U03-T, libéré à 19:28 UTC après les quatre contrôles de 6b4ea91 sur main |
