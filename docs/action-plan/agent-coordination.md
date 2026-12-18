@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U01-I | A0 | 969c30e | runtime-check · pilotes qualify-gallery-webview, gallery-webview et gallery-faces, sorties de diagnostic, suivi U01 | 2026-12-18 16:30 UTC | 6 000 | DONE · réservée à 16:16 UTC après U01-E et U01-H, libérée à 16:19 UTC · ea4ac68 intégré, deux diagnostics WebView corrélés au journal, manifestes identiques |
 | U01-H | A0 | 1b5d25c | runtime-check · préparation de distribution, installation de développement, sortie u01-f, recette WebView et suivi U01 | 2026-12-18 16:25 UTC | 6 000 | DONE · réservée à 16:10 UTC, libérée à 16:14 UTC · cca63dd intégré, deux passages WebView validés, copies intactes |
 | U01-G | A0 | 2ee0e94 | runtime-check · library_tests.rs, pilote WebView Visages et suivi U01 | 2026-12-18 16:15 UTC | 6 000 | DONE · réservé à 16:00 UTC, libéré à 16:08 UTC · b435c6d intégré, catalogue de trois copies et diagnostic aperçu vérifiés en WebView, reprise sur le portrait sous U01 |
 | U01-F | A0 | 209ed5d | runtime-check · build Cargo Windows, préparation de distribution et suivi U01 | 2026-12-18 16:10 UTC | 6 000 | DONE · réservé à 15:53 UTC, libéré à 15:57 UTC · b4bec32 intégré, build Cargo neuf et réutilisation validés, deux inférences CPU et quatre copies intactes |
