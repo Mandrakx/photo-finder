@@ -3,12 +3,14 @@
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
+mod diagnostics;
 mod error;
 mod folder_tree;
 mod gallery;
 mod source_selection;
 
 use error::PublicError;
+use tauri::Manager;
 
 #[tauri::command]
 async fn heic_available() -> bool {
@@ -46,7 +48,9 @@ async fn health_check(request: HealthRequest) -> Value {
 }
 
 fn main() -> tauri::Result<()> {
-    tauri::Builder::default()
+    diagnostics::install_panic_hook();
+    diagnostics::start_session();
+    let result = tauri::Builder::default()
         .manage(gallery::Gallery::default())
         .manage(source_selection::SourceSelection::default())
         .manage(folder_tree::FolderIndexing::default())
@@ -75,7 +79,30 @@ fn main() -> tauri::Result<()> {
             source_selection::choose_folder,
             source_selection::remove_folder,
         ])
-        .run(tauri::generate_context!())
+        .setup(|app| {
+            diagnostics::initialize(app.path().app_log_dir().ok());
+            diagnostics::record("TAURI_SETUP_READY");
+            Ok(())
+        })
+        .on_page_load(|webview, payload| {
+            let event = match payload.event() {
+                tauri::webview::PageLoadEvent::Started => "PAGE_LOAD_STARTED",
+                tauri::webview::PageLoadEvent::Finished => "PAGE_LOAD_FINISHED",
+            };
+            let scheme = payload.url().scheme();
+            let host = payload.url().host_str().unwrap_or("-");
+            diagnostics::record(&format!(
+                "{event} window={} scheme={scheme} host={host}",
+                webview.label()
+            ));
+        })
+        .build(tauri::generate_context!())?;
+    result.run(|_app, event| match event {
+        tauri::RunEvent::Ready => diagnostics::record("EVENT_LOOP_READY"),
+        tauri::RunEvent::Exit => diagnostics::record("APP_EXIT_CLEAN"),
+        _ => {}
+    });
+    Ok(())
 }
 
 #[cfg(test)]
