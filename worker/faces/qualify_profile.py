@@ -53,6 +53,17 @@ TENNIS_FILE = "13b9d8ab697d0893.jpg"
 TENNIS_DIGEST = "7a4fe8e4d8e3b2e16fc9a8f45339930f6c20509105ebb8608305e1195501d678"
 TENNIS_SCENE = {"joueur": (635, 165, 710, 248)}
 
+# Réception en salle (1024 × 768), cadres discernables fixés avant inférence.
+# La personne de dos et les silhouettes indistinctes au fond sont exclues.
+RECEPTION_FILE = "b053b1f12641af60.jpg"
+RECEPTION_DIGEST = "587c8ae8dd930fa57b02cc9313a954548dc0fe0ba6053decb164f7748e1517b8"
+RECEPTION_SCENE = {
+    "premier_plan_gauche": (463, 213, 552, 325),
+    "premier_plan_droit": (550, 227, 669, 357),
+    "arriere_plan_centre": (838, 226, 879, 281),
+    "arriere_plan_profil": (927, 208, 978, 279),
+}
+
 
 def detections(source, size, model, score_threshold=None):
     preview = source.resize((size, round(size * source.height / source.width)), Image.Resampling.LANCZOS)
@@ -110,10 +121,11 @@ def main():
     modes.add_argument("--wedding-scene", action="store_true", help="Mesurer les quatre visages en contexte")
     modes.add_argument("--beach-scene", action="store_true", help="Mesurer les deux petits visages sur la plage")
     modes.add_argument("--tennis-scene", action="store_true", help="Mesurer le visage du joueur de tennis")
+    modes.add_argument("--reception-scene", action="store_true", help="Mesurer quatre visages en salle sombre")
     parser.add_argument("--compare-scores", action="store_true",
                         help="Comparer les seuils YuNet de 0,90 et 0,75 sur la scène annotée")
     args = parser.parse_args()
-    if args.compare_scores and not (args.wedding_scene or args.beach_scene or args.tennis_scene):
+    if args.compare_scores and not (args.wedding_scene or args.beach_scene or args.tennis_scene or args.reception_scene):
         parser.error("--compare-scores exige une scène entière annotée")
     before = manifest(args.samples)
     name, digest, box, visible = "camera.png", DIGEST, FACE, VISIBLE
@@ -126,13 +138,15 @@ def main():
         name, digest, annotations = BEACH_FILE, BEACH_DIGEST, BEACH_SCENE
     elif args.tennis_scene:
         name, digest, annotations = TENNIS_FILE, TENNIS_DIGEST, TENNIS_SCENE
+    elif args.reception_scene:
+        name, digest, annotations = RECEPTION_FILE, RECEPTION_DIGEST, RECEPTION_SCENE
     if before[name][2] != digest:
         raise ValueError("Copie différente de celle annotée")
     with Image.open(args.samples / name) as image:
         source = image.convert("RGB")
     if args.wedding:
         source = source.crop(WEDDING_CROP)
-    widths = (384, 512, source.width) if args.beach_scene or args.tennis_scene else (384, 512)
+    widths = (384, 512, source.width) if args.beach_scene or args.tennis_scene or args.reception_scene else (384, 512)
     for size in widths:
         for threshold in (0.90, 0.75) if args.compare_scores else (None,):
             if annotations is not None:
