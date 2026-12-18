@@ -9,6 +9,8 @@ import { PhotoViewer } from './PhotoViewer';
 import { StatusMessage } from './StatusMessage';
 import { VirtualPhotoGrid, type PhotoSummary } from './VirtualPhotoGrid';
 
+type Coverage = { files: number; matched: number; incomplete: boolean };
+
 type Root = { id: string; label: string; indexed: number };
 type Overview = {
   roots: Root[];
@@ -106,6 +108,21 @@ function FolderCheckbox({ name, state, onChange, disabled }: {
     aria-checked={state === 'mixed' ? 'mixed' : state} checked={state === true} onChange={onChange} disabled={disabled} />;
 }
 
+function CatalogCheckbox({ name, indexed, coverage, failed }: {
+  name: string; indexed: number; coverage?: Coverage; failed: boolean;
+}) {
+  const full = !!coverage && coverage.files > 0 && coverage.matched === coverage.files && !coverage.incomplete;
+  const mixed = !full && (indexed > 0 || failed || coverage?.incomplete === true);
+  const title = failed || coverage?.incomplete ? 'Couverture non vérifiable'
+    : !coverage && indexed > 0 ? 'Vérification de la couverture…'
+    : full ? 'Branche entièrement indexée'
+    : mixed ? 'Branche partiellement indexée' : 'Aucune photo indexée';
+  return <input type="checkbox" className="folder-check" checked={full} disabled
+    ref={(element) => { if (element) element.indeterminate = mixed; }}
+    aria-checked={mixed ? 'mixed' : full}
+    aria-label={'Présence dans le catalogue · ' + name} title={title} />;
+}
+
 export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPreview, importRevision, onIndexed }: {
   viewportRef: RefObject<HTMLElement | null>;
   readDetails?: DetailLookup;
@@ -116,6 +133,7 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
 }) {
   const [overview, setOverview] = useState<Overview>();
   const roots = overview?.roots ?? [];
+  const [coverage, setCoverage] = useState<Record<string, Record<string, Coverage> | null>>({});
   const [rules, setRules] = useState<Record<string, FolderRule[]>>({});
   const [nodes, setNodes] = useState<Record<string, NodeState>>({});
   const [active, setActive] = useState<Location>();
@@ -166,6 +184,23 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
     void refreshRoots();
     for (const location of loadedNodes.current.values()) void load(location);
   }, [refreshRoots, load, importRevision]);
+
+  useEffect(() => {
+    let current = true;
+    setCoverage({});
+    async function check() {
+      for (const root of overview?.roots ?? []) {
+        if (!current) break;
+        if (root.indexed === 0) continue;
+        let result: Record<string, Coverage> | null = null;
+        try { result = await invoke<Record<string, Coverage>>('folder_coverage', { id: root.id }); }
+        catch { /* The checkbox distinguishes unavailable coverage from completion. */ }
+        if (current) setCoverage((old) => ({ ...old, [root.id]: result }));
+      }
+    }
+    void check();
+    return () => { current = false; };
+  }, [overview, importRevision]);
 
   async function addFolder() {
     setChoosing(true);
@@ -240,13 +275,9 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
           <FolderCheckbox name={name} state={state} disabled={Boolean(indexing)} onChange={() => {
             setRules((old) => ({ ...old, [location.root.id]: setFolderCheck(location.path, old[location.root.id] ?? [], state !== true) }));
           }} />
-          {indexed !== undefined && (
-            <input type="checkbox" className="folder-check" checked={indexed > 0} disabled
-              aria-label={'Présence dans le catalogue · ' + name}
-              title={indexed > 0
-                ? 'Ce dossier ou ses sous-dossiers contiennent des photos indexées.'
-                : 'Aucune photo de cette branche dans le catalogue.'} />
-          )}
+          <CatalogCheckbox name={name} indexed={indexed ?? 0}
+            coverage={coverage[location.root.id]?.[location.path.join('/').toUpperCase()]}
+            failed={coverage[location.root.id] === null} />
           <button type="button" className="folder-name" onClick={() => {
             setActive(location);
             setSelected(undefined);
@@ -282,7 +313,7 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
             Indexer la sélection
           </ActionButton>
         </div>
-        <p className="library-muted">La première case sélectionne la branche à indexer. Une barre indique une sélection partielle. La seconde case est cochée si le catalogue contient déjà des photos de cette branche.</p>
+        <p className="library-muted">La première case sélectionne la branche à indexer. Une barre indique une sélection partielle. La seconde case indique la couverture du catalogue. Une coche signifie que la branche est complète. Une barre indique une couverture partielle ou en cours de vérification.</p>
         {overview && <dl className="folder-metrics" aria-label="Taille de la photothèque et de l’index">
           <div><dt>Dossiers indexés</dt><dd>{unit.format(overview.folders)}</dd></div>
           <div><dt>Fichiers indexés</dt><dd>{unit.format(overview.files)}</dd></div>

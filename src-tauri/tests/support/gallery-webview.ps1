@@ -339,9 +339,17 @@ try {
                         $elementType::NameProperty, 'Présence dans le catalogue · Inclus'))
                     if (!$catalog) { throw 'Case du catalogue absente.' }
                     $toggle = Get-Pattern $catalog ([Windows.Automation.TogglePattern]::Pattern)
+                    for ($attempt=0; $attempt -lt 100 -and $toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::On; $attempt++) { Start-Sleep -Milliseconds 100 }
                     if ($toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) {
                         throw 'Le dossier déjà indexé doit avoir une case du catalogue cochée.'
                     }
+                    $rootCatalog = $app.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
+                        $elementType::NameProperty, "Présence dans le catalogue · $($source.FullName)"))
+                    $rootCoverage = Get-Pattern $rootCatalog ([Windows.Automation.TogglePattern]::Pattern)
+                    if ($rootCoverage.Current.ToggleState -ne [Windows.Automation.ToggleState]::Indeterminate) {
+                        throw 'La racine doit rester partielle puisque la branche Exclus manque.'
+                    }
+
 
                     Assert-Source
                     'Arbre natif : racine et photo conservées après redémarrage.'
