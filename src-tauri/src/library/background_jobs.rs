@@ -241,6 +241,74 @@ impl Library {
         result
     }
 
+    #[cfg(all(windows, any(test, feature = "webview-face-job-qualification")))]
+    pub fn dispatch_qualification_cuda_jobs(
+        &self,
+        dispatcher: BackgroundDispatcher,
+        python: &std::path::Path,
+    ) -> io::Result<()> {
+        use crate::background_policy::{BackgroundPolicy, ComputeBackend};
+        use crate::worker::scheduler::RestSampler;
+
+        const CUDA_CHECK: &str = r#"
+import torch
+matrix = torch.ones((1024, 1024), device="cuda:0")
+product = matrix @ matrix
+assert product.is_cuda and (product == 1024).all().item()
+"#;
+
+        let mut policy = BackgroundPolicy::from_profile(&self.profile)?;
+        let mut sampler = RestSampler::default();
+        self.dispatch_background_jobs(
+            dispatcher,
+            "synthetic-cuda",
+            || chrono::Local::now().naive_local(),
+            |now, job| {
+                if let Some(wait) = sampler.wait_for_backend(&mut policy, now, ComputeBackend::Gpu)
+                {
+                    return Ok(DispatchStep::Waiting(wait));
+                }
+                let running = self.checkpoint_background_job(
+                    &job,
+                    JobCheckpoint {
+                        state: JobState::Running,
+                        ..job.checkpoint
+                    },
+                    &[],
+                )?;
+                let result = std::process::Command::new(python)
+                    .args(["-B", "-c", CUDA_CHECK])
+                    .status()
+                    .and_then(|status| {
+                        if status.success() {
+                            Ok(())
+                        } else {
+                            Err(io::Error::other("CUDA qualification failed."))
+                        }
+                    });
+                let succeeded = result.is_ok();
+                self.checkpoint_background_job(
+                    &running,
+                    JobCheckpoint {
+                        state: if succeeded {
+                            JobState::Completed
+                        } else {
+                            JobState::Failed
+                        },
+                        completed: i64::from(succeeded),
+                        failed: i64::from(!succeeded),
+                        total: Some(1),
+                        ..running.checkpoint
+                    },
+                    &[],
+                )?;
+                result?;
+                sampler = RestSampler::default();
+                Ok(DispatchStep::NextBatch)
+            },
+        )
+    }
+
     fn write_background_jobs<T>(
         &self,
         write: impl FnOnce(&mut CatalogWriter) -> rusqlite::Result<T>,

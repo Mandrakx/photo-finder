@@ -673,16 +673,7 @@ fn cpu_dispatch_resumes_the_catalog_without_republishing_completed_work() {
 #[test]
 #[ignore = "requires qualify-gpu-usage.py --catalog-test on the RTX 3090"]
 fn gpu_catalog_batch_waits_then_computes_on_cuda() {
-    use crate::background_policy::LowUsageWait;
-    use crate::worker::scheduler::RestSampler;
-    use std::{path::PathBuf, process::Command, time::Duration};
-
-    const CUDA_CHECK: &str = r#"
-import torch
-matrix = torch.ones((1024, 1024), device="cuda:0")
-product = matrix @ matrix
-assert product.is_cuda and (product == 1024).all().item()
-"#;
+    use std::{path::PathBuf, sync::Arc, thread, time::Duration};
 
     let profile = PathBuf::from(std::env::var_os("PHOTO_FINDER_GPU_TEST_PROFILE").unwrap());
     let python = std::env::var_os("PHOTO_FINDER_GPU_TEST_PYTHON").unwrap();
@@ -721,85 +712,60 @@ assert product.is_cuda and (product == 1024).all().item()
             &wake,
         )
         .unwrap();
-    let mut policy = BackgroundPolicy::from_profile(&profile).unwrap();
-    let mut sampler = RestSampler::default();
-    let mut gpu_waits = 0;
+    fs::create_dir_all(fixture.profile.join("config")).unwrap();
+    fs::copy(
+        profile.join("config/settings.json"),
+        fixture.profile.join("config/settings.json"),
+    )
+    .unwrap();
+    let library = Arc::new(library);
+    let consumer = Arc::clone(&library);
+    let worker = thread::spawn(move || {
+        consumer.dispatch_qualification_cuda_jobs(dispatcher, &PathBuf::from(python))
+    });
+    let expected = serde_json::json!({
+        "job_ids": [queued.spec.job_id],
+        "reason": "load_too_high_or_not_yet_stable",
+        "resource": "GPU"
+    });
     let start = Instant::now();
-    library
-        .dispatch_background_jobs(
-            dispatcher,
-            operation,
-            || chrono::Local::now().naive_local(),
-            |now, job| {
-                assert!(start.elapsed() < Duration::from_secs(40));
-                assert_eq!(job, queued);
-                if let Some(wait) = sampler.wait_for_backend(&mut policy, now, ComputeBackend::Gpu)
-                {
-                    if matches!(
-                        wait,
-                        BatchWait::Policy(BackgroundDecision::WaitForLowUsage(
-                            LowUsageWait::LoadTooHighOrNotYetStable(ComputeBackend::Gpu)
-                        ))
-                    ) && !profile.join("load-stopped").exists()
-                    {
-                        gpu_waits += 1;
-                        if gpu_waits == 5 {
-                            let wait_payload =
-                                serde_json::to_value(library.dispatched_job_wait()?)?;
-                            assert_eq!(
-                                wait_payload,
-                                serde_json::json!({
-                                    "job_ids": [queued.spec.job_id],
-                                    "reason": "load_too_high_or_not_yet_stable",
-                                    "resource": "GPU"
-                                })
-                            );
-                            assert!(published.try_recv().is_err());
-                            println!("Indexation: {wait_payload}");
-                            println!(
-                                "job {} queued at attempt {}: {wait:?}",
-                                job.spec.job_id, job.attempts
-                            );
-                            fs::write(profile.join("observed-wait"), [])?;
-                        }
-                    }
-                    return Ok(DispatchStep::Waiting(wait));
-                }
-                assert!(gpu_waits >= 5 && profile.join("load-stopped").is_file());
-                let running = library.checkpoint_background_job(
-                    &job,
-                    JobCheckpoint {
-                        state: JobState::Running,
-                        ..job.checkpoint
-                    },
-                    &[],
-                )?;
-                assert_eq!(published.try_recv().unwrap(), snapshot(&running));
-                assert!(library.dispatched_job_wait()?.is_none());
-                let status = Command::new(&python)
-                    .args(["-B", "-c", CUDA_CHECK])
-                    .status()?;
-                assert!(status.success());
-                library.checkpoint_background_job(
-                    &running,
-                    JobCheckpoint {
-                        state: JobState::Completed,
-                        completed: 1,
-                        total: Some(1),
-                        ..running.checkpoint
-                    },
-                    &[],
-                )?;
-                wake.stop();
-                Ok(DispatchStep::NextBatch)
-            },
-        )
-        .unwrap();
+    for _ in 0..5 {
+        loop {
+            let wait = serde_json::to_value(library.dispatched_job_wait().unwrap()).unwrap();
+            if wait == expected {
+                break;
+            }
+            assert!(start.elapsed() < Duration::from_secs(40) && !worker.is_finished());
+            thread::sleep(Duration::from_millis(50));
+        }
+        thread::sleep(Duration::from_millis(250));
+    }
+    assert_eq!(
+        library
+            .reader()
+            .unwrap()
+            .job(&queued.spec.job_id)
+            .unwrap()
+            .as_ref(),
+        Some(&queued)
+    );
+    assert_eq!(queued.attempts, 0);
+    assert!(published.try_recv().is_err());
+    println!("Indexation: {expected}");
+    fs::write(profile.join("observed-wait"), []).unwrap();
+    let (id, seq, checkpoint) = published.recv_timeout(Duration::from_secs(30)).unwrap();
+    assert!(profile.join("load-stopped").is_file());
+    assert_eq!((id, seq), (queued.spec.job_id.clone(), queued.sequence + 1));
+    assert_eq!(checkpoint.state, JobState::Running);
+    assert!(library.dispatched_job_wait().unwrap().is_none());
+    let completed = published.recv_timeout(Duration::from_secs(30)).unwrap();
+    wake.stop();
+    worker.join().unwrap().unwrap();
     drop(library);
     let reopened = Library::open(&fixture.profile).unwrap();
     let mut reader = reopened.reader().unwrap();
     let done = reader.job(&queued.spec.job_id).unwrap().unwrap();
-    assert_eq!(published.try_recv().unwrap(), snapshot(&done));
+    assert_eq!(completed, snapshot(&done));
     assert!(published.try_recv().is_err());
     println!(
         "Indexation: {} completed {}/{} at sequence {}",

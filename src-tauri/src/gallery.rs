@@ -72,6 +72,18 @@ impl Gallery {
         let consumer = std::thread::Builder::new()
             .name("face-consumer".into())
             .spawn(move || {
+                #[cfg(all(windows, feature = "webview-face-job-qualification"))]
+                if let Some(python) = std::env::var_os("PHOTO_FINDER_WEBVIEW_CUDA_PYTHON") {
+                    if let Err(error) = consumer_library
+                        .dispatch_qualification_cuda_jobs(dispatcher, Path::new(&python))
+                    {
+                        crate::diagnostics::record(&analysis_error_line(
+                            "qualification.cuda",
+                            &io_error(error),
+                        ));
+                    }
+                    return;
+                }
                 #[cfg(feature = "webview-face-job-qualification")]
                 while qualification_gate.0.is_file() {
                     if qualification_gate.1.is_stopped() {
