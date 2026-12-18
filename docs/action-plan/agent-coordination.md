@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U01-E | A0 | `13d7bcd` | runtime-check · worker Rust, registre V1, contrat erreurs, visionneuse, tests et suivi U01 | 2026-12-18 16:00 UTC | 6 000 | DONE · libérée à 15:50 UTC · e3f03d8 intégré, deux tests Rust Windows, cinq tests Node et build validés · recette WebView restante sous U01 |
 | U01-D | A0 | `2ce6702` | runtime-check · diagnostic aperçu (contrat erreurs V1, bibliothèque, visionneuse, recettes), suivi U01 | 2026-12-18 15:50 UTC | 6 000 | Réservation libérée à 15:47 UTC · diagnostic intégré en 4cd18fd, tests Rust et build validés · recette WebView BLOCKED au sélecteur des copies, reprise sous U01 |
 | U01-C | A0 | `d3087da` | worktree runtime-check · worker/distribution, target de préparation, suivi U01 | 2026-12-18 15:45 UTC | 6 000 | DONE · réservé après U01-B, libéré à 15:36 UTC · d59dfb2 intégré, deux inférences CPU et manifeste vérifiés |
 | U01-B | A0 | `c623ee1` | worktree runtime-check · install-dev-runtime, qualify-image-runtime, suivi U01 et target/debug/worker-runtime | 2026-12-18 15:35 UTC | 6 000 | DONE · réservé à 15:29 UTC, libéré à 15:32 UTC · 70ca016 intégré en f6bf7ce, inférence CPU sur le runtime adjacent et manifeste vérifiés |
