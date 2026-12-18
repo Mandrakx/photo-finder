@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-AQ | A0 | ec848bc | runtime-check · src/main.tsx, src/components/PerformanceSettings.tsx, recette du formulaire et suivi U03 | 2026-12-18 21:28 UTC | 8 000 | DONE · après AP et les prérequis AI-011, libéré à 21:22 UTC après rejeu de 05532ba sur main, CPU |
 | U03-AP | A0 | f5761c7 | runtime-check · réglages horaires natifs et IPC dans src-tauri, Cargo.lock, suivi U03 | 2026-12-18 21:24 UTC | 8 000 | DONE · réservé après AO et les prérequis AI-011, libéré à 21:17 UTC après rejeu de 00e1a64 sur main, CPU |
 | U03-AO | A0 | 7b70b3f | runtime-check · src-tauri/src/{background_policy,library/image_analysis,library_tests,gallery}.rs, tests library/background_jobs, suivi U03 | 2026-12-18 21:20 UTC | 8 000 | DONE · réservé à 21:10 UTC après AN et les prérequis AI-011, libéré à 21:12 UTC après rejeu de 4ba0dd8 sur main, CPU |
 | U03-AN | A0 | e1d0774 | runtime-check · pilote support/gallery-webview.ps1, crates/catalog/src/jobs.rs, src-tauri/src/{gallery,main}.rs, src/{main.tsx,indexing-monitor.ts}, test indexing-monitor et suivi U03 | 2026-12-18 21:14 UTC | 8 000 | DONE · réservé à 21:03 UTC après U03-AM, libéré à 21:08 UTC après rejeu de d057d69 sur main, CPU |
