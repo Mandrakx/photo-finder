@@ -34,6 +34,48 @@ fn hours() -> WeeklySchedule {
 }
 
 #[test]
+fn retry_delay_tracks_the_next_local_opening_and_rechecks_clock_changes() {
+    let opening = monday(22);
+    let wait = BatchWait::Policy(BackgroundDecision::WaitUntil {
+        day: Weekday::Mon,
+        time: opening.time(),
+    });
+    let last_half_second = chrono::TimeDelta::milliseconds(500);
+    assert_eq!(
+        wait.retry_after(opening - last_half_second),
+        Some(Duration::from_millis(500))
+    );
+    assert_eq!(wait.retry_after(opening), Some(Duration::ZERO));
+    assert_eq!(
+        wait.retry_after(opening + last_half_second),
+        Some(CLOCK_RECHECK)
+    );
+    assert_eq!(
+        wait.retry_after(opening - Days::new(1)),
+        Some(CLOCK_RECHECK)
+    );
+}
+
+#[test]
+fn retry_delay_distinguishes_events_from_sampling_and_worker_availability() {
+    let now = monday(22);
+    for reason in [
+        BackgroundBlock::ManualPause,
+        BackgroundBlock::SourceUnavailable,
+        BackgroundBlock::ResourcesUnavailable,
+    ] {
+        assert_eq!(BatchWait::Blocked(reason).retry_after(now), None);
+    }
+    let rest = Duration::from_millis(42);
+    assert_eq!(BatchWait::Sampling(rest).retry_after(now), Some(rest));
+    assert_eq!(BatchWait::WorkerBusy.retry_after(now), Some(REST_INTERVAL));
+    let load = BatchWait::Policy(BackgroundDecision::WaitForLowUsage(
+        LowUsageWait::LoadTooHighOrNotYetStable(ComputeBackend::Cpu),
+    ));
+    assert_eq!(load.retry_after(now), Some(REST_INTERVAL));
+}
+
+#[test]
 fn scheduled_cpu_batches_recheck_the_calendar_and_leave_interactive_work_available() {
     let admission = Admission::default();
     let mut policy = BackgroundPolicy::Hours(hours());

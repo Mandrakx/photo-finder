@@ -169,7 +169,11 @@ pub(in crate::worker) fn confined_order(
         wait_for_queue(&scheduler.admission, 0, 1);
         let interactive = scope.spawn(|| scheduler.infer_interactive(&query, Some(2), LIMIT));
         wait_for_queue(&scheduler.admission, 1, 1);
-        let first = scheduler.worker.infer_photo_batch(batch, LIMIT).unwrap();
+        let first = scheduler
+            .with_worker(LIMIT, |worker, remaining| {
+                worker.infer_photo_batch(batch, remaining)
+            })
+            .unwrap();
         drop(active);
         let query = interactive.join().unwrap().unwrap();
         let resumed = background.join().unwrap().unwrap();

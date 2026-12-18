@@ -9,8 +9,9 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
 use std::ptr::{null, null_mut};
+use std::time::Duration;
 #[cfg(test)]
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use uuid::Uuid;
 use windows_sys::Win32::{
@@ -472,7 +473,7 @@ fn start_stdio(root: &Path, args: &str) -> Result<super::WorkerSession, crate::P
 }
 
 fn connect(child: Child) -> Result<super::WorkerSession, super::WorkerError> {
-    connect_with_preview(child, Vec::new())
+    connect_with_preview(child, Vec::new(), Duration::from_secs(15))
 }
 
 pub(super) fn start_preview(
@@ -484,13 +485,16 @@ pub(super) fn start_preview(
     let args = format!("{WORKER} {mode} {token} {}", preview.len());
     let child =
         launch(runtime, &args).map_err(|_| crate::PublicError::from_code("UNSAFE_DESTINATION"))?;
-    connect_with_preview(child, preview).map_err(super::preview_worker_error)
+    connect_with_preview(child, preview, Duration::from_secs(15))
+        .map_err(super::preview_worker_error)
 }
 
 fn connect_with_preview(
     child: Child,
     preview: Vec<u8>,
+    timeout: Duration,
 ) -> Result<super::WorkerSession, super::WorkerError> {
+    let started = std::time::Instant::now();
     let setup = || -> io::Result<_> {
         let mut diagnostics = child._diagnostics.try_clone()?;
         std::thread::Builder::new()
@@ -506,7 +510,7 @@ fn connect_with_preview(
         )
     };
     let transport = setup().map_err(|_| super::WorkerError::Closed)?;
-    let capabilities = transport.negotiate()?;
+    let capabilities = transport.negotiate(timeout.saturating_sub(started.elapsed()))?;
     Ok(super::WorkerSession {
         _child: child,
         transport,

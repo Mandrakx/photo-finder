@@ -1,6 +1,6 @@
 use super::{Admission, Permit, WorkerError};
 use crate::background_policy::{BackgroundDecision, BackgroundPolicy, ComputeBackend, UsageSample};
-use chrono::NaiveDateTime;
+use chrono::{Datelike, Days, NaiveDateTime};
 use std::time::{Duration, Instant};
 
 /// A stop condition supplied by the dispatcher for this job.
@@ -34,6 +34,35 @@ pub enum BatchOutcome<T> {
 }
 
 const REST_INTERVAL: Duration = Duration::from_millis(250);
+const CLOCK_RECHECK: Duration = Duration::from_secs(60);
+
+impl BatchWait {
+    /// Delay until the next attempt in the absence of an external event. Use
+    /// the same wall-clock reading as for admission, and read it again on wake.
+    /// A blocked job is reconsidered on an event that can change its blocker.
+    pub fn retry_after(self, local_now: NaiveDateTime) -> Option<Duration> {
+        match self {
+            Self::Blocked(_) => None,
+            Self::Sampling(remaining) => Some(remaining),
+            Self::WorkerBusy | Self::Policy(BackgroundDecision::WaitForLowUsage(_)) => {
+                Some(REST_INTERVAL)
+            }
+            Self::Policy(BackgroundDecision::WaitUntil { day, time }) => {
+                let today = local_now.weekday().num_days_from_monday();
+                let mut days = (7 + day.num_days_from_monday() - today) % 7;
+                if days == 0 && time < local_now.time() {
+                    days = 7;
+                }
+                let until_start = local_now
+                    .date()
+                    .checked_add_days(Days::new(u64::from(days)))
+                    .and_then(|date| (date.and_time(time) - local_now).to_std().ok());
+                Some(until_start.unwrap_or(CLOCK_RECHECK).min(CLOCK_RECHECK))
+            }
+            Self::Policy(BackgroundDecision::Allowed) => None,
+        }
+    }
+}
 
 /// Discarded whenever any work starts on this scheduler, including interactive work.
 #[derive(Default)]
