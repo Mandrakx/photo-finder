@@ -25,7 +25,7 @@ export function PersonalText({ text, onSave }: {
   }
 
   return (
-    <form className="mt-4 grid gap-2 justify-items-start" onSubmit={(event) => {
+    <form className="library-detail-section justify-items-start" onSubmit={(event) => {
       event.preventDefault();
       void save();
     }}>

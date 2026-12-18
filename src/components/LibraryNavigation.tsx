@@ -425,20 +425,27 @@ export function LibraryNavigation({
               <p>{context.selection.size.toLocaleString('fr')} photos sélectionnées</p>
             ) : selected ? (
               <>
-                <p className="break-words font-medium">{details?.photo_id === selected.id ? details.name : selected.title}</p>
-                <p className="library-muted">{availabilityLabels[selected.availability]}</p>
+                <header className="grid gap-1">
+                  <h3 className="font-semibold">{details?.photo_id === selected.id ? details.name : selected.title}</h3>
+                  <p className="library-muted text-sm">{availabilityLabels[selected.availability]}</p>
+                </header>
                 {details?.photo_id === selected.id ? (
                   <>
-                    <dl className="mt-4 grid gap-2">
-                      <dt className="font-semibold">Appareil</dt>
-                      <dd>{details.model || 'Non renseigné'}</dd>
-                      <dt className="font-semibold">Mots-clés importés</dt>
-                      <dd className="flex flex-wrap gap-2">
-                        {details.imported_keywords.length ? details.imported_keywords.map((word) => (
-                          <ActionButton key={word} aria-label={`Filtrer par le mot-clé exact ${word}`}
-                            onClick={() => filterByKeyword(word)}>{word}</ActionButton>
-                        )) : 'Aucun'}
-                      </dd>
+                    <dl>
+                      <div className="library-detail-section">
+                        <dt className="font-semibold">Appareil</dt>
+                        <dd className="library-muted">{details.model || 'Non renseigné'}</dd>
+                      </div>
+                      <div className="library-detail-section">
+                        <dt className="font-semibold">Mots-clés importés</dt>
+                        <dd className="flex flex-wrap gap-2">
+                          {details.imported_keywords.length ? details.imported_keywords.map((word) => (
+                            <ActionButton key={word} size="sm" className="detail-chip"
+                              aria-label={`Filtrer par le mot-clé exact ${word}`}
+                              onClick={() => filterByKeyword(word)}>{word}</ActionButton>
+                          )) : <span className="library-muted">Aucun</span>}
+                        </dd>
+                      </div>
                     </dl>
                     <PersonalTags key={details.photo_id} tags={details.personal_keywords}
                       onChange={(tag, add) => saveAnnotation(updatePersonalTag(details.photo_id, details.annotation_revision, tag, add))}
@@ -447,11 +454,15 @@ export function LibraryNavigation({
                       onSave={(value) => saveAnnotation(updatePersonalText(details.photo_id, details.annotation_revision, value))} />
                   </>
                 ) : searching && !viewer && (
-                  <p role="status">{detailState ? 'Fiche indisponible.' : 'Chargement de la fiche…'}</p>
+                  <p className="library-detail-section library-muted" role="status">
+                    {detailState ? 'Fiche indisponible.' : 'Chargement de la fiche…'}
+                  </p>
                 )}
-                <ActionButton variant="primary" className="mt-3" onClick={() => openViewer(visible.indexOf(selected))}>
-                  Ouvrir la visionneuse
-                </ActionButton>
+                <footer className="library-detail-section justify-items-start">
+                  <ActionButton variant="primary" onClick={() => openViewer(visible.indexOf(selected))}>
+                    Ouvrir la visionneuse
+                  </ActionButton>
+                </footer>
               </>
             ) : <p className="library-muted">Sélectionnez une photo pour voir ses détails.</p>}
           </aside>
