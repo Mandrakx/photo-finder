@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-AV | A0 | 718a292 | runtime-check · qualify-gallery-webview.ps1 et support/gallery-webview.ps1, suivi A0 | 2026-12-18 21:58 UTC | 8 000 | DONE · réservé à 21:43 UTC, libéré à 21:48 UTC après rejeu de eb10b3b sur main, CPU |
 | U03-AU | A0 | 680e5b0 | runtime-check · IndexingDashboard, jours du formulaire Performances, recette gallery-webview, suivi A0 | 2026-12-18 21:51 UTC | 8 000 | DONE · réservé à 21:37 UTC, libéré à 21:41 UTC après rejeu de d9a09c5 sur main, CPU |
 | U03-AT | A0 | aa08179 | runtime-check · src-tauri/src (galerie, bibliothèque, commande et test), suivi U03 | 2026-12-18 21:46 UTC | 8 000 | DONE · libéré à 21:36 UTC après rejeu de 1823e0f sur main, CPU |
 | U03-AS | A0 | 9e10d07 | runtime-check · recette WebView pause manuelle et admission horaire, suivi U03 | 2026-12-18 21:40 UTC | 8 000 | DONE · libéré à 21:32 UTC après rejeu de 2db67e7 sur main, CPU |
