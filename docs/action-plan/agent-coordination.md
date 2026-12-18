@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U01-B | A0 | `c623ee1` | worktree runtime-check · install-dev-runtime, qualify-image-runtime, suivi U01 et target/debug/worker-runtime | 2026-12-18 15:35 UTC | 6 000 | DONE · réservé à 15:29 UTC, libéré à 15:32 UTC · 70ca016 intégré en f6bf7ce, inférence CPU sur le runtime adjacent et manifeste vérifiés |
 | U01-A | A0 | `dfb03da` | worktree diag-004 · scripts qualify-gallery-webview et support/gallery-webview, test de régression et suivi U01 | 2026-12-18 15:40 UTC | 6 000 | DONE · réservé à 15:26 UTC, FAC-001-B et binaire Cargo disponibles · e78827e intégré, test Windows validé, libéré à 15:27 UTC |
 | AI-011-H | A0 | `6805f37` | `.worktrees/ai-011-h` · producteur YuNet dans `src-tauri/src/library/image_analysis.rs`, recette `library/background_jobs/tests.rs` et suivi A0 · `target/priorites/ai-011-h/` | 2026-12-18 03:00 UTC | 8 000 | DONE · réservé à 02:51 UTC · point de reprise à 02:55 UTC · recette SQLite CPU validée, réservation libérée, aucun créneau GPU · fin absolue à 03:05:01 UTC |
 | AI-011-G | A0 | `7e16b5f` | `.worktrees/ai-011-g` · jobs du catalogue, consommateur Tauri et suivi A0 · `target/priorites/ai-011-g/` | 2026-12-18 02:50:01 UTC | 12 000 | DONE · réservé à 02:44 UTC · recette SQLite et rejeu Windows CPU · réservation libérée, aucun créneau GPU · fin avant 03:05:01 UTC |
