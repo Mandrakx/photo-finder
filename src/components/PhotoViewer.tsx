@@ -356,7 +356,10 @@ function ViewerContents({
                 && ` Code ${faceState.diagnostic.code} · diagnostic ${faceState.diagnostic.correlationId}.`}
             </p>
             {selectedFace >= 0 && (
-              <p id="viewer-face-selection" role="status">Visage {selectedFace + 1} sélectionné · {confidence.format(visibleFaces[selectedFace].score)}</p>
+              <p id="viewer-face-selection" role="status">
+                Visage {selectedFace + 1} sélectionné · {confidence.format(visibleFaces[selectedFace].score)}
+                {visibleFaces[selectedFace].confirmed_person && ` · ${visibleFaces[selectedFace].confirmed_person.display_name}`}
+              </p>
             )}
           </div>
         )}

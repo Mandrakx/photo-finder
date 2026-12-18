@@ -1,6 +1,7 @@
 export type FaceDetections = {
   faces: readonly {
     face_id: string;
+    confirmed_person: { person_id: string; display_name: string } | null;
     x: number;
     y: number;
     width: number;

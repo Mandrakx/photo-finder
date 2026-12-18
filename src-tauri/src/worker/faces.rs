@@ -52,6 +52,7 @@ pub struct ViewerFaceDetections {
 #[derive(Debug, Serialize)]
 struct IdentifiedFace {
     face_id: String,
+    confirmed_person: Option<photo_finder_catalog::ConfirmedPerson>,
     #[serde(flatten)]
     detection: Face,
 }
@@ -61,14 +62,18 @@ impl ViewerFaceDetections {
         stored: photo_finder_catalog::PrimaryFaceAnalysis,
     ) -> Result<Self, WorkerError> {
         let detections = FaceDetections::from_analysis(&stored.analysis)?;
-        if detections.faces.len() != stored.face_ids.len() {
+        if detections.faces.len() != stored.faces.len() {
             return Err(WorkerError::InvalidReply);
         }
         let faces = stored
-            .face_ids
+            .faces
             .into_iter()
             .zip(detections.faces)
-            .map(|(face_id, detection)| IdentifiedFace { face_id, detection })
+            .map(|(face, detection)| IdentifiedFace {
+                face_id: face.face_id,
+                confirmed_person: face.confirmed_person,
+                detection,
+            })
             .collect();
         Ok(Self { faces })
     }

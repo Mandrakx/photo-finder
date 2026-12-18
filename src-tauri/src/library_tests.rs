@@ -735,10 +735,29 @@ fn viewer_reads_the_same_face_ids_after_analysis_and_reopen() {
     }
     assert_ne!(faces[0]["face_id"], faces[1]["face_id"]);
     assert_eq!(read(&library), result);
+    let mut writer = CatalogWriter::configure(library.storage.open_writer().unwrap()).unwrap();
+    writer
+        .write(|tx| {
+            tx.execute_batch(
+                "INSERT INTO people (person_id, display_name) VALUES ('one','Camille'),('two','Camille')",
+            )
+        })
+        .unwrap();
+    let mut expected = result.clone();
+    for (index, person_id) in ["one", "two"].into_iter().enumerate() {
+        assert_eq!(faces[index].get("confirmed_person"), Some(&json!(null)));
+        writer
+            .confirm_face_person(photo, faces[index]["face_id"].as_str().unwrap(), person_id)
+            .unwrap();
+        expected["faces"][index]["confirmed_person"] =
+            json!({"person_id":person_id, "display_name":"Camille"});
+        assert_eq!(read(&library), expected);
+    }
+    drop(writer);
     drop(library);
     let reopened = Library::open(&fixture.profile).unwrap();
-    assert_eq!(read(&reopened), result);
-    assert_eq!(analyze(&reopened), result);
+    assert_eq!(read(&reopened), expected);
+    assert_eq!(analyze(&reopened), expected);
     assert_eq!(before, source_manifest(&fixture.source));
 }
 

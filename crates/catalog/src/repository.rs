@@ -41,11 +41,22 @@ pub struct Analysis {
     pub payload_json: String,
 }
 
+#[derive(Debug, serde::Serialize)]
+pub struct ConfirmedPerson {
+    pub person_id: String,
+    pub display_name: String,
+}
+
+pub struct CatalogFace {
+    pub face_id: String,
+    pub confirmed_person: Option<ConfirmedPerson>,
+}
+
 pub struct PrimaryFaceAnalysis {
     pub file_id: String,
     pub revision: i64,
     pub analysis: Analysis,
-    pub face_ids: Vec<String>,
+    pub faces: Vec<CatalogFace>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -514,12 +525,14 @@ impl CatalogReader {
                 return Ok(None);
             };
             let mut query = db.prepare(
-                "SELECT face_id FROM main.face_regions
-                 WHERE photo_id = ?1 AND file_id = ?2 AND file_revision = ?3
+                "SELECT r.face_id, p.person_id, p.display_name FROM main.face_regions r
+                 LEFT JOIN main.confirmed_face_people c ON c.face_id = r.face_id
+                 LEFT JOIN main.people p ON p.person_id = c.person_id
+                 WHERE r.photo_id = ?1 AND file_id = ?2 AND file_revision = ?3
                    AND content_id = ?4 AND model_id = ?5 AND model_version = ?6
                  ORDER BY detection_index",
             )?;
-            let face_ids = query
+            let faces = query
                 .query_map(
                     (
                         photo_id,
@@ -529,14 +542,26 @@ impl CatalogReader {
                         model,
                         version,
                     ),
-                    |row| row.get(0),
+                    |row| {
+                        let confirmed_person = match row.get(1)? {
+                            Some(person_id) => Some(ConfirmedPerson {
+                                person_id,
+                                display_name: row.get(2)?,
+                            }),
+                            None => None,
+                        };
+                        Ok(CatalogFace {
+                            face_id: row.get(0)?,
+                            confirmed_person,
+                        })
+                    },
                 )?
                 .collect::<Result<_>>()?;
             Ok(Some(PrimaryFaceAnalysis {
                 analysis,
                 file_id,
                 revision,
-                face_ids,
+                faces,
             }))
         })
     }
