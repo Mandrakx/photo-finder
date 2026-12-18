@@ -45,19 +45,21 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
   onControl: (command: JobControl, jobId: string) => void;
   onReconnect: () => void;
 }) {
-  const [wait, setWait] = useState<ScheduleWait | null>(null);
+  const [waits, setWaits] = useState<ScheduleWait[]>([]);
   const hasQueuedAnalysis = view.jobs.some((job) => job.stage === 'analysis' && job.state === 'queued');
   useEffect(() => {
     if (!hasQueuedAnalysis) {
-      setWait(null);
+      setWaits([]);
       return;
     }
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
-      const next = await invoke<ScheduleWait | null>('face_schedule_wait').catch(() => null);
+      const next = await Promise.all(['dispatched_job_wait', 'face_schedule_wait'].map(
+        (command) => invoke<ScheduleWait | null>(command).catch(() => null),
+      ));
       if (active) {
-        setWait(next);
+        setWaits(next.filter((item): item is ScheduleWait => item !== null));
         timer = setTimeout(refresh, 5000);
       }
     }
@@ -84,6 +86,7 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
           <h2 className="break-all text-lg font-semibold" id={`source-${source}`}>Source {source}</h2>
           <ul className="grid gap-3">
             {jobs.map((job) => {
+              const wait = waits.find((item) => item.job_ids.includes(job.job_id));
               const stage = stages[job.stage];
               const canResume = job.state === 'paused' || job.state === 'failed';
               const command = canResume ? 'resume_job' : 'pause_job';
@@ -95,7 +98,7 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
                     <span className="indexing-state rounded-full border px-3 py-1 text-sm font-medium"
                       data-state={job.state}>{states[job.state]}</span>
                   </div>
-                  {job.state === 'queued' && wait?.job_ids.includes(job.job_id) && (
+                  {job.state === 'queued' && wait && (
                     <p className="library-muted text-sm">
                       {waitMessage(wait)}
                     </p>

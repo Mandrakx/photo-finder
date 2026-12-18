@@ -208,6 +208,16 @@ pub(crate) async fn face_schedule_wait(
 }
 
 #[tauri::command]
+pub(crate) async fn dispatched_job_wait(
+    window: WebviewWindow,
+) -> Result<Option<photo_finder::library::FaceScheduleWait>, PublicError> {
+    with_library(window, |library| {
+        library.dispatched_job_wait().map_err(io_error)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn background_schedule(
     window: WebviewWindow,
 ) -> Result<photo_finder::library::ScheduleSettings, PublicError> {

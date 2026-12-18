@@ -1,4 +1,6 @@
-use super::{denied, Library};
+use super::{denied, profile_schedule::FaceWaitCondition, FaceScheduleWait, Library};
+use crate::background_policy::{BackgroundDecision, LowUsageWait};
+use crate::worker::scheduler::BatchWait;
 use crate::worker::scheduler::{BackgroundDispatcher, BackgroundWake, DispatchStep};
 use chrono::NaiveDateTime;
 use photo_finder_catalog::{
@@ -6,7 +8,27 @@ use photo_finder_catalog::{
 };
 use std::{io, num::NonZeroU16};
 
+#[derive(Clone)]
+pub(super) struct DispatchedWait {
+    job_id: String,
+    sequence: i64,
+    reason: LowUsageWait,
+}
+
 impl Library {
+    pub fn dispatched_job_wait(&self) -> io::Result<Option<FaceScheduleWait>> {
+        let Some(wait) = self.dispatched_wait.lock().unwrap().clone() else {
+            return Ok(None);
+        };
+        let job = self.reader()?.job(&wait.job_id).map_err(io::Error::other)?;
+        Ok(job
+            .filter(|job| job.sequence == wait.sequence && job.checkpoint.state == JobState::Queued)
+            .map(|_| FaceScheduleWait {
+                condition: FaceWaitCondition::LowUsage(wait.reason),
+                job_ids: vec![wait.job_id],
+            }))
+    }
+
     pub fn set_open_photo(&self, photo_id: Option<String>) {
         *self.open_photo.lock().unwrap() = photo_id;
         if let Some(wake) = &self.face_import_wake {
@@ -175,7 +197,7 @@ impl Library {
                 }
             })?;
         let mut reader = self.reader()?;
-        dispatcher.run(local_now, |now| {
+        let result = dispatcher.run(local_now, |now| {
             let open_photo = if operation == crate::worker::FACES.kind {
                 self.open_photo.lock().unwrap().clone()
             } else {
@@ -185,11 +207,27 @@ impl Library {
                 Some(id) => reader.next_face_job_for_open_photo(&id),
                 None => reader.next_background_job(operation),
             };
-            match next.map_err(io::Error::other)? {
-                Some(job) => batch(now, job),
-                None => Ok(DispatchStep::Idle),
-            }
-        })
+            let Some(job) = next.map_err(io::Error::other)? else {
+                *self.dispatched_wait.lock().unwrap() = None;
+                return Ok(DispatchStep::Idle);
+            };
+            let job_id = job.spec.job_id.clone();
+            let sequence = job.sequence;
+            let step = batch(now, job)?;
+            *self.dispatched_wait.lock().unwrap() = match step {
+                DispatchStep::Waiting(BatchWait::Policy(BackgroundDecision::WaitForLowUsage(
+                    reason,
+                ))) => Some(DispatchedWait {
+                    job_id,
+                    sequence,
+                    reason,
+                }),
+                _ => None,
+            };
+            Ok(step)
+        });
+        *self.dispatched_wait.lock().unwrap() = None;
+        result
     }
 
     fn write_background_jobs<T>(

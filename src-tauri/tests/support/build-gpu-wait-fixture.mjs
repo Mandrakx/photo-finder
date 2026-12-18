@@ -21,7 +21,7 @@ await build({
         import { invoke as nativeInvoke } from '@tauri-apps/api/core';
         export async function invoke(command, args) {
           const value = await nativeInvoke(command, args);
-          if (command === 'face_schedule_wait' && value?.reason === 'user_activity') {
+          if (['face_schedule_wait', 'dispatched_job_wait'].includes(command) && value?.reason === 'user_activity') {
             return { ...value, reason: 'load_unavailable', resource: 'GPU' };
           }
           return value;

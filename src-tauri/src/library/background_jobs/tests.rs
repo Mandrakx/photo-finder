@@ -737,6 +737,17 @@ assert product.is_cuda and (product == 1024).all().item()
                     {
                         gpu_waits += 1;
                         if gpu_waits == 5 {
+                            let wait_payload =
+                                serde_json::to_value(library.dispatched_job_wait()?)?;
+                            assert_eq!(
+                                wait_payload,
+                                serde_json::json!({
+                                    "job_ids": [queued.spec.job_id],
+                                    "reason": "load_too_high_or_not_yet_stable",
+                                    "resource": "GPU"
+                                })
+                            );
+                            println!("Indexation: {wait_payload}");
                             println!(
                                 "job {} queued at attempt {}: {wait:?}",
                                 job.spec.job_id, job.attempts
@@ -755,6 +766,7 @@ assert product.is_cuda and (product == 1024).all().item()
                     },
                     &[],
                 )?;
+                assert!(library.dispatched_job_wait()?.is_none());
                 let status = Command::new(&python)
                     .args(["-B", "-c", CUDA_CHECK])
                     .status()?;
