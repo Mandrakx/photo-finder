@@ -50,8 +50,9 @@ function FacePortrait({ portrait, load }: { portrait: NonNullable<PersonOption['
   return <img alt="Portrait" className="h-12 w-12 object-contain" src={url} style={{ objectViewBox: crop }} />;
 }
 
-function FacePersonEditor({ personOptions, loadPortrait, onAssign }: {
+function FacePersonEditor({ personOptions, previousPersonId, loadPortrait, onAssign }: {
   personOptions: FaceDetection['personOptions'];
+  previousPersonId?: string;
   loadPortrait?: LoadPhotoImage;
   onAssign: (choice: FacePersonChoice, displayName: string) => Promise<void>;
 }) {
@@ -83,23 +84,27 @@ function FacePersonEditor({ personOptions, loadPortrait, onAssign }: {
     <form className="grid gap-2" onSubmit={(event) => {
       event.preventDefault();
       const displayName = name.trim();
-      if (displayName) void assign({ kind: 'create', display_name: displayName }, displayName);
+      if (!previousPersonId && displayName) void assign({ kind: 'create', display_name: displayName }, displayName);
     }}>
       {options === null && <p role="alert">Impossible de charger les personnes existantes.</p>}
       {options && options.length > 0 && <fieldset className="grid gap-1">
         <legend>Associer à une personne existante</legend>
-        {options.map(person => <ActionButton type="button" key={person.person_id} disabled={pending}
+        {options.map(person => <ActionButton type="button" key={person.person_id} disabled={pending || person.person_id === previousPersonId}
           id={`face-person-option-${person.person_id}`} aria-label={`Associer à ${person.display_name}`}
-          onClick={() => void assign({ kind: 'existing', person_id: person.person_id }, person.display_name)}>
+          onClick={() => void assign(previousPersonId
+            ? { kind: 'reassign', previous_person_id: previousPersonId, person_id: person.person_id }
+            : { kind: 'existing', person_id: person.person_id }, person.display_name)}>
           {person.portrait && loadPortrait && <FacePortrait portrait={person.portrait} load={loadPortrait} />}
           {person.display_name}
         </ActionButton>)}
       </fieldset>}
-      <label className="grid gap-1">
-        Nom de la nouvelle personne
-        <input value={name} onChange={(event) => setName(event.target.value)} disabled={pending} />
-      </label>
-      <ActionButton type="submit" disabled={!name.trim() || pending}>Créer et associer</ActionButton>
+      {!previousPersonId && <>
+        <label className="grid gap-1">
+          Nom de la nouvelle personne
+          <input value={name} onChange={(event) => setName(event.target.value)} disabled={pending} />
+        </label>
+        <ActionButton type="submit" disabled={!name.trim() || pending}>Créer et associer</ActionButton>
+      </>}
       {failed && <p role="alert">Impossible d’associer la personne à ce visage.</p>}
     </form>
   );
@@ -151,6 +156,7 @@ function ViewerContents({
   }
   const [faceState, setFaceState] = useState<FaceState>({ status: 'loading' });
   const [selectedFaceId, selectFace] = useState<string>();
+  const [correctingFaceId, setCorrectingFaceId] = useState<string>();
   useEffect(() => {
     if (!faceDetection) return;
     let active = true;
@@ -425,11 +431,18 @@ function ViewerContents({
                 {visibleFaces[selectedFace].confirmed_person && <> · <span>{visibleFaces[selectedFace].confirmed_person.display_name}</span></>}
               </p>
             )}
-            {faceDetection && selectedFace >= 0 && !visibleFaces[selectedFace].confirmed_person && (
+            {faceDetection && selectedFace >= 0 && visibleFaces[selectedFace].confirmed_person &&
+              <ActionButton aria-pressed={correctingFaceId === selectedFaceId}
+                onClick={() => setCorrectingFaceId(correctingFaceId === selectedFaceId ? undefined : selectedFaceId)}>
+                Corriger l’association
+              </ActionButton>}
+            {faceDetection && selectedFace >= 0 && (!visibleFaces[selectedFace].confirmed_person || correctingFaceId === selectedFaceId) && (
               <FacePersonEditor key={visibleFaces[selectedFace].face_id} personOptions={faceDetection.personOptions}
+                previousPersonId={visibleFaces[selectedFace].confirmed_person?.person_id}
                 loadPortrait={loadThumbnail} onAssign={async (choice, displayName) => {
                 const faceId = visibleFaces[selectedFace].face_id;
                 const personId = await faceDetection.assignPerson(photo.id, faceId, choice);
+                setCorrectingFaceId(current => current === faceId ? undefined : current);
                 setFaceState(current => current.status === 'ready' ? {
                   ...current,
                   faces: current.faces.map(face => face.face_id === faceId

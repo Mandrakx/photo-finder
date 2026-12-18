@@ -179,6 +179,18 @@ function Check-Faces([int]$pass) {
         Check-FaceNameIndex
         Check-FaceGallerySearch 'Camille U02' @('visage-groupe.jpg')
         Check-FaceGallerySearch 'Paul U02' @('visage-groupe.jpg', 'visage-reference.jpg')
+        $viewer = Open-FaceFixture 'visage-groupe'
+        (Get-Pattern (Named $viewer 'Visage 2') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        (Get-Pattern (Named $viewer "Corriger l’association") ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        Click-Control (Named $viewer 'Associer à Camille U02')
+        $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+        $null = Named $status 'Camille U02'
+        $target = @(Read-FaceAssignments 'visage-groupe.jpg')
+        if ($target.Count -ne 2 -or $target[0].person_id -ne $script:firstCamille -or
+            $target[1].person_id -ne $script:firstCamille) { throw 'Correction indépendante du second cadre en échec.' }
+        Click-Control (Named $viewer 'Fermer')
+        Check-FaceGallerySearch 'Camille U02' @('visage-groupe.jpg')
+        Check-FaceGallerySearch 'Paul U02' @('visage-reference.jpg')
     }
 
     Assert-Source
