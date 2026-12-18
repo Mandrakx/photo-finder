@@ -21,13 +21,19 @@ def main() -> int:
     model.add_argument("--siglip2", action="store_true", help="Encoder les requêtes françaises")
     model.add_argument("--siglip2-preview", nargs=2, metavar=("JETON", "OCTETS"),
                        help="Encoder aussi un aperçu JPEG reçu sur stdin")
+    model.add_argument("--yunet-preview", nargs=2, metavar=("JETON", "OCTETS"),
+                       help="Détecter les visages d'un aperçu JPEG reçu sur stdin (CPU)")
     args = parser.parse_args()
-    preview = args.rt_detr_preview or args.siglip2_preview
-    if preview:
+    preview_options = {
+        "--rt-detr-preview": args.rt_detr_preview,
+        "--siglip2-preview": args.siglip2_preview,
+        "--yunet-preview": args.yunet_preview,
+    }
+    option = next((name for name, value in preview_options.items() if value), None)
+    if option:
         if not args.stdio:
-            option = "--rt-detr-preview" if args.rt_detr_preview else "--siglip2-preview"
             parser.error(f"{option} exige --stdio")
-        token, size = preview
+        token, size = preview_options[option]
         try:
             token, size = str(UUID(token)), int(size)
         except ValueError:
@@ -35,6 +41,11 @@ def main() -> int:
 
         if args.rt_detr_preview:
             from objects.stdio_detector import serve_preview
+
+            return serve_preview(token, size)
+
+        if args.yunet_preview:
+            from faces.stdio_detector import serve_preview
 
             return serve_preview(token, size)
 

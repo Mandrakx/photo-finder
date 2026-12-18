@@ -25,6 +25,15 @@ Consulter le [plan d’action détaillé](plan-visages.md) pour les recettes de 
 
 **Deuxième priorité après FAC-007 et la recette commune.** Suivre le [plan de recherche visuelle](recherche-visuelle.md). Les travaux Personnes qui exigent INT-004 reprennent après la recherche unifiée.
 
+- [x] **FAC-001-A** Détecter des visages sur un aperçu orienté avec YuNet CPU et retourner cadres, scores et cinq repères par visage dans le protocole du worker.
+
+### Reprise après FAC-001-A
+
+- Fichiers — `worker/core/__main__.py`, `worker/faces/stdio_detector.py`, `worker/faces/test_stdio_detector.py`, registre, plan et ce TODO. Le worker reçoit les octets de l’aperçu, vérifie les poids `yunet/2023mar` par taille et SHA-256 et charge les octets vérifiés en mémoire. Les cadres sont bornés par l’image et les repères conservent leurs coordonnées, y compris au-delà du bord pour l’alignement.
+- Tests — Depuis `worker`, `python -X utf8 -B -m pytest tests faces objects semantic -q -p no:cacheprovider` avec CPython 3.12.9 donne 113 succès et 2 ignorés. `python -X utf8 -B target/priorites/fac-001-a/qualify.py` avec OpenCV 4.12.0, backend `DNN_BACKEND_OPENCV` et cible `DNN_TARGET_CPU`, lance `core --stdio --yunet-preview` dans un runtime isolé. Deux cadres à 640 × 320 et 1280 × 640 sur le même montage, cinq repères par cadre, zéro visage sur l’aplat, rejet du JPEG illisible et des poids altérés. Rejeu identique, SHA-256 `5cffa38df2614209fb1cfc47ccb9b20c5e5e84f85df2caea3add37e99b4aca3c`. Noms, tailles, dates de modification, SHA-256, attributs et ACL des quatre copies identiques avant et après. `python -X utf8 docs/action-plan/status-v1.py` donne 82/161 DONE.
+- Limites — FAC-001 reste TODO. Le montage fonctionnel reprend deux fois le même portrait isolé. La qualité, le seuil provisoire de 0,90, la rotation EXIF jusqu’à l’écran, la persistance et le rattrapage restent à qualifier. Une réponse trop grande renvoie une erreur explicite. L’intégration du runtime YuNet et OpenCV dans l’application reste ouverte. Aucun original n’a été ouvert. La comparaison RTX 3090 de FAC-003 reste à faire sur GPU.
+- Suite — Raccorder le runtime et l’aperçu orienté Tauri à la première analyse de la photo ouverte, tracer les cadres sélectionnables et vérifier les états dans la visionneuse. Préparer en parallèle le corpus annoté pour FAC-001 et la planification AI-011. OBJ-005 attend un seuil validé sur un lot indépendant, avant OBJ-006, OBJ-007, OBJ-008 et les parcours INT-015. Audit des licences en pause.
+
 ## Vagues parallèles
 
 En parallèle de FAC-001, réserver AI-011 pour la [planification des calculs lourds](plan-visages.md#planification-des-calculs-lourds). Vérifier ce prérequis avant FAC-004.
