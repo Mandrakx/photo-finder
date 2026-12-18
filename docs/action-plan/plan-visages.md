@@ -13,8 +13,8 @@
 | Sujet | Règle de mise en œuvre |
 |---|---|
 | [ADR-0008](../adr/0008-face-recognition.md) | Détecter chaque visage avant de reconnaître une personne. La validation humaine reste obligatoire. |
-| [ADR-0029](../adr/0029-face-identities.md) | Conserver les confirmations, rejets et corrections par cadre. Déduire les photos de chaque personne sans doublons. |
-| [ADR-0030](../adr/0030-face-matching.md) | Déclencher le rapprochement dès la confirmation et à chaque import. Commencer par le calcul exact sur CPU, séparé du regroupement de fond. |
+| [ADR-0032](../adr/0032-face-identities.md) | Conserver les confirmations, rejets et corrections par cadre. Déduire les photos de chaque personne sans doublons. |
+| [ADR-0033](../adr/0033-face-matching.md) | Déclencher le rapprochement dès la confirmation et à chaque import. Commencer par le calcul exact sur CPU, séparé du regroupement de fond. |
 | [ADR-0028](../adr/0028-face-retrieval.md#choisir-sur-mesures) | Qualifier les modèles, les seuils et le gain de la RTX 3090. Les cibles du pilote restent proposées. |
 | [ADR-0020](../adr/0020-original-files-immutability.md) | Lire les sources exclusivement. Écrire dans le profil applicatif. Pour les essais, comparer le manifeste des copies isolées avant et après le parcours. |
 

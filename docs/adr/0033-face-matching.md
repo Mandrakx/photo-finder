@@ -1,8 +1,8 @@
-# ADR-0030 — Déclencher la recherche locale dès la confirmation d’un visage
+# ADR-0033 — Déclencher la recherche locale dès la confirmation d’un visage
 
 **Statut** — Accepted · 18 décembre 2026
 
-[Registre](README.md) · [Identifications par visage](0029-face-identities.md) · [Tâches de fond](0015-background-jobs.md) · [Protocole de qualification proposé](0028-face-retrieval.md)
+[Registre](README.md) · [Identifications par visage](0032-face-identities.md) · [Tâches de fond](0015-background-jobs.md) · [Protocole de qualification proposé](0028-face-retrieval.md)
 
 ## Contexte
 

@@ -1,4 +1,4 @@
-# ADR-0029 — Conserver les identifications par visage dans le catalogue
+# ADR-0032 — Conserver les identifications par visage dans le catalogue
 
 **Statut** — Accepted · 18 décembre 2026
 
@@ -27,7 +27,7 @@ Rust est responsable des écritures dans le [catalogue SQLite local](0005-sqlite
 - **Fusionner ou scinder** conserve la provenance des décisions. En cas de conflit entre une confirmation et un rejet, demander une résolution avant validation. Une annulation laisse le catalogue inchangé.
 - **Redétecter** conserve les décisions si les zones correspondent de façon unique et réciproque sur la même révision. En cas d’ambiguïté ou de changement du contenu, conserver la correction initiale pour revue et suspendre son usage comme référence sur la nouvelle zone.
 
-Dans une même transaction, enregistrer les décisions, actualiser les liens et programmer le [rapprochement](0030-face-matching.md). Retirer un couple photo-personne uniquement si sa dernière justification disparaît. Les propositions restent exclues du [plein texte](../../crates/catalog/migrations/0010_search_keyword_exclusions.sql) et de l’[export des confirmations](../../crates/catalog/src/statements/export_annotations.sql).
+Dans une même transaction, enregistrer les décisions, actualiser les liens et programmer le [rapprochement](0033-face-matching.md). Retirer un couple photo-personne uniquement si sa dernière justification disparaît. Les propositions restent exclues du [plein texte](../../crates/catalog/migrations/0010_search_keyword_exclusions.sql) et de l’[export des confirmations](../../crates/catalog/src/statements/export_annotations.sql).
 
 ## Options écartées
 

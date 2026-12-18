@@ -2,7 +2,7 @@
 
 **Statut** — Proposed · 18 décembre 2026
 
-Les décisions retenues sont consignées dans [ADR-0029](0029-face-identities.md) pour le catalogue et [ADR-0030](0030-face-matching.md) pour le rapprochement. Cette proposition reste ouverte pour la qualification des modèles, les variantes algorithmiques et les cibles du pilote.
+Les décisions retenues sont consignées dans [ADR-0032](0032-face-identities.md) pour le catalogue et [ADR-0033](0033-face-matching.md) pour le rapprochement. Cette proposition reste ouverte pour la qualification des modèles, les variantes algorithmiques et les cibles du pilote.
 
 Complément à [ADR-0008](0008-face-recognition.md) pour le premier parcours local. Les modèles et les seuils restent à qualifier. Les [originaux](0020-original-files-immutability.md) restent en lecture seule. Seuls des dérivés issus de copies isolées ou de données synthétiques servent aux essais. Les calculs et les données restent sur le poste.
 
