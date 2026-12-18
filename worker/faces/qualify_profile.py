@@ -114,7 +114,8 @@ def main():
         source = image.convert("RGB")
     if args.wedding:
         source = source.crop(WEDDING_CROP)
-    for size in (384, 512):
+    widths = (384, 512, source.width) if args.beach_scene else (384, 512)
+    for size in widths:
         if args.wedding_scene or args.beach_scene:
             annotations = BEACH_SCENE if args.beach_scene else WEDDING_SCENE
             result = measure_scene(source, size, args.model, annotations)
