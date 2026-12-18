@@ -440,3 +440,15 @@
     --theme-error-border: CanvasText;
   }
 }
+
+.folder-workspace { display: grid; gap: 1.5rem; min-width: 0; }
+.folder-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.folder-roots { margin-top: .75rem; }
+.folder-children { margin-inline-start: .85rem; padding-inline-start: .55rem; border-inline-start: 1px solid var(--theme-border); }
+.folder-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-height: 2.75rem; border-radius: .35rem; padding-inline: .25rem; }
+.folder-row[data-current="true"] { outline: 1px solid var(--theme-border); }
+.folder-reveal { width: 2rem; min-height: 2.75rem; flex: none; }
+.folder-check { width: 1.15rem; height: 1.15rem; flex: none; }
+.folder-name { text-align: start; overflow-wrap: anywhere; min-height: 2.75rem; }
+.folder-state { margin-inline-start: auto; font-size: .825rem; }
+.folder-photos { display: grid; gap: .75rem; min-width: 0; }

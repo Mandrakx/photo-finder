@@ -3,6 +3,7 @@ import { createLibrarySearch, type SearchState, type SearchTransport } from '../
 import type { DetailLookup, PhotoDetails, UpdatePersonalTag, UpdatePersonalText } from '../photo-details';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import { usePhotoDetails } from '../use-photo-details';
+import { FolderTree } from './FolderTree';
 import { ActionButton } from './ActionButton';
 import { PersonalTags } from './PersonalTags';
 import { PersonalText } from './PersonalText';
@@ -53,6 +54,7 @@ export function LibraryNavigation({
   importRevision,
   importStatus,
   importSucceeded,
+  onFoldersIndexed,
   searchPhotos,
   settings,
 }: {
@@ -68,6 +70,7 @@ export function LibraryNavigation({
   importRevision: number;
   importStatus: ReactNode;
   importSucceeded: boolean;
+  onFoldersIndexed: () => void;
   searchPhotos: SearchTransport;
   settings: ReactNode;
 }) {
@@ -127,7 +130,7 @@ export function LibraryNavigation({
   }, [section]);
 
   const title = sections.find(({ id }) => id === section)?.label;
-  const gallery = section === 'indexation' || section === 'parametres' ? null : section;
+  const gallery = section === 'indexation' || section === 'parametres' || section === 'dossiers' ? null : section;
   const context = (gallery && galleries[gallery]) || emptyGallery;
   const searching = gallery === 'phototheque' && searchState.status !== 'idle';
   const page = searchState.status === 'idle' ? undefined : searchState.page;
@@ -366,6 +369,10 @@ export function LibraryNavigation({
                   </ActionButton>
                 )}
               </>
+            )}
+            {section === 'dossiers' && (
+              <FolderTree viewportRef={viewport} readDetails={readDetails} loadThumbnail={loadThumbnail}
+                loadPreview={loadPreview} importRevision={importRevision} onIndexed={onFoldersIndexed} />
             )}
             {section === 'indexation' && indexing}
             {section === 'parametres' && settings}

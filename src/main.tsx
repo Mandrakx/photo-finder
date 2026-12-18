@@ -152,6 +152,7 @@ function App() {
       objectDetection={objectDetection}
       importing={importing.size > 0}
       importRevision={importRevision}
+      onFoldersIndexed={() => setImportRevision((revision) => revision + 1)}
       importSucceeded={importing.size === 0 && importNotice?.failed === false}
       importStatus={importing.size > 0
         ? <StatusMessage tone="pending">Import en cours · {importing.size} {importing.size > 1 ? 'dossiers' : 'dossier'}</StatusMessage>

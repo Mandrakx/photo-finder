@@ -176,6 +176,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 
 ## Jalons de reprise
 
+- [x] **INT-014-DOSSIERS** Consulter l’arbre des sources locales et indexer la sélection avec des cases à trois états.
+
+### Reprise après INT-014-DOSSIERS
+
+- Fichiers — Inventaire sélectif, IPC Tauri des dossiers, navigation React et recette WebView2.
+- Tests — Compilation web, tests des cases à trois états, import sélectif Rust et recette Windows sur copies synthétiques. Une branche exclue reste vide, la racine et la photo incluse restent consultables après redémarrage. Les empreintes et attributs de la source synthétique concordent.
+- Limites — Arbre des racines locales. Les fiches et les compteurs viennent du catalogue et les choix de cases appartiennent à la session. Le suivi complet des tâches en arrière-plan relève d’INT-003.
+- Suite — Poursuivre les réglages persistants et le suivi des imports INT-001 et INT-003.
+
 - [x] **OBJ-001-B** Mesurer les erreurs et les ressources de RT-DETR sur cinq scènes indépendantes et trois variantes occultées sous Windows LPAC sur CPU.
 
 ### Reprise après OBJ-001-B

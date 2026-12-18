@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)][string]$RuntimeRoot,
     [string]$Project = (Split-Path (Split-Path $PSScriptRoot)),
     [string]$FrontendDist = (Join-Path $Project 'dist'),
-    [string]$SemanticQualificationRoot
+    [string]$SemanticQualificationRoot,
+    [switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
 # Build a unique native application identifier, so both launches share only this test's catalog.
@@ -31,4 +32,4 @@ try {
     [IO.File]::Copy($binary, $exe, $false)
 } finally { $env:TAURI_CONFIG = $previousConfig }
 
-& (Join-Path $PSScriptRoot 'support/gallery-webview.ps1') -Case $case -RuntimeRoot $RuntimeRoot -Project $Project -SemanticQualificationRoot $SemanticQualificationRoot
+& (Join-Path $PSScriptRoot 'support/gallery-webview.ps1') -Case $case -RuntimeRoot $RuntimeRoot -Project $Project -SemanticQualificationRoot $SemanticQualificationRoot -FolderTree:$FolderTree

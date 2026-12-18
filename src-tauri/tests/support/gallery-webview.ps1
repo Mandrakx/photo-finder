@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Case,
     [Parameter(Mandatory)][string]$RuntimeRoot,
     [Parameter(Mandatory)][string]$Project,
-    [string]$SemanticQualificationRoot
+    [string]$SemanticQualificationRoot,
+    [switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
 if ($Case -cnotmatch '^int014[0-9a-f]{32}$') { throw 'Identifiant de recette invalide.' }
@@ -104,31 +105,40 @@ icacls.exe $runtime /grant '*S-1-15-2-2:(OI)(CI)(RX)' | Out-Null
 if ($LASTEXITCODE) { throw 'Exécution confinée du runtime impossible.' }
 
 $source = New-Item -ItemType Directory -Path (Join-Path $base 'photos-recette')
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'balise.jpg')
-$png = Join-Path $Project 'qa/corpus/reference-v1/sources/local/sans-gps.png'
-[IO.File]::Copy($png, (Join-Path $source 'grille-ete-temoin.png'), $false)
-$oriented = Join-Path $PSScriptRoot '../fixtures/grid-orientation-6.jpg'
-[IO.File]::Copy($oriented, (Join-Path $source 'grille-tournee.jpg'), $false)
-# Keep all metadata but omit EOI. Only the pixel decoder should reject this JPEG.
-$jpeg = [IO.File]::ReadAllBytes($oriented)
-$broken = [IO.File]::Open((Join-Path $source 'grille-illisible.jpg'), 'CreateNew', 'Write', 'None')
-try { $broken.Write($jpeg, 0, $jpeg.Length - 2) } finally { $broken.Dispose() }
-foreach ($name in 'vision-horizon.jpg','vision-portrait.jpg') {
-    [IO.File]::Copy((Join-Path $PSScriptRoot "../fixtures/$name"), (Join-Path $source $name), $false)
-}
-foreach ($i in 4..58) {
-    [IO.File]::Copy($png, (Join-Path $source ('temoin-{0:d2}.png' -f $i)), $false)
+if ($FolderTree) {
+    foreach ($name in 'Inclus','Exclus') {
+        $dst = New-Item -ItemType Directory -Path (Join-Path $source.FullName $name)
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $dst.FullName "$name.jpg")
+    }
+} else {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'balise.jpg')
+    $png = Join-Path $Project 'qa/corpus/reference-v1/sources/local/sans-gps.png'
+    [IO.File]::Copy($png, (Join-Path $source 'grille-ete-temoin.png'), $false)
+    $oriented = Join-Path $PSScriptRoot '../fixtures/grid-orientation-6.jpg'
+    [IO.File]::Copy($oriented, (Join-Path $source 'grille-tournee.jpg'), $false)
+    # Keep all metadata but omit EOI. Only the pixel decoder should reject this JPEG.
+    $jpeg = [IO.File]::ReadAllBytes($oriented)
+    $broken = [IO.File]::Open((Join-Path $source 'grille-illisible.jpg'), 'CreateNew', 'Write', 'None')
+    try { $broken.Write($jpeg, 0, $jpeg.Length - 2) } finally { $broken.Dispose() }
+    foreach ($name in 'vision-horizon.jpg','vision-portrait.jpg') {
+        [IO.File]::Copy((Join-Path $PSScriptRoot "../fixtures/$name"), (Join-Path $source $name), $false)
+    }
+    foreach ($i in 4..58) {
+        [IO.File]::Copy($png, (Join-Path $source ('temoin-{0:d2}.png' -f $i)), $false)
+    }
 }
 function Get-SourceState {
-    foreach ($item in @((Get-Item -LiteralPath $source.FullName)) + @(Get-ChildItem -LiteralPath $source.FullName -Force | Sort-Object Name)) {
+    foreach ($item in @((Get-Item -LiteralPath $source.FullName)) + @(Get-ChildItem -LiteralPath $source.FullName -Force -Recurse | Sort-Object FullName)) {
+        $item = Get-Item -LiteralPath $item.FullName -Force
         $hash = if (!$item.PSIsContainer) { (Get-FileHash -LiteralPath $item.FullName).Hash }
-        @($item.Name, $item.CreationTimeUtc.Ticks, $item.LastWriteTimeUtc.Ticks, $item.Attributes,
+        @($item.FullName, $item.CreationTimeUtc.Ticks, $item.LastWriteTimeUtc.Ticks, $item.Attributes,
             (Get-Acl -LiteralPath $item.FullName).Sddl, $hash) -join '|'
     }
 }
 $before = @(Get-SourceState)
 function Assert-Source {
-    if (Compare-Object $before @(Get-SourceState) -SyncWindow 0) { throw 'Source synthétique modifiée.' }
+    $diff = @(Compare-Object $before @(Get-SourceState))
+    if ($diff.Count) { throw ("Source synthétique modifiée : " + (($diff | Format-List | Out-String -Width 400).Trim())) }
 }
 
 $elementType = [Windows.Automation.AutomationElement]
@@ -229,10 +239,15 @@ try {
             }
             if (!$app) { throw 'Fenêtre Photo Finder introuvable pour ce processus.' }
             if ($pass -eq 1) {
-                Click-Control (Named $app 'Paramètres')
-                $null = Named $app 'Sources et formats'
-                $null = Named $app 'Le moteur local répond.'
-                Click-Control (Named $app 'Ajouter un dossier')
+                if ($FolderTree) {
+                    Click-Control (Named $app 'Dossiers')
+                    Click-Control (Named $app 'Ajouter une racine')
+                } else {
+                    Click-Control (Named $app 'Paramètres')
+                    $null = Named $app 'Sources et formats'
+                    $null = Named $app 'Le moteur local répond.'
+                    Click-Control (Named $app 'Ajouter un dossier')
+                }
                 $picker = $null
                 foreach ($attempt in 1..100) {
                     $windows = [GalleryWindows]::OwnedBy($process.Id)
@@ -272,6 +287,30 @@ try {
                     Start-Sleep -Milliseconds 100
                 }
                 if (!$confirmed) { throw 'Bouton natif de confirmation du sélecteur introuvable.' }
+                if ($FolderTree) {
+                    (Get-Pattern (Named $app "Développer $($source.FullName)") ([Windows.Automation.ExpandCollapsePattern]::Pattern)).Expand()
+                    $rootToggle = Get-Pattern (Named $app "Indexer $($source.FullName)") ([Windows.Automation.TogglePattern]::Pattern)
+                    $rootToggle.Toggle()
+                    $exclude = Get-Pattern (Named $app 'Indexer Exclus') ([Windows.Automation.TogglePattern]::Pattern)
+                    for ($attempt=0; $attempt -lt 30 -and $exclude.Current.ToggleState -ne [Windows.Automation.ToggleState]::On; $attempt++) {
+                        Start-Sleep -Milliseconds 100
+                    }
+                    if ($exclude.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { throw 'La sélection de la racine ne se propage pas.' }
+                    $exclude.Toggle()
+                    for ($attempt=0; $attempt -lt 30 -and $rootToggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Indeterminate; $attempt++) {
+                        Start-Sleep -Milliseconds 100
+                    }
+                    if ($rootToggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Indeterminate) { throw 'État partiel absent sur la racine.' }
+                    Click-Control (Named $app 'Indexer la sélection')
+                    $null = Named $app '1 photo vérifiée' 90
+                    Click-Control (Named $app 'Inclus')
+                    $null = Named $app 'Inclus.jpg'
+                    Click-Control (Named $app 'Exclus')
+                    $null = Named $app 'Aucune photo indexée directement dans ce dossier.'
+                    Assert-Source
+                    'Arbre natif : état partiel, branche exclue et photo indexée vérifiés.'
+                    continue
+                }
                 Click-Control (Named $app 'Photothèque')
                 $null = Named $app '32 photos trouvées.' 120
                 # The final batch may publish while the native search button is being invoked.
@@ -282,6 +321,16 @@ try {
                 $null = Named $app '60 photos trouvées.' 45
                 Assert-Source
             } else {
+                if ($FolderTree) {
+                    $null = Named $app '1 photo trouvée.' 45
+                    Click-Control (Named $app 'Dossiers')
+                    (Get-Pattern (Named $app "Développer $($source.FullName)") ([Windows.Automation.ExpandCollapsePattern]::Pattern)).Expand()
+                    Click-Control (Named $app 'Inclus')
+                    $null = Named $app 'Inclus.jpg'
+                    Assert-Source
+                    'Arbre natif : racine et photo conservées après redémarrage.'
+                    continue
+                }
                 # The controls can appear while the initial catalog query is still loading.
                 $null = Named $app '60 photos trouvées.' 45
             }
@@ -317,6 +366,9 @@ try {
                 } | ConvertTo-Json -Depth 3
             }
             Write-Output "Passage $pass : nom, appareil, ete, filtre exact, fiche, ponctuation et pagination vérifiés."
+        } catch {
+            Write-Warning $_.Exception.Message
+            throw
         } finally {
             if (!$process.HasExited) {
                 $null = $process.CloseMainWindow()
