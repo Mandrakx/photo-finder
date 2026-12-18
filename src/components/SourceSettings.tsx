@@ -74,20 +74,21 @@ export function SourceSettings({
 
   const foldersUnavailable = !engineReady || !loaded;
   return (
-    <section className="grid max-w-3xl gap-5" aria-labelledby="source-settings-title">
+    <section className="grid gap-5" aria-labelledby="source-settings-title">
       <div>
         <h2 id="source-settings-title" className="text-xl font-semibold">Sources et formats</h2>
         <p className="library-muted">Ajouter un dossier lance son import en lecture seule.</p>
       </div>
-      <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border-subtle)] p-4">
-        <legend className="px-2 font-semibold">Dossiers locaux</legend>
+      <section className="settings-card grid gap-3" aria-labelledby="local-folders-title">
+        <h3 id="local-folders-title" className="font-semibold">Dossiers locaux</h3>
         {folders.length > 0 ? (
           <ul className="grid gap-2">
             {folders.map(({ id, label }) => (
-              <li key={id} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="min-w-0 break-all">{label}</span>
-                <div className="flex flex-wrap gap-2">
+              <li key={id} className="settings-folder flex flex-wrap items-center gap-3 rounded-md border p-3">
+                <span className="min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]">{label}</span>
+                <div className="ml-auto flex flex-wrap justify-end gap-2">
                   <ActionButton
+                    variant="secondary"
                     aria-label={`Importer le dossier ${label}`}
                     busy={importing.has(id)}
                     disabled={foldersUnavailable || operation !== null}
@@ -112,23 +113,27 @@ export function SourceSettings({
           busy={operation?.command === 'choose_folder'}
           onClick={() => void changeFolders({ command: 'choose_folder' })}
         >Ajouter un dossier</ActionButton>
-      </fieldset>
-      <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border-subtle)] p-4">
-        <legend className="px-2 font-semibold">Préférences de formats</legend>
-        <p className="library-muted">L’import local traite tous les formats pris en charge.</p>
-        {heic === false && <StatusMessage tone="error">
-          Décodeur HEIC indisponible. Les fiches restent consultables. Pour voir les images, vérifiez l’installation de libheif et du codec HEVC, puis redémarrez Photo Finder.
-        </StatusMessage>}
-        {heic && <p className="library-muted">Décodage HEIC disponible.</p>}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {indexFormats.map((format) => (
-            <label key={format} className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={selectedFormats.includes(format)} onChange={() => onToggleFormat(format)} />
-              {format}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      </section>
+      <div className="settings-card">
+        <fieldset className="min-w-0">
+          <legend className="mb-3 font-semibold">Préférences de formats</legend>
+          <div className="grid gap-3">
+            <p className="library-muted">L’import local traite tous les formats pris en charge.</p>
+            {heic === false && <StatusMessage tone="error">
+              Décodeur HEIC indisponible. Les fiches restent consultables. Pour voir les images, vérifiez l’installation de libheif et du codec HEVC, puis redémarrez Photo Finder.
+            </StatusMessage>}
+            {heic && <p className="library-muted">Décodage HEIC disponible.</p>}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-3">
+              {indexFormats.map((format) => (
+                <label key={format} className="settings-format flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3">
+                  <input type="checkbox" checked={selectedFormats.includes(format)} onChange={() => onToggleFormat(format)} />
+                  {format}
+                </label>
+              ))}
+            </div>
+          </div>
+        </fieldset>
+      </div>
       {engineReady && <ThumbnailSettings />}
       <p className="library-muted" role="status">
         {folders.length} {folders.length > 1 ? 'dossiers' : 'dossier'} · {selectedFormats.length} {selectedFormats.length > 1 ? 'formats' : 'format'}
