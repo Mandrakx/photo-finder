@@ -12,6 +12,8 @@
 
 ## Priorité absolue · Visages et personnes
 
+Le [plan d’action Visages et personnes](plan-visages.md) détaille les tâches à cocher, les responsabilités et le scénario de réception. Appliquer [ADR-0029](../adr/0029-face-identities.md) pour les identifications et [ADR-0030](../adr/0030-face-matching.md) pour le rapprochement local.
+
 La prochaine livraison permet de voir les visages sur une photo, de regrouper les visages similaires et de rattacher chaque visage à une personne existante ou à créer. Une confirmation manuelle déclenche la recherche du même visage dans les autres photos. Une photo peut être liée à plusieurs personnes. Les autres travaux de développement passent après ce parcours, sauf prérequis indispensable ou régression qui le bloque.
 
 Suivre la [file Visages et personnes](todo-priorites.md#visages-et-personnes). Le [flux de reconnaissance et ses règles de publication](../adr/0008-face-recognition.md#flux-du-premier-parcours-personnes) précisent le rôle du catalogue, du worker et de la revue humaine.

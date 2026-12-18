@@ -8,6 +8,8 @@ L’audit des licences et notices est en pause jusqu’à demande explicite, y c
 
 ## Visages et personnes
 
+Consulter le [plan d’action détaillé](plan-visages.md) pour les recettes de chaque étape et les décisions applicables.
+
 **Priorité absolue.** Commencer par FAC-001. Réutiliser la galerie et la visionneuse locales pour la première recette. Réserver les travaux parallèles à la préparation du corpus, au modèle de données et aux prérequis qui débloquent ce parcours. Les objets, scènes, descriptions et travaux de distribution attendent.
 
 | Ordre | Travail | Résultat observable |
@@ -24,6 +26,8 @@ L’audit des licences et notices est en pause jusqu’à demande explicite, y c
 Le mode Vagues suit la section active ci-dessous. Le mode explicite INT-015 correspond à la recherche enrichie et reste en attente pour la reprise courante.
 
 ## Vagues parallèles
+
+Lire le [plan d’action Visages et personnes](plan-visages.md) avant l’attribution des tâches. Il décrit les étapes suivantes jusqu’à INT-005 et QA-007.
 
 Suivre exclusivement la [file Visages et personnes](#visages-et-personnes). FAC-001 puis FAC-002, ensuite FAC-003 et FAC-012 en parallèle, puis FAC-004, FAC-005, FAC-006-A, FAC-006-B et FAC-007. Recalculer les prérequis après chaque jalon. A0 coordonne les contrats et la visionneuse. Une seule qualification GPU à la fois.
 
