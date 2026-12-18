@@ -61,6 +61,15 @@ Consulter le [plan d’action détaillé](plan-visages.md) pour les recettes de 
 - Limites — AI-011 reste TODO. La collecte Windows de l’inactivité et de la charge extérieure, les réglages persistants, leur interface, l’admission réelle entre lots, les pauses et la reprise restent à livrer. La recette RTX 3090 exige une mesure matérielle et reste ouverte. FAC-001 attend des copies annotées indépendantes. Les trois parcours INT-015 restent ouverts, OBJ-007 et OBJ-008 attendent leurs prérequis, et les seuils OBJ-005 restent écartés pour l’usage local.
 - Suite — Raccorder la collecte Windows de l’inactivité et de la charge CPU extérieure, puis brancher la politique avant le chargement du modèle et entre lots. Vérifier la priorité des pauses manuelles et la reprise sur deux traitements avec copies isolées. Préparer séparément la mesure RTX 3090. Audit des licences en pause.
 
+- [x] **AI-011-C** Mesurer l’inactivité Windows et la charge CPU entre les lots, puis vérifier leur prise en compte par la politique avec le backend CPU.
+
+### Reprise après AI-011-C
+
+- Fichiers — `src-tauri/{Cargo.toml,src/lib.rs,src/background_usage.rs}`, plan, registre et ce TODO. Le collecteur lit les compteurs Windows pendant un intervalle de repos et transmet une mesure indisponible si le delta est invalide. A0 a travaillé en série dans `.worktrees/ai-011-c` depuis `42ac407`. Aucun accès aux photos ni écriture dans leurs dossiers.
+- Tests — Depuis le worktree avec `dist` recopié depuis la branche de départ, `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --target-dir ../../src-tauri/target` (62 succès, 15 ignorés) et `cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --target-dir ../../src-tauri/target --all-targets -- -D warnings` réussissent. La recette `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --target-dir ../../src-tauri/target --lib windows_cpu_rest_in_interactive_session -- --ignored --nocapture` réussit avec `ComputeBackend::Cpu`, une charge de 26 % sur 250 ms et 1 140,969 s d’inactivité. `python -X utf8 docs/action-plan/status-v1.py` donne 82/161 DONE.
+- Limites — AI-011 reste TODO. Le collecteur mesure la charge totale au repos de Photo Finder et du worker. Sur plusieurs groupes de processeurs, la mesure CPU reste indisponible. Le raccordement au planificateur, les réglages persistants, l’interface et la recette de pause et reprise restent à livrer. La recette RTX 3090 attend une mesure matérielle. FAC-001 attend des copies annotées indépendantes. Les seuils OBJ-005 restent écartés pour l’usage local.
+- Suite — Raccorder le collecteur entre lots et la décision avant le chargement du modèle, avec réévaluation après reprise. Vérifier la priorité des pauses manuelles sur CPU, puis préparer la mesure RTX 3090. INT-015-OBJETS attend OBJ-007, INT-015-PHRASE attend OBJ-008. Audit des licences en pause.
+
 ## Vagues parallèles
 
 En parallèle de FAC-001, réserver AI-011 pour la [planification des calculs lourds](plan-visages.md#planification-des-calculs-lourds). Vérifier ce prérequis avant FAC-004.

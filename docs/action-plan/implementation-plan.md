@@ -687,7 +687,8 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
   - Résultat attendu — Politique commune aux tâches lourdes CPU et GPU. Interrupteur persistant, modes faible utilisation, horaires ou cumul, suspension après le lot et reprise automatique. Afficher le motif et la prochaine condition de reprise. Garder les actions légères disponibles.
   - Recette — Suivre la [recette de planification](plan-visages.md#planification-des-calculs-lourds) sur une tâche faciale et une autre tâche intensive. Vérifier dérogation ponctuelle, maintien des pauses et restauration des réglages.
   - Preuve partielle — [AI-011-A](todo-priorites.md#reprise-après-ai-011-a) vérifie sur CPU les plages hebdomadaires, les créneaux nocturnes et la prochaine ouverture selon une heure locale fournie.
-  - Preuve partielle — [AI-011-B](todo-priorites.md#reprise-après-ai-011-b) vérifie sur CPU les décisions avec charge et inactivité simulées, l’admission selon la charge seule ou cumulée aux horaires et le repli CPU sans mesure GPU. La collecte réelle, les réglages, le raccordement aux lots et les recettes applicatives restent ouverts.
+  - Preuve partielle — [AI-011-B](todo-priorites.md#reprise-après-ai-011-b) vérifie sur CPU les décisions avec charge et inactivité simulées, l’admission selon la charge seule ou cumulée aux horaires et le repli CPU sans mesure GPU. Les réglages, le raccordement aux lots et les recettes applicatives restent ouverts.
+  - Preuve partielle — [AI-011-C](todo-priorites.md#reprise-après-ai-011-c) transmet l’inactivité de la session Windows et la charge CPU mesurée au repos à la politique. Les mesures GPU et l’application de la politique aux lots restent ouvertes.
 
 <a id="lot-ui"></a>
 

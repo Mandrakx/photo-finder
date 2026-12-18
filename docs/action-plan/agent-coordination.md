@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| AI-011-C | A0 | `42ac407` | `.worktrees/ai-011-c` · `src-tauri/{Cargo.toml,src/lib.rs,src/background_usage.rs}`, plan, registre et TODO | 2026-12-18 02:50:01 UTC | 10 000 | DONE · réservé à 02:14 UTC · point de reprise 02:15 UTC : collecteur écrit, tests Rust lancés · validé à 02:16 UTC sur CPU Windows · réservation libérée, aucun jeton GPU · fin avant 03:05:01 UTC |
 | AI-011-B | A0 | `3057d55` | `.worktrees/ai-011-b` · `src-tauri/src/{lib.rs,background_policy.rs}`, plan, registre et TODO | 2026-12-18 02:50:01 UTC | 12 000 | DONE · réservé à 02:07 UTC · validé à 02:10 UTC sur CPU · réservation libérée, aucun jeton GPU · fin avant 03:05:01 UTC |
 | AI-011-A | A0 | `32bb080` | `.worktrees/ai-011-a` · `src-tauri/src/{lib.rs,background_schedule.rs}`, suivi A0 et `target/priorites/ai-011-a/` | 2026-12-18 02:50:01 UTC | 8 000 | DONE · réservé à 02:01 UTC · calendrier hebdomadaire validé sur CPU, réservation libérée, aucun jeton GPU |
 | FAC-001-B | A0 | `81416fd` | `.worktrees/fac-001-b` · `src-tauri/src/{gallery,main,worker,library}`, `src/` (visionneuse et raccordement), `src-tauri/tests/` (recette), suivi A0 et `target/priorites/fac-001-b/` | 2026-12-18 02:50 UTC | 18 000 | DONE · réservé à 01:44 UTC · validé à 01:57 UTC sur CPU · réservation libérée |
