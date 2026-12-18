@@ -1407,6 +1407,78 @@ fn keeps_zero_distinct_and_combines_rating_and_favorite_filters() {
 }
 
 #[test]
+fn open_photo_prefers_its_current_queued_face_job_between_batches() {
+    use crate::{JobCheckpoint, JobSpec, JobState};
+
+    let profile = test_directory();
+    let registry = RootRegistry::new(&[&profile], &[]).unwrap();
+    let root = registry.writable_root(&profile).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&profile, &root);
+    writer
+        .write(|tx| {
+            add_photo(tx, "album")?;
+            add_photo(tx, "portrait")?;
+            tx.execute(
+                "UPDATE files SET file_id='capture', file_revision=2 WHERE photo_id='portrait'",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let enqueue = |writer: &mut CatalogWriter, job: &str, file: &str, revision| {
+        writer
+            .enqueue_job(&JobSpec {
+                job_id: job.into(),
+                source_id: "s1".into(),
+                operation: "faces".into(),
+                target_id: file.into(),
+                target_revision: revision,
+                configuration: "yunet".into(),
+            })
+            .unwrap()
+    };
+    let album = enqueue(&mut writer, "a", "album", 1);
+    enqueue(&mut writer, "b", "capture", 1);
+    let portrait = enqueue(&mut writer, "c", "capture", 2);
+    assert_eq!(reader.next_background_job("faces").unwrap().unwrap(), album);
+    let next = |reader: &mut CatalogReader| {
+        reader
+            .next_face_job_for_open_photo("portrait")
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(next(&mut reader), portrait);
+    let running = writer
+        .checkpoint_job(
+            "a",
+            album.sequence,
+            JobCheckpoint {
+                state: JobState::Running,
+                ..album.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
+    assert_eq!(next(&mut reader), running);
+    writer
+        .checkpoint_job(
+            "a",
+            running.sequence,
+            JobCheckpoint {
+                state: JobState::Completed,
+                completed: 1,
+                ..running.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
+    assert_eq!(next(&mut reader), portrait);
+    let (paused, _) = writer.pause_face_job("c").unwrap().unwrap();
+    assert_eq!(next(&mut reader).spec.job_id, "b");
+    assert_eq!(reader.job("c").unwrap().unwrap(), paused);
+}
+
+#[test]
 fn interrupted_jobs_resume_from_the_last_committed_results_without_duplicates() {
     use crate::{JobCheckpoint, JobSpec, JobStage, JobState};
 

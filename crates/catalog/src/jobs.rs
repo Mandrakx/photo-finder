@@ -257,19 +257,47 @@ impl CatalogReader {
     /// Termine d'abord le travail engagé, puis sélectionne une demande en attente
     /// pour l'opération du consommateur. Les pauses ne sont reprises que sur action.
     pub fn next_background_job(&mut self, operation: &str) -> Result<Option<StoredJob>> {
+        self.select_background_job(operation, None)
+    }
+
+    /// Favorise le fichier principal courant de la photo ouverte entre deux lots faciaux.
+    pub fn next_face_job_for_open_photo(&mut self, photo_id: &str) -> Result<Option<StoredJob>> {
+        self.select_background_job("faces", Some(photo_id))
+    }
+
+    fn select_background_job(
+        &mut self,
+        operation: &str,
+        open_photo: Option<&str>,
+    ) -> Result<Option<StoredJob>> {
         self.snapshot(|connection| {
             let mut query = connection.prepare(&format!(
                 "{JOB_SELECT} WHERE state = ?1 AND operation = ?2 ORDER BY job_id LIMIT 1"
             ))?;
-            for state in [JobState::Running, JobState::Queued] {
-                if let Some(job) = query
+            let mut first = |state: JobState| {
+                query
                     .query_row(params![state.as_str(), operation], read_job)
+                    .optional()
+            };
+            if let Some(running) = first(JobState::Running)? {
+                return Ok(Some(running));
+            }
+            if let Some(photo_id) = open_photo {
+                let mut preferred = connection.prepare_cached(&format!(
+                    "{JOB_SELECT} WHERE state='queued' AND operation=?1
+                     AND (source_id,target_id,target_revision) = (
+                         SELECT source_id,file_id,file_revision FROM main.gallery_primary_file
+                         WHERE photo_id=?2)
+                     ORDER BY job_id LIMIT 1"
+                ))?;
+                if let Some(job) = preferred
+                    .query_row(params![operation, photo_id], read_job)
                     .optional()?
                 {
                     return Ok(Some(job));
                 }
             }
-            Ok(None)
+            first(JobState::Queued)
         })
     }
 
