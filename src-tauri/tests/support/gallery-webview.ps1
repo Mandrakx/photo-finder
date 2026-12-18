@@ -411,24 +411,43 @@ try {
                 Click-Control (Named $app 'Paramètres')
                 $checkbox = Named $app 'Limiter les analyses de visages aux plages horaires'
                 $toggle = Get-Pattern $checkbox ([Windows.Automation.TogglePattern]::Pattern)
+                $low = Get-Pattern (Named $app 'Attendre une faible utilisation du poste') ([Windows.Automation.TogglePattern]::Pattern)
+                $idleLabel = "Durée d’inactivité (secondes)"
                 $path = Join-Path $profile 'config/settings.json'
                 if ($pass -eq 1) {
                     if ($toggle.Current.ToggleState -ne 'Off') { throw 'Profil neuf attendu sans restriction.' }
                     $toggle.Toggle()
                     Click-Control (Named $app 'Ajouter une plage')
                     Click-Control (Named $app 'Retirer la plage 1')
+                    if ($low.Current.ToggleState -ne 'Off') { throw 'Faible utilisation active sur profil neuf.' }
+                    $low.Toggle()
+                    Set-Field (Named $app $idleLabel) '17'
+                    Set-Field (Named $app 'Seuil de reprise CPU (%)') '55'
+                    Click-Control (Named $app 'Enregistrer les réglages')
+                    $null = Named $app 'Pour chaque processeur, le seuil de reprise doit être inférieur au seuil de suspension.'
+                    Set-Field (Named $app 'Seuil de suspension CPU (%)') '65'
+                    Set-Field (Named $app 'Seuil de reprise GPU (%)') '23'
+                    Set-Field (Named $app 'Seuil de suspension GPU (%)') '47'
                 } else {
                     if ($toggle.Current.ToggleState -ne 'On') { throw 'Interrupteur non restauré.' }
+                    if ($low.Current.ToggleState -ne 'On') { throw 'Faible utilisation non restaurée.' }
+                    $idle = Get-Pattern (Named $app $idleLabel) ([Windows.Automation.ValuePattern]::Pattern)
+                    if ($idle.Current.Value -ne '17') { throw 'Durée personnalisée non restaurée.' }
                     $null = Named $app 'Ajouter une plage'
                     $toggle.Toggle()
                 }
-                Click-Control (Named $app 'Enregistrer les horaires')
-                $null = Named $app 'Horaires enregistrés.'
+                Click-Control (Named $app 'Enregistrer les réglages')
+                $null = Named $app 'Réglages enregistrés.'
                 $schedule = (Get-Content -Raw -LiteralPath $path | ConvertFrom-Json).backgroundSchedule
                 if ($schedule.enabled -ne ($pass -eq 1) -or $schedule.windows.Count -ne 1 -or
                     $schedule.windows[0].day -ne 'Mon' -or $schedule.windows[0].start -ne '22:00' -or
                     $schedule.windows[0].end -ne '07:00') { throw 'Horaires enregistrés inattendus.' }
-                Write-Output "PID $($process.Id) · passage $pass, interrupteur et plage nocturne vérifiés."
+                if (!$schedule.lowUsage.enabled -or $schedule.lowUsage.idleSeconds -ne 17 -or
+                    $schedule.lowUsage.cpuResume -ne 55 -or $schedule.lowUsage.cpuSuspend -ne 65 -or
+                    $schedule.lowUsage.gpuResume -ne 23 -or $schedule.lowUsage.gpuSuspend -ne 47) {
+                    throw 'Conditions de faible utilisation inattendues.'
+                }
+                Write-Output "PID $($process.Id) · passage $pass, horaires, inactivité et seuils vérifiés."
                 continue
             }
             if ($FaceFixtures) {
@@ -579,8 +598,8 @@ try {
                             $toggle = Get-Pattern $checkbox ([Windows.Automation.TogglePattern]::Pattern)
                             if ($toggle.Current.ToggleState -ne 'On') { throw 'Restriction horaire attendue.' }
                             $toggle.Toggle()
-                            Click-Control (Named $app 'Enregistrer les horaires')
-                            $null = Named $app 'Horaires enregistrés.'
+                            Click-Control (Named $app 'Enregistrer les réglages')
+                            $null = Named $app 'Réglages enregistrés.'
                             Click-Control (Named $app 'Indexation')
                         }
                         if ($FaceJobSchedulePause) {

@@ -5,7 +5,19 @@ import { StatusMessage } from './StatusMessage';
 import { scheduleDays } from '../schedule-days';
 
 type ScheduleWindow = { day: string; start: string; end: string };
-type Schedule = { enabled: boolean; windows: ScheduleWindow[] };
+type LowUsage = typeof initialUsage;
+type Schedule = { enabled: boolean; windows: ScheduleWindow[]; lowUsage?: LowUsage };
+
+const initialUsage = {
+  enabled: false, idleSeconds: 300, cpuResume: 20, cpuSuspend: 40, gpuResume: 10, gpuSuspend: 30,
+};
+const usageFields = [
+  ['idleSeconds', 'Durée d’inactivité (secondes)'],
+  ['cpuResume', 'Seuil de reprise CPU (%)'],
+  ['cpuSuspend', 'Seuil de suspension CPU (%)'],
+  ['gpuResume', 'Seuil de reprise GPU (%)'],
+  ['gpuSuspend', 'Seuil de suspension GPU (%)'],
+] as const;
 
 const firstWindow = { day: 'Mon', start: '22:00', end: '07:00' };
 
@@ -19,7 +31,7 @@ export function PerformanceSettings() {
     let active = true;
     invoke<Schedule>('background_schedule').then(
       (settings) => { if (active) setDraft(settings); },
-      () => { if (active) setError('Impossible de lire les horaires du profil.'); },
+      () => { if (active) setError('Impossible de lire les réglages de performances du profil.'); },
     );
     return () => { active = false; };
   }, []);
@@ -34,6 +46,8 @@ export function PerformanceSettings() {
     if (draft) edit({ ...draft, windows: draft.windows.map((w, i) => i === index ? { ...w, ...patch } : w) });
   }
 
+  const usage = draft?.lowUsage ?? initialUsage;
+
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!draft || saving) return;
@@ -41,16 +55,20 @@ export function PerformanceSettings() {
       setError('Choisissez deux heures différentes pour chaque plage.');
       return;
     }
+    if (usage.cpuResume >= usage.cpuSuspend || usage.gpuResume >= usage.gpuSuspend) {
+      setError('Pour chaque processeur, le seuil de reprise doit être inférieur au seuil de suspension.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
       const result = await invoke<Schedule>('save_background_schedule', {
-        enabled: draft.enabled, windows: draft.enabled ? draft.windows : null,
+        enabled: draft.enabled, windows: draft.enabled ? draft.windows : null, lowUsage: draft.lowUsage,
       });
       setDraft(result);
       setSaved(true);
     } catch {
-      setError('Impossible d’enregistrer les horaires du profil.');
+      setError('Impossible d’enregistrer les réglages de performances du profil.');
     } finally {
       setSaving(false);
     }
@@ -63,7 +81,7 @@ export function PerformanceSettings() {
         <fieldset disabled={saving} className="grid justify-items-start gap-3">
           <label><input type="checkbox" checked={draft.enabled} onChange={(event) => {
             const enabled = event.target.checked;
-            edit({ enabled, windows: enabled && !draft.windows.length ? [firstWindow] : draft.windows });
+            edit({ ...draft, enabled, windows: enabled && !draft.windows.length ? [firstWindow] : draft.windows });
           }} /> Limiter les analyses de visages aux plages horaires</label>
           {draft.enabled && <>
             <p>Les horaires sont locaux. Une plage peut se terminer le lendemain.</p>
@@ -81,11 +99,24 @@ export function PerformanceSettings() {
             ))}
             <ActionButton onClick={() => edit({ ...draft, windows: [...draft.windows, firstWindow] })}>Ajouter une plage</ActionButton>
           </>}
-          <ActionButton type="submit" busy={saving}>Enregistrer les horaires</ActionButton>
+          <label><input type="checkbox" checked={usage.enabled} onChange={(event) =>
+            edit({ ...draft, lowUsage: { ...usage, enabled: event.target.checked } })
+          } /> Attendre une faible utilisation du poste</label>
+          {draft.lowUsage && <fieldset className="grid gap-2">
+            <legend>Conditions de faible utilisation</legend>
+            {usageFields.map(([key, label]) => (
+              <label key={key}>{label} <input type="number" required
+                min={key === 'idleSeconds' ? 1 : 0} max={key === 'idleSeconds' ? 4294967295 : 100}
+                value={Number.isFinite(usage[key]) ? usage[key] : ''}
+                onChange={(e) => edit({ ...draft, lowUsage: { ...usage, [key]: e.target.valueAsNumber } })}
+              /></label>
+            ))}
+          </fieldset>}
+          <ActionButton type="submit" busy={saving}>Enregistrer les réglages</ActionButton>
         </fieldset>
-      </form> : !error && <StatusMessage tone="pending">Lecture des horaires…</StatusMessage>}
+      </form> : !error && <StatusMessage tone="pending">Lecture des réglages…</StatusMessage>}
       {error && <StatusMessage tone="error" role="alert">{error}</StatusMessage>}
-      {saved && <StatusMessage tone="success">Horaires enregistrés.</StatusMessage>}
+      {saved && <StatusMessage tone="success">Réglages enregistrés.</StatusMessage>}
     </section>
   );
 }
