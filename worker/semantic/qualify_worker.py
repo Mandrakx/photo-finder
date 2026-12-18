@@ -11,7 +11,6 @@ from uuid import uuid4
 
 import numpy as np
 import onnxruntime as ort
-from PIL import Image
 
 from core.stdio import encode, serve
 from semantic.stdio_encoder import ARTIFACTS, MODEL_ID, PROVIDER, REVISION, SiglipEncoder

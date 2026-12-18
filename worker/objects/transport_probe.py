@@ -6,10 +6,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(ROOT / "worker")]
 
-from core.inference import ItemFailure
-from core.stdio import serve
-from evaluation_independent import independent_cases
-from evaluation_native import REVISION, open_detector
+from core.inference import ItemFailure  # noqa: E402 - après l'ajout de la copie LPAC à sys.path
+from core.stdio import serve  # noqa: E402 - après l'ajout de la copie LPAC à sys.path
+from evaluation_independent import independent_cases  # noqa: E402 - après l'ajout de la copie LPAC à sys.path
+from evaluation_native import REVISION, open_detector  # noqa: E402 - après l'ajout de la copie LPAC à sys.path
 
 
 class CorpusBackend:
