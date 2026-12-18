@@ -189,6 +189,7 @@ impl Library {
         dispatcher: BackgroundDispatcher,
         policy: &mut BackgroundPolicy,
         local_now: impl FnMut() -> NaiveDateTime,
+        mut publish: impl FnMut(&StoredJob),
     ) -> io::Result<()> {
         self.dispatch_background_jobs(dispatcher, worker::FACES.kind, local_now, |now, job| {
             let mut model = match self.image_analysis.try_lock() {
@@ -204,13 +205,18 @@ impl Library {
                 return Ok(DispatchStep::Waiting(wait));
             }
             *model = RestSampler::default();
-            self.run_face_batch(&job)?;
+            let finished = self.run_face_batch(&job, &mut publish)?;
+            publish(&finished);
             Ok(DispatchStep::NextBatch)
         })
     }
 
     /// Le consommateur détient le verrou du modèle pendant cette opération.
-    fn run_face_batch(&self, job: &StoredJob) -> io::Result<StoredJob> {
+    fn run_face_batch(
+        &self,
+        job: &StoredJob,
+        publish: &mut impl FnMut(&StoredJob),
+    ) -> io::Result<StoredJob> {
         let spec = worker::FACES;
         if job.spec.operation != spec.kind
             || job.spec.configuration != format!("{}/{}/cpu", spec.model, spec.model_version)
@@ -225,6 +231,7 @@ impl Library {
             },
             &[],
         )?;
+        publish(&running);
         let location = self
             .reader()?
             .gallery_original_by_file(&job.spec.target_id)

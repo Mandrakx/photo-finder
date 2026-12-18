@@ -843,29 +843,34 @@ fn resumes_imported_face_copies_after_reopen() {
         let mut policy = BackgroundPolicy::Hours(WeeklySchedule::new(vec![window]).unwrap());
         let mut calls = 0;
         library
-            .dispatch_face_jobs(dispatcher, &mut policy, || {
-                calls += 1;
-                match calls {
-                    1 => opening - TimeDelta::milliseconds(20),
-                    2 => {
-                        assert_eq!(
-                            library
-                                .reader()
-                                .unwrap()
-                                .job(&expected.spec.job_id)
-                                .unwrap()
-                                .as_ref(),
-                            Some(expected)
-                        );
-                        opening
+            .dispatch_face_jobs(
+                dispatcher,
+                &mut policy,
+                || {
+                    calls += 1;
+                    match calls {
+                        1 => opening - TimeDelta::milliseconds(20),
+                        2 => {
+                            assert_eq!(
+                                library
+                                    .reader()
+                                    .unwrap()
+                                    .job(&expected.spec.job_id)
+                                    .unwrap()
+                                    .as_ref(),
+                                Some(expected)
+                            );
+                            opening
+                        }
+                        3 => {
+                            wake.stop();
+                            opening
+                        }
+                        _ => panic!("réveil inattendu"),
                     }
-                    3 => {
-                        wake.stop();
-                        opening
-                    }
-                    _ => panic!("réveil inattendu"),
-                }
-            })
+                },
+                |_| {},
+            )
             .unwrap();
         assert_eq!(calls, 3);
         let result = library

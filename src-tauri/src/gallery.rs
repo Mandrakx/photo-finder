@@ -3,7 +3,7 @@ use photo_finder::background_policy::BackgroundPolicy;
 use photo_finder::frontend_contract::{Filters, Request, SearchParams};
 use photo_finder::library::Library;
 use photo_finder::worker::scheduler::{BackgroundDispatcher, BackgroundWake};
-use photo_finder_catalog::GalleryPhotoDetails;
+use photo_finder_catalog::{GalleryPhotoDetails, StoredJob};
 use photo_finder_indexer::ScanReport;
 use serde_json::{json, Value};
 use source_access::{open_original, RootRegistry, SourceRef};
@@ -11,7 +11,7 @@ use std::io;
 use std::num::NonZeroU16;
 use std::path::{Component, Path};
 use std::sync::{Arc, Mutex};
-use tauri::{Manager, WebviewWindow};
+use tauri::{Emitter, Manager, WebviewWindow};
 
 #[derive(Default)]
 pub(crate) struct Gallery {
@@ -48,7 +48,11 @@ pub(crate) fn io_error(error: io::Error) -> PublicError {
 }
 
 impl Gallery {
-    fn library(&self, profile: &Path) -> Result<Arc<Library>, PublicError> {
+    fn library(
+        &self,
+        profile: &Path,
+        publish: impl FnMut(&StoredJob) + Send + 'static,
+    ) -> Result<Arc<Library>, PublicError> {
         let mut current = self.current.lock().map_err(|_| internal())?;
         match &*current {
             GalleryState::Closed => return Err(internal()),
@@ -65,11 +69,12 @@ impl Gallery {
             .spawn(move || {
                 // ADR-0034: a profile without settings has no scheduling restrictions.
                 let mut policy = BackgroundPolicy::Disabled;
-                if let Err(error) =
-                    consumer_library.dispatch_face_jobs(dispatcher, &mut policy, || {
-                        chrono::Local::now().naive_local()
-                    })
-                {
+                if let Err(error) = consumer_library.dispatch_face_jobs(
+                    dispatcher,
+                    &mut policy,
+                    || chrono::Local::now().naive_local(),
+                    publish,
+                ) {
                     crate::diagnostics::record(&analysis_error_line(
                         "faces.dispatch",
                         &io_error(error),
@@ -136,7 +141,15 @@ pub(crate) async fn with_library<T: Send + 'static>(
 ) -> Result<T, PublicError> {
     let profile = window.path().app_local_data_dir().map_err(|_| internal())?;
     tauri::async_runtime::spawn_blocking(move || {
-        let library = window.state::<Gallery>().library(&profile)?;
+        let app = window.app_handle().clone();
+        let library = window.state::<Gallery>().library(&profile, move |job| {
+            if app
+                .emit("indexing_progress", progress_payload(job))
+                .is_err()
+            {
+                crate::diagnostics::record("INDEXING_PROGRESS_EMIT_FAILED");
+            }
+        })?;
         task(&library)
     })
     .await
@@ -273,8 +286,12 @@ fn job_snapshot(library: &Library, job_id: &str) -> Result<Value, PublicError> {
         .job(job_id)
         .map_err(|_| internal())?
         .ok_or_else(|| PublicError::from_code("INVALID_REQUEST"))?;
+    Ok(progress_payload(&job))
+}
+
+fn progress_payload(job: &StoredJob) -> Value {
     let checkpoint = job.checkpoint;
-    Ok(json!({
+    json!({
         "version": 1,
         "job_id": job.spec.job_id,
         "source_id": job.spec.source_id,
@@ -284,7 +301,7 @@ fn job_snapshot(library: &Library, job_id: &str) -> Result<Value, PublicError> {
         "completed": checkpoint.completed,
         "failed": checkpoint.failed,
         "total": checkpoint.total,
-    }))
+    })
 }
 
 #[tauri::command]
@@ -574,14 +591,14 @@ mod tests {
     fn closing_gallery_releases_profile_and_prevents_restart() {
         let profile = std::env::temp_dir().join(format!("gallery-exit-{}", uuid::Uuid::new_v4()));
         let gallery = Gallery::default();
-        let library = gallery.library(&profile).ok().unwrap();
+        let library = gallery.library(&profile, |_| {}).ok().unwrap();
         let observed = Arc::downgrade(&library);
-        let reopened = gallery.library(&profile).ok().unwrap();
+        let reopened = gallery.library(&profile, |_| {}).ok().unwrap();
         assert!(Arc::ptr_eq(&library, &reopened));
         drop((library, reopened));
         gallery.shutdown();
         assert!(observed.upgrade().is_none());
-        assert!(gallery.library(&profile).is_err());
+        assert!(gallery.library(&profile, |_| {}).is_err());
         gallery.shutdown();
         std::fs::remove_dir_all(profile).unwrap();
     }
@@ -608,7 +625,7 @@ mod tests {
         drop(seed);
 
         let gallery = Gallery::default();
-        let library = gallery.library(&profile).ok().unwrap();
+        let library = gallery.library(&profile, |_| {}).ok().unwrap();
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
             let completed = jobs(&library, JobState::Completed);
@@ -662,7 +679,13 @@ mod tests {
         let source = PathBuf::from(std::env::var_os("PHOTO_FINDER_U03_COPIES").unwrap());
         let profile = std::env::temp_dir().join(format!("gallery-import-{}", uuid::Uuid::new_v4()));
         let gallery = Gallery::default();
-        let library = gallery.library(&profile).ok().unwrap();
+        let (send, receive) = std::sync::mpsc::channel();
+        let library = gallery
+            .library(&profile, move |job| {
+                send.send(progress_payload(job)).unwrap();
+            })
+            .ok()
+            .unwrap();
         let mut registry = RootRegistry::new(&[&profile], &[]).unwrap();
         let identity = registry
             .prepare_local_source(&source)
@@ -702,6 +725,9 @@ mod tests {
         assert!(completed
             .iter()
             .all(|job| job.attempts == 1 && job.spec.source_id == "album"));
+        let events: Vec<_> = (0..4)
+            .map(|_| receive.recv_timeout(Duration::from_secs(5)).unwrap())
+            .collect();
         for job in &completed {
             let read = || job_snapshot(&library, &job.spec.job_id).ok().unwrap();
             let expected = json!({
@@ -709,6 +735,15 @@ mod tests {
                 "sequence":job.sequence, "state":"completed", "stage":job.checkpoint.stage.as_str(),
                 "completed":1, "failed":0, "total":1
             });
+            let observed: Vec<_> = events
+                .iter()
+                .filter(|e| e["job_id"] == job.spec.job_id)
+                .collect();
+            let mut running = expected.clone();
+            running["state"] = json!("running");
+            running["completed"] = json!(0);
+            running["sequence"] = json!(job.sequence - 1);
+            assert_eq!(observed, vec![&running, &expected]);
             assert_eq!(read(), expected);
             assert_eq!(read(), expected);
         }
