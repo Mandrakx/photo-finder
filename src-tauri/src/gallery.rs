@@ -67,6 +67,8 @@ impl Gallery {
         let consumer_library = Arc::clone(&library);
         #[cfg(feature = "webview-face-job-qualification")]
         let qualification_gate = (profile.join("hold-face-jobs"), wake.clone());
+        #[cfg(feature = "webview-face-job-qualification")]
+        let batch_gate = profile.join("hold-running-face-job");
         let consumer = std::thread::Builder::new()
             .name("face-consumer".into())
             .spawn(move || {
@@ -77,6 +79,15 @@ impl Gallery {
                     }
                     std::thread::sleep(std::time::Duration::from_millis(50));
                 }
+                #[cfg(feature = "webview-face-job-qualification")]
+                let publish = |job: &StoredJob| {
+                    publish(job);
+                    if job.checkpoint.state == photo_finder_catalog::JobState::Running {
+                        while batch_gate.is_file() && !qualification_gate.1.is_stopped() {
+                            std::thread::sleep(std::time::Duration::from_millis(50));
+                        }
+                    }
+                };
                 if let Err(error) = consumer_library.dispatch_profile_face_jobs(
                     dispatcher,
                     || chrono::Local::now().naive_local(),

@@ -12,6 +12,7 @@ param(
     [switch]$FaceJobSchedule,
     [switch]$FaceJobSchedulePause,
     [switch]$FaceJobScheduleOpening,
+    [switch]$FaceJobScheduleClosing,
     [switch]$FaceJobNavigation,
     [switch]$FaceJobViewerClose,
     [string]$FaceReference,
@@ -307,6 +308,51 @@ function Assert-FinishedFaceCards([int]$expected) {
     Write-Output "PID $($process.Id) · $expected carte(s) Analyse IA terminée(s) à 1/1, zéro erreur."
 }
 
+function Assert-FaceScheduleClosing {
+    $null = Named $app 'Mettre en pause'
+    $jobs = Read-FaceJobs
+    $running = @($jobs.Values | Where-Object state -eq 'running')
+    $queued = @($jobs.Values | Where-Object state -eq 'queued')
+    if ($running.Count -ne 1 -or $queued.Count -ne 1 -or $queued[0].attempts -ne 0) {
+        throw 'Un lot engagé et un lot en file attendus pendant le créneau.'
+    }
+    $first = Find-Control $app $elementType::AutomationIdProperty "job-$($running[0].job_id)"
+    $second = Find-Control $app $elementType::AutomationIdProperty "job-$($queued[0].job_id)"
+    if ($first.Current.Name -notmatch 'En cours' -or (Get-Date) -ge $closing) {
+        throw 'Premier lot attendu en cours avant la fermeture.'
+    }
+    Write-Output "PID $($process.Id) · premier lot engagé, fermeture à $($closing.ToString('HH:mm')), réouverture à $start."
+    while ((Get-Date) -lt $closing) { Start-Sleep -Milliseconds 200 }
+    Remove-Item -LiteralPath $gate.FullName
+    do {
+        if ((Get-Date) -ge $opening) { throw 'État intermédiaire absent avant la réouverture.' }
+        Start-Sleep -Milliseconds 200
+    } until ($first.Current.Name -match 'Terminé\s*1 / 1 réussis · 0 en erreur' -and $second.Current.Name.Contains($waitLabel))
+    $between = Read-FaceJobs
+    $finished = $between[$running[0].relative_path]
+    $waiting = $between[$queued[0].relative_path]
+    if ($finished.state -ne 'completed' -or $finished.attempts -ne 1 -or $null -eq $finished.published -or
+        $waiting.state -ne 'queued' -or $waiting.attempts -ne 0 -or $null -ne $waiting.published) {
+        throw 'Une publication et un travail en attente à zéro tentative attendus après fermeture.'
+    }
+    Write-Output "PID $($process.Id) · première publication, seconde carte à zéro tentative. $waitLabel"
+    while ((Get-Date) -lt $opening) {
+        $label = $second.Current.Name
+        if ((Get-Date) -lt $opening -and !$label.Contains($waitLabel)) { throw "Motif disparu trop tôt : $label" }
+        Start-Sleep -Milliseconds 200
+    }
+    Assert-FinishedFaceCards 2
+    $done = Read-FaceJobs
+    foreach ($name in $jobs.Keys) {
+        if ($done[$name].job_id -ne $jobs[$name].job_id -or $done[$name].state -ne 'completed' -or
+            $done[$name].attempts -ne 1 -or $null -eq $done[$name].published) {
+            throw "Une tentative et une publication attendues pour $name."
+        }
+    }
+    if ($done[$running[0].relative_path].published -ne $finished.published) { throw 'Première publication remplacée.' }
+    Write-Output "PID $($process.Id) · seconde publication automatique, première publication conservée."
+}
+
 $previousDpi = [GalleryPixels]::SetThreadDpiAwarenessContext(-4)
 $previousArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
@@ -325,11 +371,23 @@ try {
         if ($FaceJobScheduleOpening) {
             $opening = $now.Date.AddHours($now.Hour).AddMinutes($now.Minute + 2)
         }
+        if ($FaceJobScheduleClosing) {
+            $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-running-face-job')
+            $closing = $now.Date.AddHours($now.Hour).AddMinutes($now.Minute + 2)
+            $opening = $closing.AddMinutes(1)
+        }
         $start = $opening.ToString('HH:mm', [cultureinfo]::InvariantCulture)
         $end = $opening.AddHours(1).ToString('HH:mm', [cultureinfo]::InvariantCulture)
         $day = $opening.ToString('ddd', [cultureinfo]::InvariantCulture)
         $waitLabel = 'Hors créneau. Prochaine ouverture ' + $opening.ToString('dddd', [cultureinfo]'fr-FR') + " à $start."
         $settings = @{ enabled = $true; windows = @(@{ day = $day; start = $start; end = $end }) }
+        if ($FaceJobScheduleClosing) {
+            $settings.windows += @{
+                day = $now.ToString('ddd', [cultureinfo]::InvariantCulture)
+                start = $now.ToString('HH:mm')
+                end = $closing.ToString('HH:mm')
+            }
+        }
         @{ version = 1; backgroundSchedule = $settings } | ConvertTo-Json -Depth 5 |
             Set-Content -LiteralPath (Join-Path $config 'settings.json')
     }
@@ -471,6 +529,10 @@ try {
                     Click-Control (Named $app 'Paramètres')
                     Click-Control (Named $app 'Importer le dossier photos-recette')
                     Click-Control (Named $app 'Indexation')
+                    if ($FaceJobScheduleClosing) {
+                        Assert-FaceScheduleClosing
+                        continue
+                    }
                     if ($FaceJobSchedule) {
                         $null = Named $app 'Mettre en pause'
                         $queued = Read-FaceJobs
