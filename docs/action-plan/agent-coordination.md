@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-AB | A0 | fa69067 | runtime-check · crates/catalog (jobs, migration, tests), suivi U03 | 2026-12-18 20:10 UTC | 6 000 | DONE · réservé à 20:01 UTC après U03-AA, libéré à 20:03 UTC après rejeu de ce81eaa sur main, CPU |
 | U03-AA | A0 | 325fe12 | runtime-check · crates/catalog/src/jobs.rs, src-tauri/src/{frontend_contract,gallery,main}.rs, suivi U03 | 2026-12-18 20:02 UTC | 6 000 | DONE · après U03-Z, libéré à 19:59 UTC après rejeu de b685993 sur main, CPU |
 | U03-Z | A0 | ee0acf7 | runtime-check · src-tauri/src/gallery.rs, library.rs, library/background_jobs.rs, library_tests.rs et suivi U03 | 2026-12-18 20:00 UTC | 6 000 | DONE · réservé à 19:49 UTC après U03-V/Y, libéré à 19:54 UTC après rejeu de 3b511c1 sur main, CPU |
 | U03-Y | A0 | 65662b9 | runtime-check · src-tauri/Cargo.toml, src-tauri/src/gallery.rs, recette native et suivi U03 | 2026-12-18 19:54 UTC | 6 000 | DONE · réservé après U03-V/W/X à 19:44 UTC, libéré à 19:47 UTC après rejeu de 032e374 sur main, CPU |
