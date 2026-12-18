@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-U | A0 | 4f9a9c9 | runtime-check · crates/catalog/src/jobs.rs, src-tauri/src/library/background_jobs.rs, src-tauri/src/library_tests.rs et suivi U03 | 2026-12-18 19:34 UTC | 6 000 | DONE · réservé à 19:25 UTC après U03-T, libéré à 19:28 UTC après les quatre contrôles de 6b4ea91 sur main |
 | U03-T | A0 | ca83d3c | runtime-check · crates/catalog/src/gallery.rs, src-tauri/src/library/image_analysis.rs, src-tauri/src/library_tests.rs et suivi U03 | 2026-12-18 19:28 UTC | 6 000 | DONE · réservé à 19:20 UTC après U03-S et AI-011-G/H, libéré à 19:23 UTC après rejeu de 1d80aa5 sur main |
 | U03-S | A0 | 4624473 | runtime-check · src-tauri/src/library_tests.rs, suivi U03 et target/plan-unique/u03-s* | 2026-12-18 19:23 UTC | 6 000 | DONE · réservé à 19:15 UTC après AI-008, QA-001 et U03-R, libéré à 19:18 UTC après rejeu de e198fad sur main |
 | U03-R | A0 | 1a0f6ab | runtime-check · worker/faces/qualify_profile.py, suivi U03 et target/plan-unique/u03-r* | 2026-12-18 19:18 UTC | 6 000 | DONE · réservé à 19:11 UTC après AI-008, QA-001 et U03-Q, libéré à 19:13 UTC après rejeu des quatre mesures de 2961cbf et du témoin Apollo sur main |
