@@ -175,6 +175,10 @@ function Check-Faces([int]$pass) {
     $null = Named $viewer 'Aucun visage détecté.' 60
     Click-Control (Named $viewer 'Fermer')
 
+    if ($FaceReference -and $pass -eq 2) {
+        Check-FaceNameIndex
+    }
+
     Assert-Source
     "Passage $pass : orientation EXIF, deux cadres sélectionnables et alignés au zoom, absence et échec distincts, copies intactes."
 }
@@ -198,4 +202,31 @@ print(json.dumps([dict(row) for row in rows]))
 '@ | & $python - $catalog[0].FullName $filename
     if ($LASTEXITCODE) { throw 'Lecture des confirmations impossible.' }
     $rows | ConvertFrom-Json
+}
+
+function Check-FaceNameIndex {
+    $catalog = @(Get-ChildItem -LiteralPath $profile -Filter 'catalog-*.sqlite3' -File)
+    if ($catalog.Count -ne 1) { throw 'Catalogue de recette ambigu.' }
+    $python = Join-Path (Split-Path $AppExecutable) 'worker-runtime/python.exe'
+    @'
+import pathlib, sqlite3, sys
+db = sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True)
+query = """
+    SELECT f.relative_path FROM photo_annotation_fts
+    JOIN photo_annotation_text d ON d.document_id = photo_annotation_fts.rowid
+    JOIN gallery_primary_file p USING (photo_id)
+    JOIN files f ON f.file_id = p.file_id
+    WHERE photo_annotation_fts MATCH ? ORDER BY f.relative_path
+"""
+for name, expected in [
+    ("Camille U02", ["visage-groupe.jpg"]),
+    ("Paul U02", ["visage-groupe.jpg", "visage-reference.jpg"]),
+]:
+    terms = " AND ".join(f'"{term}"' for term in name.split())
+    paths = [row[0] for row in db.execute(query, (terms,))]
+    if paths != expected:
+        sys.exit(f"{name}: {paths!r} != {expected!r}")
+    print(f"FTS {name}: {', '.join(paths)}")
+'@ | & $python - $catalog[0].FullName
+    if ($LASTEXITCODE) { throw "Recherche des identités confirmées en échec dans l’index plein texte." }
 }
