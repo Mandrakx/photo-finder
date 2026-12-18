@@ -227,6 +227,31 @@ impl Library {
         local_now: impl FnMut() -> NaiveDateTime,
         publish: impl FnMut(&StoredJob),
     ) -> io::Result<()> {
+        #[cfg(feature = "webview-face-job-qualification")]
+        if self.profile.join("qualify-unavailable-gpu").is_file() {
+            // Exercise GPU admission with a missing counter. Once admitted, the
+            // qualification still executes the ordinary CPU face analysis.
+            return self.dispatch_profile_face_jobs_with_sampler(
+                dispatcher,
+                local_now,
+                publish,
+                |_, policy, local| {
+                    let now = std::time::Instant::now();
+                    policy.observe(
+                        now,
+                        crate::background_policy::UsageSample {
+                            idle_for: Some(std::time::Duration::from_secs(60)),
+                            cpu_percent: Some(0),
+                            gpu_percent: None,
+                        },
+                    );
+                    match policy.evaluate(now, local, ComputeBackend::Gpu) {
+                        BackgroundDecision::Allowed => None,
+                        wait => Some(BatchWait::Policy(wait)),
+                    }
+                },
+            );
+        }
         self.dispatch_profile_face_jobs_with_sampler(
             dispatcher,
             local_now,

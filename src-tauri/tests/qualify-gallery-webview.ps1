@@ -43,17 +43,12 @@ $base = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath())
 Write-Output "Recette $case"
 $previousConfig = $env:TAURI_CONFIG
 try {
-    if ($FaceJobGpuUnavailable) {
-        $FrontendDist = Join-Path $Project "target/$case/frontend"
-        node (Join-Path $PSScriptRoot 'support/build-gpu-wait-fixture.mjs') $Project $FrontendDist
-        if ($LASTEXITCODE) { throw 'Compilation de la fixture WebView GPU impossible.' }
-    }
     $frontend = [IO.Path]::GetRelativePath((Join-Path $Project 'src-tauri'), (Resolve-Path -LiteralPath $FrontendDist).Path)
     if ([IO.Path]::IsPathRooted($frontend)) { throw 'Le frontend et le projet doivent partager le même volume.' }
     $env:TAURI_CONFIG = @{ identifier=$identifier; build=@{ frontendDist=$frontend.Replace('\','/') } } | ConvertTo-Json -Compress
     $manifest = Join-Path $Project 'src-tauri/Cargo.toml'
     $buildOptions = @()
-    if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose -or $FaceJobScheduleClosing -or $FaceJobActivity) { $buildOptions = @('--features', 'webview-face-job-qualification') }
+    if ($FaceJobGpuUnavailable -or $FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose -or $FaceJobScheduleClosing -or $FaceJobActivity) { $buildOptions = @('--features', 'webview-face-job-qualification') }
     if ($ReleaseTargetDirectory) { $buildOptions = @('--release', '--target-dir', $ReleaseTargetDirectory) }
     $build = cargo build @buildOptions --locked --manifest-path $manifest --bin photo-finder --message-format=json-render-diagnostics
     if ($LASTEXITCODE) { throw 'Compilation de la recette impossible.' }

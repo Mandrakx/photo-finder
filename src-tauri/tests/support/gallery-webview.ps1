@@ -435,7 +435,10 @@ try {
             $closing = $now.Date.AddHours($now.Hour).AddMinutes($now.Minute + 2)
             $opening = $closing.AddMinutes(1)
         }
-        if ($FaceJobGpuUnavailable) { $opening = $now.AddMinutes(-2) }
+        if ($FaceJobGpuUnavailable) {
+            $opening = $now.AddMinutes(-2)
+            $null = New-Item -ItemType File -Path (Join-Path $profile 'qualify-unavailable-gpu')
+        }
         $start = $opening.ToString('HH:mm', [cultureinfo]::InvariantCulture)
         $end = $opening.AddHours(1).ToString('HH:mm', [cultureinfo]::InvariantCulture)
         $day = $opening.ToString('ddd', [cultureinfo]::InvariantCulture)
@@ -612,7 +615,7 @@ try {
                         Set-Field (Named $app 'Seuil de suspension CPU (%)') '100'
                         Set-Field (Named $app 'Seuil de reprise CPU (%)') '95'
                         # Calibrer après la fermeture du sélecteur natif, qui peut réinitialiser l’inactivité.
-                        $idle = if ($FaceJobGpuUnavailable) { [GalleryWindows]::IdleSeconds() + 600 } elseif ($FaceJobActivity -or $FaceJobCombined) { 22 } else { [GalleryWindows]::IdleSeconds() + 22 }
+                        $idle = if ($FaceJobGpuUnavailable) { 10 } elseif ($FaceJobActivity -or $FaceJobCombined) { 22 } else { [GalleryWindows]::IdleSeconds() + 22 }
                         Set-Field (Named $app "Durée d’inactivité (secondes)") ([string]$idle)
                         Click-Control (Named $app 'Enregistrer les réglages')
                         $null = Named $app 'Réglages enregistrés.'
@@ -635,7 +638,22 @@ try {
                                 throw "Travail déjà engagé avant admission pour $($job.relative_path)."
                             }
                         }
-                        if ($FaceJobSchedulePause -or $FaceJobScheduleOpening -or $FaceJobLowUsage) {
+                        if ($FaceJobGpuUnavailable) {
+                            # With no open photo, the dispatcher selects the lowest queued ID.
+                            $order = @($queued.Values | Sort-Object job_id -CaseSensitive)
+                            if ($order.Count -ne 2) { throw 'Deux travaux en file attendus.' }
+                            $selected = Find-Control $app $elementType::AutomationIdProperty "job-$($order[0].job_id)"
+                            $witness = Find-Control $app $elementType::AutomationIdProperty "job-$($order[1].job_id)"
+                            $timer = [Diagnostics.Stopwatch]::StartNew()
+                            while (!$selected.Current.Name.Contains($waitLabel)) {
+                                if ($timer.Elapsed.TotalSeconds -ge 20) { throw "Motif GPU attendu sur le lot sélectionné : $($selected.Current.Name)" }
+                                Start-Sleep -Milliseconds 200
+                            }
+                            if ($witness.Current.Name.Contains($waitLabel) -or $witness.Current.Name -notmatch "En file d’attente") {
+                                throw "Motif GPU hors du lot sélectionné ou témoin absent : $($witness.Current.Name)"
+                            }
+                            Write-Output "PID $($process.Id) · motif GPU natif sur $($order[0].job_id), témoin en file $($order[1].job_id)."
+                        } elseif ($FaceJobSchedulePause -or $FaceJobScheduleOpening -or $FaceJobLowUsage) {
                             foreach ($job in $queued.Values) {
                                 $card = Find-Control $app $elementType::AutomationIdProperty "job-$($job.job_id)"
                                 $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -655,7 +673,6 @@ try {
                             }
                         }
                         if ($FaceJobGpuUnavailable) {
-                            Write-Output "PID $($process.Id) · deux cartes en attente à zéro tentative. $waitLabel"
                             Click-Control (Named $app 'Paramètres')
                             $null = Named $app 'Performances'
                             $hours = Get-Pattern (Named $app 'Limiter les analyses de visages aux plages horaires') ([Windows.Automation.TogglePattern]::Pattern)
