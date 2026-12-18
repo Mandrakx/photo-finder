@@ -37,13 +37,40 @@ impl Region {
     }
 }
 
-#[derive(Serialize)]
-struct PublishedRegion<'a> {
+#[derive(Deserialize, Serialize)]
+struct PublishedRegion {
     #[serde(flatten)]
     region: Region,
-    model_id: &'a str,
-    model_version: &'a str,
-    content_id: &'a str,
+    model_id: String,
+    model_version: String,
+    content_id: String,
+}
+
+#[derive(Serialize)]
+pub struct ObjectRegions {
+    model_id: String,
+    model_version: String,
+    regions: Vec<Region>,
+}
+
+impl ObjectRegions {
+    pub fn from_analysis(analysis: Analysis) -> Result<Self, WorkerError> {
+        let published: Vec<PublishedRegion> =
+            serde_json::from_str(&analysis.payload_json).map_err(|_| WorkerError::InvalidReply)?;
+        if !published.iter().all(|zone| {
+            zone.region.is_valid()
+                && zone.content_id == analysis.content_id
+                && zone.model_id == analysis.model_id
+                && zone.model_version == analysis.model_version
+        }) {
+            return Err(WorkerError::InvalidReply);
+        }
+        Ok(Self {
+            model_id: analysis.model_id,
+            model_version: analysis.model_version,
+            regions: published.into_iter().map(|zone| zone.region).collect(),
+        })
+    }
 }
 
 impl PhotoResult<'_> {
@@ -66,9 +93,9 @@ impl PhotoResult<'_> {
             .into_iter()
             .map(|region| PublishedRegion {
                 region,
-                model_id: spec.model,
-                model_version: spec.model_version,
-                content_id,
+                model_id: spec.model.into(),
+                model_version: spec.model_version.into(),
+                content_id: content_id.into(),
             })
             .collect();
         Ok(Analysis {

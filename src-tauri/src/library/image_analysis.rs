@@ -9,6 +9,21 @@ fn internal() -> PublicError {
 }
 
 impl Library {
+    /// Relit les zones du fichier principal courant sans ouvrir la source.
+    pub fn object_regions(
+        &self,
+        photo_id: &str,
+    ) -> Result<Option<worker::ObjectRegions>, PublicError> {
+        let spec = worker::OBJECTS;
+        self.reader()
+            .map_err(|_| internal())?
+            .gallery_primary_analysis(photo_id, spec.kind, spec.model, spec.model_version)
+            .map_err(|_| internal())?
+            .map(worker::ObjectRegions::from_analysis)
+            .transpose()
+            .map_err(worker::preview_worker_error)
+    }
+
     /// Analyse l'aperçu du fichier principal et publie pour la révision lue.
     /// La valeur de retour est le nombre de régions publiées.
     pub fn analyze_objects(&self, photo_id: &str) -> Result<usize, PublicError> {

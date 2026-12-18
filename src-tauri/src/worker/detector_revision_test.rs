@@ -211,6 +211,13 @@ fn library_publishes_streamed_object_regions() {
     let mut reader = reopened.reader().unwrap();
     let mut report = serde_json::Map::new();
     for (photo, count) in [(formation, 2), (sky, 0)] {
+        let visible = reopened
+            .object_regions(&photo.photo_id)
+            .unwrap_or_else(|error| panic!("Régions de la fiche : {}", serde_json::to_value(error).unwrap()));
+        let visible = serde_json::to_value(visible).unwrap();
+        assert_eq!(visible["model_id"], OBJECTS.model);
+        assert_eq!(visible["model_version"], OBJECTS.model_version);
+        assert_eq!(visible["regions"].as_array().unwrap().len(), count);
         let details = reader.photo_details(&photo.photo_id).unwrap().unwrap();
         let [analysis] = details.analyses.as_slice() else {
             panic!("Une seule analyse attendue pour le modèle et le contenu");
@@ -224,6 +231,11 @@ fn library_publishes_streamed_object_regions() {
             assert_eq!(region["class_id"], 4);
             assert_eq!(region["label_fr"], "avion");
             assert!(region["score"].as_f64().unwrap() > 0.5);
+        }
+        for (stored, displayed) in regions.iter().zip(visible["regions"].as_array().unwrap()) {
+            for key in ["x", "y", "width", "height", "class_id", "label_fr", "score"] {
+                assert_eq!(stored[key], displayed[key]);
+            }
         }
         if let [first, second] = regions.as_slice() {
             assert!((first["y"].as_f64().unwrap() - second["y"].as_f64().unwrap()).abs() > 0.2);

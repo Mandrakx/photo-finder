@@ -212,6 +212,17 @@ async fn gallery_image(
 }
 
 #[tauri::command]
+pub(crate) async fn photo_object_regions(
+    window: WebviewWindow,
+    photo_id: String,
+) -> Result<Option<photo_finder::worker::ObjectRegions>, PublicError> {
+    if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    with_library(window, move |library| library.object_regions(&photo_id)).await
+}
+
+#[tauri::command]
 pub(crate) async fn analyze_photo_objects(
     window: WebviewWindow,
     photo_id: String,

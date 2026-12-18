@@ -104,6 +104,28 @@ fn zones_are_published_and_read_back_with_score_and_provenance() {
 fn late_result_for_a_revised_file_is_refused() {
     let (mut writer, mut reader) = open("obj-003-b-late");
     let analysed = reader.photo_details("p1").unwrap().unwrap().files.remove(0);
+    let result = objects("a1", ZONES);
+    assert!(reader
+        .gallery_primary_analysis("p1", "objects", "synthetic-objects", "v1")
+        .unwrap()
+        .is_none());
+    writer
+        .apply_changes(&[CatalogChange::PublishAnalysis {
+            file: &analysed,
+            analysis: &result,
+        }])
+        .unwrap();
+    assert_eq!(
+        reader
+            .gallery_primary_analysis("p1", "objects", "synthetic-objects", "v1")
+            .unwrap()
+            .as_ref(),
+        Some(&result)
+    );
+    assert!(reader
+        .gallery_primary_analysis("p1", "objects", "synthetic-objects", "v2")
+        .unwrap()
+        .is_none());
     writer
         .apply_changes(&[
             CatalogChange::AddContent {
@@ -126,9 +148,32 @@ fn late_result_for_a_revised_file_is_refused() {
         }])
         .is_err());
     assert!(reader
-        .analysis_for_content("c1", "objects", "synthetic-objects", "v1")
+        .gallery_primary_analysis("p1", "objects", "synthetic-objects", "v1")
         .unwrap()
         .is_none());
+    assert_eq!(
+        reader
+            .analysis_for_content("c1", "objects", "synthetic-objects", "v1")
+            .unwrap(),
+        Some(result)
+    );
+    let current = reader.photo_details("p1").unwrap().unwrap().files.remove(0);
+    let empty = Analysis {
+        content_id: "c2".into(),
+        ..objects("a2", "[]")
+    };
+    writer
+        .apply_changes(&[CatalogChange::PublishAnalysis {
+            file: &current,
+            analysis: &empty,
+        }])
+        .unwrap();
+    assert_eq!(
+        reader
+            .gallery_primary_analysis("p1", "objects", "synthetic-objects", "v1")
+            .unwrap(),
+        Some(empty)
+    );
 }
 
 #[test]

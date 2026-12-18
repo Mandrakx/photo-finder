@@ -7,6 +7,7 @@ import { ActionButton } from './ActionButton';
 import { PersonalTags } from './PersonalTags';
 import { PersonalText } from './PersonalText';
 import { PhotoViewer } from './PhotoViewer';
+import type { ObjectDetection } from '../object-regions';
 import { SearchFilters } from './SearchFilters';
 import { StatusMessage } from './StatusMessage';
 import { availabilityLabels, VirtualPhotoGrid, type PhotoSummary } from './VirtualPhotoGrid';
@@ -47,6 +48,7 @@ export function LibraryNavigation({
   updatePersonalText,
   loadThumbnail,
   loadPreview,
+  objectDetection,
   importing,
   importRevision,
   importStatus,
@@ -60,6 +62,7 @@ export function LibraryNavigation({
   updatePersonalText: UpdatePersonalText;
   loadThumbnail?: LoadPhotoImage;
   loadPreview?: LoadPhotoImage;
+  objectDetection?: ObjectDetection;
   importing: boolean;
   importRevision: number;
   importStatus: ReactNode;
@@ -393,6 +396,7 @@ export function LibraryNavigation({
         <PhotoViewer
           loadThumbnail={searching ? loadThumbnail : undefined}
           loadPreview={searching ? loadPreview : undefined}
+          objectDetection={searching ? objectDetection : undefined}
           importRevision={importRevision}
           personalKeywords={details?.photo_id === viewedPhoto.id ? details.personal_keywords : undefined}
           personalText={details?.photo_id === viewedPhoto.id ? details.personal_text : undefined}

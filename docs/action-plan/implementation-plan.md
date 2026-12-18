@@ -135,14 +135,14 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 5 / 12 | 42 % |
 | [Visages](#lot-fac) | A5 | 0 / 13 | 0 % |
-| [Objets et scènes](#lot-obj) | A6 | 3 / 8 | 38 % |
+| [Objets et scènes](#lot-obj) | A6 | 4 / 8 | 50 % |
 | [Géographie](#lot-geo) | A7 | 3 / 10 | 30 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
 | [Intégration](#lot-int) | A0 | 1 / 15 | 7 % |
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **81 / 160** | **51 %** |
+| **V1 uniquement** | A0 | **82 / 160** | **51 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -992,11 +992,11 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-003
 
-- [ ] **Enregistrer zones et scores** · A6 · P0 · M · TODO
+- [x] **Enregistrer zones et scores** · A6 · P0 · M · DONE
   - Prérequis — [OBJ-002](#obj-002), [CAT-007](#cat-007)
   - Références — [REQ-OBJ-001](../requirements/05-object-recognition/object-detection.md) · [ADR-0009](../adr/0009-object-detection.md)
   - Résultat attendu — Chaque zone se superpose à l’aperçu orienté avec score et provenance.
-  - Preuve partielle — [OBJ-003-D](todo-priorites.md#reprise-après-obj-003-d). Le worker RT-DETR envoie des zones normalisées à Rust, qui rattache le modèle et le contenu avant publication CAT-007. Sous Windows DirectML, deux avions distincts sont relus dans le catalogue. Le changement de révision retire les anciennes zones de la fiche et refuse la réponse tardive. [OBJ-003-E](todo-priorites.md#reprise-après-obj-003-e) vérifie la commande Tauri et la publication depuis l’aperçu orienté transmis en mémoire. La superposition et le geste dans la fiche restent ouverts.
+  - Preuves — [OBJ-003-D](todo-priorites.md#reprise-après-obj-003-d) établit la publication liée au contenu et le refus d’une réponse tardive. [OBJ-003-E](todo-priorites.md#reprise-après-obj-003-e) relie Tauri au worker d’inférence via l’aperçu orienté en mémoire. [OBJ-003](todo-priorites.md#reprise-après-obj-003) vérifie le déclenchement dans la fiche WebView2, les deux zones « avion » à 100 % et 150 %, les scores et la version du modèle. Le ciel vide affiche le résultat à zéro zone et les deux états persistent après redémarrage. Une révision de contenu rend les anciennes zones invisibles à la fiche et la republication conserve les notes manuelles.
 
 ### OBJ-004
 

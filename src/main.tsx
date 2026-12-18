@@ -9,6 +9,7 @@ import { indexFormats, SourceSettings, type IndexFormat, type Folder } from './c
 import { StatusMessage } from './components/StatusMessage';
 import { createDetailLookup, type UpdatePersonalTag, type UpdatePersonalText } from './photo-details';
 import { createPhotoImageLoader } from './photo-image-loader';
+import { createObjectDetection } from './object-regions';
 import type { SearchTransport } from './library-search';
 import { createIndexingMonitor, type IndexingTransport, type IndexingView } from './indexing-monitor';
 import './index.css';
@@ -41,6 +42,10 @@ function nativeImageLoader(command: 'photo_thumbnail' | 'photo_preview') {
 }
 const loadThumbnail = nativeImageLoader('photo_thumbnail');
 const loadPreview = nativeImageLoader('photo_preview');
+const objectDetection = createObjectDetection(
+  (photoId) => invoke('photo_object_regions', { photoId }),
+  (photoId) => invoke('analyze_photo_objects', { photoId }),
+);
 const indexingTransport: IndexingTransport = {
   subscribe: (receive) => listen<unknown>('indexing_progress', ({ payload }) => receive(payload)),
   request: (command, request) => invoke(command, { request }),
@@ -144,6 +149,7 @@ function App() {
       updatePersonalText={updatePersonalText}
       loadThumbnail={loadThumbnail}
       loadPreview={loadPreview}
+      objectDetection={objectDetection}
       importing={importing.size > 0}
       importRevision={importRevision}
       importStatus={importing.size > 0

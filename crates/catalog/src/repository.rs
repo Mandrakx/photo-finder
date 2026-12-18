@@ -374,6 +374,30 @@ impl CatalogReader {
         })
     }
 
+    /// Résultat du modèle pour le fichier principal actuel, dans un seul instantané.
+    pub fn gallery_primary_analysis(
+        &mut self,
+        photo_id: &str,
+        kind: &str,
+        model_id: &str,
+        model_version: &str,
+    ) -> Result<Option<Analysis>> {
+        self.snapshot(|connection| {
+            connection
+                .query_row(
+                    "SELECT a.analysis_id, a.content_id, a.kind, a.model_id, a.model_version, a.payload_json
+                     FROM main.gallery_primary_file p
+                     JOIN main.files f USING (file_id)
+                     JOIN main.analyses a ON a.content_id = f.content_id
+                     WHERE p.photo_id = ?1 AND a.kind = ?2 AND a.model_id = ?3
+                         AND a.model_version = ?4",
+                    params![photo_id, kind, model_id, model_version],
+                    read_analysis,
+                )
+                .optional()
+        })
+    }
+
     /// Recherche les titres, descriptions et mots-clés saisis dans le catalogue.
     /// Une saisie vide ne produit aucun candidat textuel.
     pub fn search_annotations(&mut self, text: &str, limit: NonZeroU16) -> Result<Vec<PhotoEntry>> {
