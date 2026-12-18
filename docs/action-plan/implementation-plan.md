@@ -10,7 +10,13 @@
 
 **Vérification des licences en pause sur décision de l’utilisateur.** Jusqu’à demande explicite, suspendre DIST-007 et tout travail de vérification des licences, d’attribution et de redistribution dans les autres lots. Les notes anciennes sur les notices sont archivées. Conserver les pièces acquises et les contrôles automatiques existants. La validation locale porte sur la qualité, le débit, la mémoire et le fonctionnement confiné. Réserver la revue de redistribution à une future décision de distribution. Une utilisation locale incertaine reste en attente.
 
-## Exécution parallèle · revue du 17 décembre 2026
+## Priorité absolue · Visages et personnes
+
+La prochaine livraison permet de voir les visages sur une photo, de regrouper les visages similaires et de rattacher chaque visage à une personne existante ou à créer. Une confirmation manuelle déclenche la recherche du même visage dans les autres photos. Une photo peut être liée à plusieurs personnes. Les autres travaux de développement passent après ce parcours, sauf prérequis indispensable ou régression qui le bloque.
+
+Suivre la [file Visages et personnes](todo-priorites.md#visages-et-personnes). Le [flux de reconnaissance et ses règles de publication](../adr/0008-face-recognition.md#flux-du-premier-parcours-personnes) précisent le rôle du catalogue, du worker et de la revue humaine.
+
+## Exécution parallèle · revue antérieure du 17 décembre 2026
 
 La [revue](revue-2026-12-17.md) constate que la boucle « un jalon par contexte » a produit 63 sous-jalons de SRC-001 et d’OBJ-001 sans aucune décision d’adoption. Les tâches d’évaluation reçoivent désormais un **critère de sortie**. L’exécution passe par **vagues de quatre voies parallèles**, un commit par jalon, intégrés par cherry-pick. [Vagues et critères](todo-priorites.md#vagues-parallèles) · [Lanceur Claude](lancer-implementation-claude.ps1)
 
@@ -863,7 +869,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-001
 
-- [ ] **Évaluer et intégrer YuNet** · A5 · P1 · L · TODO
+- [ ] **Évaluer et intégrer YuNet** · A5 · P0 · L · TODO
   - Prérequis — [AI-008](#ai-008), [QA-001](#qa-001)
   - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — La détection est mesurée sur portraits et groupes avec différentes orientations.
@@ -871,7 +877,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-002
 
-- [ ] **Aligner les visages détectés** · A5 · P1 · M · TODO
+- [ ] **Aligner les visages détectés** · A5 · P0 · M · TODO
   - Prérequis — [FAC-001](#fac-001)
   - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Chaque zone correspond aux coordonnées de l’image affichée après orientation.
@@ -879,7 +885,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-003
 
-- [ ] **Évaluer et intégrer SFace** · A5 · P1 · L · TODO
+- [ ] **Évaluer et intégrer SFace** · A5 · P0 · L · TODO
   - Prérequis — [FAC-002](#fac-002)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Le seuil proposé est justifié par les erreurs sur paires identiques et distinctes.
@@ -887,7 +893,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-004
 
-- [ ] **Encoder chaque visage** · A5 · P1 · M · TODO
+- [ ] **Encoder chaque visage** · A5 · P0 · M · TODO
   - Prérequis — [FAC-003](#fac-003), [CAT-007](#cat-007)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Chaque empreinte est reliée au visage et au modèle qui l’a produite.
@@ -895,7 +901,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-005
 
-- [ ] **Indexer les empreintes faciales** · A5 · P1 · L · TODO
+- [ ] **Indexer les empreintes faciales** · A5 · P0 · L · TODO
   - Prérequis — [FAC-004](#fac-004), [SRC-004](#src-004)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0006](../adr/0006-vector-search.md), [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — L’index des visages est séparé des photos et rechargeable depuis le catalogue.
@@ -903,7 +909,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-006
 
-- [ ] **Regrouper les visages proches et proposer les personnes connues** · A5 · P1 · M · TODO
+- [ ] **Regrouper les visages proches et proposer les personnes connues** · A5 · P0 · M · TODO
   - Prérequis — [FAC-005](#fac-005)
   - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Comparer chaque visage détecté aux empreintes compatibles des visages nommés manuellement. Une correspondance suffisamment fiable et non ambiguë produit une association automatique « À vérifier ». Les cas incertains restent sans identité et les visages isolés demeurent consultables. Seules les références nommées manuellement alimentent ces rapprochements.
@@ -911,7 +917,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-007
 
-- [ ] **Nommer un groupe** · A5 · P1 · M · TODO
+- [ ] **Nommer un groupe** · A5 · P0 · M · TODO
   - Prérequis — [FAC-006](#fac-006)
   - Références — [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Une personne nommée devient recherchable et son identifiant résiste au renommage. Les zones de visage que l’utilisateur nomme dans le logiciel peuvent servir de références pour les analyses suivantes si leur empreinte est exploitable.
@@ -919,7 +925,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-008
 
-- [ ] **Fusionner deux identités et scinder les groupes** · A5 · P1 · M · TODO
+- [ ] **Fusionner deux identités et scinder les groupes** · A5 · P0 · M · TODO
   - Prérequis — [FAC-007](#fac-007)
   - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Deux fiches correspondant à la même personne peuvent être réunies sous l’identité choisie. La fusion conserve les zones, les références nommées manuellement et le statut des associations à vérifier. La galerie résultante affiche chaque photo une fois. La scission continue de porter sur les seuls visages sélectionnés.
@@ -928,7 +934,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-009
 
-- [ ] **Préserver les corrections** · A5 · P1 · M · TODO
+- [ ] **Préserver les corrections** · A5 · P0 · M · TODO
   - Prérequis — [FAC-008](#fac-008)
   - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Un nouveau calcul respecte les séparations, rejets et identifications confirmés.
@@ -1241,7 +1247,7 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 
 ### INT-005
 
-- [ ] **Finaliser la vue Personnes** · A0 · P1 · M · TODO
+- [ ] **Finaliser la vue Personnes** · A0 · P0 · M · TODO
   - Prérequis — [INT-004](#int-004), [FAC-010](#fac-010), [INT-002](#int-002)
   - Références — [REQ-UI-005](../requirements/08-user-interface/people-browser.md), [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-PRD-004](../requirements/00-product/user-stories.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — « Analyser la photo » détecte les visages de la fiche active et les rapproche des personnes connues. Dans « Personnes », l’utilisateur ouvre une personne, filtre les associations automatiques et sélectionne une ou plusieurs photos. Il voit les zones concernées et peut confirmer, rejeter ou réattribuer les visages sélectionnés. Si deux fiches désignent la même personne, il peut les sélectionner, prévisualiser leur fusion et choisir l’identité à conserver.

@@ -6,7 +6,27 @@ A0 pilote le développement sur Windows. INT-014 est livré. Le lanceur long sui
 
 L’audit des licences et notices est en pause jusqu’à demande explicite, y compris les travaux de redistribution de SRC-001 et OBJ-001. Cette décision remplace les anciennes suites relatives aux licences. Conserver les justificatifs acquis. Les anciennes rubriques chronométrées et les suites de jalons restent des références techniques. Les actions ci-dessous priment.
 
+## Visages et personnes
+
+**Priorité absolue.** Commencer par FAC-001. Réutiliser la galerie et la visionneuse locales pour la première recette. Réserver les travaux parallèles à la préparation du corpus, au modèle de données et aux prérequis qui débloquent ce parcours. Les objets, scènes, descriptions et travaux de distribution attendent.
+
+| Ordre | Travail | Résultat observable |
+|---|---|---|
+| 1 | FAC-001 puis FAC-002. Préparer en parallèle le corpus QA-001 et les cas FAC-012. | Afficher zéro, un ou plusieurs cadres de visages sur une photo orientée. |
+| 2 | FAC-003 puis FAC-004. Préparer SRC-004 en parallèle pour FAC-005. | Produire et retrouver une empreinte par visage exploitable, avec modèle et version. |
+| 3 | FAC-006 puis FAC-007. | Regrouper les visages proches et associer le groupe ou un visage à une personne existante ou à créer. Le groupe reste une suggestion jusqu’à revue. |
+| 4 | Premier jalon INT-005 · Rapprochement après identification. | Nommer un visage relance automatiquement la recherche dans les empreintes existantes. Afficher les résultats à vérifier, confirmer ou rejeter. Vérifier deux personnes distinctes sur la même photo. |
+| 5 | FAC-008 à FAC-010, FAC-011 à FAC-013 et INT-005 complet avec ses prérequis. | Corriger et scinder les groupes, conserver les décisions après redémarrage et réanalyse, puis couvrir les modes d’analyse du plan. |
+
+Recette commune sur copies isolées. Importer une photo avec deux personnes, deux autres photos de ces personnes et un témoin ressemblant. Nommer un visage, retrouver sa proposition sur une autre photo, rejeter le témoin et identifier le second visage. Vérifier après redémarrage que la photo apparaît dans les deux fiches Personne et que le rejet est conservé. Valider chaque jalon dans un commit atomique avec ses preuves.
+
+Le mode Vagues suit la section active ci-dessous. Le mode explicite INT-015 correspond à la recherche enrichie et reste en attente pour la reprise courante.
+
 ## Vagues parallèles
+
+Reprendre la [file Visages et personnes](#visages-et-personnes) dans son ordre. Lors de la première vague, avancer sur FAC-001 et préparer les prérequis indépendants. Attribuer une seule qualification GPU à la fois. Après chaque jalon, recalculer les dépendances avant l’attribution suivante.
+
+## Historique des vagues antérieures
 
 Section lue par le [lanceur Claude](lancer-implementation-claude.ps1). Pour ce lanceur, elle prime sur la file INT-015 et sur les suites des anciennes notes de reprise. Source : [revue du 17 décembre](revue-2026-12-17.md).
 
