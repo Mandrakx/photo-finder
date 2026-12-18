@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-O | A0 | 1bd4a1e | runtime-check · docs/action-plan/u03-o-calibration.md et suivi U03 | 2026-12-18 19:09 UTC | 6 000 | DONE · réservé à 19:02 UTC après AI-008, QA-001 et U03-N, libéré à 19:04 UTC après rejeu des 44 mesures de 697ccc0 sur main |
 | U03-N | A0 | 3219eaf | runtime-check · worker/faces/qualify_profile.py et suivi U03 | 2026-12-18 19:06 UTC | 6 000 | DONE · réservé à 18:59 UTC après AI-008, QA-001 et U03-M, libéré à 19:00 UTC après rejeu des six mesures de 337ed7b sur main |
 | U03-M | A0 | 872364e | runtime-check · worker/faces/qualify_profile.py et suivi U03 | 2026-12-18 19:02 UTC | 6 000 | DONE · réservé à 18:56 UTC après AI-008, QA-001 et U03-L, libéré à 18:58 UTC après rejeu des six mesures de 4de3f13 sur main |
 | U03-L | A0 | 55124b3 | runtime-check · worker/faces/qualify_negatives.py et suivi U03 | 2026-12-18 19:03 UTC | 6 000 | DONE · réservé à 18:53 UTC après AI-008, QA-001 et U03-K, libéré à 18:55 UTC après rejeu des 36 mesures de 7640024 sur main |
