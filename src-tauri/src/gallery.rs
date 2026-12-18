@@ -1,7 +1,8 @@
 use crate::{error::PublicError, source_selection::SourceSelection};
+use photo_finder::background_policy::BackgroundPolicy;
 use photo_finder::frontend_contract::{Filters, Request, SearchParams};
 use photo_finder::library::Library;
-use photo_finder::worker::scheduler::BackgroundDispatcher;
+use photo_finder::worker::scheduler::{BackgroundDispatcher, BackgroundWake};
 use photo_finder_catalog::GalleryPhotoDetails;
 use photo_finder_indexer::ScanReport;
 use serde_json::{json, Value};
@@ -14,12 +15,21 @@ use tauri::{Manager, WebviewWindow};
 
 #[derive(Default)]
 pub(crate) struct Gallery {
-    current: Mutex<Option<OpenGallery>>,
-    dispatcher: BackgroundDispatcher,
+    current: Mutex<GalleryState>,
+}
+
+#[derive(Default)]
+enum GalleryState {
+    #[default]
+    Unopened,
+    Open(OpenGallery),
+    Closed,
 }
 
 struct OpenGallery {
     library: Arc<Library>,
+    wake: BackgroundWake,
+    consumer: std::thread::JoinHandle<()>,
     producer: Option<std::thread::JoinHandle<()>>,
 }
 
@@ -40,19 +50,38 @@ pub(crate) fn io_error(error: io::Error) -> PublicError {
 impl Gallery {
     fn library(&self, profile: &Path) -> Result<Arc<Library>, PublicError> {
         let mut current = self.current.lock().map_err(|_| internal())?;
-        let wake = self.dispatcher.waker();
-        if wake.is_stopped() {
-            return Err(internal());
-        }
-        if let Some(open) = current.as_ref() {
-            return Ok(Arc::clone(&open.library));
+        match &*current {
+            GalleryState::Closed => return Err(internal()),
+            GalleryState::Open(open) => return Ok(Arc::clone(&open.library)),
+            GalleryState::Unopened => {}
         }
         let library = Arc::new(Library::open(profile).map_err(io_error)?);
+        let dispatcher = BackgroundDispatcher::default();
+        let wake = dispatcher.waker();
+        let producer_wake = wake.clone();
+        let consumer_library = Arc::clone(&library);
+        let consumer = std::thread::Builder::new()
+            .name("face-consumer".into())
+            .spawn(move || {
+                // ADR-0034: a profile without settings has no scheduling restrictions.
+                let mut policy = BackgroundPolicy::Disabled;
+                if let Err(error) =
+                    consumer_library.dispatch_face_jobs(dispatcher, &mut policy, || {
+                        chrono::Local::now().naive_local()
+                    })
+                {
+                    crate::diagnostics::record(&analysis_error_line(
+                        "faces.dispatch",
+                        &io_error(error),
+                    ));
+                }
+            })
+            .map_err(io_error)?;
         let producer = Arc::clone(&library);
         let producer = std::thread::Builder::new()
             .name("face-backfill".into())
             .spawn(move || {
-                if let Err(error) = producer.enqueue_imported_face_jobs(&wake) {
+                if let Err(error) = producer.enqueue_imported_face_jobs(&producer_wake) {
                     crate::diagnostics::record(&analysis_error_line(
                         "faces.backfill",
                         &io_error(error),
@@ -66,7 +95,9 @@ impl Gallery {
                 ));
             })
             .ok();
-        *current = Some(OpenGallery {
+        *current = GalleryState::Open(OpenGallery {
+            wake,
+            consumer,
             library: Arc::clone(&library),
             producer,
         });
@@ -74,15 +105,20 @@ impl Gallery {
     }
 
     pub(crate) fn shutdown(&self) {
-        self.dispatcher.waker().stop();
-        let open = self
+        let mut current = self
             .current
             .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .take();
-        if let Some(producer) = open.and_then(|open| open.producer) {
-            if producer.join().is_err() {
+            .unwrap_or_else(|error| error.into_inner());
+        if let GalleryState::Open(open) = std::mem::replace(&mut *current, GalleryState::Closed) {
+            open.wake.stop();
+            if open
+                .producer
+                .is_some_and(|producer| producer.join().is_err())
+            {
                 crate::diagnostics::record(&analysis_error_line("faces.backfill", &internal()));
+            }
+            if open.consumer.join().is_err() {
+                crate::diagnostics::record(&analysis_error_line("faces.dispatch", &internal()));
             }
         }
     }
@@ -493,39 +529,62 @@ mod tests {
         let profile = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap())
             .join(format!("io.github.mandrakx.{case}"));
         let seed = Library::open(&profile).unwrap();
-        let queued = |library: &Library| {
+        use photo_finder_catalog::JobState;
+        let jobs = |library: &Library, state| {
             library
                 .reader()
                 .unwrap()
-                .jobs_by_state(
-                    photo_finder_catalog::JobState::Queued,
-                    None,
-                    NonZeroU16::MAX,
-                )
+                .jobs_by_state(state, None, NonZeroU16::MAX)
                 .unwrap()
         };
-        assert!(queued(&seed).is_empty());
+        assert!(jobs(&seed, JobState::Queued).is_empty());
         drop(seed);
 
         let gallery = Gallery::default();
-        let library = gallery
-            .library(&profile)
-            .unwrap_or_else(|_| panic!("ouverture du profil"));
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let library = gallery.library(&profile).ok().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
         loop {
-            let jobs = queued(&library);
-            if jobs.len() == 3 {
-                assert!(jobs
+            let completed = jobs(&library, JobState::Completed);
+            let failed = jobs(&library, JobState::Failed);
+            if completed.len() + failed.len() == 3 {
+                assert_eq!(
+                    completed.len(),
+                    2,
+                    "le portrait et le témoin vide doivent aboutir"
+                );
+                assert!(completed
                     .iter()
-                    .all(|job| job.spec.source_id == "fixtures" && job.spec.operation == "faces"));
+                    .chain(&failed)
+                    .all(|job| job.spec.source_id == "fixtures"
+                        && job.spec.operation == "faces"
+                        && job.attempts == 1));
                 break;
             }
-            assert!(
-                Instant::now() < deadline,
-                "travaux en file : {}",
-                jobs.len()
-            );
+            assert!(Instant::now() < deadline, "rattrapage facial inachevé");
             std::thread::sleep(Duration::from_millis(20));
+        }
+        drop(library);
+        gallery.shutdown();
+        let reopened = Library::open(&profile).unwrap();
+        let source = std::env::temp_dir().join(case).join("photos-recette");
+        let files = reopened
+            .reader()
+            .unwrap()
+            .indexed_files("fixtures", source.to_str().unwrap())
+            .unwrap();
+        assert_eq!(files.len(), 3);
+        for entry in files {
+            let count = reopened
+                .face_detections(&entry.file.photo_id)
+                .ok()
+                .unwrap()
+                .map(|result| json!(result)["faces"].as_array().unwrap().len());
+            match entry.file.relative_path.as_str() {
+                "visage-groupe.jpg" => assert_eq!(count, Some(2)),
+                "visage-vide.jpg" => assert_eq!(count, Some(0)),
+                "visage-illisible.jpg" => assert_eq!(count, None),
+                _ => panic!("copie inattendue"),
+            }
         }
     }
 
