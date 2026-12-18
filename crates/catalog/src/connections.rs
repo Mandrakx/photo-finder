@@ -43,7 +43,7 @@ impl CatalogWriter {
     /// Cette fonction ne choisit aucun chemin. Le moteur vérifie l’identité de la base
     /// et de ses fichiers auxiliaires avant d’ouvrir la connexion.
     pub fn configure(connection: Connection) -> Result<Self, CatalogConnectionError> {
-        configure_common(&connection, false)?;
+        configure_common(&connection, false, SCHEMA_VERSION)?;
         let mode: String =
             connection.query_row("PRAGMA main.journal_mode = WAL", [], |row| row.get(0))?;
         require_wal(&mode)?;
@@ -81,7 +81,14 @@ pub struct CatalogReader(Connection);
 impl CatalogReader {
     /// Configure une connexion ouverte en lecture seule sur le catalogue local validé.
     pub fn configure(connection: Connection) -> Result<Self, CatalogConnectionError> {
-        configure_common(&connection, true)?;
+        Self::configure_since(connection, SCHEMA_VERSION)
+    }
+
+    pub(crate) fn configure_since(
+        connection: Connection,
+        minimum_version: i32,
+    ) -> Result<Self, CatalogConnectionError> {
+        configure_common(&connection, true, minimum_version)?;
         let mode: String = connection.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
         require_wal(&mode)?;
         connection.pragma_update(None, "query_only", true)?;
@@ -102,7 +109,11 @@ impl CatalogReader {
     }
 }
 
-fn configure_common(connection: &Connection, readonly: bool) -> Result<(), CatalogConnectionError> {
+fn configure_common(
+    connection: &Connection,
+    readonly: bool,
+    minimum_version: i32,
+) -> Result<(), CatalogConnectionError> {
     if !connection.is_autocommit() || connection.is_readonly(MAIN_DB)? != readonly {
         return Err(CatalogConnectionError::InvalidAccessMode);
     }
@@ -111,7 +122,11 @@ fn configure_common(connection: &Connection, readonly: bool) -> Result<(), Catal
         [],
         |row| row.get(0),
     )?;
-    if external_databases != 0 || catalog_version(connection)? != (APPLICATION_ID, SCHEMA_VERSION) {
+    let (id, version) = catalog_version(connection)?;
+    if external_databases != 0
+        || id != APPLICATION_ID
+        || !(minimum_version..=SCHEMA_VERSION).contains(&version)
+    {
         return Err(CatalogConnectionError::InvalidCatalog);
     }
     connection.busy_timeout(BUSY_TIMEOUT)?;

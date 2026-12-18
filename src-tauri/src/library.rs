@@ -4,8 +4,9 @@ mod image_analysis;
 mod thumbnail_cache;
 use catalog_storage::{CatalogStorage, LogicalFile};
 use photo_finder_catalog::{
-    migrate_snapshot, AnnotationEditError, CatalogReader, CatalogWriter, GalleryOriginal,
-    GalleryPhotoDetails, KeywordEdit, SourceRegistrationError, TextEdit, TextEdits,
+    migrate_profile_catalog, migrate_snapshot, AnnotationEditError, BackupDestination,
+    CatalogReader, CatalogWriter, GalleryOriginal, GalleryPhotoDetails, KeywordEdit,
+    SourceRegistrationError, TextEdit, TextEdits,
 };
 use photo_finder_indexer::{
     decode::{render_original, DisplaySize},
@@ -123,11 +124,26 @@ impl Library {
         // crash immediately after marker publication still permits read-only restore.
         initial[18..20].copy_from_slice(&[2, 2]);
         let (files, restored) = CatalogFiles::bootstrap(registry, profile, &initial, |files| {
-            reader(&storage(files)?)?
-                .load_source_registry(&reserved)
-                .map_err(source_error)
+            let storage = storage(files)?;
+            CatalogReader::restore_profile_sources(
+                storage.open_reader().map_err(io::Error::other)?,
+                &reserved,
+            )
         })?;
         let storage = storage(files)?;
+        {
+            let root = restored.writable_root(profile).map_err(denied)?;
+            let name = format!("catalog-before-migration-{}.sqlite3", uuid::Uuid::new_v4());
+            let mut connection = storage.open_writer().map_err(io::Error::other)?;
+            migrate_profile_catalog(
+                &mut connection,
+                BackupDestination {
+                    root: &root,
+                    name: &name,
+                },
+            )
+            .map_err(io::Error::other)?;
+        }
         let library = Self {
             profile: profile.to_owned(),
             worker_profiles,

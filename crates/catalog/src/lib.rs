@@ -29,7 +29,9 @@ pub use export::{AnnotationExport, AnnotationExportError, AnnotationFormat};
 pub use gallery::{GalleryOriginal, GalleryPage, GalleryPhoto, GalleryPhotoDetails};
 pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};
 pub use keywords::{KeywordEdit, KeywordListEdit, PhotoKeywords};
-pub use migrations::{migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION};
+pub use migrations::{
+    migrate_profile_catalog, migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION,
+};
 pub use preferences::{PhotoPreferences, PreferenceEdits, PreferenceFilter, RatingEdit};
 pub use region_notes::RegionNote;
 pub use repository::{

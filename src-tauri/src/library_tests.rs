@@ -56,6 +56,90 @@ fn count(reader: &mut CatalogReader, table: &str) -> usize {
 }
 
 #[test]
+fn upgrades_v11_profile_once_and_preserves_person_links() {
+    let f = Fixture::new();
+    let original = f.source.join("fixture.jpg");
+    let manifest = || {
+        let metadata = fs::metadata(&original).unwrap();
+        (
+            fs::read_dir(&f.source).unwrap().count(),
+            metadata.len(),
+            metadata.modified().unwrap(),
+            fs::read(&original).unwrap(),
+        )
+    };
+    let before = manifest();
+    {
+        let library = Library::open(&f.profile).unwrap();
+        library
+            .import_with("one", &f.source, &f.identity, extract)
+            .unwrap();
+        let db = library.storage.open_writer().unwrap();
+        // Reverse the only schema change from v11 to v12 in this isolated profile.
+        let version: i32 = db
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, 12);
+        db.execute_batch(
+            "BEGIN;
+            DROP TABLE legacy_photo_people;
+            INSERT INTO people VALUES ('one','Camille'),('two','Camille');
+            INSERT INTO photo_people SELECT photo_id,person_id FROM photos CROSS JOIN people;
+            PRAGMA user_version=11;
+            COMMIT;",
+        )
+        .unwrap();
+    }
+    let links = "SELECT group_concat(person_id, ',') FROM
+        (SELECT person_id FROM photo_people ORDER BY person_id)";
+    let mut first_backup = None;
+    for _ in 0..2 {
+        let library = Library::open(&f.profile).unwrap();
+        let mut reader = library.reader().unwrap();
+        assert_eq!(count(&mut reader, "sources"), 1);
+        assert_eq!(count(&mut reader, "legacy_photo_people"), 2);
+        let ids: String = reader
+            .snapshot(|tx| tx.query_row(links, [], |r| r.get(0)))
+            .unwrap();
+        assert_eq!(ids, "one,two");
+        let backups: Vec<_> = fs::read_dir(&f.profile)
+            .unwrap()
+            .map(Result::unwrap)
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("catalog-before-migration-")
+            })
+            .map(|entry| entry.path())
+            .collect();
+        assert_eq!(backups.len(), 1);
+        let bytes = fs::read(&backups[0]).unwrap();
+        let backup = rusqlite::Connection::open_with_flags(
+            &backups[0],
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .unwrap();
+        let version: i32 = backup
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, 11);
+        assert_eq!(
+            backup
+                .query_row(links, [], |r| r.get::<_, String>(0))
+                .unwrap(),
+            "one,two"
+        );
+        let state = (backups[0].clone(), bytes);
+        if let Some(first) = &first_backup {
+            assert_eq!(first, &state);
+        }
+        first_backup = Some(state);
+    }
+    assert_eq!(manifest(), before);
+}
+
+#[test]
 fn restores_identity_reuses_alias_and_preserves_original() {
     let f = Fixture::new();
     let original = f.source.join("fixture.jpg");

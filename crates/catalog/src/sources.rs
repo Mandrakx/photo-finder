@@ -47,6 +47,21 @@ struct CatalogSource {
 }
 
 impl CatalogReader {
+    /// Relit uniquement les sources avant la migration d'un profil Windows v11 ou ultérieur.
+    pub fn restore_profile_sources(
+        connection: Connection,
+        reserved: &[&Path],
+    ) -> std::io::Result<RootRegistry> {
+        let mut reader = Self::configure_since(connection, 11).map_err(std::io::Error::other)?;
+        reader.load_source_registry(reserved).map_err(|error| {
+            let kind = match error {
+                SourceRegistrationError::UnsafeDestination => std::io::ErrorKind::PermissionDenied,
+                _ => std::io::ErrorKind::Other,
+            };
+            std::io::Error::new(kind, error)
+        })
+    }
+
     /// Reconstruit le registre commun du moteur avant toute autorisation d’écriture.
     pub fn load_source_registry(
         &mut self,

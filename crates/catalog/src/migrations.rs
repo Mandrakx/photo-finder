@@ -20,6 +20,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0009_region_notes.sql"),
     include_str!("../migrations/0010_search_keyword_exclusions.sql"),
     include_str!("../migrations/0011_gallery_search.sql"),
+    include_str!("../migrations/0012_legacy_photo_people.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
@@ -85,6 +86,17 @@ pub fn migrate_snapshot(
         save_backup(previous, backup.ok_or(MigrationError::BackupRequired)?)
     })?;
     Ok(connection.serialize(MAIN_DB)?.to_vec())
+}
+
+/// Applies the bundled migrations to the exclusively held application catalog.
+pub fn migrate_profile_catalog(
+    connection: &mut Connection,
+    backup: BackupDestination<'_, '_>,
+) -> Result<(), MigrationError> {
+    connection.pragma_update(None, "foreign_keys", true)?;
+    migrate(connection, MIGRATIONS, |previous| {
+        save_backup(previous, backup)
+    })
 }
 
 fn migrate(
@@ -185,7 +197,12 @@ fn save_backup(
     let bytes = snapshot.serialize(MAIN_DB)?;
     let mut file = create_output(destination.root, destination.name)
         .map_err(|_| MigrationError::UnsafeDestination)?;
-    file.write_all(&bytes).map_err(MigrationError::BackupIo)?;
+    // SQLite's backup API has copied all committed WAL pages. Publish this
+    // standalone snapshot in rollback mode so read-only restore needs no WAL.
+    file.write_all(&bytes[..18])
+        .and_then(|_| file.write_all(&[1, 1]))
+        .and_then(|_| file.write_all(&bytes[20..]))
+        .map_err(MigrationError::BackupIo)?;
     file.sync_all().map_err(MigrationError::BackupIo)?;
     Ok(())
 }
@@ -326,10 +343,8 @@ mod tests {
             )
             .unwrap();
 
-        let mut steps = MIGRATIONS[..11].to_vec();
-        steps.push(include_str!("../migrations/0012_legacy_photo_people.sql"));
         let mut backup = None;
-        migrate(&mut previous, &steps, |connection| {
+        migrate(&mut previous, &MIGRATIONS[..12], |connection| {
             backup = Some(copy_database(connection)?);
             Ok(())
         })
