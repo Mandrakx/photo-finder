@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-AY | A0 | 7018920 | runtime-check · profil de planification, admission CPU et tests Rust associés, suivi U03 | 2026-12-18 22:22 UTC | 8 000 | DONE · réservé à 22:08 UTC après AX et prérequis AI-011, libéré à 22:12 UTC après rejeu de 0910993 sur main, CPU |
 | U03-AX | A0 | 8e82118 | runtime-check · gallery.rs, qualify-gallery-webview.ps1 et support/gallery-webview.ps1, suivi A0 | 2026-12-18 22:09 UTC | 8 000 | DONE · réservé à 21:53 UTC après AW, libéré à 22:06 UTC après rejeu de d5cc6eb sur main, CPU |
 | U03-AW | A0 | bcae127 | runtime-check · src-tauri/src/library_tests.rs, suivi A0 | 2026-12-18 22:04 UTC | 8 000 | DONE · réservé à 21:49 UTC après AV, libéré à 21:52 UTC après rejeu de 3536407 sur main, CPU |
 | U03-AV | A0 | 718a292 | runtime-check · qualify-gallery-webview.ps1 et support/gallery-webview.ps1, suivi A0 | 2026-12-18 21:58 UTC | 8 000 | DONE · réservé à 21:43 UTC, libéré à 21:48 UTC après rejeu de eb10b3b sur main, CPU |
