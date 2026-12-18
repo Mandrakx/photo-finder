@@ -1,3 +1,13 @@
+export type PersonOption = {
+  person_id: string;
+  display_name: string;
+  portrait: { photo_id: string; x: number; y: number; width: number; height: number } | null;
+};
+
+export type FacePersonChoice =
+  | { kind: 'existing'; person_id: string }
+  | { kind: 'create'; display_name: string };
+
 export type FaceDetections = {
   faces: readonly {
     face_id: string;
@@ -13,5 +23,6 @@ export type FaceDetections = {
 export type FaceDetection = {
   read: (photoId: string) => Promise<FaceDetections | null>;
   analyze: (photoId: string) => Promise<FaceDetections>;
-  createPerson: (photoId: string, faceId: string, displayName: string) => Promise<string>;
+  personOptions: () => Promise<PersonOption[]>;
+  assignPerson: (photoId: string, faceId: string, choice: FacePersonChoice) => Promise<string>;
 };

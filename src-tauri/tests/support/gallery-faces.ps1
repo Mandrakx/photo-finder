@@ -113,9 +113,16 @@ function Check-Faces([int]$pass) {
         Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Camille U02'
         Click-Control (Named $viewer 'Créer et associer')
     }
-    $null = Named $viewer 'Camille U02'
+    $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+    $null = Named $status 'Camille U02'
     (Get-Pattern (Named $viewer 'Visage 2') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
-    $null = Named $viewer 'Nom de la nouvelle personne'
+    if ($pass -eq 1) {
+        $option = Named $viewer 'Associer à Camille U02'
+        $null = Named $option 'Portrait'
+        Click-Control $option
+    }
+    $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+    $null = Named $status 'Camille U02'
     Click-Control (Named $viewer 'Fermer')
 
     $viewer = Open-FaceFixture 'visage-vide'

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { viewerImage, viewerPan } from '../viewer-image';
 import type { LoadPhotoImage } from '../photo-image-loader';
-import type { FaceDetection, FaceDetections } from '../face-detection';
+import type { FaceDetection, FaceDetections, FacePersonChoice, PersonOption } from '../face-detection';
 import type { ObjectDetection, ObjectRegions } from '../object-regions';
 import errorCodes from '../../contracts/v1/error-codes.json';
 import { analysisErrorDetails } from '../analysis-error';
@@ -41,30 +41,66 @@ type ViewerProps = {
   onClose: () => void;
 };
 
-function CreateFacePerson({ onCreate }: { onCreate: (name: string) => Promise<void> }) {
+function FacePortrait({ portrait, load }: { portrait: NonNullable<PersonOption['portrait']>; load: LoadPhotoImage }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => load(portrait.photo_id, setUrl), [load, portrait.photo_id]);
+  if (!url) return null;
+  const { x, y, width, height } = portrait;
+  const crop = `inset(${y * 100}% ${(1 - x - width) * 100}% ${(1 - y - height) * 100}% ${x * 100}%)`;
+  return <img alt="Portrait" className="h-12 w-12 object-contain" src={url} style={{ objectViewBox: crop }} />;
+}
+
+function FacePersonEditor({ personOptions, loadPortrait, onAssign }: {
+  personOptions: FaceDetection['personOptions'];
+  loadPortrait?: LoadPhotoImage;
+  onAssign: (choice: FacePersonChoice, displayName: string) => Promise<void>;
+}) {
   const [name, setName] = useState('');
+  const [options, setOptions] = useState<PersonOption[] | null>([]);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void personOptions().then(
+      result => { if (active) setOptions(result); },
+      () => { if (active) setOptions(null); },
+    );
+    return () => { active = false; };
+  }, [personOptions]);
+  async function assign(choice: FacePersonChoice, displayName: string) {
+    if (pending) return;
+    setPending(true);
+    setFailed(false);
+    try {
+      await onAssign(choice, displayName);
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
+    }
+  }
   return (
-    <form className="grid gap-2" onSubmit={async (event) => {
+    <form className="grid gap-2" onSubmit={(event) => {
       event.preventDefault();
-      if (pending || !name.trim()) return;
-      setPending(true);
-      setFailed(false);
-      try {
-        await onCreate(name.trim());
-      } catch {
-        setFailed(true);
-      } finally {
-        setPending(false);
-      }
+      const displayName = name.trim();
+      if (displayName) void assign({ kind: 'create', display_name: displayName }, displayName);
     }}>
+      {options === null && <p role="alert">Impossible de charger les personnes existantes.</p>}
+      {options && options.length > 0 && <fieldset className="grid gap-1">
+        <legend>Associer à une personne existante</legend>
+        {options.map(person => <ActionButton type="button" key={person.person_id} disabled={pending}
+          aria-label={`Associer à ${person.display_name}`}
+          onClick={() => void assign({ kind: 'existing', person_id: person.person_id }, person.display_name)}>
+          {person.portrait && loadPortrait && <FacePortrait portrait={person.portrait} load={loadPortrait} />}
+          {person.display_name}
+        </ActionButton>)}
+      </fieldset>}
       <label className="grid gap-1">
         Nom de la nouvelle personne
         <input value={name} onChange={(event) => setName(event.target.value)} disabled={pending} />
       </label>
       <ActionButton type="submit" disabled={!name.trim() || pending}>Créer et associer</ActionButton>
-      {failed && <p role="alert">Impossible de créer la personne pour ce visage.</p>}
+      {failed && <p role="alert">Impossible d’associer la personne à ce visage.</p>}
     </form>
   );
 }
@@ -390,9 +426,10 @@ function ViewerContents({
               </p>
             )}
             {faceDetection && selectedFace >= 0 && !visibleFaces[selectedFace].confirmed_person && (
-              <CreateFacePerson key={visibleFaces[selectedFace].face_id} onCreate={async (displayName) => {
+              <FacePersonEditor key={visibleFaces[selectedFace].face_id} personOptions={faceDetection.personOptions}
+                loadPortrait={loadThumbnail} onAssign={async (choice, displayName) => {
                 const faceId = visibleFaces[selectedFace].face_id;
-                const personId = await faceDetection.createPerson(photo.id, faceId, displayName);
+                const personId = await faceDetection.assignPerson(photo.id, faceId, choice);
                 setFaceState(current => current.status === 'ready' ? {
                   ...current,
                   faces: current.faces.map(face => face.face_id === faceId
