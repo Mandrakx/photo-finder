@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U02-A | A0 | fce6d6e | runtime-check · migration des liens historiques, test catalogue et suivi U02 | 2026-12-18 16:50 UTC | 6 000 | DONE · réservé à 16:35 UTC après U01, libéré à 16:37 UTC · 11fa92f intégré, reprise SQL des deux homonymes vérifiée |
 | U01-L | A0 | 6e1810e | runtime-check · pilote qualify-gallery-webview, release et installation de recette, suivi U01 | 2026-12-18 16:45 UTC | 6 000 | DONE · réservé à 16:30 UTC après U01-K, libéré à 16:33 UTC · 82d1ef8 intégré, deux passages sur release installée, manifestes identiques, U01 validé |
 | U01-K | A0 | 1c9357d | runtime-check · distribution Windows NSIS, installation isolée et suivi U01 | 2026-12-18 16:42 UTC | 6 000 | DONE · réservé à 16:27 UTC après U01-J, libéré à 16:29 UTC · f6d39b2 intégré, installation neuve, 1 148 fichiers identiques, droits et inférence CPU vérifiés |
 | U01-J | A0 | 90ffaa1 | runtime-check · src-tauri/build.rs, sortie Cargo release neuve, suivi U01 | 2026-12-18 16:35 UTC | 6 000 | DONE · réservé à 16:21 UTC après U01-F, H et I, libéré à 16:24 UTC · e1da598 intégré, release neuve qualifiée, deux inférences et quatre copies intactes |
