@@ -687,7 +687,7 @@ fn seed_face_webview_catalog() {
     assert_eq!(before, source_manifest(&source));
 }
 
-/// U03-S/T : pause persistante entre deux lots YuNet sur un album déjà importé.
+/// U03-S/T/U : pause persistante entre deux lots YuNet sur un album déjà importé.
 #[test]
 #[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]
 fn resumes_imported_face_copies_after_reopen() {
@@ -763,10 +763,21 @@ fn resumes_imported_face_copies_after_reopen() {
         assert!(selected);
     };
     let wake = BackgroundDispatcher::default().waker();
-    let enqueue = |id| {
+    let enqueue_page = |library: &Library, after: Option<&str>| {
         library
-            .enqueue_face_detection(id, &wake)
-            .unwrap_or_else(|e| panic!("{}", e.code()))
+            .enqueue_missing_face_page("album", after, std::num::NonZeroU16::MIN, &wake)
+            .unwrap()
+    };
+    let queued_jobs = || {
+        library
+            .reader()
+            .unwrap()
+            .jobs_by_state(
+                JobState::Queued,
+                None,
+                std::num::NonZeroU16::new(3).unwrap(),
+            )
+            .unwrap()
     };
     assert_eq!(pending(&library).len(), 2);
     let movie = &files
@@ -775,7 +786,33 @@ fn resumes_imported_face_copies_after_reopen() {
         .unwrap()
         .file
         .photo_id;
-    let second = enqueue(movie);
+    let mut expected = [portrait.clone(), movie.clone()];
+    expected.sort();
+    assert!(library
+        .enqueue_missing_face_page("another-album", None, std::num::NonZeroU16::MIN, &wake)
+        .unwrap()
+        .is_none());
+    let cursor = enqueue_page(&library, None).unwrap();
+    assert_eq!(cursor, expected[0]);
+    assert_eq!(queued_jobs().len(), 1);
+    let last = enqueue_page(&library, Some(&cursor)).unwrap();
+    assert_eq!(last, expected[1]);
+    assert!(enqueue_page(&library, Some(&last)).is_none());
+    let mut queued = queued_jobs();
+    assert_eq!(queued.len(), 2);
+    let portrait_file = &files
+        .iter()
+        .find(|f| &f.file.photo_id == portrait)
+        .unwrap()
+        .file
+        .file_id;
+    let first_job = queued.remove(
+        queued
+            .iter()
+            .position(|j| &j.spec.target_id == portrait_file)
+            .unwrap(),
+    );
+    let second = queued.pop().unwrap();
     let paused = library
         .checkpoint_background_job(
             &second,
@@ -786,7 +823,6 @@ fn resumes_imported_face_copies_after_reopen() {
             &[],
         )
         .unwrap();
-    let first_job = enqueue(portrait);
     dispatch_one(&library, &first_job);
     assert!(library
         .reader()
@@ -801,6 +837,7 @@ fn resumes_imported_face_copies_after_reopen() {
     drop(library);
 
     let library = Library::open(&fixture.profile).unwrap();
+    assert!(enqueue_page(&library, None).is_none());
     let remaining = pending(&library);
     assert_eq!(remaining.len(), 1);
     assert_ne!(&remaining[0], portrait);
@@ -884,6 +921,12 @@ fn viewer_reads_the_same_face_ids_after_analysis_and_reopen() {
             analysis: &analysis,
         }])
         .unwrap();
+    // Une publication hors file satisfait aussi le rattrapage de cette revision.
+    let wake = crate::worker::scheduler::BackgroundDispatcher::default().waker();
+    assert!(library
+        .enqueue_missing_face_page("one", None, std::num::NonZeroU16::MIN, &wake)
+        .unwrap()
+        .is_none());
     let analyze =
         |lib: &Library| serde_json::to_value(lib.analyze_faces(photo).ok().unwrap()).unwrap();
     let read = |lib: &Library| {

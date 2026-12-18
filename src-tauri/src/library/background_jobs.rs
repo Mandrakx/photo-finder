@@ -30,6 +30,23 @@ impl Library {
         Ok(stored)
     }
 
+    pub fn enqueue_missing_face_page(
+        &self,
+        source: &str,
+        after: Option<&str>,
+        size: NonZeroU16,
+        wake: &BackgroundWake,
+    ) -> io::Result<Option<String>> {
+        let spec = crate::worker::FACES;
+        let last = self.write_background_jobs(|writer| {
+            writer.enqueue_missing_face_page(source, spec.model, spec.model_version, after, size)
+        })?;
+        if last.is_some() {
+            wake.notify();
+        }
+        Ok(last)
+    }
+
     /// The sequence binds a publication to the state observed by this consumer.
     pub fn checkpoint_background_job(
         &self,

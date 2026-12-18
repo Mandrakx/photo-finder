@@ -97,6 +97,72 @@ impl CatalogWriter {
         })
     }
 
+    /// Inscrit une page de travaux et renvoie le curseur exclusif de la suivante.
+    pub fn enqueue_missing_face_page(
+        &mut self,
+        source: &str,
+        model: &str,
+        version: &str,
+        after: Option<&str>,
+        size: NonZeroU16,
+    ) -> Result<Option<String>> {
+        let configuration = format!("{model}/{version}/cpu");
+        self.write(|tx| {
+            let mut query = tx.prepare_cached(
+                "SELECT p.photo_id, p.file_id, p.file_revision, lower(hex(randomblob(16)))
+                 FROM main.gallery_primary_file p
+                 JOIN main.sources s USING(source_id)
+                 JOIN main.local_source_identities i USING(source_id)
+                 JOIN main.files f USING(file_id)
+                 JOIN main.contents c USING(content_id)
+                 WHERE p.source_id=?1 AND p.photo_id>?2 AND s.kind='local' AND c.blake3 IS NOT NULL
+                   AND NOT EXISTS (
+                     SELECT 1 FROM main.background_jobs j WHERE j.source_id=p.source_id
+                       AND j.operation='faces' AND j.target_id=p.file_id
+                       AND j.target_revision=p.file_revision AND j.configuration=?3)
+                   AND NOT EXISTS (
+                     SELECT 1 FROM main.analyses a WHERE a.content_id=f.content_id
+                       AND a.kind='faces' AND a.model_id=?4 AND a.model_version=?5
+                       AND json_array_length(a.payload_json,'$.faces')=(
+                         SELECT count(*) FROM main.face_regions r WHERE r.photo_id=p.photo_id
+                           AND r.file_id=p.file_id AND r.file_revision=p.file_revision
+                           AND r.content_id=f.content_id AND r.model_id=?4 AND r.model_version=?5))
+                 ORDER BY p.photo_id LIMIT ?6",
+            )?;
+            let candidates = query
+                .query_map(
+                    params![
+                        source,
+                        after.unwrap_or(""),
+                        configuration,
+                        model,
+                        version,
+                        size.get()
+                    ],
+                    |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            JobSpec {
+                                job_id: row.get(3)?,
+                                source_id: source.into(),
+                                operation: "faces".into(),
+                                target_id: row.get(1)?,
+                                target_revision: row.get(2)?,
+                                configuration: configuration.clone(),
+                            },
+                        ))
+                    },
+                )?
+                .collect::<Result<Vec<_>>>()?;
+            let mut last_photo = None;
+            for (photo, job) in candidates {
+                insert_job(tx, &job)?;
+                last_photo = Some(photo);
+            }
+            Ok(last_photo)
+        })
+    }
+
     /// Enregistre l’avancement et les résultats du lot dans une même transaction.
     /// Toute réponse portant une séquence ancienne est refusée avant publication.
     pub fn checkpoint_job(
