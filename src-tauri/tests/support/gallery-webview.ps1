@@ -8,6 +8,7 @@ param(
     [string]$FaceFixtures,
     [string]$FaceJobFixtures,
     [switch]$FaceJobControls,
+    [switch]$FaceJobNavigation,
     [string]$FaceReference,
     [ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [switch]$FolderTree
@@ -255,7 +256,7 @@ function Read-FaceJobs {
     $rows = @'
 import json, pathlib, shutil, sqlite3, sys, tempfile
 catalog = pathlib.Path(sys.argv[1])
-# At each observation the consumer is held, idle with ISS paused, or finished.
+# Query a private snapshot, including committed frames still in the WAL.
 # The application VFS stores the WAL beside the database with a .wal extension.
 with tempfile.TemporaryDirectory() as folder:
     snapshot = pathlib.Path(folder) / "snapshot.sqlite3"
@@ -265,9 +266,11 @@ with tempfile.TemporaryDirectory() as folder:
     try:
         db.row_factory = sqlite3.Row
         rows = db.execute("""
-            SELECT f.relative_path, j.job_id, j.state, j.attempts, j.sequence
+            SELECT f.relative_path, j.job_id, j.state, j.attempts, j.sequence, a.rowid AS published
             FROM background_jobs j JOIN files f ON f.file_id = j.target_id
-            AND f.file_revision = j.target_revision WHERE j.operation = 'faces'
+            AND f.file_revision = j.target_revision
+            LEFT JOIN analyses a ON a.content_id = f.content_id AND a.kind = 'faces'
+            WHERE j.operation = 'faces'
         """)
         print(json.dumps([dict(row) for row in rows]))
     finally:
@@ -289,7 +292,7 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($FaceOmission -or $FaceJobFixtures) { 1 } else { 1..2 }
-    if ($FaceJobControls) {
+    if ($FaceJobControls -or $FaceJobNavigation) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
     }
@@ -375,6 +378,46 @@ try {
                     Click-Control (Named $app 'Paramètres')
                     Click-Control (Named $app 'Importer le dossier photos-recette')
                     Click-Control (Named $app 'Indexation')
+                    if ($FaceJobNavigation) {
+                        $null = Named $app 'Mettre en pause'
+                        $jobs = Read-FaceJobs
+                        $order = @($jobs.Values | Sort-Object job_id -CaseSensitive)
+                        foreach ($job in $order) {
+                            if ($job.state -ne 'queued' -or $job.attempts -ne 0 -or $null -ne $job.published) {
+                                throw "Travail déjà engagé pour $($job.relative_path)."
+                            }
+                        }
+                        $first = $order[0].relative_path
+                        $second = $order[1].relative_path
+                        Click-Control (Named $app 'Photothèque')
+                        $grid = Named $app 'Photos'
+                        $tile = Named $grid $first
+                        $selection = Get-Pattern $tile ([Windows.Automation.TogglePattern]::Pattern)
+                        if ($selection.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { $selection.Toggle() }
+                        Click-Control (Named $app 'Ouvrir la visionneuse')
+                        $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
+                        $null = Named $viewer $first
+                        $direction = if ($viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
+                            $elementType::NameProperty, 'Suivante')).Current.IsEnabled) { 'Suivante' } else { 'Précédente' }
+                        Click-Control (Named $viewer $direction)
+                        $null = Named $viewer $second
+                        Remove-Item -LiteralPath $gate.FullName
+                        $timer = [Diagnostics.Stopwatch]::StartNew()
+                        do {
+                            Start-Sleep -Milliseconds 500
+                            $done = Read-FaceJobs
+                        } until (($done[$first].state -eq 'completed' -and $done[$second].state -eq 'completed') -or
+                            $timer.Elapsed.TotalSeconds -ge 60)
+                        foreach ($name in @($first, $second)) {
+                            if ($done[$name].state -ne 'completed' -or $done[$name].attempts -ne 1 -or
+                                $null -eq $done[$name].published) { throw "Analyse non terminée pour $name." }
+                        }
+                        # A single consumer inserts each new result before claiming the next job.
+                        if ($done[$second].published -ge $done[$first].published) { throw "Priorité absente pour $second." }
+                        Write-Output "File ordinaire : $first puis $second. Après navigation : $second puis $first."
+                        Click-Control (Named $viewer 'Fermer')
+                        Click-Control (Named $app 'Indexation')
+                    }
                     if ($FaceJobControls) {
                         $null = Named $app 'Mettre en pause'
                         $jobs = Read-FaceJobs

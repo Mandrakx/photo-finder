@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$RuntimeRoot,
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$FaceJobFixtures,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobControls,
+    [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobNavigation,
     [string]$Project = (Split-Path (Split-Path $PSScriptRoot)),
     [string]$FrontendDist = (Join-Path $Project 'dist'),
     [Parameter(ParameterSetName='Gallery')][string]$SemanticQualificationRoot,
@@ -17,6 +18,7 @@ param(
     [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
+if ($FaceJobNavigation -and $FaceJobControls) { throw 'Choisir une seule recette de travaux faciaux.' }
 # Build a unique native application identifier, so both launches share only this test's catalog.
 $case = 'int014' + [guid]::NewGuid().ToString('N')
 $identifier = "io.github.mandrakx.$case"
@@ -34,7 +36,7 @@ try {
     $env:TAURI_CONFIG = @{ identifier=$identifier; build=@{ frontendDist=$frontend.Replace('\','/') } } | ConvertTo-Json -Compress
     $manifest = Join-Path $Project 'src-tauri/Cargo.toml'
     $buildOptions = @()
-    if ($FaceJobControls) { $buildOptions = @('--features', 'webview-face-job-qualification') }
+    if ($FaceJobControls -or $FaceJobNavigation) { $buildOptions = @('--features', 'webview-face-job-qualification') }
     if ($ReleaseTargetDirectory) { $buildOptions = @('--release', '--target-dir', $ReleaseTargetDirectory) }
     $build = cargo build @buildOptions --locked --manifest-path $manifest --bin photo-finder --message-format=json-render-diagnostics
     if ($LASTEXITCODE) { throw 'Compilation de la recette impossible.' }
@@ -76,6 +78,7 @@ try {
         [IO.File]::Copy($binary, $exe, $false)
         $launch = @{ AppExecutable = $exe; RuntimeRoot = $RuntimeRoot; SemanticQualificationRoot = $SemanticQualificationRoot; FolderTree = $FolderTree }
         if ($FaceJobFixtures) { $launch.FaceJobFixtures = $FaceJobFixtures }
+        if ($FaceJobNavigation) { $launch.FaceJobNavigation = $true }
         if ($FaceJobControls) { $launch.FaceJobControls = $true }
     }
 } finally { $env:TAURI_CONFIG = $previousConfig }
