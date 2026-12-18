@@ -9,6 +9,7 @@ param(
     [string]$FaceJobFixtures,
     [switch]$FaceJobControls,
     [switch]$FaceJobNavigation,
+    [switch]$FaceJobViewerClose,
     [string]$FaceReference,
     [ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [switch]$FolderTree
@@ -292,7 +293,7 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($FaceOmission -or $FaceJobFixtures) { 1 } else { 1..2 }
-    if ($FaceJobControls -or $FaceJobNavigation) {
+    if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
     }
@@ -378,7 +379,7 @@ try {
                     Click-Control (Named $app 'Paramètres')
                     Click-Control (Named $app 'Importer le dossier photos-recette')
                     Click-Control (Named $app 'Indexation')
-                    if ($FaceJobNavigation) {
+                    if ($FaceJobNavigation -or $FaceJobViewerClose) {
                         $null = Named $app 'Mettre en pause'
                         $jobs = Read-FaceJobs
                         $order = @($jobs.Values | Sort-Object job_id -CaseSensitive)
@@ -401,6 +402,10 @@ try {
                             $elementType::NameProperty, 'Suivante')).Current.IsEnabled) { 'Suivante' } else { 'Précédente' }
                         Click-Control (Named $viewer $direction)
                         $null = Named $viewer $second
+                        if ($FaceJobViewerClose) {
+                            Click-Control (Named $viewer 'Fermer')
+                            $null = Named $app 'Ouvrir la visionneuse'
+                        }
                         Remove-Item -LiteralPath $gate.FullName
                         $timer = [Diagnostics.Stopwatch]::StartNew()
                         do {
@@ -413,9 +418,14 @@ try {
                                 $null -eq $done[$name].published) { throw "Analyse non terminée pour $name." }
                         }
                         # A single consumer inserts each new result before claiming the next job.
-                        if ($done[$second].published -ge $done[$first].published) { throw "Priorité absente pour $second." }
-                        Write-Output "File ordinaire : $first puis $second. Après navigation : $second puis $first."
-                        Click-Control (Named $viewer 'Fermer')
+                        if ($FaceJobViewerClose) {
+                            if ($done[$first].published -ge $done[$second].published) { throw "Ordre ordinaire non rétabli après fermeture sur $second." }
+                            Write-Output "Après fermeture sur $second, ordre ordinaire confirmé : $first puis $second."
+                        } else {
+                            if ($done[$second].published -ge $done[$first].published) { throw "Priorité absente pour $second." }
+                            Write-Output "File ordinaire : $first puis $second. Après navigation : $second puis $first."
+                            Click-Control (Named $viewer 'Fermer')
+                        }
                         Click-Control (Named $app 'Indexation')
                     }
                     if ($FaceJobControls) {
