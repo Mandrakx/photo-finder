@@ -36,56 +36,7 @@ pub enum BackgroundPolicy {
 
 impl BackgroundPolicy {
     pub(crate) fn from_profile(profile: &std::path::Path) -> std::io::Result<Self> {
-        use serde::Deserialize;
-        use std::{fs, io};
-
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Settings {
-            version: u32,
-            background_schedule: Option<ScheduleSettings>,
-        }
-        #[derive(Deserialize)]
-        struct ScheduleSettings {
-            enabled: bool,
-            windows: Vec<Window>,
-        }
-        #[derive(Deserialize)]
-        struct Window {
-            day: String,
-            start: String,
-            end: String,
-        }
-
-        let bytes = match fs::read(profile.join("config/settings.json")) {
-            Ok(bytes) => bytes,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::Disabled),
-            Err(error) => return Err(error),
-        };
-        let invalid = || io::Error::new(io::ErrorKind::InvalidData, "Planification invalide.");
-        let settings: Settings = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
-        if settings.version != 1 {
-            return Err(invalid());
-        }
-        let Some(schedule) = settings.background_schedule.filter(|s| s.enabled) else {
-            return Ok(Self::Disabled);
-        };
-        let mut windows = Vec::new();
-        for window in schedule.windows {
-            let time =
-                |value: &str| NaiveTime::parse_from_str(value, "%H:%M").map_err(|_| invalid());
-            windows.push(
-                crate::background_schedule::WeeklyWindow::new(
-                    window.day.parse().map_err(|_| invalid())?,
-                    time(&window.start)?,
-                    time(&window.end)?,
-                )
-                .map_err(|_| invalid())?,
-            );
-        }
-        Ok(Self::Hours(
-            WeeklySchedule::new(windows).map_err(|_| invalid())?,
-        ))
+        crate::library::profile_schedule::read(profile)?.policy()
     }
 
     pub(crate) fn requires_usage(&self) -> bool {

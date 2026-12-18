@@ -11,6 +11,7 @@ webview-face-job-qualification = []
 tauri-build = "2"
 
 [dependencies]
+tempfile = "3"
 blake3 = "1"
 rusqlite = { version = "0.37", features = ["serialize"] }
 catalog-storage = { path = "../crates/catalog-storage" }

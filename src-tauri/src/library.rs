@@ -1,6 +1,8 @@
 //! Accès au catalogue local, protégé par les identités des racines et fichiers.
 mod background_jobs;
 mod image_analysis;
+pub(crate) mod profile_schedule;
+pub use profile_schedule::{ScheduleSettings, ScheduleWindow};
 mod thumbnail_cache;
 use catalog_storage::{CatalogStorage, LogicalFile};
 use photo_finder_catalog::{

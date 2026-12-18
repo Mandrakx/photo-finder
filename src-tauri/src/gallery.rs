@@ -185,6 +185,30 @@ fn analysis_error_line(feature: &str, error: &PublicError) -> String {
 }
 
 #[tauri::command]
+pub(crate) async fn background_schedule(
+    window: WebviewWindow,
+) -> Result<photo_finder::library::ScheduleSettings, PublicError> {
+    with_library(window, |library| {
+        library.background_schedule().map_err(io_error)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn save_background_schedule(
+    window: WebviewWindow,
+    enabled: bool,
+    windows: Option<Vec<photo_finder::library::ScheduleWindow>>,
+) -> Result<photo_finder::library::ScheduleSettings, PublicError> {
+    with_library(window, move |library| {
+        library
+            .save_background_schedule(enabled, windows)
+            .map_err(io_error)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn set_open_photo(
     window: WebviewWindow,
     photo_id: Option<String>,

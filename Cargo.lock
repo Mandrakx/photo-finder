@@ -2488,6 +2488,7 @@ dependencies = [
  "source-access",
  "tauri",
  "tauri-build",
+ "tempfile",
  "uuid",
  "webview2-com",
  "windows",
