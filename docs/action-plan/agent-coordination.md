@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-A | A0 | 3e036e6 | runtime-check · worker/faces/qualify_resolution.py et suivi U03 | 2026-12-18 18:32 UTC | 6 000 | DONE · réservé à 18:22 UTC après AI-008 et QA-001, libéré à 18:24 UTC après rejeu de 95eb076 sur main |
 | U02-Z | A0 | 4156120 | runtime-check · crates/catalog/src/connections/tests.rs et suivi U02 | 2026-12-18 18:28 UTC | 6 000 | DONE · réservé à 18:18 UTC après U02-Y, libéré à 18:20 UTC · d64a7a6 intégré, plein texte et trois exports vérifiés |
 | U02-Y | A0 | 05bb9b8 | runtime-check · library_tests.rs, support/gallery-faces.ps1 et suivi U02 | 2026-12-18 18:24 UTC | 6 000 | DONE · réservé à 18:14 UTC après U02-X, libéré à 18:16 UTC · 52327f2 intégré, trois recherches vérifiées en galerie après correction |
 | U02-X | A0 | bf0cd67 | runtime-check · PhotoViewer.tsx, support/gallery-faces.ps1 et suivi U02 | 2026-12-18 18:19 UTC | 6 000 | DONE · réservé à 18:09 UTC après U02-W, libéré à 18:13 UTC · 4209a8f intégré, correction et recherche vérifiées en WebView |
