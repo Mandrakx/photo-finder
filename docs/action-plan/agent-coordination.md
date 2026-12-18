@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-BN | A0 | 5fd5f22 | runtime-check · src/main.tsx, IndexingDashboard.tsx, src-tauri/src/library_tests.rs, src-tauri/tests/support/gallery-webview.ps1 et suivi | 2026-12-18 23:56 UTC | 8 000 | DONE · après BM/BJ, réservation de 23:42 UTC libérée à 23:47 UTC après rejeu de 2daaba5 sur main en WebView, témoin générique et reprise faciale validés |
 | U03-BM | A0 | 7f9a55e | runtime-check · lecture catalogue jobs.rs, commande Indexation gallery.rs et main.rs, test background_jobs/tests.rs, suivi U03 | 2026-12-18 23:51 UTC | 6 000 | DONE · après BI, BK et BL, réservé à 23:37 UTC et libéré à 23:40 UTC après rejeu de 30dff0e sur main, CPU et profil synthétique |
 | U03-BL | A0 | 312f306 | runtime-check · admission de qualification dans library/image_analysis.rs, pilotes WebView GPU sous src-tauri/tests, suivi U03 | 2026-12-18 23:45 UTC | 8 000 | DONE · après BH, BJ et BK, réservé à 23:30 UTC et libéré à 23:35 UTC après rejeu de f2e015a sur main, bureau Windows et CPU |
 | U03-BK | A0 | ac403dc | runtime-check · recette native GPU indisponible dans library/background_jobs/tests.rs et suivi U03 | 2026-12-18 23:40 UTC | 6 000 | DONE · après BG et BJ, réservation CPU libérée après rejeu de a16fd76 sur main avant 23:40 UTC |
