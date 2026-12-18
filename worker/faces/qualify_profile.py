@@ -79,6 +79,16 @@ NIGHT_SCENE = {
 NIGHT_IGNORE = ((0, 226, 19, 347), (104, 351, 200, 465),
                 (205, 335, 1024, 501), (478, 506, 558, 605))
 
+# Portrait NASA S69-31739 (640 × 502), lot indépendant de la calibration.
+# Cadres fixés à vue avant inférence. Aucun autre visage ni zone ambiguë.
+APOLLO_FILE = "S69-31739.jpg"
+APOLLO_DIGEST = "dc2b34c63550b50f4b62f49757b7d9d580bee50d6ae049163c751c4be537d5b4"
+APOLLO_SCENE = {
+    "gauche": (123, 170, 186, 250),
+    "centre": (278, 79, 340, 152),
+    "droite": (436, 177, 503, 255),
+}
+
 
 def detections(source, size, model, score_threshold=None):
     preview = source.resize((size, round(size * source.height / source.width)), Image.Resampling.LANCZOS)
@@ -146,11 +156,12 @@ def main():
     modes.add_argument("--tennis-scene", action="store_true", help="Mesurer le visage du joueur de tennis")
     modes.add_argument("--reception-scene", action="store_true", help="Mesurer quatre visages en salle sombre")
     modes.add_argument("--night-scene", action="store_true", help="Mesurer trois visages au rassemblement nocturne")
+    modes.add_argument("--apollo-scene", action="store_true", help="Mesurer le portrait de groupe indépendant Apollo 11")
     parser.add_argument("--compare-scores", action="store_true",
                         help="Comparer les seuils YuNet de 0,90 et 0,75 sur la scène annotée")
     args = parser.parse_args()
     if args.compare_scores and not (args.wedding_scene or args.beach_scene or args.tennis_scene
-                                    or args.reception_scene or args.night_scene):
+                                    or args.reception_scene or args.night_scene or args.apollo_scene):
         parser.error("--compare-scores exige une scène entière annotée")
     before = manifest(args.samples)
     name, digest, box, visible = "camera.png", DIGEST, FACE, VISIBLE
@@ -167,13 +178,15 @@ def main():
         name, digest, annotations = RECEPTION_FILE, RECEPTION_DIGEST, RECEPTION_SCENE
     elif args.night_scene:
         name, digest, annotations = NIGHT_FILE, NIGHT_DIGEST, NIGHT_SCENE
+    elif args.apollo_scene:
+        name, digest, annotations = APOLLO_FILE, APOLLO_DIGEST, APOLLO_SCENE
     if before[name][2] != digest:
         raise ValueError("Copie différente de celle annotée")
     with Image.open(args.samples / name) as image:
         source = image.convert("RGB")
     if args.wedding:
         source = source.crop(WEDDING_CROP)
-    widths = (384, 512, source.width) if annotations and not args.wedding_scene else (384, 512)
+    widths = (384, 512, source.width) if annotations and not (args.wedding_scene or args.apollo_scene) else (384, 512)
     for size in widths:
         for threshold in (0.90, 0.75) if args.compare_scores else (None,):
             if annotations is not None:
