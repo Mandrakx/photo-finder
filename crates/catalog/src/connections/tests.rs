@@ -1634,6 +1634,13 @@ fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision
     let initial = regions(&mut reader, &first.file_id, 1);
     assert_eq!(initial.iter().map(|r| r.1).collect::<Vec<_>>(), [0.1, 0.5]);
     assert_ne!(initial[0].0, initial[1].0);
+    // La deuxième copie était déjà cataloguée avant cette première publication.
+    let shared = regions(&mut reader, &second.file_id, 1);
+    assert_eq!(shared.iter().map(|r| r.1).collect::<Vec<_>>(), [0.1, 0.5]);
+    assert_ne!(shared[0].0, shared[1].0);
+    assert!(shared
+        .iter()
+        .all(|r| initial.iter().all(|other| other.0 != r.0)));
     // Une copie importée après l'analyse réutilise le cache dès son ajout.
     let copy = FileLocation {
         photo_id: "copy".into(),
@@ -1672,11 +1679,7 @@ fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision
             .unwrap();
     }
     assert_eq!(regions(&mut reader, &first.file_id, 1), initial);
-    let shared = regions(&mut reader, &second.file_id, 1);
-    assert_eq!(shared.iter().map(|r| r.1).collect::<Vec<_>>(), [0.1, 0.5]);
-    assert!(shared
-        .iter()
-        .all(|r| initial.iter().all(|other| other.0 != r.0)));
+    assert_eq!(regions(&mut reader, &second.file_id, 1), shared);
     writer
         .apply_changes(&[CatalogChange::ReviseFile {
             file_id: &first.file_id,
@@ -1704,6 +1707,7 @@ fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision
     .unwrap();
     let mut reader = CatalogReader::configure(reopened).unwrap();
     assert_eq!(regions(&mut reader, &copy.file_id, 1), copied);
+    assert_eq!(regions(&mut reader, &second.file_id, 1), shared);
 }
 
 #[test]

@@ -189,7 +189,7 @@ pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Resu
                     file.revision
                 ],
             )?;
-            materialize_cached_face_regions(connection, &file.file_id)?;
+            materialize_cached_face_regions(connection, &file.content_id, Some(&file.file_id))?;
         }
         CatalogChange::ReviseFile {
             file_id,
@@ -269,7 +269,7 @@ pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Resu
                 && analysis.model_id == "yunet"
                 && analysis.model_version == "2023mar"
             {
-                materialize_cached_face_regions(connection, &file.file_id)?;
+                materialize_cached_face_regions(connection, &file.content_id, None)?;
             }
         }
         CatalogChange::AddCorrection(correction) => {
@@ -316,8 +316,12 @@ pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Resu
     Ok(())
 }
 
-/// Associe au fichier les cadres du contenu déjà analysé, dans la transaction courante.
-fn materialize_cached_face_regions(connection: &Connection, file_id: &str) -> Result<()> {
+/// À l'import, traiter le nouveau fichier. À la publication, traiter toutes les copies.
+fn materialize_cached_face_regions(
+    connection: &Connection,
+    content_id: &str,
+    file_id: Option<&str>,
+) -> Result<()> {
     connection.execute(
         "INSERT INTO main.face_regions
             (photo_id, file_id, file_revision, content_id, model_id, model_version,
@@ -328,11 +332,12 @@ fn materialize_cached_face_regions(connection: &Connection, file_id: &str) -> Re
                 box.value ->> '$.height', box.value ->> '$.score'
          FROM main.files f JOIN main.analyses a USING (content_id)
          JOIN json_each(a.payload_json, '$.faces') box
-         WHERE f.file_id = ?1 AND a.kind = 'faces' AND a.model_id = 'yunet'
+         WHERE f.content_id = ?1 AND (?2 IS NULL OR f.file_id = ?2)
+             AND a.kind = 'faces' AND a.model_id = 'yunet'
              AND a.model_version = '2023mar'
          ON CONFLICT (photo_id, file_id, file_revision, content_id, model_id,
                       model_version, detection_index) DO NOTHING",
-        [file_id],
+        (content_id, file_id),
     )?;
     Ok(())
 }
