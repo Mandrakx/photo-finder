@@ -687,7 +687,7 @@ fn seed_face_webview_catalog() {
     assert_eq!(before, source_manifest(&source));
 }
 
-/// Recette U03-S : interruption entre deux publications dans un album déjà importé.
+/// U03-S/T : pause persistante entre deux lots YuNet sur un album déjà importé.
 #[test]
 #[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]
 fn resumes_imported_face_copies_after_reopen() {
@@ -734,16 +734,68 @@ fn resumes_imported_face_copies_after_reopen() {
             })
             .collect::<Vec<_>>()
     };
-    let analyze = |library: &Library, id: &str| {
-        serde_json::to_value(
-            library
-                .analyze_faces(id)
-                .unwrap_or_else(|e| panic!("{}", e.code())),
-        )
-        .unwrap()
+    use crate::worker::scheduler::{BackgroundDispatcher, DispatchStep};
+    use photo_finder_catalog::{JobCheckpoint, JobState, StoredJob};
+
+    let dispatch_one = |library: &Library, expected: &StoredJob| {
+        let dispatcher = BackgroundDispatcher::default();
+        let wake = dispatcher.waker();
+        let mut selected = false;
+        library
+            .dispatch_background_jobs(
+                dispatcher,
+                "faces",
+                || {
+                    wake.stop(); // Une seule sélection, même si la file est vide.
+                    chrono::DateTime::UNIX_EPOCH.naive_utc()
+                },
+                |_, job| {
+                    assert_eq!(job, *expected);
+                    let result = library.run_face_batch(&job)?;
+                    assert_eq!(result.checkpoint.state, JobState::Completed);
+                    assert_eq!(result.checkpoint.completed, 1);
+                    assert_eq!(result.attempts, 1);
+                    selected = true;
+                    Ok(DispatchStep::NextBatch)
+                },
+            )
+            .unwrap();
+        assert!(selected);
+    };
+    let wake = BackgroundDispatcher::default().waker();
+    let enqueue = |id| {
+        library
+            .enqueue_face_detection(id, &wake)
+            .unwrap_or_else(|e| panic!("{}", e.code()))
     };
     assert_eq!(pending(&library).len(), 2);
-    let first = analyze(&library, portrait);
+    let movie = &files
+        .iter()
+        .find(|f| f.file.relative_path == "movie.jpg")
+        .unwrap()
+        .file
+        .photo_id;
+    let second = enqueue(movie);
+    let paused = library
+        .checkpoint_background_job(
+            &second,
+            JobCheckpoint {
+                state: JobState::Paused,
+                ..second.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
+    let first_job = enqueue(portrait);
+    dispatch_one(&library, &first_job);
+    assert!(library
+        .reader()
+        .unwrap()
+        .next_background_job("faces")
+        .unwrap()
+        .is_none());
+    let first =
+        serde_json::to_value(library.face_detections(portrait).ok().flatten().unwrap()).unwrap();
     assert_eq!(first["faces"].as_array().unwrap().len(), 3);
     assert_eq!(source_manifest(&fixture.source), before);
     drop(library);
@@ -752,7 +804,33 @@ fn resumes_imported_face_copies_after_reopen() {
     let remaining = pending(&library);
     assert_eq!(remaining.len(), 1);
     assert_ne!(&remaining[0], portrait);
-    analyze(&library, &remaining[0]);
+    assert_eq!(&remaining[0], movie);
+    assert_eq!(
+        library
+            .reader()
+            .unwrap()
+            .job(&paused.spec.job_id)
+            .unwrap()
+            .as_ref(),
+        Some(&paused)
+    );
+    let resumed = library
+        .checkpoint_background_job(
+            &paused,
+            JobCheckpoint {
+                state: JobState::Queued,
+                ..paused.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
+    dispatch_one(&library, &resumed);
+    assert!(library
+        .reader()
+        .unwrap()
+        .next_background_job("faces")
+        .unwrap()
+        .is_none());
     drop(library);
 
     let library = Library::open(&fixture.profile).unwrap();

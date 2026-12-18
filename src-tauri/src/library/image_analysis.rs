@@ -2,7 +2,8 @@ use super::{DisplaySize, FacePersonChoice, Library};
 use crate::worker::scheduler::BackgroundWake;
 use crate::{worker, PublicError};
 use photo_finder_catalog::{
-    Analysis, CatalogChange, CatalogWriter, FileLocation, GalleryOriginal, JobSpec, StoredJob,
+    Analysis, CatalogChange, CatalogWriter, FileLocation, GalleryOriginal, JobCheckpoint, JobSpec,
+    JobState, StoredJob,
 };
 use photo_finder_indexer::decode::DecodeError;
 use serde::de::IgnoredAny;
@@ -157,15 +158,88 @@ impl Library {
         let _model = self.image_analysis.lock().map_err(|_| internal())?;
         let location = self.analysis_source(photo_id)?;
         let file = &location.file;
-        let analysis = match self.stored_image_analysis(file, worker::FACES)? {
-            Some(stored) => stored,
-            None => self
-                .infer_image(&location, worker::FACES)?
-                .into_face_analysis()
-                .map_err(worker::preview_worker_error)?,
-        };
+        let analysis = self.face_analysis_for(&location)?;
         self.publish_image_analysis(file, &analysis)?;
         self.read_faces(photo_id, Some(file))?.ok_or_else(internal)
+    }
+
+    fn face_analysis_for(&self, location: &GalleryOriginal) -> Result<Analysis, PublicError> {
+        match self.stored_image_analysis(&location.file, worker::FACES)? {
+            Some(stored) => Ok(stored),
+            None => self
+                .infer_image(location, worker::FACES)?
+                .into_face_analysis()
+                .map_err(worker::preview_worker_error),
+        }
+    }
+
+    /// Exécute une demande faciale après admission du lot par le répartiteur.
+    pub fn run_face_batch(&self, job: &StoredJob) -> io::Result<StoredJob> {
+        let spec = worker::FACES;
+        if job.spec.operation != spec.kind
+            || job.spec.configuration != format!("{}/{}/cpu", spec.model, spec.model_version)
+        {
+            return Err(io::Error::other("Configuration de détection incompatible."));
+        }
+        let _model = self
+            .image_analysis
+            .lock()
+            .map_err(|_| io::Error::other("Moteur indisponible."))?;
+        let running = self.checkpoint_background_job(
+            job,
+            JobCheckpoint {
+                state: JobState::Running,
+                ..job.checkpoint
+            },
+            &[],
+        )?;
+        let location = self
+            .reader()?
+            .gallery_original_by_file(&job.spec.target_id)
+            .map_err(io::Error::other)?;
+        let outcome = location
+            .as_ref()
+            .filter(|item| {
+                item.file.revision == job.spec.target_revision
+                    && item.file.source_id == job.spec.source_id
+            })
+            .ok_or_else(|| PublicError::from_code("REVISION_CONFLICT"))
+            .and_then(|item| {
+                self.face_analysis_for(item)
+                    .map(|analysis| (&item.file, analysis))
+            });
+        match outcome {
+            Ok((file, analysis)) => self.checkpoint_background_job(
+                &running,
+                JobCheckpoint {
+                    state: JobState::Completed,
+                    completed: 1,
+                    total: Some(1),
+                    ..running.checkpoint
+                },
+                &[CatalogChange::PublishAnalysis {
+                    file,
+                    analysis: &analysis,
+                }],
+            ),
+            Err(error) => {
+                let offline = error.code() == "SOURCE_OFFLINE";
+                self.checkpoint_background_job(
+                    &running,
+                    JobCheckpoint {
+                        state: if offline {
+                            JobState::WaitingSource
+                        } else {
+                            JobState::Failed
+                        },
+                        failed: i64::from(!offline),
+                        total: Some(1),
+                        ..running.checkpoint
+                    },
+                    &[],
+                )
+            }
+        }
     }
 
     /// Analyse l'aperçu du fichier principal et publie pour la révision lue.

@@ -108,8 +108,21 @@ impl CatalogReader {
     }
 
     pub fn gallery_original(&mut self, photo_id: &str) -> Result<Option<GalleryOriginal>> {
+        self.local_gallery_original("p.photo_id", photo_id)
+    }
+
+    /// Retrouve la cible d’un travail de fond si elle représente toujours la photo.
+    pub fn gallery_original_by_file(&mut self, file_id: &str) -> Result<Option<GalleryOriginal>> {
+        self.local_gallery_original("p.file_id", file_id)
+    }
+
+    fn local_gallery_original(
+        &mut self,
+        key: &'static str,
+        id: &str,
+    ) -> Result<Option<GalleryOriginal>> {
         self.snapshot(|tx| {
-            tx.prepare_cached(
+            tx.prepare_cached(&format!(
                 "SELECT s.root_path,i.root_identity,c.byte_size,c.blake3,
                         f.file_id,f.photo_id,f.source_id,f.content_id,
                         f.relative_path,f.location_key,f.file_revision
@@ -118,9 +131,9 @@ impl CatalogReader {
                  JOIN main.local_source_identities i USING(source_id)
                  JOIN main.files f USING(file_id)
                  JOIN main.contents c USING(content_id)
-                 WHERE p.photo_id=?1 AND s.kind='local' AND c.blake3 IS NOT NULL",
-            )?
-            .query_row([photo_id], |row| {
+                 WHERE {key}=?1 AND s.kind='local' AND c.blake3 IS NOT NULL",
+            ))?
+            .query_row([id], |row| {
                 Ok(GalleryOriginal {
                     root: row.get(0)?,
                     root_identity: row.get(1)?,
