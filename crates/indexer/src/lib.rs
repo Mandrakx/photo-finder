@@ -12,5 +12,7 @@ pub use formats::PhotoFormat;
 pub use selection::{select_photos, PhotoSelection, SelectionEntry, SelectionIssue};
 mod reconcile;
 mod resume;
-pub use reconcile::{reconcile_source, ScanReport};
+mod scope;
+pub use reconcile::{reconcile_scoped_source, reconcile_source, ScanReport};
 pub use resume::{process_in_batches, ResumePoint};
+pub use scope::FolderScope;

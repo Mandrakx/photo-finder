@@ -66,6 +66,15 @@ impl Iterator for SourceInventory<'_> {
     type Item = InventoryEntry;
 
     fn next(&mut self) -> Option<Self::Item> {
+        self.next_visiting(|_| true)
+    }
+}
+
+impl SourceInventory<'_> {
+    pub fn next_visiting(
+        &mut self,
+        mut visit: impl FnMut(&std::path::Path) -> bool,
+    ) -> Option<InventoryEntry> {
         self.current_file = None;
         loop {
             let frame = self.stack.last_mut()?;
@@ -89,6 +98,9 @@ impl Iterator for SourceInventory<'_> {
                 });
             }
             let relative_path = frame.path.join(&entry.name);
+            if entry.is_directory() && !visit(&relative_path) {
+                continue;
+            }
             if entry.is_redirected() {
                 return Some(InventoryEntry::Incomplete {
                     relative_path,

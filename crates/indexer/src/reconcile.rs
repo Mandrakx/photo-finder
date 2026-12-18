@@ -1,4 +1,4 @@
-use crate::{fingerprint_original, metadata::ExtractedMetadata, select_photos, SelectionEntry};
+use crate::{fingerprint_original, metadata::ExtractedMetadata, SelectionEntry};
 use photo_finder_catalog::indexing::{IndexedFile, IndexedUpdate, INDEX_BATCH_SIZE};
 use photo_finder_catalog::{CatalogReader, CatalogWriter};
 use source_access::{open_original, OriginalReader, RootRegistry, SourceRef};
@@ -7,7 +7,7 @@ use std::io::{self, Read};
 use std::path::Path;
 use std::time::SystemTime;
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, serde::Serialize)]
 pub struct ScanReport {
     pub created: usize,
     pub modified: usize,
@@ -53,6 +53,22 @@ pub fn reconcile_source(
     root: &Path,
     reader: &mut CatalogReader,
     writer: &mut CatalogWriter,
+    extract: impl FnMut(&SourceRef, u64, SystemTime) -> io::Result<ExtractedMetadata>,
+    on_commit: impl FnMut(&ScanReport) -> bool,
+) -> io::Result<ScanReport> {
+    reconcile_scoped_source(
+        registry, source_id, root, reader, writer, None, extract, on_commit,
+    )
+}
+
+#[allow(clippy::too_many_arguments)] // Même moteur de réconciliation pour une racine entière ou une sélection.
+pub fn reconcile_scoped_source(
+    registry: &RootRegistry,
+    source_id: &str,
+    root: &Path,
+    reader: &mut CatalogReader,
+    writer: &mut CatalogWriter,
+    scope: Option<&crate::FolderScope>,
     mut extract: impl FnMut(&SourceRef, u64, SystemTime) -> io::Result<ExtractedMetadata>,
     mut on_commit: impl FnMut(&ScanReport) -> bool,
 ) -> io::Result<ScanReport> {
@@ -62,12 +78,18 @@ pub fn reconcile_source(
     let previous = reader
         .indexed_files(source_id, root_text)
         .map_err(db_error)?;
+    let previous: Vec<_> = previous
+        .into_iter()
+        .filter(|file| {
+            scope.is_none_or(|scope| scope.includes_file(Path::new(&file.file.relative_path)))
+        })
+        .collect();
     let by_path: HashMap<_, _> = previous
         .iter()
         .map(|f| (f.file.location_key.as_str(), f))
         .collect();
     let mut report = ScanReport::default();
-    let (mut inventory, collisions) = scan_paths(registry, root, &mut report)?;
+    let (mut inventory, collisions) = scan_paths(registry, root, scope, &mut report)?;
     let missing: Vec<_> = previous
         .iter()
         .filter(|old| !inventory.contains_key(&old.file.location_key))
@@ -207,11 +229,18 @@ pub fn reconcile_source(
 fn scan_paths(
     registry: &RootRegistry,
     root: &Path,
+    scope: Option<&crate::FolderScope>,
     report: &mut ScanReport,
 ) -> io::Result<(BTreeMap<String, Candidate>, HashSet<String>)> {
     let mut inventory = BTreeMap::new();
     let mut collisions = HashSet::new();
-    for entry in select_photos(registry, root, |_| false)? {
+    let selection = crate::selection::scoped_photos(
+        registry,
+        root,
+        |path| scope.is_some_and(|s| !s.includes_file(path) && !s.visits(path)),
+        |folder| scope.is_none_or(|s| s.visits(folder)),
+    )?;
+    for entry in selection {
         let SelectionEntry::Photo {
             relative_path,
             byte_size,
@@ -222,6 +251,9 @@ fn scan_paths(
             report.issues += 1;
             continue;
         };
+        if scope.is_some_and(|s| !s.includes_file(&relative_path)) {
+            continue;
+        }
         let path = relative_path
             .to_str()
             .ok_or(io::ErrorKind::InvalidData)?

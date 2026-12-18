@@ -42,13 +42,30 @@ where
     Ok(PhotoSelection {
         inventory: registry.inventory(root)?,
         is_excluded,
+        visit_directory: Box::new(always_visit),
         header: Vec::with_capacity(HEADER_BYTES as usize),
     })
+}
+
+fn always_visit(_: &Path) -> bool {
+    true
+}
+
+pub(crate) fn scoped_photos<'a, F: FnMut(&Path) -> bool>(
+    registry: &'a RootRegistry,
+    root: &Path,
+    is_excluded: F,
+    visit_directory: impl FnMut(&Path) -> bool + 'a,
+) -> io::Result<PhotoSelection<'a, F>> {
+    let mut selection = select_photos(registry, root, is_excluded)?;
+    selection.visit_directory = Box::new(visit_directory);
+    Ok(selection)
 }
 
 pub struct PhotoSelection<'a, F> {
     inventory: SourceInventory<'a>,
     is_excluded: F,
+    visit_directory: Box<dyn FnMut(&Path) -> bool + 'a>,
     header: Vec<u8>,
 }
 
@@ -57,7 +74,7 @@ impl<F: FnMut(&Path) -> bool> Iterator for PhotoSelection<'_, F> {
 
     fn next(&mut self) -> Option<Self::Item> {
         loop {
-            match self.inventory.next()? {
+            match self.inventory.next_visiting(&mut self.visit_directory)? {
                 InventoryEntry::Incomplete {
                     relative_path,
                     reason,

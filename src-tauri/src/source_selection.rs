@@ -45,6 +45,20 @@ impl SourceSelection {
             .ok_or_else(|| PublicError::from_code("INVALID_REQUEST"))
     }
 
+    pub(crate) fn locations(&self) -> Result<Vec<(String, PathBuf, Vec<u8>)>, PublicError> {
+        let folders = self.0.lock().map_err(|_| internal_error())?;
+        Ok(folders
+            .iter()
+            .map(|folder| {
+                (
+                    folder.id.to_string(),
+                    folder.path.clone(),
+                    folder.identity.clone(),
+                )
+            })
+            .collect())
+    }
+
     fn snapshot(&self) -> Result<Vec<DisplayFolder>, PublicError> {
         let folders = self.0.lock().map_err(|_| internal_error())?;
         Ok(folders.iter().map(Folder::display).collect())

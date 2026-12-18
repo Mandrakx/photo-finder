@@ -4,6 +4,7 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 mod error;
+mod folder_tree;
 mod gallery;
 mod source_selection;
 
@@ -62,6 +63,9 @@ fn main() -> tauri::Result<()> {
             gallery::photo_preview,
             heic_available,
             gallery::import_source,
+            folder_tree::folder_roots,
+            folder_tree::read_folder,
+            folder_tree::index_folders,
             source_selection::selected_folders,
             source_selection::choose_folder,
             source_selection::remove_folder,

@@ -18,7 +18,7 @@ fn internal() -> PublicError {
     PublicError::from_code("INTERNAL_ERROR")
 }
 
-fn io_error(error: io::Error) -> PublicError {
+pub(crate) fn io_error(error: io::Error) -> PublicError {
     let code = match error.kind() {
         io::ErrorKind::PermissionDenied => "UNSAFE_DESTINATION",
         io::ErrorKind::InvalidInput => "INVALID_REQUEST",
@@ -40,7 +40,7 @@ impl Gallery {
     }
 }
 
-async fn with_library<T: Send + 'static>(
+pub(crate) async fn with_library<T: Send + 'static>(
     window: WebviewWindow,
     task: impl FnOnce(&Arc<Library>) -> Result<T, PublicError> + Send + 'static,
 ) -> Result<T, PublicError> {
@@ -82,7 +82,7 @@ fn import_selected(
     Ok(report)
 }
 
-fn availability(location: Option<(String, Vec<u8>, String)>) -> &'static str {
+pub(crate) fn availability(location: Option<(String, Vec<u8>, String)>) -> &'static str {
     let Some((root, identity, relative)) = location else {
         return "source_offline";
     };

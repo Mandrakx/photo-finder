@@ -9,7 +9,7 @@ use photo_finder_catalog::{
 use photo_finder_indexer::{
     decode::{render_original, DisplaySize},
     metadata::ExtractedMetadata,
-    reconcile_source, ExactFingerprint, PhotoFormat, ScanReport,
+    reconcile_scoped_source, ExactFingerprint, FolderScope, PhotoFormat, ScanReport,
 };
 use source_access::{CatalogFile, CatalogFiles, RootRegistry, SourceRef};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -294,17 +294,39 @@ impl Library {
     }
 
     pub fn import(&self, id: &str, path: &Path, identity: &[u8]) -> io::Result<ScanReport> {
-        self.import_with(id, path, identity, |source, size, modified| {
+        self.import_scoped(id, path, identity, None)
+    }
+
+    pub fn import_scoped(
+        &self,
+        id: &str,
+        path: &Path,
+        identity: &[u8],
+        scope: Option<&FolderScope>,
+    ) -> io::Result<ScanReport> {
+        self.import_with_scope(id, path, identity, scope, |source, size, modified| {
             crate::worker::extract_metadata(source, size, modified)
                 .map_err(|_| io::Error::other("Échec de l’extraction des métadonnées."))
         })
     }
 
+    #[cfg(test)]
     fn import_with(
         &self,
         id: &str,
         path: &Path,
         identity: &[u8],
+        extract: impl FnMut(&SourceRef, u64, SystemTime) -> io::Result<ExtractedMetadata>,
+    ) -> io::Result<ScanReport> {
+        self.import_with_scope(id, path, identity, None, extract)
+    }
+
+    fn import_with_scope(
+        &self,
+        id: &str,
+        path: &Path,
+        identity: &[u8],
+        scope: Option<&FolderScope>,
         extract: impl FnMut(&SourceRef, u64, SystemTime) -> io::Result<ExtractedMetadata>,
     ) -> io::Result<ScanReport> {
         let mut registry = self
@@ -340,12 +362,13 @@ impl Library {
                 )
             })
             .map_err(io::Error::other)?;
-        reconcile_source(
+        reconcile_scoped_source(
             &registry,
             &effective,
             Path::new(&registered),
             &mut reader,
             &mut writer,
+            scope,
             extract,
             |_| true,
         )

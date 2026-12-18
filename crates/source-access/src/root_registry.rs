@@ -118,6 +118,40 @@ impl RootRegistry {
     /// Le consommateur peut dépiler un lot puis reprendre avec le même itérateur.
     /// Une erreur locale signale un périmètre non vérifié sans arrêter ses voisins.
     pub fn inventory(&self, path: &Path) -> io::Result<SourceInventory<'_>> {
+        SourceInventory::new(self, self.inventory_root(path)?)
+    }
+
+    /// Lit uniquement les sous-dossiers immédiats d'une racine ou d'une branche.
+    pub fn child_directories(&self, path: &Path, relative: &Path) -> io::Result<Vec<String>> {
+        let _root = self.inventory_root(path)?;
+        if !relative
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)))
+        {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let branch = DirectoryChain::open_for_inventory(&path.join(relative))?;
+        let mut cursor = branch.enumerate()?;
+        let mut buffer = vec![0; 8192];
+        let mut directories = Vec::new();
+        while let Some(entries) = cursor.next_page(&mut buffer)? {
+            for entry in entries {
+                if entry.is_directory() && !entry.is_redirected() {
+                    if let Some(name) = entry
+                        .name
+                        .to_str()
+                        .filter(|name| crate::windows_names::is_simple_name(name))
+                    {
+                        directories.push(name.to_owned());
+                    }
+                }
+            }
+        }
+        directories.sort_unstable_by_key(|name| name.to_lowercase());
+        Ok(directories)
+    }
+
+    fn inventory_root(&self, path: &Path) -> io::Result<DirectoryChain> {
         let invalid = |_| io::Error::from(io::ErrorKind::PermissionDenied);
         let registered = self
             .sources
@@ -130,7 +164,7 @@ impl RootRegistry {
             return Err(invalid(UnsafeDestination));
         }
         ensure_separate(&root, &self.reserved).map_err(invalid)?;
-        SourceInventory::new(self, root)
+        Ok(root)
     }
 }
 

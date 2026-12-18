@@ -534,3 +534,69 @@ impl Library {
         (library, writer)
     }
 }
+
+#[test]
+fn scoped_import_excludes_siblings_and_preserves_existing_entries() {
+    let image = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");
+    let f = Fixture::with_image(image);
+    let a = f.source.join("A");
+    let b = f.source.join("B");
+    let skipped = a.join("Skip");
+    let setup = RootRegistry::new(&[], &[]).unwrap();
+    for dir in [&a, &b, &skipped] {
+        setup.ensure_application_directory(dir).unwrap();
+        let root = setup.writable_root(dir).unwrap();
+        create_output(&root, "copy.jpg")
+            .unwrap()
+            .write_all(image)
+            .unwrap();
+    }
+    let lib = Library::open(&f.profile).unwrap();
+    let scope = FolderScope::new([("A".into(), true), ("A/Skip".into(), false)]).unwrap();
+    let report = lib
+        .import_with_scope("one", &f.source, &f.identity, Some(&scope), extract)
+        .unwrap();
+    assert_eq!((report.created, report.issues), (1, 0));
+    let read = || {
+        lib.reader()
+            .unwrap()
+            .indexed_files("one", f.source.to_str().unwrap())
+            .unwrap()
+    };
+    let files = read();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].file.relative_path, "A/copy.jpg");
+    let photo_id = files[0].file.photo_id.clone();
+    let scope = FolderScope::new([("B".into(), true)]).unwrap();
+    let report = lib
+        .import_with_scope("one", &f.source, &f.identity, Some(&scope), extract)
+        .unwrap();
+    assert_eq!((report.created, report.missing), (1, Some(0)));
+    let files = read();
+    assert_eq!(files.len(), 2);
+    assert!(files.iter().any(|file| file.file.photo_id == photo_id));
+    let mut registry = RootRegistry::new(&[], &[]).unwrap();
+    registry.add_source(&f.source).unwrap();
+    assert_eq!(
+        registry
+            .child_directories(&f.source, Path::new(""))
+            .unwrap(),
+        vec!["A", "B"]
+    );
+    assert_eq!(
+        registry
+            .child_directories(&f.source, Path::new("A"))
+            .unwrap(),
+        vec!["Skip"]
+    );
+    for dir in [a, b, skipped] {
+        assert_eq!(fs::read(dir.join("copy.jpg")).unwrap(), image);
+        assert_eq!(
+            fs::read_dir(dir)
+                .unwrap()
+                .filter(|entry| entry.as_ref().unwrap().file_type().unwrap().is_file())
+                .count(),
+            1
+        );
+    }
+}
