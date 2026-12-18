@@ -17,13 +17,13 @@ Le plan confirme que FAC-001 est encore TODO avec des preuves partielles seuleme
 ## Correctif apporté
 
 - La visionneuse présente le code d’erreur public et son identifiant de corrélation pour les échecs de lecture et d’analyse d’objets et de visages.
-- Tauri consigne chaque échec de ces quatre opérations dans `analysis-errors.log`, sous le profil applicatif. Une ligne contient l’heure Unix, le type d’opération, le code public et l’identifiant. Aucun chemin source, identifiant de photo, nom de personne ou contenu de `stderr` n’est écrit.
-- Le journal est remis à zéro lorsqu’il dépasse 256 Kio.
+- Tauri consigne chaque échec de ces quatre opérations dans le journal unique `logs/photo-finder.log` du profil applicatif, partagé avec les jalons de démarrage WebView2. Une ligne `ANALYSIS_ERROR` contient l’heure Unix, le type d’opération, le code public et l’identifiant. Aucun chemin source, identifiant de photo, nom de personne ou contenu de `stderr` n’est écrit.
+- Au démarrage, le journal passe en `photo-finder.log.1` lorsqu’il dépasse 1 Mio.
 
 ## Vérifications à effectuer sur l’application
 
 1. Reproduire une erreur et relever le code ainsi que l’identifiant affichés.
-2. Ouvrir `analysis-errors.log` dans le dossier de données locales de Photo Finder et vérifier la ligne de même identifiant.
+2. Ouvrir `logs/photo-finder.log` dans le dossier de données locales de Photo Finder et vérifier la ligne de même identifiant.
 3. Vérifier à côté de l’exécutable réellement lancé la présence de `worker-runtime/python.exe`, puis comparer ce runtime au dossier préparé par `worker/distribution/prepare-runtime.ps1`.
 4. Réessayer les deux traitements sur une copie de test et confirmer le résultat ou utiliser le code/corrélation pour poursuivre le diagnostic.
 

@@ -20,11 +20,11 @@ $since = (Get-Date).AddHours(-$LookbackHours)
 $os = Get-CimInstance Win32_OperatingSystem
 "Windows: $($os.Caption) version=$($os.Version) build=$($os.BuildNumber)" | Add-Content -LiteralPath $capture -Encoding UTF8
 
-$startupLog = Join-Path $logRoot 'startup.log'
+$startupLog = Join-Path $logRoot 'photo-finder.log'
 if (Test-Path -LiteralPath $startupLog) {
     Get-Content -LiteralPath $startupLog -Tail 250 | Add-Content -LiteralPath $capture -Encoding UTF8
 } else {
-    '[startup.log not found]' | Add-Content -LiteralPath $capture -Encoding UTF8
+    '[photo-finder.log not found]' | Add-Content -LiteralPath $capture -Encoding UTF8
 }
 
 @('', '=== Windows Application Error / WER events ===') | Add-Content -LiteralPath $capture -Encoding UTF8

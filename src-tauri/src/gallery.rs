@@ -6,7 +6,6 @@ use photo_finder_indexer::ScanReport;
 use serde_json::{json, Value};
 use source_access::{open_original, RootRegistry, SourceRef};
 use std::io;
-use std::io::Write;
 use std::num::NonZeroU16;
 use std::path::{Component, Path};
 use std::sync::{Arc, Mutex};
@@ -59,39 +58,20 @@ async fn with_image_analysis<T: Send + 'static>(
     feature: &'static str,
     task: impl FnOnce(&Arc<Library>) -> Result<T, PublicError> + Send + 'static,
 ) -> Result<T, PublicError> {
-    let profile = window.path().app_local_data_dir().map_err(|_| internal())?;
     let result = with_library(window, task).await;
     if let Err(error) = &result {
-        record_analysis_error(&profile, feature, error);
+        crate::diagnostics::record(&analysis_error_line(feature, error));
     }
     result
 }
 
-fn record_analysis_error(profile: &Path, feature: &str, error: &PublicError) {
-    // Keep diagnostics in the application profile and omit photo identifiers,
-    // paths, and worker stderr, which may contain private data.
-    let path = profile.join("analysis-errors.log");
-    if let Ok(metadata) = path.metadata() {
-        if metadata.len() > 256 * 1024 {
-            let _ = std::fs::write(&path, "");
-        }
-    }
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-    {
-        let timestamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
-        let _ = writeln!(
-            file,
-            "{timestamp}\t{feature}\t{}\t{}",
-            error.code(),
-            error.correlation_id()
-        );
-    }
+// Photo identifiers, paths and worker stderr may be private: log only code and correlation.
+fn analysis_error_line(feature: &str, error: &PublicError) -> String {
+    format!(
+        "ANALYSIS_ERROR feature={feature} code={} correlation={}",
+        error.code(),
+        error.correlation_id()
+    )
 }
 
 #[tauri::command]
@@ -395,18 +375,15 @@ mod tests {
 
     #[test]
     fn image_analysis_diagnostics_log_only_safe_correlated_fields() {
-        let profile =
-            std::env::temp_dir().join(format!("photo-finder-diagnostics-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir(&profile).unwrap();
         let error = PublicError::from_code("SOURCE_OFFLINE");
-        record_analysis_error(&profile, "objects.analyze", &error);
-
-        let log = std::fs::read_to_string(profile.join("analysis-errors.log")).unwrap();
-        assert!(log.contains("\tobjects.analyze\tSOURCE_OFFLINE\t"));
-        assert!(log.contains(error.correlation_id()));
-        assert!(!log.contains("photo_id"));
-        assert!(!log.contains("source path"));
-        std::fs::remove_dir_all(profile).unwrap();
+        let line = analysis_error_line("objects.analyze", &error);
+        assert_eq!(
+            line,
+            format!(
+                "ANALYSIS_ERROR feature=objects.analyze code=SOURCE_OFFLINE correlation={}",
+                error.correlation_id()
+            )
+        );
     }
 
     fn root() -> PathBuf {

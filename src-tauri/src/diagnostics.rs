@@ -1,5 +1,5 @@
-//! Small, local startup journal for correlating native WebView2 failures.
-//! It deliberately records lifecycle markers only: no photo paths or page content.
+//! Single local journal: lifecycle markers for WebView2 failures and analysis error codes.
+//! No photo paths, photo identifiers or page content.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -22,7 +22,7 @@ fn configured_log_dir() -> Option<PathBuf> {
 }
 
 fn log_path() -> Option<PathBuf> {
-    configured_log_dir().map(|directory| directory.join("startup.log"))
+    configured_log_dir().map(|directory| directory.join("photo-finder.log"))
 }
 
 pub fn start_session() {
