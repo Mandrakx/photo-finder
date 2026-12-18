@@ -739,21 +739,31 @@ fn viewer_reads_the_same_face_ids_after_analysis_and_reopen() {
     writer
         .write(|tx| {
             tx.execute_batch(
-                "INSERT INTO people (person_id, display_name) VALUES ('one','Camille'),('two','Camille')",
+                "INSERT INTO people (person_id, display_name) VALUES ('one','Camille')",
             )
         })
         .unwrap();
+    drop(writer);
     let mut expected = result.clone();
-    for (index, person_id) in ["one", "two"].into_iter().enumerate() {
+    let choices = [
+        json!({"kind":"existing","person_id":"one"}),
+        json!({"kind":"create","display_name":" Camille "}),
+    ];
+    for (index, choice) in choices.into_iter().enumerate() {
         assert_eq!(faces[index].get("confirmed_person"), Some(&json!(null)));
-        writer
-            .confirm_face_person(photo, faces[index]["face_id"].as_str().unwrap(), person_id)
+        let person_id = library
+            .assign_face_person(
+                photo,
+                faces[index]["face_id"].as_str().unwrap(),
+                serde_json::from_value(choice).unwrap(),
+            )
+            .ok()
             .unwrap();
+        assert_eq!(person_id == "one", index == 0);
         expected["faces"][index]["confirmed_person"] =
             json!({"person_id":person_id, "display_name":"Camille"});
         assert_eq!(read(&library), expected);
     }
-    drop(writer);
     drop(library);
     let reopened = Library::open(&fixture.profile).unwrap();
     assert_eq!(read(&reopened), expected);

@@ -300,6 +300,19 @@ pub(crate) async fn analyze_photo_faces(
 }
 
 #[tauri::command]
+pub(crate) async fn assign_face_person(
+    window: WebviewWindow,
+    photo_id: String,
+    face_id: String,
+    choice: photo_finder::library::FacePersonChoice,
+) -> Result<String, PublicError> {
+    with_library(window, move |library| {
+        library.assign_face_person(&photo_id, &face_id, choice)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn photo_details(
     window: WebviewWindow,
     photo_id: String,

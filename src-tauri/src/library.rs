@@ -20,6 +20,13 @@ use std::sync::Mutex;
 use std::time::SystemTime;
 pub use thumbnail_cache::CacheStats;
 
+#[derive(serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum FacePersonChoice {
+    Existing { person_id: String },
+    Create { display_name: String },
+}
+
 struct Backing(CatalogFile);
 
 impl Read for Backing {

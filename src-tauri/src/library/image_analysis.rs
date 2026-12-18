@@ -1,4 +1,4 @@
-use super::{DisplaySize, Library};
+use super::{DisplaySize, FacePersonChoice, Library};
 use crate::worker::scheduler::BackgroundWake;
 use crate::{worker, PublicError};
 use photo_finder_catalog::{
@@ -61,6 +61,47 @@ impl Library {
         photo_id: &str,
     ) -> Result<Option<worker::ViewerFaceDetections>, PublicError> {
         self.read_faces(photo_id, None)
+    }
+
+    /// Confirme le choix explicite sur le cadre courant et renvoie l'identité enregistrée.
+    pub fn assign_face_person(
+        &self,
+        photo_id: &str,
+        face_id: &str,
+        choice: FacePersonChoice,
+    ) -> Result<String, PublicError> {
+        let invalid_choice = match &choice {
+            FacePersonChoice::Existing { person_id } => person_id.trim().is_empty(),
+            FacePersonChoice::Create { display_name } => display_name.trim().is_empty(),
+        };
+        if invalid_choice || face_id.is_empty() || !crate::frontend_contract::is_photo_id(photo_id)
+        {
+            return Err(PublicError::from_code("INVALID_REQUEST"));
+        }
+        let registry = self.registry.lock().map_err(|_| internal())?;
+        let _destination = registry
+            .application_root(&self.profile)
+            .map_err(|_| PublicError::from_code("UNSAFE_DESTINATION"))?;
+        let mut writer =
+            CatalogWriter::configure(self.storage.open_writer().map_err(|_| internal())?)
+                .map_err(|_| internal())?;
+        match choice {
+            FacePersonChoice::Existing { person_id } => writer
+                .confirm_face_person(photo_id, face_id, &person_id)
+                .map(|()| person_id),
+            FacePersonChoice::Create { display_name } => {
+                writer.create_person_for_face(photo_id, face_id, &display_name)
+            }
+        }
+        .map_err(|error| match error {
+            rusqlite::Error::QueryReturnedNoRows => PublicError::from_code("REVISION_CONFLICT"),
+            rusqlite::Error::SqliteFailure(code, _)
+                if code.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY =>
+            {
+                PublicError::from_code("INVALID_REQUEST")
+            }
+            _ => internal(),
+        })
     }
 
     fn read_faces(
