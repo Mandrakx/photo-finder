@@ -689,6 +689,7 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
   - Preuve partielle — [AI-011-A](todo-priorites.md#reprise-après-ai-011-a) vérifie sur CPU les plages hebdomadaires, les créneaux nocturnes et la prochaine ouverture selon une heure locale fournie.
   - Preuve partielle — [AI-011-B](todo-priorites.md#reprise-après-ai-011-b) vérifie sur CPU les décisions avec charge et inactivité simulées, l’admission selon la charge seule ou cumulée aux horaires et le repli CPU sans mesure GPU. Les réglages, le raccordement aux lots et les recettes applicatives restent ouverts.
   - Preuve partielle — [AI-011-C](todo-priorites.md#reprise-après-ai-011-c) transmet l’inactivité de la session Windows et la charge CPU mesurée au repos à la politique. Les mesures GPU et l’application de la politique aux lots restent ouvertes.
+  - Preuve partielle — [AI-011-D](todo-priorites.md#reprise-après-ai-011-d) raccorde le collecteur Windows à l’admission des lots de fond et à leur reprise dans l’ordonnanceur. La recette synthétique CPU vérifie les créneaux, la pause manuelle et la reprise d’une publication sans nouvelle inférence.
 
 <a id="lot-ui"></a>
 

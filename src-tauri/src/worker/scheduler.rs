@@ -1,10 +1,14 @@
-//! Serialize one confined worker's GPU operations, prioritizing interactive work at batch boundaries.
+//! Serialize one worker's inference, prioritizing interactive work at batch boundaries.
 use super::{
     InferenceBatch, InferenceResults, PhotoBatch, PhotoResult, WorkerError, WorkerSession,
 };
 use std::collections::VecDeque;
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
+
+mod planning;
+use planning::RestSampler;
+pub use planning::{BackgroundBlock, BatchOutcome, BatchWait, ScheduledBatch};
 
 /// Independently bound both queues so background producers cannot fill interactive capacity.
 const MAX_WAITING_PER_QUEUE: usize = 64;
@@ -22,6 +26,7 @@ struct State {
     next_ticket: u64,
     interactive: VecDeque<u64>,
     background: VecDeque<u64>,
+    rest: RestSampler,
 }
 
 impl State {
@@ -34,6 +39,11 @@ impl State {
 
     fn next(&self) -> Option<&u64> {
         self.interactive.front().or_else(|| self.background.front())
+    }
+
+    fn start(&mut self) {
+        self.running = true;
+        self.rest = RestSampler::default();
     }
 }
 
@@ -82,7 +92,7 @@ impl Admission {
             }
             if !state.running && state.next() == Some(&ticket) {
                 state.queue(priority).pop_front();
-                state.running = true;
+                state.start();
                 return Ok(Permit(self));
             }
             state = self.changed.wait_timeout(state, remaining).unwrap().0;
@@ -99,6 +109,14 @@ impl Admission {
             .checked_add(timeout)
             .ok_or(WorkerError::InvalidRequest)?;
         let _permit = self.acquire(priority, deadline)?;
+        self.execute(deadline, work)
+    }
+
+    fn execute<T>(
+        &self,
+        deadline: Instant,
+        work: impl FnOnce(Duration) -> Result<T, WorkerError>,
+    ) -> Result<T, WorkerError> {
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             return Err(WorkerError::TimedOut);
@@ -137,6 +155,19 @@ impl WorkerScheduler {
             .run(Priority::Background, timeout, |remaining| {
                 self.worker.infer_photo_batch(batch, remaining)
             })
+    }
+
+    /// Attempt one batch without queuing while the scheduling conditions are unmet.
+    /// The caller can retry on its next timer or availability event.
+    pub fn try_infer_scheduled<'a>(
+        &self,
+        batch: PhotoBatch<'a>,
+        request: ScheduledBatch<'_>,
+        timeout: Duration,
+    ) -> Result<BatchOutcome<Vec<PhotoResult<'a>>>, WorkerError> {
+        self.admission.try_scheduled(request, timeout, |remaining| {
+            self.worker.infer_photo_batch(batch, remaining)
+        })
     }
 
     pub fn infer_interactive(
