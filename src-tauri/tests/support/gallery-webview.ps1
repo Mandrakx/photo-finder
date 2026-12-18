@@ -10,6 +10,7 @@ param(
     [switch]$ScheduleSettings,
     [switch]$FaceJobControls,
     [switch]$FaceJobSchedule,
+    [switch]$FaceJobSchedulePause,
     [switch]$FaceJobNavigation,
     [switch]$FaceJobViewerClose,
     [string]$FaceReference,
@@ -469,6 +470,12 @@ try {
                                 throw "Travail déjà engagé hors créneau pour $($job.relative_path)."
                             }
                         }
+                        if ($FaceJobSchedulePause) {
+                            $issCardId = "job-$($queued['iss045e019776.jpg'].job_id)"
+                            $iss = Find-Control $app $elementType::AutomationIdProperty $issCardId
+                            Click-Control (Named $iss 'Mettre en pause')
+                            $null = Named $iss 'Reprendre'
+                        }
                         Click-Control (Named $app 'Paramètres')
                         $checkbox = Named $app 'Limiter les analyses de visages aux plages horaires'
                         $toggle = Get-Pattern $checkbox ([Windows.Automation.TogglePattern]::Pattern)
@@ -477,6 +484,24 @@ try {
                         Click-Control (Named $app 'Enregistrer les horaires')
                         $null = Named $app 'Horaires enregistrés.'
                         Click-Control (Named $app 'Indexation')
+                        if ($FaceJobSchedulePause) {
+                            $apollo = Find-Control $app $elementType::AutomationIdProperty "job-$($queued['S69-31739.jpg'].job_id)"
+                            $timer = [Diagnostics.Stopwatch]::StartNew()
+                            while ($apollo.Current.Name -notmatch 'Terminé\s*1 / 1 réussis · 0 en erreur') {
+                                if ($timer.Elapsed.TotalSeconds -ge 60) { throw "État Apollo inattendu : $($apollo.Current.Name)" }
+                                Start-Sleep -Milliseconds 200
+                            }
+                            $iss = Find-Control $app $elementType::AutomationIdProperty $issCardId
+                            $resume = Named $iss 'Reprendre'
+                            $paused = Read-FaceJobs
+                            $held = $paused['iss045e019776.jpg']
+                            $finished = $paused['S69-31739.jpg']
+                            if ($held.state -ne 'paused' -or $held.attempts -ne 0 -or $null -ne $held.published -or
+                                $finished.state -ne 'completed' -or $finished.attempts -ne 1 -or $null -eq $finished.published) {
+                                throw 'Après ouverture du créneau, Apollo doit être publiée et ISS rester en pause à zéro tentative.'
+                            }
+                            Click-Control $resume
+                        }
                         Assert-FinishedFaceCards 2
                         $done = Read-FaceJobs
                         foreach ($name in $queued.Keys) {
@@ -485,7 +510,12 @@ try {
                                 throw "Une tentative et une publication attendues pour $name."
                             }
                         }
-                        Write-Output "PID $($process.Id) · Apollo et ISS, de zéro à une tentative après enregistrement."
+                        if ($FaceJobSchedulePause) {
+                            if ($done['S69-31739.jpg'].published -ne $finished.published) { throw 'Publication Apollo remplacée.' }
+                            Write-Output "PID $($process.Id) · Apollo publiée, ISS à zéro tentative en pause puis publiée sur reprise manuelle."
+                        } else {
+                            Write-Output "PID $($process.Id) · Apollo et ISS, de zéro à une tentative après enregistrement."
+                        }
                         continue
                     }
                     if ($FaceJobNavigation -or $FaceJobViewerClose) {
