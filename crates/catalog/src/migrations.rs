@@ -22,6 +22,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0011_gallery_search.sql"),
     include_str!("../migrations/0012_legacy_photo_people.sql"),
     include_str!("../migrations/0013_face_regions.sql"),
+    include_str!("../migrations/0014_backfill_cached_face_regions.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
@@ -427,6 +428,55 @@ mod tests {
         assert_eq!(
             regions(&reopen(&migrate_snapshot(Some(&snapshot), None).unwrap())),
             before
+        );
+    }
+
+    #[test]
+    fn backfills_cached_regions_for_a_v13_copy_and_keeps_existing_ids() {
+        let mut db = prototype();
+        migrate(&mut db, &MIGRATIONS[..12], |_| Ok(())).unwrap();
+        db.execute_batch(
+            r#"INSERT INTO analyses VALUES ('a1','c1','faces','yunet','2023mar',
+                '{"faces":[{"x":0.1,"y":0.2,"width":0.3,"height":0.4,"score":0.95}]}');"#,
+        )
+        .unwrap();
+        migrate(&mut db, &MIGRATIONS[..13], |_| Ok(())).unwrap();
+        let regions = |db: &Connection| {
+            db.prepare("SELECT file_id, file_revision, face_id FROM face_regions ORDER BY file_id")
+                .unwrap()
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
+                })
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .unwrap()
+        };
+        let existing = regions(&db);
+        assert_eq!(existing.len(), 1);
+        db.execute_batch(
+            "INSERT INTO photos VALUES ('p2', 1);
+             INSERT INTO files VALUES ('f2','p2','s1','c1','copie.jpg','copie.jpg',4);",
+        )
+        .unwrap();
+        migrate(&mut db, MIGRATIONS, |backup| {
+            assert_eq!(version(backup), 13);
+            assert_eq!(regions(backup), existing);
+            Ok(())
+        })
+        .unwrap();
+        let repaired = regions(&db);
+        assert_eq!(repaired.len(), 2);
+        assert_eq!(repaired[0], existing[0]);
+        assert_eq!((&*repaired[1].0, repaired[1].1), ("f2", 4));
+        assert_ne!(repaired[1].2, existing[0].2);
+        let snapshot = db.serialize(MAIN_DB).unwrap();
+        assert_eq!(
+            regions(&reopen(&migrate_snapshot(Some(&snapshot), None).unwrap())),
+            repaired
         );
     }
 

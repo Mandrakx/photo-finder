@@ -79,7 +79,7 @@ fn upgrades_v11_profile_once_and_preserves_person_links() {
         let version: i32 = db
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 13);
+        assert_eq!(version, 14);
         db.execute_batch(
             "BEGIN;
             DROP TABLE face_regions;
