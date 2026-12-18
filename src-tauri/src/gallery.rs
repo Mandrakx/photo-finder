@@ -266,6 +266,44 @@ fn search_page(library: &Library, params: SearchParams) -> Result<Value, PublicE
     }))
 }
 
+fn job_snapshot(library: &Library, job_id: &str) -> Result<Value, PublicError> {
+    let job = library
+        .reader()
+        .map_err(io_error)?
+        .job(job_id)
+        .map_err(|_| internal())?
+        .ok_or_else(|| PublicError::from_code("INVALID_REQUEST"))?;
+    let checkpoint = job.checkpoint;
+    Ok(json!({
+        "version": 1,
+        "job_id": job.spec.job_id,
+        "source_id": job.spec.source_id,
+        "sequence": job.sequence,
+        "state": checkpoint.state.as_str(),
+        "stage": checkpoint.stage.as_str(),
+        "completed": checkpoint.completed,
+        "failed": checkpoint.failed,
+        "total": checkpoint.total,
+    }))
+}
+
+#[tauri::command]
+pub(crate) async fn get_job(window: WebviewWindow, request: Request) -> Value {
+    let id = request.id.clone();
+    let result = match request.job_id() {
+        Ok(job_id) => with_library(window, move |library| job_snapshot(library, &job_id)).await,
+        Err(error) => Err(error),
+    };
+    command_response(id, result)
+}
+
+fn command_response(id: String, result: Result<Value, PublicError>) -> Value {
+    match result {
+        Ok(value) => json!({"version":1,"id":id,"result":value}),
+        Err(error) => json!({"version":1,"id":id,"error":error}),
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn search(window: WebviewWindow, request: Request) -> Value {
     let id = request.id.clone();
@@ -273,10 +311,7 @@ pub(crate) async fn search(window: WebviewWindow, request: Request) -> Value {
         Ok(params) => with_library(window, move |library| search_page(library, params)).await,
         Err(error) => Err(error),
     };
-    match result {
-        Ok(page) => json!({"version":1,"id":id,"result":page}),
-        Err(error) => json!({"version":1,"id":id,"error":error}),
-    }
+    command_response(id, result)
 }
 
 #[tauri::command]
@@ -484,6 +519,38 @@ mod tests {
     use std::time::{Duration, Instant};
 
     #[test]
+    fn get_job_decodes_the_monitor_request_and_returns_correlated_errors() {
+        let decode = |version, params| {
+            let request: Request = serde_json::from_value(json!({
+                "version": version, "id": "refresh-1", "params": params
+            }))
+            .unwrap();
+            request.job_id()
+        };
+        assert_eq!(
+            decode(1, json!({"job_id":"job_1"})).ok().as_deref(),
+            Some("job_1")
+        );
+        for (version, params, code) in [
+            (2, json!({"job_id":"job_1"}), "VERSION_MISMATCH"),
+            (1, json!({}), "INVALID_REQUEST"),
+            (1, json!({"job_id":"a/b"}), "INVALID_REQUEST"),
+            (
+                1,
+                json!({"job_id":"job_1","source_id":"album"}),
+                "INVALID_REQUEST",
+            ),
+        ] {
+            let error = decode(version, params).err().unwrap();
+            let reply = command_response("refresh-1".into(), Err(error));
+            assert_eq!(reply["version"], 1);
+            assert_eq!(reply["id"], "refresh-1");
+            assert_eq!(reply["error"]["code"], code);
+            assert!(reply.get("result").is_none());
+        }
+    }
+
+    #[test]
     fn image_analysis_diagnostics_log_only_safe_correlated_fields() {
         for (feature, code) in [
             ("objects.analyze", "SOURCE_OFFLINE"),
@@ -635,6 +702,20 @@ mod tests {
         assert!(completed
             .iter()
             .all(|job| job.attempts == 1 && job.spec.source_id == "album"));
+        for job in &completed {
+            let read = || job_snapshot(&library, &job.spec.job_id).ok().unwrap();
+            let expected = json!({
+                "version":1, "job_id":job.spec.job_id, "source_id":"album",
+                "sequence":job.sequence, "state":"completed", "stage":job.checkpoint.stage.as_str(),
+                "completed":1, "failed":0, "total":1
+            });
+            assert_eq!(read(), expected);
+            assert_eq!(read(), expected);
+        }
+        assert_eq!(
+            job_snapshot(&library, "absent").err().unwrap().code(),
+            "INVALID_REQUEST"
+        );
         assert_eq!(import("alias").unchanged, 2);
         assert_eq!(
             reader

@@ -11,7 +11,7 @@ macro_rules! sqlite_enum {
         pub enum $name { $($variant),+ }
 
         impl $name {
-            fn as_str(self) -> &'static str {
+            pub fn as_str(self) -> &'static str {
                 match self { $(Self::$variant => $stored),+ }
             }
         }

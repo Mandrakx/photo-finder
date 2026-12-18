@@ -23,6 +23,19 @@ impl Request {
             .map_err(|_| PublicError::from_code("INVALID_REQUEST"))
     }
 
+    pub fn job_id(self) -> Result<String, PublicError> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Params {
+            job_id: String,
+        }
+        let params: Params = self.decode()?;
+        if !is_token(&params.job_id, 64) {
+            return Err(PublicError::from_code("INVALID_REQUEST"));
+        }
+        Ok(params.job_id)
+    }
+
     pub fn search(self) -> Result<SearchParams, PublicError> {
         let query = self.decode::<SearchParams>()?;
         if !query.valid() {
