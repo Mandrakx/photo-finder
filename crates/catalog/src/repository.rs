@@ -142,6 +142,50 @@ pub enum CatalogChange<'a> {
 }
 
 impl CatalogWriter {
+    /// Première confirmation explicite sur un cadre du fichier principal courant.
+    /// Une répétition conserve la révision. Une réattribution exige une action distincte.
+    pub fn confirm_face_person(
+        &mut self,
+        photo_id: &str,
+        face_id: &str,
+        person_id: &str,
+    ) -> Result<()> {
+        self.write(|tx| {
+            let previous: Option<String> = tx.query_row(
+                "SELECT c.person_id
+                 FROM main.gallery_primary_file p
+                 JOIN main.files f USING (file_id)
+                 JOIN main.face_regions r ON r.file_id = f.file_id AND r.photo_id = p.photo_id
+                    AND r.file_revision = f.file_revision AND r.content_id = f.content_id
+                 LEFT JOIN main.confirmed_face_people c ON c.face_id = r.face_id
+                 WHERE p.photo_id = ?1 AND r.face_id = ?2",
+                (photo_id, face_id),
+                |r| r.get(0),
+            )?;
+            if let Some(previous) = previous {
+                return if previous == person_id {
+                    Ok(())
+                } else {
+                    Err(rusqlite::Error::QueryReturnedNoRows)
+                };
+            }
+            tx.execute(
+                "INSERT INTO main.confirmed_face_people (face_id, person_id) VALUES (?1, ?2)",
+                (face_id, person_id),
+            )?;
+            tx.execute(
+                "INSERT INTO main.photo_people (photo_id, person_id) VALUES (?1, ?2)
+                 ON CONFLICT (photo_id, person_id) DO NOTHING",
+                (photo_id, person_id),
+            )?;
+            tx.execute(
+                "UPDATE main.photos SET annotation_revision = annotation_revision + 1 WHERE photo_id = ?1",
+                [photo_id],
+            )?;
+            Ok(())
+        })
+    }
+
     /// Applique les changements dans l’ordre fourni. Une erreur annule tout le lot.
     pub fn apply_changes(&mut self, changes: &[CatalogChange<'_>]) -> Result<()> {
         self.write(|transaction| {

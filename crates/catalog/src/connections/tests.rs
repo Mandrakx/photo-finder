@@ -1588,6 +1588,67 @@ fn publishes_a_new_model_version_without_overwriting_corrections_or_other_analys
 }
 
 #[test]
+fn confirms_two_faces_for_distinct_people_with_the_same_name() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, reader) = open_test_catalog(&directory, &root);
+    writer
+        .write(|tx| {
+            add_photo(tx, "p1")?;
+            tx.execute_batch(
+                "INSERT INTO people VALUES ('one','Camille'),('two','Camille');
+             INSERT INTO face_regions
+               (face_id, photo_id, file_id, file_revision, content_id, model_id,
+                model_version, detection_index, x, y, width, height, score) VALUES
+               ('left','p1','p1',1,'c1','yunet','2023mar',0,0.1,0.2,0.3,0.4,0.9),
+               ('right','p1','p1',1,'c1','yunet','2023mar',1,0.6,0.2,0.3,0.4,0.9);",
+            )
+        })
+        .unwrap();
+    writer.confirm_face_person("p1", "left", "one").unwrap();
+    assert!(writer.confirm_face_person("p1", "left", "two").is_err());
+    assert!(writer.confirm_face_person("p1", "right", "absent").is_err());
+    writer.confirm_face_person("p1", "right", "two").unwrap();
+    writer.confirm_face_person("p1", "left", "one").unwrap();
+    drop(reader);
+    drop(writer);
+    let db = Connection::open_with_flags(
+        directory.join("catalogue-synthetique.sqlite3"),
+        OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .unwrap();
+    let mut statement = db
+        .prepare(
+            "SELECT r.face_id, p.person_id FROM face_regions r
+         JOIN confirmed_face_people c ON c.face_id = r.face_id
+         JOIN photo_people p ON p.photo_id = r.photo_id AND p.person_id = c.person_id
+         ORDER BY r.face_id",
+        )
+        .unwrap();
+    let rows = statement
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<(String, String)>>>()
+        .unwrap();
+    assert_eq!(
+        rows,
+        [
+            ("left".into(), "one".into()),
+            ("right".into(), "two".into())
+        ]
+    );
+    let revision: i64 = db
+        .query_row(
+            "SELECT annotation_revision FROM photos WHERE photo_id='p1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(revision, 3);
+}
+
+#[test]
 fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
