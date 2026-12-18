@@ -47,6 +47,12 @@ BEACH_SCENE = {
     "arriere_plan": (893, 32, 927, 71),
 }
 
+# Copie OBJ-005-B (1024 × 786), joueur tête inclinée. Cadre fixé à vue
+# avant inférence sur la scène entière, en excluant la casquette.
+TENNIS_FILE = "13b9d8ab697d0893.jpg"
+TENNIS_DIGEST = "7a4fe8e4d8e3b2e16fc9a8f45339930f6c20509105ebb8608305e1195501d678"
+TENNIS_SCENE = {"joueur": (635, 165, 710, 248)}
+
 
 def detections(source, size, model):
     preview = source.resize((size, round(size * source.height / source.width)), Image.Resampling.LANCZOS)
@@ -101,23 +107,28 @@ def main():
     modes.add_argument("--wedding", action="store_true", help="Mesurer le profil de la copie de mariage OBJ-005-B")
     modes.add_argument("--wedding-scene", action="store_true", help="Mesurer les quatre visages en contexte")
     modes.add_argument("--beach-scene", action="store_true", help="Mesurer les deux petits visages sur la plage")
+    modes.add_argument("--tennis-scene", action="store_true", help="Mesurer le visage du joueur de tennis")
     args = parser.parse_args()
     before = manifest(args.samples)
     name, digest, box, visible = "camera.png", DIGEST, FACE, VISIBLE
+    annotations = None
     if args.wedding or args.wedding_scene:
         name, digest, box, visible = WEDDING_FILE, WEDDING_DIGEST, WEDDING_FACE, WEDDING_VISIBLE
+        if args.wedding_scene:
+            annotations = WEDDING_SCENE
     elif args.beach_scene:
-        name, digest = BEACH_FILE, BEACH_DIGEST
+        name, digest, annotations = BEACH_FILE, BEACH_DIGEST, BEACH_SCENE
+    elif args.tennis_scene:
+        name, digest, annotations = TENNIS_FILE, TENNIS_DIGEST, TENNIS_SCENE
     if before[name][2] != digest:
         raise ValueError("Copie différente de celle annotée")
     with Image.open(args.samples / name) as image:
         source = image.convert("RGB")
     if args.wedding:
         source = source.crop(WEDDING_CROP)
-    widths = (384, 512, source.width) if args.beach_scene else (384, 512)
+    widths = (384, 512, source.width) if args.beach_scene or args.tennis_scene else (384, 512)
     for size in widths:
-        if args.wedding_scene or args.beach_scene:
-            annotations = BEACH_SCENE if args.beach_scene else WEDDING_SCENE
+        if annotations is not None:
             result = measure_scene(source, size, args.model, annotations)
         else:
             result = measure(source, size, args.model, box, visible)
