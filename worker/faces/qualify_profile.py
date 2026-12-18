@@ -1,7 +1,6 @@
-"""Mesurer les repères visibles de YuNet sur le profil du photographe."""
+"""Mesurer les repères visibles de YuNet sur deux vues de profil annotées."""
 
 import argparse
-import hashlib
 import json
 import sys
 from math import dist
@@ -21,8 +20,16 @@ DIGEST = "b0793d2adda0fa6ae899c03989482bff9a42d3d5690fc7e3648f2795d730c23a"
 FACE = (182, 112, 256, 200)
 VISIBLE = {"right_eye": (237, 147), "nose": (252, 168), "right_mouth": (231, 182)}
 
+# Copie OBJ-005-B, scène de mariage (1024 × 684). Le carré isole le marié.
+# Cadre et points annotés à vue dans le repère du carré, avant inférence.
+WEDDING_FILE = "fbde77a07ece0cc0.jpg"
+WEDDING_DIGEST = "70662dbb17d1bbf190d01da6df341d805693f71c54172b64fd9d197948eed534"
+WEDDING_CROP = (736, 76, 1024, 364)
+WEDDING_FACE = (11, 99, 187, 273)
+WEDDING_VISIBLE = {"left_eye": (60, 151), "nose": (13, 184), "left_mouth": (59, 212)}
 
-def measure(source, size, model):
+
+def measure(source, size, model, reference_box, visible):
     preview = source.resize((size, size), Image.Resampling.LANCZOS)
     detector = PreviewDetector(model, "preview", preview)
     item = BatchInput("profile", "preview", None)
@@ -31,15 +38,15 @@ def measure(source, size, model):
     for face in faces:
         x, y = face["x"] * source.width, face["y"] * source.height
         box = (x, y, x + face["width"] * source.width, y + face["height"] * source.height)
-        overlap = iou(box, FACE)
+        overlap = iou(box, reference_box)
         if overlap >= 0.5:
             matches.append((overlap, face))
     result = dict(size=size, missed=int(not matches), false_positives=len(faces) - int(bool(matches)),
-                  visible_errors_px=None, occluded=[name for name in LANDMARKS if name not in VISIBLE])
+                  visible_errors_px=None, occluded=[name for name in LANDMARKS if name not in visible])
     if matches:
         overlap, face = max(matches, key=lambda match: match[0])
         errors = {}
-        for name, reference in VISIBLE.items():
+        for name, reference in visible.items():
             point = face["landmarks"][name]
             observed = (point["x"] * source.width, point["y"] * source.height)
             errors[name] = round(dist(reference, observed) * size / source.width, 2)
@@ -51,14 +58,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("samples", type=Path, help="Dossier des copies de recette")
     parser.add_argument("model", type=Path)
+    parser.add_argument("--wedding", action="store_true", help="Mesurer le profil de la copie de mariage OBJ-005-B")
     args = parser.parse_args()
     before = manifest(args.samples)
-    if before["camera.png"][2] != DIGEST:
+    name, digest, box, visible = "camera.png", DIGEST, FACE, VISIBLE
+    if args.wedding:
+        name, digest, box, visible = WEDDING_FILE, WEDDING_DIGEST, WEDDING_FACE, WEDDING_VISIBLE
+    if before[name][2] != digest:
         raise ValueError("Copie différente de celle annotée")
-    with Image.open(args.samples / "camera.png") as image:
+    with Image.open(args.samples / name) as image:
         source = image.convert("RGB")
+    if args.wedding:
+        source = source.crop(WEDDING_CROP)
     for size in (384, 512):
-        result = measure(source, size, args.model)
+        result = measure(source, size, args.model, box, visible)
         if manifest(args.samples) != before:
             raise RuntimeError(f"Manifeste modifié après la passe à {size} px")
         print(json.dumps(result))
