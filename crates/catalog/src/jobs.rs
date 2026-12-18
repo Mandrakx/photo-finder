@@ -204,6 +204,22 @@ impl CatalogWriter {
         })
     }
 
+    /// La détection d'un fichier forme un lot indivisible. Si le consommateur
+    /// l'a déjà engagé, sa séquence reste valide jusqu'à la publication.
+    pub fn pause_face_job(&mut self, job_id: &str) -> Result<Option<(StoredJob, bool)>> {
+        self.write(|tx| {
+            let changed = tx.execute(
+                "UPDATE main.background_jobs SET state='paused', sequence=sequence+1
+                 WHERE job_id=?1 AND operation='faces' AND state IN ('queued','waiting_source')",
+                [job_id],
+            )?;
+            Ok(load_job(tx, job_id)
+                .optional()?
+                .filter(|job| job.spec.operation == "faces")
+                .map(|job| (job, changed == 1)))
+        })
+    }
+
     /// Une analyse faciale porte sur un seul fichier. Une nouvelle tentative
     /// après échec remet ce fichier en attente sans compter l'erreur précédente.
     pub fn resume_face_job(&mut self, job_id: &str) -> Result<Option<StoredJob>> {

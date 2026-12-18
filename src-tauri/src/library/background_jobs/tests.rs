@@ -12,10 +12,19 @@ fn face_detection_cpu_requests_survive_reopen_and_track_the_file_revision() {
     let copy = fixture.source.join("fixture.jpg");
     let before = fs::metadata(&copy).unwrap();
     let hash = blake3::hash(&fs::read(&copy).unwrap());
-    let library = Library::open(&fixture.profile).unwrap();
-    library
-        .import_with("source", &fixture.source, &fixture.identity, extract)
+    let seed = Library::open(&fixture.profile).unwrap();
+    seed.import_with("source", &fixture.source, &fixture.identity, extract)
         .unwrap();
+    drop(seed);
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let (events, published) = std::sync::mpsc::channel();
+    let library = Library::open_for_gallery(&fixture.profile, wake.clone(), move |job| {
+        events
+            .send((job.spec.job_id.clone(), job.sequence, job.checkpoint))
+            .unwrap();
+    })
+    .unwrap();
     let mut reader = library.reader().unwrap();
     let photo = reader
         .search_gallery("", None, None, NonZeroU16::MIN)
@@ -28,8 +37,6 @@ fn face_detection_cpu_requests_survive_reopen_and_track_the_file_revision() {
         .unwrap()
         .unwrap()
         .file;
-    let dispatcher = BackgroundDispatcher::default();
-    let wake = dispatcher.waker();
     let enqueue = |library: &Library, photo_id| {
         library
             .enqueue_face_detection(photo_id, &wake)
@@ -51,16 +58,25 @@ fn face_detection_cpu_requests_survive_reopen_and_track_the_file_revision() {
     assert_eq!(first.spec.target_id, file.file_id);
     assert_eq!(first.spec.target_revision, file.revision);
     assert_eq!(first.checkpoint.state, JobState::Queued);
-    let paused = library
-        .checkpoint_background_job(
-            &first,
-            JobCheckpoint {
-                state: JobState::Paused,
-                ..first.checkpoint
-            },
-            &[],
+    assert!(published.try_recv().is_err());
+    let paused = library.pause_face_job(&first.spec.job_id).unwrap().unwrap();
+    assert_eq!(paused.checkpoint.state, JobState::Paused);
+    assert_eq!(paused.sequence, first.sequence + 1);
+    assert_eq!(paused.attempts, 0);
+    assert_eq!(
+        library.pause_face_job(&first.spec.job_id).unwrap().as_ref(),
+        Some(&paused)
+    );
+    assert_eq!(
+        published.try_recv().unwrap(),
+        (
+            first.spec.job_id.clone(),
+            paused.sequence,
+            paused.checkpoint
         )
-        .unwrap();
+    );
+    assert!(published.try_recv().is_err());
+    assert!(library.claim_face_batch(&first).unwrap().is_none());
     drop(reader);
     drop(library);
 
@@ -206,16 +222,12 @@ fn manual_resume_wakes_an_idle_consumer_and_retries_only_the_selected_face() {
     });
     let mut reader = library.reader().unwrap();
     let queued = reader.job("selected").unwrap().unwrap();
-    let running = library
-        .checkpoint_background_job(
-            &queued,
-            JobCheckpoint {
-                state: JobState::Running,
-                ..queued.checkpoint
-            },
-            &[],
-        )
-        .unwrap();
+    let running = library.claim_face_batch(&queued).unwrap().unwrap();
+    assert_eq!(
+        library.pause_face_job("selected").unwrap().as_ref(),
+        Some(&running)
+    );
+    assert!(published.try_recv().is_err());
     let failed = library
         .checkpoint_background_job(
             &running,

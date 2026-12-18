@@ -825,7 +825,7 @@ fn resumes_imported_face_copies_after_reopen() {
     use crate::background_schedule::{WeeklySchedule, WeeklyWindow};
     use crate::worker::scheduler::BackgroundDispatcher;
     use chrono::{NaiveDate, TimeDelta, Weekday};
-    use photo_finder_catalog::{JobCheckpoint, JobState, StoredJob};
+    use photo_finder_catalog::{JobState, StoredJob};
 
     let dispatch_one = |library: &Library, expected: &StoredJob| {
         let dispatcher = BackgroundDispatcher::default();
@@ -935,15 +935,13 @@ fn resumes_imported_face_copies_after_reopen() {
     );
     let second = queued.pop().unwrap();
     let paused = library
-        .checkpoint_background_job(
-            &second,
-            JobCheckpoint {
-                state: JobState::Paused,
-                ..second.checkpoint
-            },
-            &[],
-        )
+        .pause_face_job(&second.spec.job_id)
+        .unwrap()
         .unwrap();
+    assert_eq!(paused.checkpoint.state, JobState::Paused);
+    assert_eq!(paused.checkpoint.completed, 0);
+    assert_eq!(paused.checkpoint.total, Some(1));
+    assert_eq!(paused.attempts, 0);
     dispatch_one(&library, &first_job);
     assert!(library
         .reader()

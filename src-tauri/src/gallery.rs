@@ -318,12 +318,24 @@ pub(crate) async fn get_job(window: WebviewWindow, request: Request) -> Value {
 
 #[tauri::command]
 pub(crate) async fn resume_job(window: WebviewWindow, request: Request) -> Value {
+    control_face_job(window, request, Library::resume_face_job).await
+}
+
+#[tauri::command]
+pub(crate) async fn pause_job(window: WebviewWindow, request: Request) -> Value {
+    control_face_job(window, request, Library::pause_face_job).await
+}
+
+async fn control_face_job(
+    window: WebviewWindow,
+    request: Request,
+    control: fn(&Library, &str) -> std::io::Result<Option<StoredJob>>,
+) -> Value {
     let id = request.id.clone();
     let result = match request.job_id() {
         Ok(job_id) => {
             with_library(window, move |library| {
-                let job = library
-                    .resume_face_job(&job_id)
+                let job = control(library, &job_id)
                     .map_err(io_error)?
                     .ok_or_else(|| PublicError::from_code("INVALID_REQUEST"))?;
                 Ok(progress_payload(&job))

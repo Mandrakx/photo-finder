@@ -204,43 +204,34 @@ impl Library {
             if let Some(wait) = model.wait_for_cpu(policy, now) {
                 return Ok(DispatchStep::Waiting(wait));
             }
+            let spec = worker::FACES;
+            if job.spec.operation != spec.kind
+                || job.spec.configuration != format!("{}/{}/cpu", spec.model, spec.model_version)
+            {
+                return Err(io::Error::other("Configuration de détection incompatible."));
+            }
+            let Some(running) = self.claim_face_batch(&job)? else {
+                return Ok(DispatchStep::NextBatch);
+            };
             *model = RestSampler::default();
-            let finished = self.run_face_batch(&job, &mut publish)?;
+            publish(&running);
+            let finished = self.run_face_batch(&running)?;
             publish(&finished);
             Ok(DispatchStep::NextBatch)
         })
     }
 
     /// Le consommateur détient le verrou du modèle pendant cette opération.
-    fn run_face_batch(
-        &self,
-        job: &StoredJob,
-        publish: &mut impl FnMut(&StoredJob),
-    ) -> io::Result<StoredJob> {
-        let spec = worker::FACES;
-        if job.spec.operation != spec.kind
-            || job.spec.configuration != format!("{}/{}/cpu", spec.model, spec.model_version)
-        {
-            return Err(io::Error::other("Configuration de détection incompatible."));
-        }
-        let running = self.checkpoint_background_job(
-            job,
-            JobCheckpoint {
-                state: JobState::Running,
-                ..job.checkpoint
-            },
-            &[],
-        )?;
-        publish(&running);
+    fn run_face_batch(&self, running: &StoredJob) -> io::Result<StoredJob> {
         let location = self
             .reader()?
-            .gallery_original_by_file(&job.spec.target_id)
+            .gallery_original_by_file(&running.spec.target_id)
             .map_err(io::Error::other)?;
         let outcome = location
             .as_ref()
             .filter(|item| {
-                item.file.revision == job.spec.target_revision
-                    && item.file.source_id == job.spec.source_id
+                item.file.revision == running.spec.target_revision
+                    && item.file.source_id == running.spec.source_id
             })
             .ok_or_else(|| PublicError::from_code("REVISION_CONFLICT"))
             .and_then(|item| {
@@ -249,7 +240,7 @@ impl Library {
             });
         match outcome {
             Ok((file, analysis)) => self.checkpoint_background_job(
-                &running,
+                running,
                 JobCheckpoint {
                     state: JobState::Completed,
                     completed: 1,
@@ -264,7 +255,7 @@ impl Library {
             Err(error) => {
                 let offline = error.code() == "SOURCE_OFFLINE";
                 self.checkpoint_background_job(
-                    &running,
+                    running,
                     JobCheckpoint {
                         state: if offline {
                             JobState::WaitingSource

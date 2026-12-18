@@ -30,6 +30,38 @@ impl Library {
         Ok(stored)
     }
 
+    pub fn pause_face_job(&self, job_id: &str) -> io::Result<Option<StoredJob>> {
+        self.write_background_jobs(|writer| {
+            Ok(writer.pause_face_job(job_id)?.map(|(job, changed)| {
+                if changed {
+                    (self.publish_queued)(&job);
+                    if let Some(wake) = &self.face_import_wake {
+                        wake.notify();
+                    }
+                }
+                job
+            }))
+        })
+    }
+
+    pub(super) fn claim_face_batch(&self, job: &StoredJob) -> io::Result<Option<StoredJob>> {
+        use rusqlite::OptionalExtension;
+        self.write_background_jobs(|writer| {
+            // A pause after selection invalidates this sequence. Select again.
+            writer
+                .checkpoint_job(
+                    &job.spec.job_id,
+                    job.sequence,
+                    JobCheckpoint {
+                        state: JobState::Running,
+                        ..job.checkpoint
+                    },
+                    &[],
+                )
+                .optional()
+        })
+    }
+
     pub fn resume_face_job(&self, job_id: &str) -> io::Result<Option<StoredJob>> {
         let resumed = self.write_background_jobs(|writer| {
             let resumed = writer.resume_face_job(job_id)?;
