@@ -35,17 +35,26 @@ impl Library {
             .reader()?
             .registered_local_source_ids()
             .map_err(io::Error::other)?;
-        let size = NonZeroU16::new(64).unwrap();
         for source in sources {
-            let mut after = None;
-            loop {
-                if wake.is_stopped() {
-                    return Ok(());
-                }
-                after = self.enqueue_missing_face_page(&source, after.as_deref(), size, wake)?;
-                if after.is_none() {
-                    break;
-                }
+            if wake.is_stopped() {
+                break;
+            }
+            self.enqueue_source_face_jobs(&source, wake)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn enqueue_source_face_jobs(
+        &self,
+        source: &str,
+        wake: &BackgroundWake,
+    ) -> io::Result<()> {
+        let size = NonZeroU16::new(64).unwrap();
+        let mut after = None;
+        while !wake.is_stopped() {
+            after = self.enqueue_missing_face_page(source, after.as_deref(), size, wake)?;
+            if after.is_none() {
+                break;
             }
         }
         Ok(())

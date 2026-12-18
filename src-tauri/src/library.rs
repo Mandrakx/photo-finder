@@ -116,6 +116,7 @@ pub struct Library {
     image_decoder: Mutex<()>,
     image_analysis: Mutex<crate::worker::scheduler::RestSampler>,
     background_consumer: Mutex<()>,
+    face_import_wake: Option<crate::worker::scheduler::BackgroundWake>,
     cache: thumbnail_cache::Cache,
     cache_error: std::sync::atomic::AtomicBool,
     prefetch: Mutex<()>,
@@ -124,6 +125,15 @@ pub struct Library {
 impl Library {
     pub fn open(profile: &Path) -> io::Result<Self> {
         Self::open_with_worker_profiles(profile, worker_profile_parent()?)
+    }
+
+    pub fn open_for_gallery(
+        profile: &Path,
+        wake: crate::worker::scheduler::BackgroundWake,
+    ) -> io::Result<Self> {
+        let mut library = Self::open(profile)?;
+        library.face_import_wake = Some(wake);
+        Ok(library)
     }
 
     fn open_with_worker_profiles(profile: &Path, worker_profiles: PathBuf) -> io::Result<Self> {
@@ -167,6 +177,7 @@ impl Library {
             image_decoder: Mutex::new(()),
             image_analysis: Mutex::default(),
             background_consumer: Mutex::new(()),
+            face_import_wake: None,
             cache: Default::default(),
             cache_error: Default::default(),
             prefetch: Mutex::new(()),
@@ -421,7 +432,7 @@ impl Library {
                 )
             })
             .map_err(io::Error::other)?;
-        reconcile_scoped_source(
+        let report = reconcile_scoped_source(
             &registry,
             &effective,
             Path::new(&registered),
@@ -431,7 +442,14 @@ impl Library {
             extract,
             |_| true,
             observe,
-        )
+        );
+        drop(writer);
+        drop(registry);
+        // Earlier batches can be durable even when the last batch failed.
+        if let Some(wake) = &self.face_import_wake {
+            self.enqueue_source_face_jobs(&effective, wake)?;
+        }
+        report
     }
 }
 

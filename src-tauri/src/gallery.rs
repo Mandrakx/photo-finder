@@ -55,9 +55,9 @@ impl Gallery {
             GalleryState::Open(open) => return Ok(Arc::clone(&open.library)),
             GalleryState::Unopened => {}
         }
-        let library = Arc::new(Library::open(profile).map_err(io_error)?);
         let dispatcher = BackgroundDispatcher::default();
         let wake = dispatcher.waker();
+        let library = Arc::new(Library::open_for_gallery(profile, wake.clone()).map_err(io_error)?);
         let producer_wake = wake.clone();
         let consumer_library = Arc::clone(&library);
         let consumer = std::thread::Builder::new()
@@ -586,6 +586,80 @@ mod tests {
                 _ => panic!("copie inattendue"),
             }
         }
+    }
+
+    #[test]
+    #[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, ExifTool et YuNet adjacents"]
+    fn importing_album_wakes_open_gallery() {
+        use photo_finder_catalog::JobState;
+        let source = PathBuf::from(std::env::var_os("PHOTO_FINDER_U03_COPIES").unwrap());
+        let profile = std::env::temp_dir().join(format!("gallery-import-{}", uuid::Uuid::new_v4()));
+        let gallery = Gallery::default();
+        let library = gallery.library(&profile).ok().unwrap();
+        let mut registry = RootRegistry::new(&[&profile], &[]).unwrap();
+        let identity = registry
+            .prepare_local_source(&source)
+            .unwrap()
+            .catalog_key();
+        // Finish the startup scan on the empty catalogue before adding the album.
+        if let GalleryState::Open(open) = &mut *gallery.current.lock().unwrap() {
+            open.producer.take().unwrap().join().unwrap();
+        }
+        let import = |id| {
+            import_selected(&library, id, &source, &identity)
+                .unwrap_or_else(|e| panic!("{}", e.code()))
+        };
+        assert_eq!(import("album").created, 2);
+        let mut reader = library.reader().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let completed = loop {
+            let jobs = reader
+                .jobs_by_state(JobState::Completed, None, NonZeroU16::MAX)
+                .unwrap();
+            if jobs.len() == 2 {
+                break jobs;
+            }
+            assert!(
+                reader
+                    .jobs_by_state(JobState::Failed, None, NonZeroU16::MIN)
+                    .unwrap()
+                    .is_empty(),
+                "échec de l’analyse"
+            );
+            assert!(
+                Instant::now() < deadline,
+                "le consommateur ne termine pas le nouvel album"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!(completed
+            .iter()
+            .all(|job| job.attempts == 1 && job.spec.source_id == "album"));
+        assert_eq!(import("alias").unchanged, 2);
+        assert_eq!(
+            reader
+                .jobs_by_state(JobState::Completed, None, NonZeroU16::MAX)
+                .unwrap(),
+            completed
+        );
+        assert!(reader.next_background_job("faces").unwrap().is_none());
+        let files = reader
+            .indexed_files("album", source.to_str().unwrap())
+            .unwrap();
+        assert_eq!(files.len(), 2);
+        for entry in files {
+            let result = library
+                .face_detections(&entry.file.photo_id)
+                .ok()
+                .unwrap()
+                .unwrap();
+            if entry.file.relative_path == "S69-31739.jpg" {
+                assert_eq!(json!(result)["faces"].as_array().unwrap().len(), 3);
+            }
+        }
+        drop((reader, library));
+        gallery.shutdown();
+        std::fs::remove_dir_all(profile).unwrap();
     }
 
     fn root() -> PathBuf {
