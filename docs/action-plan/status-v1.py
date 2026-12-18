@@ -1,6 +1,7 @@
 """Check the implementation plan and list V1 tasks available for the next run."""
 
 import re
+import sys
 from collections import Counter
 from dataclasses import dataclass
 from graphlib import TopologicalSorter
@@ -88,6 +89,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # UnicodeEncodeError hérite de ValueError : sans UTF-8, la console cp1252 se faisait passer pour un plan invalide.
+    sys.stdout.reconfigure(encoding="utf-8")
     try:
         main()
     except ValueError as error:
