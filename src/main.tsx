@@ -161,9 +161,10 @@ function App() {
         : importNotice && <StatusMessage tone={importNotice.failed ? 'error' : 'success'}>{importNotice.message}</StatusMessage>}
       indexing={<IndexingDashboard view={indexing} onControl={monitor.control} onReconnect={monitor.connect} />}
       settings={(
-      <div className="grid gap-8">
+      <div className="grid max-w-3xl gap-5">
         <SourceSettings importing={importing} onImport={importFolder} engineReady={state === 'ready'} selectedFormats={formats} onToggleFormat={toggleFormat} />
-        <div className="grid max-w-xl gap-3 justify-items-start">
+        <section className="settings-card grid justify-items-start gap-3" aria-labelledby="engine-title">
+          <h2 id="engine-title" className="font-semibold">Moteur local</h2>
           <StatusMessage id="engine-status" tone={statusTones[state]}>{messages[state]}</StatusMessage>
           <ActionButton
             aria-describedby="engine-status"
@@ -172,7 +173,7 @@ function App() {
           >
             {state === 'unavailable' ? 'Réessayer' : 'Vérifier le moteur'}
           </ActionButton>
-        </div>
+        </section>
       </div>
     )} />
   );

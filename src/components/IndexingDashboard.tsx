@@ -20,6 +20,7 @@ const stages: Record<IndexingProgress['stage'], string> = {
 };
 
 const count = new Intl.NumberFormat('fr');
+const percent = new Intl.NumberFormat('fr', { style: 'percent' });
 
 export function IndexingDashboard({ view, onControl, onReconnect }: {
   view: IndexingView;
@@ -49,26 +50,42 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
               const stage = stages[job.stage];
               const canResume = job.state === 'paused' || job.state === 'failed';
               const command = canResume ? 'resume_job' : 'pause_job';
+              const processed = job.completed + job.failed;
               return (
-                <li key={job.job_id} className="indexing-card grid justify-items-start gap-2 rounded-md p-4">
-                  <p className="font-medium">{stage} · {states[job.state]}</p>
-                  {job.total === null ? (
-                    <p>{count.format(job.completed)} fichiers observés</p>
-                  ) : (
-                    <p>{count.format(job.completed)} réussis sur {count.format(job.total)}</p>
-                  )}
+                <li key={job.job_id} className="indexing-card grid gap-3 rounded-lg p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold">{stage}</h3>
+                    <span className="indexing-state rounded-full border px-3 py-1 text-sm font-medium"
+                      data-state={job.state}>{states[job.state]}</span>
+                  </div>
                   {job.total !== null && job.total > 0 && (
-                    <progress aria-label={`Progression de ${stage} pour ${source}`}
-                      max={job.total} value={job.completed + job.failed} />
+                    <div className="flex items-center gap-3 tabular-nums">
+                      <progress className="min-w-0" aria-label={`Progression de ${stage} pour ${source}`}
+                        max={job.total} value={processed} />
+                      <span className="library-muted shrink-0 text-sm" aria-hidden="true">
+                        {percent.format(Math.floor(processed * 100 / job.total) / 100)}
+                      </span>
+                    </div>
                   )}
-                  <p>{count.format(job.failed)} en erreur</p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="library-muted text-sm tabular-nums">
+                      {job.total === null
+                        ? `${count.format(job.completed)} fichiers observés`
+                        : `${count.format(job.completed)} / ${count.format(job.total)} réussis`}
+                      {' · '}
+                      <span className={job.failed > 0 ? 'font-semibold text-[var(--theme-error-text)]' : undefined}>
+                        {count.format(job.failed)} en erreur
+                      </span>
+                    </p>
+                    {job.state !== 'completed' && (
+                      <ActionButton className="ml-auto" busy={view.pending.includes(job.job_id)}
+                        onClick={() => onControl(command, job.job_id)}>
+                        {canResume ? 'Reprendre' : 'Mettre en pause'}
+                      </ActionButton>
+                    )}
+                  </div>
                   {view.failures.includes(job.job_id) && (
                     <StatusMessage tone="error">La demande a échoué. Vérifiez la source puis réessayez.</StatusMessage>
-                  )}
-                  {job.state !== 'completed' && (
-                    <ActionButton busy={view.pending.includes(job.job_id)} onClick={() => onControl(command, job.job_id)}>
-                      {canResume ? 'Reprendre' : 'Mettre en pause'}
-                    </ActionButton>
                   )}
                 </li>
               );

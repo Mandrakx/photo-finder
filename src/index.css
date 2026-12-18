@@ -159,9 +159,56 @@
     color: var(--theme-success-text);
   }
 
-  .indexing-card {
+  .indexing-card,
+  .settings-card {
     background-color: var(--theme-surface);
     border: 1px solid var(--theme-border-subtle);
+  }
+
+  .indexing-state {
+    background-color: var(--theme-surface-elevated);
+    border-color: var(--theme-border-subtle);
+  }
+
+  .indexing-state:is([data-state="queued"], [data-state="waiting_source"]) {
+    border-style: dashed;
+    color: var(--theme-muted);
+  }
+
+  .indexing-state[data-state="running"] {
+    border-color: var(--theme-accent);
+  }
+
+  .indexing-state[data-state="completed"] {
+    background-color: var(--theme-success-surface);
+    border-color: var(--theme-success-border);
+    color: var(--theme-success-text);
+  }
+
+  .indexing-state[data-state="failed"] {
+    background-color: var(--theme-error-surface);
+    border-color: var(--theme-error-border);
+    color: var(--theme-error-text);
+  }
+
+  .settings-card {
+    min-width: 0;
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+  }
+
+  .settings-folder {
+    background-color: var(--theme-canvas);
+    border-color: var(--theme-border-subtle);
+  }
+
+  .settings-format {
+    background-color: var(--theme-canvas);
+    border-color: var(--theme-control-border);
+  }
+
+  .settings-format:hover {
+    background-color: var(--theme-hover);
   }
 
   .library-sidebar,
