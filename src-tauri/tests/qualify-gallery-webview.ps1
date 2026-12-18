@@ -9,6 +9,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='Faces')]
     [Parameter(Mandatory, ParameterSetName='InstalledFaces')][string]$FaceFixtures,
     [Parameter(Mandatory, ParameterSetName='InstalledFaces')][string]$ReleaseTargetDirectory,
+    [Parameter(ParameterSetName='Faces')][string]$FaceReference,
     [Parameter(ParameterSetName='Faces')][ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
 )
@@ -49,6 +50,7 @@ try {
             throw "Python embarqué absent à côté du binaire Cargo : $runtime"
         }
         $launch = @{ AppExecutable = $binary; FaceFixtures = $FaceFixtures }
+        if ($FaceReference) { $launch.FaceReference = $FaceReference }
         if ($FaceOmission) {
             # Run the negative case in a fresh installation. Preserve the Cargo build for normal launches.
             $exe = Join-Path $base 'photo-finder.exe'

@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory)][string]$Project,
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
+    [string]$FaceReference,
     [ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [switch]$FolderTree
 )
@@ -120,6 +121,9 @@ if ($FolderTree) {
         $fixture = Join-Path $FaceFixtures $name
         Assert-DirectPath $fixture
         [IO.File]::Copy($fixture, (Join-Path $source $name), $false)
+    }
+    if ($FaceReference) {
+        [IO.File]::Copy((Resolve-Path -LiteralPath $FaceReference).Path, (Join-Path $source 'visage-reference.jpg'), $false)
     }
 } else {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'balise.jpg')

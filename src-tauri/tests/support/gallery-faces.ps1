@@ -73,7 +73,26 @@ function Check-FaceOmission([string]$omission) {
     }
 }
 
+function Check-FaceReferences([int]$pass) {
+    $viewer = Open-FaceFixture 'visage-reference'
+    if ($pass -eq 1) {
+        Click-Control (Named $viewer 'Analyser les visages')
+    }
+    $null = Named $viewer '2 visages détectés.' 60
+    foreach ($index in 1..2) {
+        (Get-Pattern (Named $viewer "Visage $index") ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        if ($pass -eq 1) {
+            Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Paul U02'
+            Click-Control (Named $viewer 'Créer et associer')
+        }
+        $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+        $null = Named $status 'Paul U02'
+    }
+    Click-Control (Named $viewer 'Fermer')
+}
+
 function Check-Faces([int]$pass) {
+    if ($FaceReference) { Check-FaceReferences $pass }
     $viewer = Open-FaceFixture 'visage-illisible'
     $null = Named $viewer 'Aperçu indisponible.'
     Check-FaceDiagnostic $viewer 'PREVIEW_UNREADABLE' "L’aperçu de cette photo est illisible."
@@ -116,13 +135,22 @@ function Check-Faces([int]$pass) {
     $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
     $null = Named $status 'Camille U02'
     (Get-Pattern (Named $viewer 'Visage 2') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
-    if ($pass -eq 1) {
+    if ($FaceReference) {
+        $label = 'Associer à Paul U02'
+        $null = Named $viewer $label
+        $matchesByName = $viewer.FindAll($scope, [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $label))
+        if ($matchesByName.Count -ne 2) { throw "Deux fiches Paul attendues, trouvé $($matchesByName.Count)." }
+        foreach ($option in $matchesByName) { $null = Named $option 'Portrait' }
+        Write-Output "Passage $pass, PID $($process.Id) : deux homonymes avec portrait sur le second cadre."
+    } elseif ($pass -eq 1) {
         $option = Named $viewer 'Associer à Camille U02'
         $null = Named $option 'Portrait'
         Click-Control $option
     }
-    $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
-    $null = Named $status 'Camille U02'
+    if (!$FaceReference) {
+        $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+        $null = Named $status 'Camille U02'
+    }
     Click-Control (Named $viewer 'Fermer')
 
     $viewer = Open-FaceFixture 'visage-vide'

@@ -624,7 +624,7 @@ fn source_manifest(root: &Path) -> Vec<(PathBuf, u64, SystemTime, bool, blake3::
 
 /// Prépare le catalogue isolé avant le lancement WebView de la recette Visages.
 #[test]
-#[ignore = "appelé par la recette WebView avec ses trois copies"]
+#[ignore = "appelé par la recette WebView avec ses copies"]
 fn seed_face_webview_catalog() {
     let case = std::env::var("PHOTO_FINDER_WEBVIEW_CASE").unwrap();
     let suffix = case.strip_prefix("int014").unwrap();
@@ -636,15 +636,15 @@ fn seed_face_webview_catalog() {
     assert!(!profile.exists());
     let before = source_manifest(&source);
     let names = before.iter().map(|entry| &entry.0).collect::<Vec<_>>();
-    assert_eq!(
-        names,
-        [
-            "visage-groupe.jpg",
-            "visage-illisible.jpg",
-            "visage-vide.jpg"
-        ]
-        .map(Path::new)
-    );
+    let mut expected = vec![
+        Path::new("visage-groupe.jpg"),
+        Path::new("visage-illisible.jpg"),
+    ];
+    if source.join("visage-reference.jpg").is_file() {
+        expected.push(Path::new("visage-reference.jpg"));
+    }
+    expected.push(Path::new("visage-vide.jpg"));
+    assert_eq!(names, expected);
     let library = Library::open(&profile).unwrap();
     let identity = library
         .registry
@@ -656,7 +656,7 @@ fn seed_face_webview_catalog() {
     let report = library
         .import_with("fixtures", &source, &identity, extract)
         .unwrap();
-    assert_eq!(report.created, 3);
+    assert_eq!(report.created, expected.len());
     drop(library);
 
     let library = Library::open(&profile).unwrap();
@@ -665,7 +665,7 @@ fn seed_face_webview_catalog() {
         .unwrap()
         .indexed_files("fixtures", source.to_str().unwrap())
         .unwrap();
-    assert_eq!(files.len(), 3);
+    assert_eq!(files.len(), expected.len());
     for entry in files {
         assert!(library
             .face_detections(&entry.file.photo_id)
