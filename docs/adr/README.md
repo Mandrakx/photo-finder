@@ -35,6 +35,8 @@ Les décisions `Accepted` fixent les règles de conception. Les décisions `Prop
 | [ADR-0026](0026-local-gallery-storage.md) | Ouvrir le catalogue local sur des handles vérifiés | Accepted |
 | [ADR-0027](0027-proportionate-security.md) | Proportionner la sécurité à un usage personnel local | Accepted |
 | [ADR-0028](0028-face-retrieval.md) | Retrouver les autres photos après identification d’un visage | Proposed |
+| [ADR-0029](0029-face-identities.md) | Conserver les identifications par visage dans le catalogue | Accepted |
+| [ADR-0030](0030-face-matching.md) | Déclencher la recherche locale dès la confirmation d’un visage | Accepted |
 
 ## Faire évoluer une décision
 
