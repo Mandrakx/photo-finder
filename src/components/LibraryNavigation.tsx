@@ -255,9 +255,9 @@ export function LibraryNavigation({
             Mot-clé exact
             <input className="library-field" value={keyword} onChange={(event) => setKeyword(event.target.value)} />
           </label>
-          <ActionButton type="submit">Rechercher</ActionButton>
+          <ActionButton variant="primary" type="submit">Rechercher</ActionButton>
           {(query || keyword || page?.visual_text || page?.filters.objects.length) ? (
-            <ActionButton onClick={() => {
+            <ActionButton variant="ghost" onClick={() => {
               setQuery('');
               setKeyword('');
               submitSearch('', '');
@@ -411,7 +411,7 @@ export function LibraryNavigation({
                 ) : searching && !viewer && (
                   <p role="status">{detailState ? 'Fiche indisponible.' : 'Chargement de la fiche…'}</p>
                 )}
-                <ActionButton className="mt-3" onClick={() => openViewer(visible.indexOf(selected))}>
+                <ActionButton variant="primary" className="mt-3" onClick={() => openViewer(visible.indexOf(selected))}>
                   Ouvrir la visionneuse
                 </ActionButton>
               </>

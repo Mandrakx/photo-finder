@@ -309,7 +309,7 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
       <section aria-label="Arborescence des dossiers">
         <div className="folder-actions">
           <ActionButton busy={choosing} disabled={Boolean(indexing)} onClick={() => void addFolder()}>Ajouter une racine</ActionButton>
-          <ActionButton disabled={!hasSelection} busy={Boolean(indexing)} onClick={() => void indexSelection()}>
+          <ActionButton variant="primary" disabled={!hasSelection} busy={Boolean(indexing)} onClick={() => void indexSelection()}>
             Indexer la sélection
           </ActionButton>
         </div>
@@ -321,7 +321,7 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
           <div><dt>Taille de l’index SQLite</dt><dd>{formatBytes(overview.catalog_bytes)}</dd></div>
         </dl>}
         {progress && <ProgressPanel progress={progress} />}
-        {status && <StatusMessage tone={status.error ? 'error' : 'ready'}>{status.text}</StatusMessage>}
+        {status && <StatusMessage tone={status.error ? 'error' : 'success'}>{status.text}</StatusMessage>}
         {rootError && <StatusMessage tone="error">La liste des dossiers est indisponible.</StatusMessage>}
         {loadingRoots ? <p role="status">Chargement des dossiers…</p>
           : !roots.length && !rootError ? <p>Aucune racine. Ajoutez un dossier pour parcourir ses sous-dossiers.</p>

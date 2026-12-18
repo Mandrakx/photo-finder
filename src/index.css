@@ -5,14 +5,25 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --theme-canvas: #101820;
-    --theme-surface: #1b2835;
-    --theme-hover: #263b4e;
-    --theme-text: #f0f5fa;
-    --theme-muted: #bdcbd9;
-    --theme-border: #8193a6;
-    --theme-focus: #90cdff;
-    --theme-selected: #28465e;
+    --theme-canvas: #0f1115;
+    --theme-surface: #171a21;
+    --theme-surface-elevated: #20242e;
+    --theme-hover: #262b36;
+    --theme-selected: #1e334a;
+    --theme-text: #f1f5f9;
+    --theme-muted: #9aa5b4;
+    --theme-border-subtle: #2a303c;
+    --theme-border-strong: #4a5568;
+    --theme-accent: #3b82f6;
+    --theme-accent-hover: #2563eb;
+    --theme-accent-text: #ffffff;
+    --theme-focus: #93c5fd;
+    /* Keep text on primary buttons and control boundaries at WCAG AA contrast. */
+    --theme-primary-surface: color-mix(in srgb, var(--theme-accent) 80%, var(--theme-canvas));
+    --theme-control-border: color-mix(in srgb, var(--theme-border-strong) 48%, var(--theme-muted));
+    --theme-success-surface: #182b25;
+    --theme-success-border: #648878;
+    --theme-success-text: #b6dfcb;
     --theme-error-surface: #381f27;
     --theme-error-text: #ffccd3;
     --theme-error-border: #f2a4ae;
@@ -21,6 +32,42 @@
   body {
     background-color: var(--theme-canvas);
     color: var(--theme-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  input:is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--theme-accent);
+  }
+
+  progress {
+    display: block;
+    width: 100%;
+    height: 0.625rem;
+    accent-color: var(--theme-accent);
+  }
+
+  @media (forced-colors: none) {
+    progress[value] {
+      appearance: none;
+      overflow: hidden;
+      border: 1px solid var(--theme-border-subtle);
+      border-radius: 9999px;
+      background-color: var(--theme-canvas);
+    }
+
+    progress[value]::-webkit-progress-bar {
+      background-color: var(--theme-canvas);
+    }
+
+    progress[value]::-webkit-progress-value {
+      border-radius: 9999px;
+      background-color: var(--theme-accent);
+    }
+
+    progress[value]::-moz-progress-bar {
+      border-radius: 9999px;
+      background-color: var(--theme-accent);
+    }
   }
 
   ::selection {
@@ -37,12 +84,24 @@
 @layer components {
   .action-button {
     background-color: var(--theme-surface);
-    border-color: var(--theme-border);
+    border-color: var(--theme-control-border);
     color: var(--theme-text);
   }
 
-  .action-button:hover:not([aria-disabled="true"]) {
-    background-color: var(--theme-hover);
+  .action-button[data-variant="primary"] {
+    background-color: var(--theme-primary-surface);
+    border-color: var(--theme-accent);
+    color: var(--theme-accent-text);
+  }
+
+  .action-button[data-variant="ghost"] {
+    background-color: transparent;
+    border-color: transparent;
+  }
+
+  .action-button[data-variant="danger"] {
+    border-color: var(--theme-error-border);
+    color: var(--theme-error-text);
   }
 
   .action-button[aria-pressed="true"] {
@@ -52,15 +111,34 @@
     text-underline-offset: 0.2em;
   }
 
+  .action-button:hover:not([aria-disabled="true"]) {
+    background-color: var(--theme-hover);
+  }
+
+  .action-button[data-variant="primary"]:hover:not([aria-disabled="true"]) {
+    background-color: var(--theme-accent-hover);
+  }
+
+  .action-button[data-variant="danger"]:hover:not([aria-disabled="true"]) {
+    background-color: var(--theme-error-surface);
+  }
+
   .action-button[aria-disabled="true"] {
+    background-color: var(--theme-surface);
+    border-color: var(--theme-control-border);
     border-style: dashed;
     color: var(--theme-muted);
     cursor: not-allowed;
   }
 
   .status-message {
-    background-color: var(--theme-surface);
-    border-color: var(--theme-border);
+    background-color: var(--theme-surface-elevated);
+    border-color: var(--theme-border-subtle);
+    overflow-wrap: anywhere;
+  }
+
+  :where(.library-content > section, .folder-workspace > section) > .status-message + * {
+    margin-block-start: 0.75rem;
   }
 
   .status-message[data-tone="pending"] {
@@ -73,6 +151,34 @@
     border-inline-start-width: 4px;
     border-color: var(--theme-error-border);
     color: var(--theme-error-text);
+  }
+
+  .status-message[data-tone="success"] {
+    background-color: var(--theme-success-surface);
+    border-color: var(--theme-success-border);
+    color: var(--theme-success-text);
+  }
+
+  .indexing-card {
+    background-color: var(--theme-surface);
+    border: 1px solid var(--theme-border-subtle);
+  }
+
+  .library-sidebar,
+  .library-viewport,
+  .viewer-metadata,
+  .library-details {
+    scrollbar-color: var(--theme-control-border) var(--theme-canvas);
+    scrollbar-width: thin;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .action-button,
+    .library-field,
+    .library-link {
+      transition: background-color 150ms ease, border-color 150ms ease,
+        color 150ms ease, box-shadow 150ms ease;
+    }
   }
 
   .library-shell {
@@ -88,7 +194,7 @@
     flex-wrap: wrap;
     gap: 0.75rem 1.5rem;
     padding: 0.75rem 1.25rem;
-    border-block-end: 1px solid var(--theme-border);
+    border-block-end: 1px solid var(--theme-border-subtle);
     background-color: var(--theme-surface);
   }
 
@@ -106,7 +212,7 @@
     min-height: 2.75rem;
     max-width: 100%;
     padding: 0.5rem 0.75rem;
-    border: 1px solid var(--theme-border);
+    border: 1px solid var(--theme-control-border);
     border-radius: 0.375rem;
     background-color: var(--theme-canvas);
     color: var(--theme-text);
@@ -121,7 +227,7 @@
     grid-area: sidebar;
     overflow: auto;
     padding: 0.75rem;
-    border-inline-end: 1px solid var(--theme-border);
+    border-inline-end: 1px solid var(--theme-border-subtle);
   }
 
   .library-links {
@@ -187,7 +293,7 @@
     top: 1.25rem;
     min-width: 0;
     padding: 1rem;
-    border: 1px solid var(--theme-border);
+    border: 1px solid var(--theme-border-subtle);
     border-radius: 0.375rem;
     background-color: var(--theme-surface);
   }
@@ -217,6 +323,7 @@
     width: 100%;
     height: 100%;
     min-width: 0;
+    border-color: var(--theme-border-subtle);
     padding: 0.4rem;
     text-align: start;
   }
@@ -287,7 +394,7 @@
     overflow-wrap: anywhere;
     padding: 1rem;
     background-color: var(--theme-surface);
-    border-inline-start: 1px solid var(--theme-border);
+    border-inline-start: 1px solid var(--theme-border-subtle);
   }
 
   .viewer-metadata dt {
@@ -296,7 +403,7 @@
   }
 
   .viewer-metadata:focus-visible {
-    outline: 2px solid currentColor;
+    outline: 2px solid var(--theme-focus);
     outline-offset: -2px;
   }
 
@@ -421,7 +528,7 @@
 
     .viewer-metadata {
       border-inline-start: 0;
-      border-block-start: 1px solid var(--theme-border);
+      border-block-start: 1px solid var(--theme-border-subtle);
     }
 
     .library-shell {
@@ -430,7 +537,7 @@
 
     .library-sidebar {
       border-inline-end: 0;
-      border-block-end: 1px solid var(--theme-border);
+      border-block-end: 1px solid var(--theme-border-subtle);
     }
 
     .library-links {
@@ -452,18 +559,45 @@
 
 @media (forced-colors: active) {
   :root {
+    --theme-canvas: Canvas;
+    --theme-surface: Canvas;
+    --theme-surface-elevated: Canvas;
+    --theme-hover: Canvas;
+    --theme-selected: Canvas;
+    --theme-text: CanvasText;
+    --theme-muted: CanvasText;
+    --theme-border-subtle: CanvasText;
+    --theme-border-strong: ButtonText;
+    --theme-control-border: ButtonText;
+    --theme-accent: Highlight;
+    --theme-accent-hover: Highlight;
+    --theme-accent-text: HighlightText;
+    --theme-primary-surface: Highlight;
     --theme-focus: Highlight;
-    --theme-border: ButtonText;
+    --theme-success-surface: Canvas;
+    --theme-success-border: CanvasText;
+    --theme-success-text: CanvasText;
+    --theme-error-surface: Canvas;
     --theme-error-border: CanvasText;
+    --theme-error-text: CanvasText;
+  }
+
+  /* Use system button pairs while retaining the primary and ghost silhouettes. */
+  .action-button[data-variant="primary"]:not([aria-disabled="true"]) {
+    forced-color-adjust: none;
+  }
+
+  .action-button[data-variant="ghost"]:not([aria-disabled="true"]) {
+    border-color: ButtonText;
   }
 }
 
 .folder-workspace { display: grid; gap: 1.5rem; min-width: 0; }
 .folder-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
 .folder-roots { margin-top: .75rem; }
-.folder-children { margin-inline-start: .85rem; padding-inline-start: .55rem; border-inline-start: 1px solid var(--theme-border); }
+.folder-children { margin-inline-start: .85rem; padding-inline-start: .55rem; border-inline-start: 1px solid var(--theme-border-subtle); }
 .folder-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-height: 2.75rem; border-radius: .35rem; padding-inline: .25rem; }
-.folder-row[data-current="true"] { outline: 1px solid var(--theme-border); }
+.folder-row[data-current="true"] { outline: 1px solid var(--theme-control-border); }
 .folder-reveal { width: 2rem; min-height: 2.75rem; flex: none; }
 .folder-check { width: 1.15rem; height: 1.15rem; flex: none; }
 .folder-name { text-align: start; overflow-wrap: anywhere; min-height: 2.75rem; }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActionButton } from './ActionButton';
+import { StatusMessage } from './StatusMessage';
 
 export function PersonalText({ text, onSave }: {
   text: string | null;
@@ -34,9 +35,9 @@ export function PersonalText({ text, onSave }: {
           setDraft(event.target.value);
           setStatus('idle');
         }} />
-      <ActionButton type="submit" disabled={busy || value === saved} busy={busy}>Enregistrer le texte</ActionButton>
-      {status === 'saved' && <p role="status">Texte personnel enregistré.</p>}
-      {status === 'error' && <p role="alert">L’enregistrement a échoué. Vérifiez le texte puis réessayez.</p>}
+      <ActionButton variant="primary" type="submit" disabled={busy || value === saved} busy={busy}>Enregistrer le texte</ActionButton>
+      {status === 'saved' && <StatusMessage tone="success">Texte personnel enregistré.</StatusMessage>}
+      {status === 'error' && <StatusMessage tone="error" role="alert">L’enregistrement a échoué. Vérifiez le texte puis réessayez.</StatusMessage>}
     </form>
   );
 }

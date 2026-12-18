@@ -24,7 +24,7 @@ export function SearchFilters({ page, labels, onEdit }: {
       {filters.person_ids.map((id) => (
         <div key={id} className="flex flex-wrap items-center gap-2">
           <span>Personne · {labels.get(id) ?? id}</span>
-          <ActionButton aria-label={`Retirer la personne ${labels.get(id) ?? id}`}
+          <ActionButton variant="danger" aria-label={`Retirer la personne ${labels.get(id) ?? id}`}
             onClick={() => onEdit({ ...filters, person_ids: filters.person_ids.filter((person) => person !== id) })}>
             Retirer
           </ActionButton>
@@ -33,7 +33,7 @@ export function SearchFilters({ page, labels, onEdit }: {
       {filters.place_id && (
         <div className="flex flex-wrap items-center gap-2">
           <span>Lieu · {labels.get(filters.place_id) ?? filters.place_id}</span>
-          <ActionButton onClick={() => onEdit({ ...filters, place_id: null })}>Retirer le lieu</ActionButton>
+          <ActionButton variant="danger" onClick={() => onEdit({ ...filters, place_id: null })}>Retirer le lieu</ActionButton>
         </div>
       )}
       {filters.dates && (
@@ -56,14 +56,14 @@ export function SearchFilters({ page, labels, onEdit }: {
               onChange={(event) => { setEnd(event.target.value); setInvalidDates(false); }} />
           </label>
           <ActionButton type="submit">Appliquer les dates</ActionButton>
-          <ActionButton onClick={() => onEdit({ ...filters, dates: null })}>Retirer les dates</ActionButton>
+          <ActionButton variant="danger" onClick={() => onEdit({ ...filters, dates: null })}>Retirer les dates</ActionButton>
           {invalidDates && <StatusMessage tone="error">La fin doit être postérieure au début.</StatusMessage>}
         </form>
       )}
       {filters.objects.map((keyword) => (
         <div key={keyword} className="flex flex-wrap items-center gap-2">
           <span>Mot-clé exact · {keyword}</span>
-          <ActionButton aria-label={`Retirer le filtre ${keyword}`}
+          <ActionButton variant="danger" aria-label={`Retirer le filtre ${keyword}`}
             onClick={() => onEdit({ ...filters, objects: filters.objects.filter((item) => item !== keyword) })}>
             Retirer
           </ActionButton>
@@ -84,7 +84,7 @@ export function SearchFilters({ page, labels, onEdit }: {
               {candidate.label}
             </ActionButton>
           ))}
-          <ActionButton onClick={() => onEdit(filters, suggestion)}>Ignorer</ActionButton>
+          <ActionButton variant="ghost" onClick={() => onEdit(filters, suggestion)}>Ignorer</ActionButton>
         </fieldset>
       ))}
     </section>
