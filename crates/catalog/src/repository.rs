@@ -47,6 +47,22 @@ pub struct ConfirmedPerson {
     pub display_name: String,
 }
 
+#[derive(Debug, serde::Serialize)]
+pub struct PersonOption {
+    #[serde(flatten)]
+    pub person: ConfirmedPerson,
+    pub portrait: Option<FacePortrait>,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct FacePortrait {
+    pub photo_id: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
 pub struct CatalogFace {
     pub face_id: String,
     pub confirmed_person: Option<ConfirmedPerson>,
@@ -475,6 +491,46 @@ pub(crate) fn literal_fts_query(text: &str) -> String {
 }
 
 impl CatalogReader {
+    /// Liste chaque identité, avec une zone confirmée sur une photo visible si disponible.
+    pub fn person_options(&mut self) -> Result<Vec<PersonOption>> {
+        self.snapshot(|db| {
+            let mut query = db.prepare(
+                "WITH portraits AS (
+                    SELECT c.person_id, r.photo_id, r.x, r.y, r.width, r.height,
+                           row_number() OVER (PARTITION BY c.person_id
+                               ORDER BY r.score DESC, r.face_id) AS rank
+                    FROM main.confirmed_face_people c
+                    JOIN main.face_regions r USING (face_id)
+                    JOIN main.gallery_primary_file g USING (photo_id, file_id, file_revision)
+                    JOIN main.files f USING (file_id, content_id)
+                 )
+                 SELECT p.person_id, p.display_name, r.photo_id, r.x, r.y, r.width, r.height
+                 FROM main.people p LEFT JOIN portraits r ON r.person_id = p.person_id AND r.rank = 1
+                 ORDER BY p.display_name COLLATE NOCASE, p.person_id",
+            )?;
+            let rows = query.query_map([], |row| {
+                let portrait = match row.get(2)? {
+                    Some(photo_id) => Some(FacePortrait {
+                        photo_id,
+                        x: row.get(3)?,
+                        y: row.get(4)?,
+                        width: row.get(5)?,
+                        height: row.get(6)?,
+                    }),
+                    None => None,
+                };
+                Ok(PersonOption {
+                    person: ConfirmedPerson {
+                        person_id: row.get(0)?,
+                        display_name: row.get(1)?,
+                    },
+                    portrait,
+                })
+            })?;
+            rows.collect()
+        })
+    }
+
     /// Charge le résultat compatible avec la version de modèle demandée.
     /// Un résultat absent pour cette clé doit être calculé, même si d’autres versions existent.
     pub fn analysis_for_content(

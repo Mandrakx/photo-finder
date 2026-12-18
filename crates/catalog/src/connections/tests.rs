@@ -1592,7 +1592,7 @@ fn confirms_two_faces_for_distinct_people_with_the_same_name() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
     let root = registry.writable_root(&directory).unwrap();
-    let (mut writer, reader) = open_test_catalog(&directory, &root);
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
     writer
         .write(|tx| {
             add_photo(tx, "p1")?;
@@ -1606,6 +1606,10 @@ fn confirms_two_faces_for_distinct_people_with_the_same_name() {
             )
         })
         .unwrap();
+    let options = reader.person_options().unwrap();
+    assert_eq!(options.len(), 1);
+    assert_eq!(options[0].person.person_id, "one");
+    assert!(options[0].portrait.is_none());
     writer.confirm_face_person("p1", "left", "one").unwrap();
     assert!(writer.confirm_face_person("p1", "left", "two").is_err());
     assert!(writer.confirm_face_person("p1", "right", "absent").is_err());
@@ -1615,6 +1619,18 @@ fn confirms_two_faces_for_distinct_people_with_the_same_name() {
         .create_person_for_face("p1", "right", " Camille ")
         .unwrap();
     assert_ne!(second, "one");
+    let options = reader.person_options().unwrap();
+    assert_eq!(options.len(), 2);
+    for (id, x) in [("one", 0.1), (second.as_str(), 0.6)] {
+        let entry = options.iter().find(|p| p.person.person_id == id).unwrap();
+        assert_eq!(entry.person.display_name, "Camille");
+        let portrait = entry.portrait.as_ref().unwrap();
+        assert_eq!(portrait.photo_id, "p1");
+        assert_eq!(
+            (portrait.x, portrait.y, portrait.width, portrait.height),
+            (x, 0.2, 0.3, 0.4)
+        );
+    }
     assert!(writer.confirm_face_person("p1", "left", &second).is_err());
     writer.confirm_face_person("p1", "left", "one").unwrap();
     drop(reader);
