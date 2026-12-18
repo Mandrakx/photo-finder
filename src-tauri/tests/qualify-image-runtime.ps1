@@ -2,7 +2,8 @@
 [CmdletBinding(DefaultParameterSetName='Application')]
 param(
     [Parameter(Mandatory, ParameterSetName='Application')][string]$AppExecutable,
-    [Parameter(Mandatory, ParameterSetName='Runtime')][string]$RuntimeRoot
+    [Parameter(Mandatory, ParameterSetName='Runtime')][string]$RuntimeRoot,
+    [switch]$FacesOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,14 +25,18 @@ $requiredFiles = @(
     'worker/core/batches.py', 'worker/core/preview.py',
     'contracts/v1/error-codes.json',
     'worker/faces/stdio_detector.py', 'yunet/model.onnx',
-    'worker/objects/stdio_detector.py', 'worker/objects/evaluation_native.py',
-    'worker/objects/detections.py', 'worker/objects/regions.py', 'worker/objects/labels_fr.py',
-    'model.onnx', 'config.json', 'preprocessor_config.json', 'provider.txt',
-    'reference.py', 'detections.py',
-    'packages/cv2/__init__.py', 'packages/numpy/__init__.py', 'packages/PIL/__init__.py',
-    'eval-packages/numpy/__init__.py', 'eval-packages/PIL/__init__.py',
-    'eval-packages/onnxruntime/__init__.py', 'eval-packages/onnxruntime/capi/onnxruntime.dll'
+    'packages/cv2/__init__.py', 'packages/numpy/__init__.py', 'packages/PIL/__init__.py'
 )
+if (!$FacesOnly) {
+    $requiredFiles += @(
+        'worker/objects/stdio_detector.py', 'worker/objects/evaluation_native.py',
+        'worker/objects/detections.py', 'worker/objects/regions.py', 'worker/objects/labels_fr.py',
+        'model.onnx', 'config.json', 'preprocessor_config.json', 'provider.txt',
+        'reference.py', 'detections.py',
+        'eval-packages/numpy/__init__.py', 'eval-packages/PIL/__init__.py',
+        'eval-packages/onnxruntime/__init__.py', 'eval-packages/onnxruntime/capi/onnxruntime.dll'
+    )
+}
 $missing = @($requiredFiles | Where-Object { !(Test-Path -LiteralPath (Join-Path $runtimePath $_) -PathType Leaf) })
 if ($missing.Count) {
     throw "Runtime incomplet : $($missing -join ', ')"
@@ -70,13 +75,24 @@ yunet = root / "yunet" / "model.onnx"
 if yunet.stat().st_size != 232589 or sha256(yunet) != "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4":
     fail("Poids YuNet absents ou empreinte incorrecte.")
 
-sys.path.insert(0, str(root / "worker"))
 import core
 import faces.stdio_detector
-import objects.stdio_detector
+
 import cv2
 import numpy
 
+if sys.argv[2] == "faces":
+    from PIL import Image
+    from faces.stdio_detector import PreviewDetector
+    from types import SimpleNamespace
+    detector = PreviewDetector(yunet, "blank", Image.new("RGB", (160, 160)))
+    item = SimpleNamespace(input_ref="blank", item_id="blank")
+    if detector.infer_batch("yunet", "2023mar", [item]) != {"blank": {"faces": []}}:
+        fail("Résultat inattendu sur le témoin synthétique.")
+    print("Runtime facial conforme, témoin synthétique sans visage.")
+    raise SystemExit(0)
+
+import objects.stdio_detector
 sys.path.insert(0, str(root / "eval-packages"))
 import onnxruntime as ort
 from PIL import Image
@@ -118,7 +134,8 @@ foreach ($key in @('LOCALAPPDATA', 'SystemDrive', 'SystemRoot', 'USERPROFILE', '
 }
 $start.RedirectStandardOutput = $true
 $start.RedirectStandardError = $true
-foreach ($argument in @('-I', '-B', '-S', '-c', $probe, $runtimePath)) {
+$mode = if ($FacesOnly) { 'faces' } else { 'all' }
+foreach ($argument in @('-I', '-B', '-S', '-c', $probe, $runtimePath, $mode)) {
     $start.ArgumentList.Add($argument)
 }
 $process = [Diagnostics.Process]::Start($start)

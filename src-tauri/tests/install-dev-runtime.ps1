@@ -3,6 +3,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Runtime,
+    [switch]$FacesOnly,
     [string]$AppExecutable = (Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'target/debug/photo-finder.exe')
 )
 
@@ -15,5 +16,18 @@ if (Test-Path -LiteralPath $destination) {
     throw "Un worker-runtime existe déjà à côté de l'exécutable : $destination. Le renommer avant de réinstaller."
 }
 # Copie et non lien : le lanceur refuse un runtime atteint par un lien.
-Copy-Item -LiteralPath $source.FullName -Destination $destination -Recurse
-& (Join-Path $PSScriptRoot 'qualify-image-runtime.ps1') -AppExecutable $application.FullName
+$stage = Join-Path $application.DirectoryName ("worker-runtime-" + [guid]::NewGuid().ToString('N'))
+$qualify = Join-Path $PSScriptRoot 'qualify-image-runtime.ps1'
+try {
+    Copy-Item -LiteralPath $source.FullName -Destination $stage -Recurse
+    & $qualify -RuntimeRoot $stage -FacesOnly:$FacesOnly
+    [IO.Directory]::Move($stage, $destination)
+} finally {
+    if (Test-Path -LiteralPath $stage) {
+        $resolved = Get-Item -LiteralPath $stage
+        if ($resolved.Parent.FullName -eq $application.DirectoryName -and $resolved.Name -match '^worker-runtime-[a-f0-9]{32}$') {
+            Remove-Item -LiteralPath $resolved.FullName -Recurse -Force
+        }
+    }
+}
+& $qualify -AppExecutable $application.FullName -FacesOnly:$FacesOnly
