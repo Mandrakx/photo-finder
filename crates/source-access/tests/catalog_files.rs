@@ -13,6 +13,8 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let parent = Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
+        // Le workspace compile à la racine : ce dossier de travail peut manquer.
+        std::fs::create_dir_all(&parent).unwrap();
         let setup = RootRegistry::new(&[], &[]).unwrap();
         let _parent = setup.writable_root(&parent).unwrap();
         let nonce = SystemTime::now()

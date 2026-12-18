@@ -206,6 +206,8 @@ mod tests {
     #[test]
     fn preview_and_local_files_exclude_private_diagnostics() {
         let parent = Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
+        // Le workspace compile à la racine : ce dossier de travail peut manquer.
+        std::fs::create_dir_all(&parent).unwrap();
         let registry = RootRegistry::new(&[], &[]).unwrap();
         let _cargo_output = registry.writable_root(&parent).unwrap();
         let destination = parent.join(format!("diagnostic-test-{}", Uuid::new_v4()));

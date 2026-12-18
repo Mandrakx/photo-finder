@@ -13,6 +13,7 @@ if ($LASTEXITCODE) { throw 'Compilation du test Rust impossible.' }
 $binary = $artifacts | ConvertFrom-Json | Where-Object { $_.executable -and $_.target.name -eq 'photo_finder' } | Select-Object -ExpandProperty executable -Last 1
 if (!$binary) { throw 'Binaire de qualification introuvable.' }
 $target = Join-Path $project 'target'
+New-Item -ItemType Directory -Force -Path $target | Out-Null
 if ((Get-Item -LiteralPath $target).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Destination indirecte.' }
 $base = New-Item -ItemType Directory -Path (Join-Path $target ('sec006-' + [guid]::NewGuid().ToString('N')))
 $source = New-Item -ItemType Directory -Path (Join-Path $base 'source')

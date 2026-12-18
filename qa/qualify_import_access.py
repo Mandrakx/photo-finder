@@ -28,7 +28,7 @@ def replace_once(text, old, new):
 
 def instrument(scratch, tree):
     archive = subprocess.check_output(
-        ["git", "archive", "--format=zip", tree, "crates", "contracts", "src-tauri"],
+        ["git", "archive", "--format=zip", tree, "Cargo.toml", "Cargo.lock", "crates", "contracts", "src-tauri"],
         cwd=PROJECT,
     )
     with zipfile.ZipFile(io.BytesIO(archive)) as files:

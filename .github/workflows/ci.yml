@@ -6,20 +6,14 @@ permissions:
 jobs:
   rust-crates:
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        crate: [source-access, catalog, search, indexer, models, geo]
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: "crates/${{ matrix.crate }}" }
-      - name: Format, lint and test
-        working-directory: crates/${{ matrix.crate }}
+      - name: Format, lint and test the library crates
         run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
+          cargo fmt --all --check
+          cargo clippy --workspace --exclude photo-finder --locked --all-targets -- -D warnings
+          cargo test --workspace --exclude photo-finder --locked
 
   desktop:
     runs-on: windows-latest
@@ -29,11 +23,10 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: astral-sh/setup-uv@v5
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: src-tauri }
       - run: npm ci
       - run: npm run build
       - name: TypeScript contract tests
-        run: node --experimental-strip-types --test contracts/v1/frontend.test.mjs tests/indexing-progress.test.mjs contracts/v1/agent-corpus.test.mjs tests/gallery-layout.test.mjs tests/folder-selection.test.mjs tests/grid-thumbnails.test.mjs tests/viewer-image.test.mjs tests/library-search.test.mjs tests/indexing-monitor.test.mjs
+        run: node --experimental-strip-types --test "contracts/v1/*.test.mjs" "tests/*.test.mjs"
       - run: uv sync --locked --project worker
       - name: Format, lint and test Tauri
         working-directory: src-tauri

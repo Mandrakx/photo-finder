@@ -1,0 +1,9 @@
+[workspace]
+members = ["crates/*", "src-tauri"]
+# Les worktrees d'agents contiennent leurs propres copies des crates.
+exclude = [".worktrees"]
+resolver = "3"
+
+# Le premier rendu d'une photo plein format reste interactif en développement.
+[profile.dev.package.image]
+opt-level = 3
