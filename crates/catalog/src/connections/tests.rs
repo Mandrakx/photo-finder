@@ -105,6 +105,101 @@ fn exports_annotations_and_never_touches_a_source_or_existing_export() {
 }
 
 #[test]
+fn facial_proposal_in_analysis_is_excluded_from_search_and_annotation_exports() {
+    use crate::AnnotationFormat;
+
+    let profile = test_directory();
+    let external = test_directory();
+    let registry = RootRegistry::new(&[&profile], &[]).unwrap();
+    let root = registry.writable_root(&profile).unwrap();
+    let output = registry.writable_root(&external).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&profile, &root);
+    writer
+        .write(|tx| {
+            add_photo(tx, "p1")?;
+            tx.execute_batch(
+                "INSERT INTO people VALUES ('person-a','Camille'), ('person-b','Lou');
+                 INSERT INTO face_regions
+                   (face_id, photo_id, file_id, file_revision, content_id, model_id,
+                    model_version, detection_index, x, y, width, height, score) VALUES
+                   ('left','p1','p1',1,'c1','yunet','v1',0,0.1,0.2,0.3,0.4,0.9),
+                   ('right','p1','p1',1,'c1','yunet','v1',1,0.6,0.2,0.3,0.4,0.9);",
+            )
+        })
+        .unwrap();
+    writer
+        .confirm_face_person("p1", "left", "person-a")
+        .unwrap();
+    let file = reader.photo_details("p1").unwrap().unwrap().files.remove(0);
+    let proposed = Analysis {
+        analysis_id: "proposal-1".into(),
+        content_id: file.content_id.clone(),
+        kind: "face-matching".into(),
+        model_id: "synthetic".into(),
+        model_version: "v1".into(),
+        payload_json: r#"{"face_id":"right","person_id":"person-b","name":"Lou"}"#.into(),
+    };
+    writer
+        .apply_changes(&[CatalogChange::PublishAnalysis {
+            file: &file,
+            analysis: &proposed,
+        }])
+        .unwrap();
+    let cached = reader
+        .analysis_for_content("c1", "face-matching", "synthetic", "v1")
+        .unwrap()
+        .unwrap();
+    assert_eq!(cached.payload_json, proposed.payload_json);
+
+    let limit = NonZeroU16::new(10).unwrap();
+    let hits = reader.search_text("Camille", limit).unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].photo_id, "p1");
+    assert!(reader.search_text("Lou", limit).unwrap().is_empty());
+
+    for format in [
+        AnnotationFormat::Json,
+        AnnotationFormat::Csv,
+        AnnotationFormat::Xmp,
+    ] {
+        let export = reader.export_annotations("p1", format, &output).unwrap();
+        let data = std::fs::read_to_string(external.join(export.filename)).unwrap();
+        assert!(!data.contains("Lou") && !data.contains("person-b"));
+        match format {
+            AnnotationFormat::Json => {
+                let document: serde_json::Value = serde_json::from_str(&data).unwrap();
+                let people: Vec<_> = document["annotations"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|field| field["field"] == "person")
+                    .collect();
+                assert_eq!(people.len(), 1);
+                assert_eq!(people[0]["provenance"], "confirmed");
+                assert_eq!(
+                    people[0]["value"],
+                    serde_json::json!({"id":"person-a","name":"Camille"})
+                );
+            }
+            AnnotationFormat::Csv => {
+                let people: Vec<_> = data
+                    .lines()
+                    .filter(|row| row.contains(r#","person","#))
+                    .collect();
+                assert_eq!(people.len(), 1);
+                assert!(people[0].contains(r#","confirmed","#));
+                assert!(people[0].contains("person-a") && people[0].contains("Camille"));
+            }
+            AnnotationFormat::Xmp => {
+                assert_eq!(export.omitted_fields, ["confirmed.person"]);
+                assert!(data.contains(">Titre<"));
+                assert!(!data.contains("Camille") && !data.contains("person-a"));
+            }
+        }
+    }
+}
+
+#[test]
 fn manual_decisions_survive_a_move_reimport_and_new_analysis() {
     use crate::{KeywordEdit, PreferenceEdits, RatingEdit, RegionNote, TextEdit, TextEdits};
     let directory = test_directory();
