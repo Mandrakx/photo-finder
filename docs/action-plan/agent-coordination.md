@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U02-E | A0 | 72e5dd9 | runtime-check · repository.rs, connections/tests.rs et suivi U02 · import après mise en cache YuNet | 2026-12-18 17:05 UTC | 6 000 | DONE · réservé après U02-D, libéré à 16:51 UTC · 22fed04 intégré, 40 tests catalogue réussis |
 | U02-D | A0 | 610c671 | runtime-check · publication catalogue des cadres YuNet, tests et suivi U02 | 2026-12-18 17:01 UTC | 6 000 | DONE · réservé à 16:46 UTC après U02-C, libéré à 16:47 UTC · 10a6556 intégré, 40 tests catalogue réussis |
 | U02-C | A0 | 782bf96 | runtime-check · migration des zones YuNet v12, tests de migration et de démarrage, suivi U02 | 2026-12-18 16:58 UTC | 6 000 | DONE · réservé à 16:43 UTC après U02-B, libéré à 16:44 UTC · 94eb515 intégré, deux cadres v12 relus avec leurs identifiants en v13 |
 | U02-B | A0 | 605a2d0 | runtime-check · connexions et migrations du catalogue, démarrage Library, test et suivi U02 | 2026-12-18 16:53 UTC | 6 000 | DONE · réservé à 16:38 UTC après U02-A, libéré à 16:41 UTC · 7c4b00d intégré, sauvegarde v11 et deux démarrages validés |
