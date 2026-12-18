@@ -3,7 +3,7 @@ import { galleryLayout, galleryWindow, physicalOffset, ROW_STRIDE, TILE_GAP } fr
 import type { DetailLookup } from '../photo-details';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import { usePhotoDetails } from '../use-photo-details';
-import { ActionButton } from './ActionButton';
+import { Icon } from './Icons';
 import type { ReaderMetadata } from './PhotoMetadata';
 
 export const availabilityLabels = {
@@ -25,7 +25,7 @@ export type PhotoSummary = Readonly<{
 
 type Measurements = { width: number; height: number; top: number };
 
-function Thumbnail({ photo, load }: { photo: PhotoSummary; load?: LoadPhotoImage }) {
+function Thumbnail({ photo, load, selected }: { photo: PhotoSummary; load?: LoadPhotoImage; selected: boolean }) {
   const [loaded, setLoaded] = useState<string | null>();
   const [unavailable, setUnavailable] = useState(false);
   const canLoad = Boolean(photo.thumbnailRef);
@@ -34,11 +34,18 @@ function Thumbnail({ photo, load }: { photo: PhotoSummary; load?: LoadPhotoImage
   }, [load, photo.id, canLoad]);
   const fromCatalog = load && photo.thumbnailRef;
   const url = fromCatalog ? loaded : photo.thumbnailUrl;
+  const pending = fromCatalog && loaded === undefined;
   return (
     <span className="photo-grid-thumbnail">
       {url && !unavailable ? (
         <img alt="" src={url} draggable={false} onError={() => setUnavailable(true)} />
-      ) : <span>{load && canLoad && loaded === undefined ? 'Chargement…' : 'Miniature indisponible'}</span>}
+      ) : pending ? (
+        <span className="photo-grid-skeleton"><span className="sr-only">Chargement de la miniature</span></span>
+      ) : <span className="photo-grid-placeholder">Miniature indisponible</span>}
+      {selected && <span className="photo-grid-check"><Icon name="check" /></span>}
+      {photo.availability !== 'available' && (
+        <span className="photo-grid-availability">{availabilityLabels[photo.availability]}</span>
+      )}
     </span>
   );
 }
@@ -140,6 +147,8 @@ export function VirtualPhotoGrid({
     const observer = new ResizeObserver(scheduleMeasure);
     observer.observe(grid);
     observer.observe(viewport);
+    // Filters and banners can move the grid without resizing the track itself.
+    if (grid.parentElement) observer.observe(grid.parentElement);
     viewport.addEventListener('scroll', scheduleMeasure, { passive: true });
     return () => {
       observer.disconnect();
@@ -259,7 +268,8 @@ export function VirtualPhotoGrid({
                 const selected = selectedIds.has(photo.id);
                 return (
                   <div key={photo.id} role="gridcell" aria-colindex={column + 1} aria-selected={selected}>
-                    <ActionButton
+                    <button
+                      type="button"
                       className="photo-grid-tile"
                       data-photo-index={index}
                       aria-pressed={selected}
@@ -276,12 +286,10 @@ export function VirtualPhotoGrid({
                         key={JSON.stringify([photo.thumbnailRef, photo.thumbnailUrl, photo.availability, importRevision])}
                         photo={photo}
                         load={loadThumbnail}
+                        selected={selected}
                       />
                       <TileTitle photo={photo} lookup={lookup} />
-                      {photo.availability !== 'available' && (
-                        <span className="photo-grid-availability">{availabilityLabels[photo.availability]}</span>
-                      )}
-                    </ActionButton>
+                    </button>
                   </div>
                 );
               })}
