@@ -4,7 +4,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Archive,
-    [string]$FaceAssets
+    [string]$FaceAssets,
+    [string]$CargoProfileDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,6 +14,9 @@ if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture
 }
 $repo = (Get-Item -LiteralPath $PSScriptRoot).Parent.Parent
 $target = Join-Path $repo.FullName 'target'
+if ($CargoProfileDirectory) {
+    $target = (Get-Item -LiteralPath $CargoProfileDirectory).FullName
+}
 for ($directory = [IO.DirectoryInfo]::new($target); $null -ne $directory; $directory = $directory.Parent) {
     if ($directory.Exists -and ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw "Destination indirecte : $directory"
@@ -93,4 +97,10 @@ try {
 }
 # Re-verify a relocated copy with no system Python; a throw fails the preparation.
 & (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime | Write-Host
+if ($CargoProfileDirectory) {
+    $destination = Join-Path $target 'worker-runtime'
+    [IO.Directory]::Move($runtime, $destination)
+    [IO.Directory]::Delete($stage.FullName)
+    $runtime = $destination
+}
 $runtime

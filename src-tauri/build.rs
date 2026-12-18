@@ -1,3 +1,65 @@
+use std::{env, path::PathBuf, process::Command};
+
 fn main() {
     tauri_build::build();
+
+    if cfg!(windows)
+        && env::var("TARGET").unwrap() == "x86_64-pc-windows-msvc"
+        && env::var("PROFILE").unwrap() == "debug"
+    {
+        prepare_dev_runtime();
+    }
+}
+
+fn prepare_dev_runtime() {
+    let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
+    let repo = manifest.parent().unwrap();
+    println!("cargo:rerun-if-env-changed=PHOTO_FINDER_FACE_ASSETS");
+    let configured = env::var_os("PHOTO_FINDER_FACE_ASSETS");
+    let assets = configured
+        .as_ref()
+        .map(|path| repo.join(path))
+        .unwrap_or_else(|| repo.join("target/face-assets"));
+    println!("cargo:rerun-if-changed={}", assets.display());
+    if configured.is_none() && !assets.exists() {
+        println!("cargo:warning=Pour préparer le moteur facial, placer les archives dans target/face-assets ou définir PHOTO_FINDER_FACE_ASSETS.");
+        return;
+    }
+
+    // OUT_DIR = <profile>/build/<package-hash>/out, including custom target dirs.
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let profile = out.ancestors().nth(3).expect("Cargo profile directory");
+    let runtime = profile.join("worker-runtime");
+    for path in [
+        "worker/distribution",
+        "worker/core",
+        "worker/faces/stdio_detector.py",
+        "contracts/v1/error-codes.json",
+        "src-tauri/tests/qualify-image-runtime.ps1",
+    ] {
+        println!("cargo:rerun-if-changed={}", repo.join(path).display());
+    }
+    println!("cargo:rerun-if-changed={}", runtime.display());
+    let mut command = Command::new("pwsh");
+    command.args(["-NoProfile", "-NonInteractive", "-File"]);
+    if runtime.exists() {
+        command
+            .arg(repo.join("src-tauri/tests/qualify-image-runtime.ps1"))
+            .arg("-RuntimeRoot")
+            .arg(runtime)
+            .arg("-FacesOnly");
+    } else {
+        command
+            .arg(repo.join("worker/distribution/prepare-runtime.ps1"))
+            .arg("-Archive")
+            .arg(assets.join("python.zip"))
+            .arg("-FaceAssets")
+            .arg(assets)
+            .arg("-CargoProfileDirectory")
+            .arg(profile);
+    }
+    assert!(
+        command.status().expect("PowerShell 7.4 requis").success(),
+        "Préparation du runtime facial de développement en échec"
+    );
 }
