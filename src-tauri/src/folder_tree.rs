@@ -512,9 +512,118 @@ fn index_root(
     Ok(total)
 }
 
+#[derive(Clone, Copy, Default, Serialize)]
+pub(crate) struct Coverage {
+    files: usize,
+    matched: usize,
+    incomplete: bool,
+}
+
+fn record_coverage(result: &mut BTreeMap<String, Coverage>, folder: &Path, matched: Option<bool>) {
+    for parent in folder.ancestors() {
+        let row = result.entry(path_key(parent)).or_default();
+        match matched {
+            Some(matched) => {
+                row.files += 1;
+                row.matched += usize::from(matched);
+            }
+            None => row.incomplete = true,
+        }
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn folder_coverage(
+    window: WebviewWindow,
+    id: String,
+) -> Result<BTreeMap<String, Coverage>, PublicError> {
+    let selected = window.state::<SourceSelection>().locations()?;
+    with_library(window, move |library| {
+        let known = known_sources(library).map_err(io_error)?;
+        let (_, root, identity) = lookup(&id, &known, &selected).map_err(io_error)?;
+        let mut registry = RootRegistry::new(&[], &[]).map_err(internal_folder)?;
+        let pin = registry
+            .prepare_local_source(&root)
+            .map_err(internal_folder)?;
+        if pin.catalog_key() != identity {
+            return Err(PublicError::from_code("SOURCE_OFFLINE"));
+        }
+        pin.activate();
+
+        let prefix = format!("{}/", path_key(&root));
+        let indexed = library
+            .reader()
+            .map_err(io_error)?
+            .snapshot(|tx| {
+                let mut query = tx.prepare(
+                    "SELECT s.root_path, f.relative_path, c.byte_size FROM main.files f
+                 JOIN main.sources s USING(source_id) JOIN main.contents c USING(content_id)",
+                )?;
+                let mut rows = query.query([])?;
+                let mut found = HashSet::new();
+                while let Some(row) = rows.next()? {
+                    let base: String = row.get(0)?;
+                    let relative: String = row.get(1)?;
+                    let key = path_key(&Path::new(&base).join(relative));
+                    if key.starts_with(&prefix) {
+                        found.insert((key, row.get::<_, u64>(2)?));
+                    }
+                }
+                Ok(found)
+            })
+            .map_err(internal_folder)?;
+        let mut result = BTreeMap::new();
+        for entry in registry.inventory(&root).map_err(io_error)? {
+            match entry {
+                source_access::InventoryEntry::File {
+                    relative_path,
+                    byte_size,
+                    ..
+                } if photo_finder_indexer::PhotoFormat::from_path(&relative_path).is_some() => {
+                    let matched =
+                        indexed.contains(&(path_key(&root.join(&relative_path)), byte_size));
+                    record_coverage(
+                        &mut result,
+                        relative_path.parent().unwrap_or(Path::new("")),
+                        Some(matched),
+                    );
+                }
+                source_access::InventoryEntry::Incomplete { relative_path, .. } => {
+                    record_coverage(&mut result, &relative_path, None);
+                }
+                _ => {}
+            }
+        }
+        Ok(result)
+    })
+    .await
+}
+
+fn internal_folder(_: impl std::fmt::Display) -> PublicError {
+    PublicError::from_code("SOURCE_OFFLINE")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn coverage_rolls_up_missing_photos_without_penalizing_indexed_siblings() {
+        let mut result = BTreeMap::new();
+        record_coverage(&mut result, Path::new("Album/Complet"), Some(true));
+        record_coverage(&mut result, Path::new("Album/Absent"), Some(false));
+        record_coverage(&mut result, Path::new("Autre/Inaccessible"), None);
+        assert_eq!((result["ALBUM"].matched, result["ALBUM"].files), (1, 2));
+        assert_eq!(
+            (
+                result["ALBUM/COMPLET"].matched,
+                result["ALBUM/COMPLET"].files
+            ),
+            (1, 1)
+        );
+        assert!(result[""].incomplete);
+        assert!(!result["ALBUM"].incomplete);
+    }
+
     #[test]
     fn compares_catalog_and_disk_paths_with_accented_case() {
         let catalog = Path::new(r"D:\Albums\ÉTÉ");

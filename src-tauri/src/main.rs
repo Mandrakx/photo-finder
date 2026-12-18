@@ -66,6 +66,7 @@ fn main() -> tauri::Result<()> {
             gallery::import_source,
             folder_tree::folder_roots,
             folder_tree::read_folder,
+            folder_tree::folder_coverage,
             folder_tree::index_folders,
             folder_tree::folder_index_progress,
             source_selection::selected_folders,
