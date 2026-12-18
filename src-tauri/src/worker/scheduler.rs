@@ -6,7 +6,9 @@ use std::collections::VecDeque;
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+mod dispatch;
 mod planning;
+pub use dispatch::{BackgroundDispatcher, BackgroundWake, DispatchStep};
 use planning::RestSampler;
 pub use planning::{BackgroundBlock, BatchOutcome, BatchWait, ScheduledBatch};
 

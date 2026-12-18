@@ -8,10 +8,13 @@ fn scheduled_cpu_batches() {
     use crate::worker::{
         photo_batches,
         recovery::{BatchRecovery, RecoveryCheckpoint, RecoveryError, RecoveryState},
-        scheduler::{BackgroundBlock, BatchOutcome, BatchWait, ScheduledBatch, WorkerScheduler},
+        scheduler::{
+            BackgroundBlock, BackgroundDispatcher, BatchOutcome, BatchWait, DispatchStep,
+            ScheduledBatch, WorkerScheduler,
+        },
         AnalysisSpec, PhotoInput, PhotoRevision,
     };
-    use chrono::{Days, NaiveDate, Weekday};
+    use chrono::{Days, NaiveDate, TimeDelta, Weekday};
     use std::{
         collections::BTreeSet,
         num::NonZeroUsize,
@@ -166,17 +169,33 @@ fn scheduled_cpu_batches() {
     ));
 
     let mut publish_second = |stage: &RecoveryCheckpoint<'_>| publish("second", 2, stage);
-    assert_eq!(
-        attempt(
-            &mut second,
-            time(22, 0) + Days::new(7),
-            None,
-            false,
-            &mut publish_second,
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let next_opening = time(22, 0) + Days::new(7);
+    let mut readings = [next_opening - TimeDelta::milliseconds(25), next_opening].into_iter();
+    dispatcher
+        .run(
+            || readings.next().expect("only the opening needs a retry"),
+            |now| {
+                Ok::<_, RecoveryError<&'static str>>(match attempt(
+                    &mut second,
+                    now,
+                    None,
+                    false,
+                    &mut publish_second,
+                )? {
+                    BatchOutcome::Waiting(reason) => DispatchStep::Waiting(reason),
+                    BatchOutcome::Finished(RecoveryState::Complete) => {
+                        assert_eq!(now, next_opening);
+                        wake.stop();
+                        DispatchStep::Idle
+                    }
+                    outcome => panic!("expected completion, got {outcome:?}"),
+                })
+            },
         )
-        .unwrap(),
-        BatchOutcome::Finished(RecoveryState::Complete)
-    );
+        .unwrap();
+    assert_eq!(readings.len(), 0);
     assert_eq!(
         attempt(&mut second, time(22, 0), None, false, &mut early).unwrap(),
         BatchOutcome::Finished(RecoveryState::Complete)

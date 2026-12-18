@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| AI-011-F | A0 | `bdb1c5f` | `.worktrees/ai-011-f` · répartiteur, recette Windows et suivi A0 · `target/priorites/ai-011-f/` | 2026-12-18 02:50:01 UTC | 12 000 | DONE · réservé à 02:36 UTC · validation CPU Windows et point de reprise à 02:40 UTC · réservation libérée, aucun créneau GPU · fin avant 03:05:01 UTC |
 | AI-011-E | A0 | `37d70a4` | `.worktrees/ai-011-e` · ordonnanceur, transport, recette Windows et suivi A0 · `target/priorites/ai-011-e/` | 2026-12-18 02:50:01 UTC | 12 000 | DONE · réservé à 02:30 UTC · point de reprise et validation CPU Windows à 02:33 UTC · réservation libérée, aucun créneau GPU · fin avant 03:05:01 UTC |
 | AI-011-D | A0 | `024e508` | `.worktrees/ai-011-d` · ordonnanceur et tests Tauri, politique et suivi A0 · `target/priorites/ai-011-d/` | 2026-12-18 02:50:01 UTC | 12 000 | DONE · réservé à 02:19 UTC · point de reprise à 02:25 UTC · validé à 02:26 UTC sur CPU Windows · réservation libérée, aucun jeton GPU · fin avant 03:05:01 UTC |
 | AI-011-C | A0 | `42ac407` | `.worktrees/ai-011-c` · `src-tauri/{Cargo.toml,src/lib.rs,src/background_usage.rs}`, plan, registre et TODO | 2026-12-18 02:50:01 UTC | 10 000 | DONE · réservé à 02:14 UTC · point de reprise 02:15 UTC : collecteur écrit, tests Rust lancés · validé à 02:16 UTC sur CPU Windows · réservation libérée, aucun jeton GPU · fin avant 03:05:01 UTC |
