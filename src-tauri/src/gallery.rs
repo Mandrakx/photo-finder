@@ -51,7 +51,7 @@ impl Gallery {
     fn library(
         &self,
         profile: &Path,
-        publish: impl FnMut(&StoredJob) + Send + 'static,
+        publish: impl Fn(&StoredJob) + Clone + Send + Sync + 'static,
     ) -> Result<Arc<Library>, PublicError> {
         let mut current = self.current.lock().map_err(|_| internal())?;
         match &*current {
@@ -61,7 +61,9 @@ impl Gallery {
         }
         let dispatcher = BackgroundDispatcher::default();
         let wake = dispatcher.waker();
-        let library = Arc::new(Library::open_for_gallery(profile, wake.clone()).map_err(io_error)?);
+        let library = Arc::new(
+            Library::open_for_gallery(profile, wake.clone(), publish.clone()).map_err(io_error)?,
+        );
         let producer_wake = wake.clone();
         let consumer_library = Arc::clone(&library);
         let consumer = std::thread::Builder::new()
@@ -725,7 +727,7 @@ mod tests {
         assert!(completed
             .iter()
             .all(|job| job.attempts == 1 && job.spec.source_id == "album"));
-        let events: Vec<_> = (0..4)
+        let events: Vec<_> = (0..6)
             .map(|_| receive.recv_timeout(Duration::from_secs(5)).unwrap())
             .collect();
         for job in &completed {
@@ -743,7 +745,10 @@ mod tests {
             running["state"] = json!("running");
             running["completed"] = json!(0);
             running["sequence"] = json!(job.sequence - 1);
-            assert_eq!(observed, vec![&running, &expected]);
+            let mut queued = running.clone();
+            queued["state"] = json!("queued");
+            queued["sequence"] = json!(job.sequence - 2);
+            assert_eq!(observed, vec![&queued, &running, &expected]);
             assert_eq!(read(), expected);
             assert_eq!(read(), expected);
         }
@@ -752,6 +757,7 @@ mod tests {
             "INVALID_REQUEST"
         );
         assert_eq!(import("alias").unchanged, 2);
+        assert!(receive.try_recv().is_err());
         assert_eq!(
             reader
                 .jobs_by_state(JobState::Completed, None, NonZeroU16::MAX)

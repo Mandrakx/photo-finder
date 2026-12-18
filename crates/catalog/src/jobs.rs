@@ -97,7 +97,7 @@ impl CatalogWriter {
         })
     }
 
-    /// Inscrit une page de travaux et renvoie le curseur exclusif de la suivante.
+    /// Renvoie le curseur exclusif et les instantanés initiaux après validation de la page.
     pub fn enqueue_missing_face_page(
         &mut self,
         source: &str,
@@ -105,7 +105,7 @@ impl CatalogWriter {
         version: &str,
         after: Option<&str>,
         size: NonZeroU16,
-    ) -> Result<Option<String>> {
+    ) -> Result<(Option<String>, Vec<StoredJob>)> {
         let configuration = format!("{model}/{version}/cpu");
         self.write(|tx| {
             let mut query = tx.prepare_cached(
@@ -155,11 +155,13 @@ impl CatalogWriter {
                 )?
                 .collect::<Result<Vec<_>>>()?;
             let mut last_photo = None;
+            let mut queued = Vec::with_capacity(candidates.len());
             for (photo, job) in candidates {
                 insert_job(tx, &job)?;
+                queued.push(load_job(tx, &job.job_id)?);
                 last_photo = Some(photo);
             }
-            Ok(last_photo)
+            Ok((last_photo, queued))
         })
     }
 

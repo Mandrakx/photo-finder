@@ -108,7 +108,10 @@ pub fn worker_profile_parent() -> io::Result<PathBuf> {
     }
 }
 
+type JobPublisher = Box<dyn Fn(&photo_finder_catalog::StoredJob) + Send + Sync>;
+
 pub struct Library {
+    publish_queued: JobPublisher,
     profile: PathBuf,
     worker_profiles: PathBuf,
     storage: CatalogStorage,
@@ -130,9 +133,11 @@ impl Library {
     pub fn open_for_gallery(
         profile: &Path,
         wake: crate::worker::scheduler::BackgroundWake,
+        publish: impl Fn(&photo_finder_catalog::StoredJob) + Send + Sync + 'static,
     ) -> io::Result<Self> {
         let mut library = Self::open(profile)?;
         library.face_import_wake = Some(wake);
+        library.publish_queued = Box::new(publish);
         Ok(library)
     }
 
@@ -178,6 +183,7 @@ impl Library {
             image_analysis: Mutex::default(),
             background_consumer: Mutex::new(()),
             face_import_wake: None,
+            publish_queued: Box::new(|_| {}),
             cache: Default::default(),
             cache_error: Default::default(),
             prefetch: Mutex::new(()),

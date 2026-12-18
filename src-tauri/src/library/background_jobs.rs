@@ -69,7 +69,18 @@ impl Library {
     ) -> io::Result<Option<String>> {
         let spec = crate::worker::FACES;
         let last = self.write_background_jobs(|writer| {
-            writer.enqueue_missing_face_page(source, spec.model, spec.model_version, after, size)
+            let (last, queued) = writer.enqueue_missing_face_page(
+                source,
+                spec.model,
+                spec.model_version,
+                after,
+                size,
+            )?;
+            // The page is committed. Publish before another writer can claim a job.
+            for job in &queued {
+                (self.publish_queued)(job);
+            }
+            Ok(last)
         })?;
         if last.is_some() {
             wake.notify();
@@ -105,7 +116,7 @@ impl Library {
             .map_err(|error| match error {
                 std::sync::TryLockError::WouldBlock => io::ErrorKind::WouldBlock.into(),
                 std::sync::TryLockError::Poisoned(_) => {
-                    io::Error::other("Répartiteur indisponible.")
+                    io::Error::other("RÃ©partiteur indisponible.")
                 }
             })?;
         let mut reader = self.reader()?;
