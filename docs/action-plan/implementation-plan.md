@@ -12,6 +12,8 @@
 
 ## Priorité absolue · Visages et personnes
 
+En parallèle du premier affichage, réaliser [AI-011](#ai-011) pour permettre de limiter les analyses lourdes aux périodes de faible utilisation, à des créneaux choisis ou aux deux. [ADR-0034](../adr/0034-background-scheduling.md) s’applique à tous les lots de calcul intensif.
+
 Le [plan d’action Visages et personnes](plan-visages.md) détaille les tâches à cocher, les responsabilités et le scénario de réception. Appliquer [ADR-0032](../adr/0032-face-identities.md) pour les identifications et [ADR-0033](../adr/0033-face-matching.md) pour le rapprochement local.
 
 La prochaine livraison permet de voir les visages sur une photo, de regrouper les visages similaires et de rattacher chaque visage à une personne existante ou à créer. Une confirmation manuelle déclenche la recherche du même visage dans les autres photos. Une photo peut être liée à plusieurs personnes. Les autres travaux de développement passent après ce parcours, sauf prérequis indispensable ou régression qui le bloque.
@@ -141,7 +143,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Protection des originaux](#lot-sec) | A12 | 10 / 12 | 83 % |
 | [Catalogue](#lot-cat) | A1 | 9 / 10 | 90 % |
 | [Indexation](#lot-idx) | A2 | 9 / 16 | 56 % |
-| [Infrastructure IA](#lot-ai) | A3 | 10 / 10 | 100 % |
+| [Infrastructure IA](#lot-ai) | A3 | 10 / 11 | 91 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 5 / 12 | 42 % |
 | [Visages](#lot-fac) | A5 | 0 / 13 | 0 % |
@@ -152,7 +154,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **82 / 160** | **51 %** |
+| **V1 uniquement** | A0 | **82 / 161** | **51 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -671,6 +673,15 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
   - Résultat attendu — Une saturation réduit le lot, puis suspend le travail après échecs bornés sans boucle.
   - Preuve — `a3e8ad5` et `4a86ffe`. Saturations simulées en lots 4, 2 et 1, suspension puis reprise explicite, conservation des succès et nouvelle présentation du checkpoint sans réinférence après échec d’enregistrement. La reprise utilise le même ordonnanceur que la recherche. Les suites Rust et Python ainsi que Clippy strict passent sur la base intégrée. L’acquittement transactionnel de bout en bout relève du consommateur SQLite.
 
+### AI-011
+
+- [ ] **Planifier les calculs lourds selon les horaires et la charge du poste** · A3 · P0 · L · TODO
+  - Prérequis — [AI-009](#ai-009), [AI-010](#ai-010), [CAT-008](#cat-008), [UI-003](#ui-003)
+  - Références — [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0034](../adr/0034-background-scheduling.md)
+  - Résultat attendu — Politique commune aux tâches lourdes CPU et GPU. Interrupteur persistant, modes faible utilisation, horaires ou cumul, suspension après le lot et reprise automatique. Afficher le motif et la prochaine condition de reprise. Garder les actions légères disponibles.
+  - Recette — Suivre la [recette de planification](plan-visages.md#planification-des-calculs-lourds) sur une tâche faciale et une autre tâche intensive. Vérifier dérogation ponctuelle, maintien des pauses et restauration des réglages.
+  - Preuve — À renseigner.
+
 <a id="lot-ui"></a>
 
 ## Interface
@@ -899,7 +910,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 ### FAC-004
 
 - [ ] **Encoder chaque visage** · A5 · P0 · M · TODO
-  - Prérequis — [FAC-003](#fac-003), [FAC-012](#fac-012), [CAT-007](#cat-007)
+  - Prérequis — [FAC-003](#fac-003), [FAC-012](#fac-012), [CAT-007](#cat-007), [AI-011](#ai-011)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Relier chaque empreinte à sa zone, sa révision, ses poids et son prétraitement. Une analyse interrompue reprend sans doublon. Vérifier un groupe dépassant 64 Kio de résultats sans perte de visage ni dépassement de trame du worker.
   - Preuve — À renseigner.
@@ -1240,7 +1251,7 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 ### INT-003
 
 - [ ] **Raccorder les traitements IA** · A0 · P1 · L · TODO
-  - Prérequis — [INT-001](#int-001), [AI-009](#ai-009), [AI-010](#ai-010), [SRC-002](#src-002), [FAC-004](#fac-004), [OBJ-003](#obj-003)
+  - Prérequis — [INT-001](#int-001), [AI-009](#ai-009), [AI-010](#ai-010), [AI-011](#ai-011), [SRC-002](#src-002), [FAC-004](#fac-004), [OBJ-003](#obj-003)
   - Références — [REQ-AI-001](../requirements/09-ai-engine/inference-pipeline.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md) · [ADR-0003](../adr/0003-python-cuda-worker.md), [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Les travaux persistants alimentent les trois analyses sans recalcul des résultats valides.
   - Preuve — À renseigner.
@@ -1338,7 +1349,7 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 ### INT-015
 
 - [ ] **Retrouver une photo par sa description et ses objets** · A0 · P0 · L · TODO
-  - Prérequis — [INT-014](#int-014), [OBJ-007](#obj-007), [OBJ-008](#obj-008), [AI-009](#ai-009), [AI-010](#ai-010), [SEC-007](#sec-007)
+  - Prérequis — [INT-014](#int-014), [OBJ-007](#obj-007), [OBJ-008](#obj-008), [AI-009](#ai-009), [AI-010](#ai-010), [AI-011](#ai-011), [SEC-007](#sec-007)
   - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md), [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0025](../adr/0025-local-captions.md)
   - Résultat attendu — Déclencher les analyses en arrière-plan à l’import et sur les fiches existantes. Afficher la provenance et publier chaque résultat valide avec son index dans la même transaction. Vérifier le parcours de référence ci-dessus, les corrections, les rejets et la reprise après échec. Réutiliser cette intégration dans INT-003 et INT-006.
   - Preuve — À renseigner.

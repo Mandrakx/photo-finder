@@ -14,7 +14,7 @@ Consulter le [plan d’action détaillé](plan-visages.md) pour les recettes de 
 
 | Ordre | Travail | Résultat observable |
 |---|---|---|
-| 1 | FAC-001 puis FAC-002. Dans FAC-001, préparer les copies annotées en parallèle du détecteur. | Afficher les cadres sur une photo ouverte. Voir la progression sur les anciennes photos et distinguer un échec d’une absence de visage. |
+| 1 | FAC-001 puis FAC-002. Lancer AI-011 en parallèle, préparer les copies annotées. | Afficher les cadres sur une photo ouverte. Configurer les calculs lourds selon la charge ou les horaires et suivre la progression sur les anciennes photos. |
 | 2 | FAC-012 en parallèle de FAC-003. | Nommer deux visages séparément et retrouver la photo par chaque nom après redémarrage. Comparer SFace sur CPU et RTX 3090 avec des inconnus et des proches. |
 | 3 | FAC-004 puis FAC-005. | Calculer une empreinte par visage exploitable. Reprendre après interruption et rechercher dans les empreintes compatibles sans attendre SRC-004. |
 | 4 | FAC-006-A, première recette de la vue Personnes. | Nommer un visage déclenche la recherche dans les autres photos. Afficher les candidats à vérifier, confirmer ou rejeter. Refaire le test sur un nouvel import. |
@@ -26,6 +26,8 @@ Consulter le [plan d’action détaillé](plan-visages.md) pour les recettes de 
 Le mode Vagues suit la section active ci-dessous. Le mode explicite INT-015 correspond à la recherche enrichie et reste en attente pour la reprise courante.
 
 ## Vagues parallèles
+
+En parallèle de FAC-001, réserver AI-011 pour la [planification des calculs lourds](plan-visages.md#planification-des-calculs-lourds). Vérifier ce prérequis avant FAC-004.
 
 Lire le [plan d’action Visages et personnes](plan-visages.md) avant l’attribution des tâches. Il décrit les étapes suivantes jusqu’à INT-005 et QA-007.
 

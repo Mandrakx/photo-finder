@@ -37,6 +37,7 @@ Les décisions `Accepted` fixent les règles de conception. Les décisions `Prop
 | [ADR-0028](0028-face-retrieval.md) | Retrouver les autres photos après identification d’un visage | Proposed |
 | [ADR-0032](0032-face-identities.md) | Conserver les identifications par visage dans le catalogue | Accepted |
 | [ADR-0033](0033-face-matching.md) | Déclencher la recherche locale dès la confirmation d’un visage | Accepted |
+| [ADR-0034](0034-background-scheduling.md) | Planifier les calculs lourds selon la disponibilité du poste | Accepted |
 
 ## Faire évoluer une décision
 

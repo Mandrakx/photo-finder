@@ -18,6 +18,8 @@ Commencer par OpenCV avec YuNet et SFace pour la référence CPU. Évaluer ONNX 
 
 ### Travail à programmer
 
+L’enregistrement de la demande est immédiat. [ADR-0034](0034-background-scheduling.md) régit le moment où son calcul peut démarrer et reprendre.
+
 | Événement | Action |
 |---|---|
 | Première analyse ou reprise | Recenser les révisions sans résultat valide, y compris dans les anciens imports. Donner priorité à la photo ouverte. Reprendre par lots sans doubler les résultats. |

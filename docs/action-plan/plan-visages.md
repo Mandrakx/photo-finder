@@ -18,6 +18,25 @@
 | [ADR-0028](../adr/0028-face-retrieval.md#choisir-sur-mesures) | Qualifier les modèles, les seuils et le gain de la RTX 3090. Les cibles du pilote restent proposées. |
 | [ADR-0020](../adr/0020-original-files-immutability.md) | Lire les sources exclusivement. Écrire dans le profil applicatif. Pour les essais, comparer le manifeste des copies isolées avant et après le parcours. |
 
+## Planification des calculs lourds
+
+**[AI-011](implementation-plan.md#ai-011) · P0 · À lancer en parallèle de FAC-001.** A3 réalise la politique de calcul, A8 les paramètres et A0 le raccordement. Appliquer [ADR-0034](../adr/0034-background-scheduling.md) avant de généraliser l’analyse de fond aux anciens albums. Le premier affichage sur une photo reste indépendant.
+
+- [ ] Ajouter dans Paramètres → Performances l’interrupteur « Planifier les calculs lourds ». Conserver les préférences désactivées et afficher la prochaine condition de reprise.
+- [ ] Implémenter les trois modes avec horloge et mesures de charge remplaçables en test. Permettre plusieurs plages hebdomadaires, les créneaux nocturnes et des seuils d’inactivité, de charge CPU et GPU.
+- [ ] Vérifier la règle avant le chargement du modèle et chaque lot, y compris les reprises sur CPU. Appliquer aux analyses faciales, aux autres modèles et aux calculs massifs hors worker. Finir le lot en cours puis rendre les ressources disponibles.
+- [ ] Distinguer « demande enregistrée », « en attente », « en cours » et « terminé ». Afficher le motif et permettre « Exécuter maintenant » pour une seule demande. Une pause manuelle garde la priorité.
+
+| Recette avec horloge simulée | Résultat attendu |
+|---|---|
+| Lundi 21 h 59, plage de 22 h à 7 h. Nommer Léa. | Nom enregistré immédiatement, calcul en attente. Démarrage à 22 h. Mardi à 7 h, aucun nouveau lot. |
+| PC sans interaction mais GPU occupé, mode faible utilisation. | Attendre la baisse durable de charge. Reprendre puis suspendre au retour de l’utilisateur. Vérifier également sur CPU seul. |
+| Mode combiné, PC libre hors plage puis PC occupé dans la plage. | Attendre que les deux conditions soient réunies. Une analyse ponctuelle autorisée ne lance aucun autre travail. |
+| Modifier ou désactiver la planification pendant l’attente. | Réévaluer immédiatement. Les règles désactivées ne bloquent plus les lots. Une pause manuelle reste active. |
+| Veille, changement d’heure et redémarrage. | Relire les préférences et la file. Ne publier aucun résultat en double. |
+
+Rejouer sur Windows avec des copies isolées, pour les visages et un second traitement intensif. Vérifier que la recherche courante reste utilisable. Mesurer séparément attente planifiée, temps de calcul et délai de suspension. Le scénario de réception ci-dessous suppose une exécution autorisée.
+
 ## Ordre de livraison
 
 Les numéros donnent l’ordre de livraison de ce scénario. Les identifiants renvoient aux tâches V1 existantes. Les étapes 1 à 5 passent avant les objets, descriptions et travaux de distribution. L’audit des licences reste en pause.
@@ -54,7 +73,7 @@ Les numéros donnent l’ordre de livraison de ce scénario. Les identifiants re
 
 ### 3. Construire un index facial local et reprenable
 
-**[FAC-004](implementation-plan.md#fac-004)** après FAC-003, FAC-012 et CAT-007, puis **[FAC-005](implementation-plan.md#fac-005)** · A5 et A1.
+**[FAC-004](implementation-plan.md#fac-004)** après FAC-003, FAC-012, CAT-007 et AI-011, puis **[FAC-005](implementation-plan.md#fac-005)** · A5 et A1.
 
 - [ ] Encoder uniquement les zones exploitables. Valider chaque réponse par identifiant, dimension, révision, poids et prétraitement. Respecter les [trames de 64 Kio](../requirements/12-interfaces/rust-python-contract.md), y compris pour les foules.
 - [ ] Persister la progression, les empreintes utilisables et les échecs. Reprendre uniquement le travail manquant et écarter les réponses périmées.
