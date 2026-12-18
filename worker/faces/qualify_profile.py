@@ -29,15 +29,45 @@ WEDDING_FACE = (11, 99, 187, 273)
 WEDDING_VISIBLE = {"left_eye": (60, 151), "nose": (13, 184), "left_mouth": (59, 212)}
 
 
-def measure(source, size, model, reference_box, visible):
-    preview = source.resize((size, size), Image.Resampling.LANCZOS)
+# Cadres annotés à vue sur la scène entière avant inférence. À gauche, seule
+# la partie visible du visage derrière la mariée sert de référence.
+WEDDING_SCENE = {
+    "marie": tuple(v + WEDDING_CROP[i % 2] for i, v in enumerate(WEDDING_FACE)),
+    "mariee": (249, 215, 408, 408),
+    "officiante": (658, 254, 787, 400),
+    "invite_partiellement_masque": (166, 178, 268, 348),
+}
+
+
+def detections(source, size, model):
+    preview = source.resize((size, round(size * source.height / source.width)), Image.Resampling.LANCZOS)
     detector = PreviewDetector(model, "preview", preview)
     item = BatchInput("profile", "preview", None)
     faces = detector.infer_batch(MODEL_ID, MODEL_VERSION, [item])["profile"]["faces"]
-    matches = []
-    for face in faces:
+    for face in sorted(faces, key=lambda record: record["score"], reverse=True):
         x, y = face["x"] * source.width, face["y"] * source.height
         box = (x, y, x + face["width"] * source.width, y + face["height"] * source.height)
+        yield box, face
+
+
+def measure_scene(source, size, model):
+    remaining = dict(WEDDING_SCENE)
+    matched = {}
+    false_positives = 0
+    for box, _ in detections(source, size, model):
+        overlap, name = max(((iou(box, ref), name) for name, ref in remaining.items()), default=(0, None))
+        if overlap >= 0.5:
+            matched[name] = round(overlap, 3)
+            del remaining[name]
+        else:
+            false_positives += 1
+    return dict(width=size, matched_iou=matched, missed=list(remaining), false_positives=false_positives)
+
+
+def measure(source, size, model, reference_box, visible):
+    faces = list(detections(source, size, model))
+    matches = []
+    for box, face in faces:
         overlap = iou(box, reference_box)
         if overlap >= 0.5:
             matches.append((overlap, face))
@@ -58,11 +88,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("samples", type=Path, help="Dossier des copies de recette")
     parser.add_argument("model", type=Path)
-    parser.add_argument("--wedding", action="store_true", help="Mesurer le profil de la copie de mariage OBJ-005-B")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--wedding", action="store_true", help="Mesurer le profil de la copie de mariage OBJ-005-B")
+    modes.add_argument("--wedding-scene", action="store_true", help="Mesurer les quatre visages en contexte")
     args = parser.parse_args()
     before = manifest(args.samples)
     name, digest, box, visible = "camera.png", DIGEST, FACE, VISIBLE
-    if args.wedding:
+    if args.wedding or args.wedding_scene:
         name, digest, box, visible = WEDDING_FILE, WEDDING_DIGEST, WEDDING_FACE, WEDDING_VISIBLE
     if before[name][2] != digest:
         raise ValueError("Copie différente de celle annotée")
@@ -71,7 +103,10 @@ def main():
     if args.wedding:
         source = source.crop(WEDDING_CROP)
     for size in (384, 512):
-        result = measure(source, size, args.model, box, visible)
+        if args.wedding_scene:
+            result = measure_scene(source, size, args.model)
+        else:
+            result = measure(source, size, args.model, box, visible)
         if manifest(args.samples) != before:
             raise RuntimeError(f"Manifeste modifié après la passe à {size} px")
         print(json.dumps(result))
