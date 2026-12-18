@@ -89,7 +89,7 @@ function FacePersonEditor({ personOptions, loadPortrait, onAssign }: {
       {options && options.length > 0 && <fieldset className="grid gap-1">
         <legend>Associer à une personne existante</legend>
         {options.map(person => <ActionButton type="button" key={person.person_id} disabled={pending}
-          aria-label={`Associer à ${person.display_name}`}
+          id={`face-person-option-${person.person_id}`} aria-label={`Associer à ${person.display_name}`}
           onClick={() => void assign({ kind: 'existing', person_id: person.person_id }, person.display_name)}>
           {person.portrait && loadPortrait && <FacePortrait portrait={person.portrait} load={loadPortrait} />}
           {person.display_name}

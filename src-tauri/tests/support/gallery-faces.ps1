@@ -135,20 +135,34 @@ function Check-Faces([int]$pass) {
     $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
     $null = Named $status 'Camille U02'
     (Get-Pattern (Named $viewer 'Visage 2') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
-    if ($FaceReference) {
+    if ($FaceReference -and $pass -eq 1) {
         $label = 'Associer à Paul U02'
         $null = Named $viewer $label
         $matchesByName = $viewer.FindAll($scope, [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $label))
         if ($matchesByName.Count -ne 2) { throw "Deux fiches Paul attendues, trouvé $($matchesByName.Count)." }
         foreach ($option in $matchesByName) { $null = Named $option 'Portrait' }
-        Write-Output "Passage $pass, PID $($process.Id) : deux homonymes avec portrait sur le second cadre."
+        $reference = @(Read-FaceAssignments 'visage-reference.jpg' | Sort-Object x)
+        if ($reference.Count -ne 2 -or $reference[0].person_id -eq $reference[1].person_id -or
+            $reference[0].x -ge 0.5 -or $reference[1].x -le 0.5) { throw 'Référence gauche/droite ambiguë.' }
+        $script:rightPaul = $reference[1].person_id
+        $option = Find-Control $viewer $elementType::AutomationIdProperty "face-person-option-$script:rightPaul"
+        if ($option.Current.Name -ne $label) { throw 'Le portrait de droite ne correspond pas à Paul.' }
+        Click-Control $option
     } elseif ($pass -eq 1) {
         $option = Named $viewer 'Associer à Camille U02'
         $null = Named $option 'Portrait'
         Click-Control $option
     }
-    if (!$FaceReference) {
-        $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+    $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+    if ($FaceReference) {
+        $null = Named $status 'Paul U02'
+        $target = @(Read-FaceAssignments 'visage-groupe.jpg')
+        if ($target.Count -ne 2 -or $target[0].display_name -ne 'Camille U02' -or
+            $target[1].person_id -ne $script:rightPaul) { throw 'Associations de la cible incorrectes.' }
+        if ($pass -eq 1) { $script:firstCamille = $target[0].person_id }
+        if ($target[0].person_id -ne $script:firstCamille) { throw 'Identité de Camille modifiée.' }
+        "Passage $pass, PID $($process.Id) : Camille $script:firstCamille et Paul de droite $script:rightPaul."
+    } else {
         $null = Named $status 'Camille U02'
     }
     Click-Control (Named $viewer 'Fermer')
@@ -163,4 +177,25 @@ function Check-Faces([int]$pass) {
 
     Assert-Source
     "Passage $pass : orientation EXIF, deux cadres sélectionnables et alignés au zoom, absence et échec distincts, copies intactes."
+}
+
+function Read-FaceAssignments([string]$filename) {
+    $catalog = @(Get-ChildItem -LiteralPath $profile -Filter 'catalog-*.sqlite3' -File)
+    if ($catalog.Count -ne 1) { throw 'Catalogue de recette ambigu.' }
+    $python = Join-Path (Split-Path $AppExecutable) 'worker-runtime/python.exe'
+    $rows = @'
+import json, pathlib, sqlite3, sys
+db = sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True)
+db.row_factory = sqlite3.Row
+rows = db.execute("""
+    SELECT r.x, p.person_id, p.display_name FROM face_regions r
+    JOIN confirmed_face_people c USING (face_id)
+    JOIN people p USING (person_id)
+    JOIN files f USING (file_id, file_revision)
+    WHERE f.relative_path = ? ORDER BY r.detection_index
+""", (sys.argv[2],))
+print(json.dumps([dict(row) for row in rows]))
+'@ | & $python - $catalog[0].FullName $filename
+    if ($LASTEXITCODE) { throw 'Lecture des confirmations impossible.' }
+    $rows | ConvertFrom-Json
 }
