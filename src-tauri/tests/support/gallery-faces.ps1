@@ -179,22 +179,30 @@ function Check-Faces([int]$pass) {
         Check-FaceNameIndex
         Check-FaceGallerySearch 'Camille U02' @('visage-groupe.jpg')
         Check-FaceGallerySearch 'Paul U02' @('visage-groupe.jpg', 'visage-reference.jpg')
-        $viewer = Open-FaceFixture 'visage-groupe'
-        (Get-Pattern (Named $viewer 'Visage 2') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
-        (Get-Pattern (Named $viewer "Corriger l’association") ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
-        Click-Control (Named $viewer 'Associer à Camille U02')
-        $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
-        $null = Named $status 'Camille U02'
-        $target = @(Read-FaceAssignments 'visage-groupe.jpg')
-        if ($target.Count -ne 2 -or $target[0].person_id -ne $script:firstCamille -or
-            $target[1].person_id -ne $script:firstCamille) { throw 'Correction indépendante du second cadre en échec.' }
-        Click-Control (Named $viewer 'Fermer')
+        Check-SecondFaceCorrection 'Lou U02' 'lou-u02'
+        Check-FaceGallerySearch 'Paul U02' @('visage-reference.jpg')
+        Check-FaceGallerySearch 'Camille U02' @('visage-groupe.jpg')
+        Check-FaceGallerySearch 'Lou U02' @('visage-groupe.jpg')
+        Check-SecondFaceCorrection 'Camille U02' $script:firstCamille
         Check-FaceGallerySearch 'Camille U02' @('visage-groupe.jpg')
         Check-FaceGallerySearch 'Paul U02' @('visage-reference.jpg')
     }
 
     Assert-Source
     "Passage $pass : orientation EXIF, deux cadres sélectionnables et alignés au zoom, absence et échec distincts, copies intactes."
+}
+
+function Check-SecondFaceCorrection([string]$name, [string]$personId) {
+    $viewer = Open-FaceFixture 'visage-groupe'
+    (Get-Pattern (Named $viewer 'Visage 2') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+    (Get-Pattern (Named $viewer "Corriger l’association") ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+    Click-Control (Named $viewer "Associer à $name")
+    $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+    $null = Named $status $name
+    $target = @(Read-FaceAssignments 'visage-groupe.jpg')
+    if ($target.Count -ne 2 -or $target[0].person_id -ne $script:firstCamille -or
+        $target[1].person_id -ne $personId) { throw "Correction du second cadre vers $name en échec." }
+    Click-Control (Named $viewer 'Fermer')
 }
 
 function Check-FaceGallerySearch([string]$name, [string[]]$expected) {

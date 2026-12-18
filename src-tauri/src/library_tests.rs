@@ -657,6 +657,17 @@ fn seed_face_webview_catalog() {
         .import_with("fixtures", &source, &identity, extract)
         .unwrap();
     assert_eq!(report.created, expected.len());
+    if source.join("visage-reference.jpg").is_file() {
+        library
+            .storage
+            .open_writer()
+            .unwrap()
+            .execute(
+                "INSERT INTO people(person_id, display_name) VALUES ('lou-u02', 'Lou U02')",
+                [],
+            )
+            .unwrap();
+    }
     drop(library);
 
     let library = Library::open(&profile).unwrap();
