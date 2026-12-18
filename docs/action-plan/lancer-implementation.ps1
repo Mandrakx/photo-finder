@@ -4,6 +4,7 @@ param(
     [ValidateRange(20,480)][int]$Minutes = 90,
     [ValidateSet('Visible','V1','INT-015')][string]$Objectif = 'INT-015',
     [ValidateSet('gpt-6.2-astra','gpt-6.2-sol')][string]$Modele = 'gpt-6.2-astra',
+    [ValidateSet('Standard','SansGpu','RecettesGpu')][string]$PolitiqueGpu = 'Standard',
     [Parameter(ParameterSetName='Preview')][Alias('Apercu')][switch]$Simulation,
     [Parameter(ParameterSetName='Access')][switch]$VerifierAcces
 )
@@ -31,6 +32,14 @@ $roots = foreach ($folder in $folders) {
     "'$location'"
 }
 $permissions = @('-c','sandbox_mode=workspace-write','-c', ("sandbox_workspace_write.writable_roots=[" + ($roots -join ',') + "]"))
+$gpuInstructions = switch ($PolitiqueGpu) {
+    'SansGpu' {
+        'Traite les jalons réalisables sur CPU, y compris les préparatifs indépendants des qualifications GPU. Utilise explicitement le backend CPU pour les tests. Si un critère exige un GPU, reporte uniquement cette recette, consigne le motif et poursuis les jalons indépendants. Ne valide pas un critère GPU par un résultat CPU.'
+    }
+    'RecettesGpu' {
+        "Traite uniquement les qualifications GPU ouvertes dont les prérequis sont validés, et leurs corrections immédiates. Respecte le jeton GPU du registre. Avant chaque essai, vérifie avec nvidia-smi que la charge est au plus à 10 % et que la mémoire disponible couvre la recette et le minimum PHOTO_FINDER_GPU_MIN_MIO. Utilise le GPU sélectionné dans CUDA_VISIBLE_DEVICES. Si une autre charge prend le créneau ou qu’aucune recette GPU n’est prête, rends A_REPRENDRE avec le motif. Ne stoppe aucun autre processus."
+    }
+}
 function New-ImplementationSession([int]$Number, [string]$Previous, [string]$Base) {
     $report = "$run/session-$Number.md"
     $hint = if ($Previous) { "Relis en priorité la section « Reprise après $Previous »." }
@@ -41,6 +50,7 @@ agent-coordination.md, dependencies.md et passation.md dans docs/action-plan. $h
 Vérifie git status --short --branch, git diff --cached, git worktree list et python -X utf8 docs/action-plan/status-v1.py.
 Respecte les preuves, prérequis, ADR et le travail déjà présent. INT-014 est livré.
 $((Get-ImplementationFocus $Objectif) -join "`n")
+$gpuInstructions
 Arrêter à la validation de la cible. Aucune V2. Sources strictement en lecture seule, essais synthétiques ou copies isolées.
 Budget global de $Minutes minutes depuis $($start.ToString('u')), partagé entre tous les contextes.
 Réserve de $reserve minutes dès $($start.Add($development).ToString('u')). Termine avant $($start.AddMinutes($Minutes).ToString('u')).
