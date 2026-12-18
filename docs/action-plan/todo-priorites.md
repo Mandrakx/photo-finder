@@ -176,6 +176,15 @@ Trois files indépendantes partagent les places libérées. Leurs tâches resten
 
 ## Jalons de reprise
 
+- [x] **INT-014-SUIVI** Relire les dossiers indexés et afficher la progression et les tailles dans Dossiers.
+
+### Reprise après INT-014-SUIVI
+
+- Fichiers — Réconciliation de l’indexeur, lecture de la taille SQLite, commandes Tauri de l’arbre et panneau React de suivi.
+- Tests — Tests Rust du périmètre et de la progression, comparaison des chemins Windows accentués, tests TypeScript et recette WebView2 de l’arbre sur copies synthétiques.
+- Limites — Le débit est une moyenne depuis le démarrage. La taille des originaux est la somme des tailles connues du catalogue. La taille de l’index couvre SQLite, son WAL et son journal. Les miniatures relèvent du cache séparé. Le suivi du dernier passage reste disponible pendant la session de l’application.
+- Suite — Raccorder le suivi à la gestion durable des tâches lorsque INT-003 est repris.
+
 - [x] **INT-014-DOSSIERS** Consulter l’arbre des sources locales et indexer la sélection avec des cases à trois états.
 
 ### Reprise après INT-014-DOSSIERS

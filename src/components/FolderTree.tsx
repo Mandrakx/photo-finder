@@ -10,6 +10,13 @@ import { StatusMessage } from './StatusMessage';
 import { VirtualPhotoGrid, type PhotoSummary } from './VirtualPhotoGrid';
 
 type Root = { id: string; label: string; indexed: number };
+type Overview = {
+  roots: Root[];
+  files: number;
+  folders: number;
+  original_bytes: number;
+  catalog_bytes: number | null;
+};
 type Folder = { name: string; indexed: number };
 type Location = { root: Root; path: string[] };
 type Contents = {
@@ -19,7 +26,69 @@ type Contents = {
   photos: { id: string; name: string; availability: PhotoSummary['availability'] }[];
   next_cursor: string | null;
 };
-type Report = { created: number; modified: number; moved: number; unchanged: number; issues: number; interrupted: boolean };
+type Report = {
+  created: number; modified: number; moved: number; unchanged: number;
+  issues: number; interrupted: boolean; discovered: number; examined: number;
+  indexed_folders: number; indexing: boolean;
+};
+type Progress = {
+  status: 'running' | 'done' | 'error';
+  source: string | null;
+  sources_total: number;
+  sources_finished: number;
+  sources_failed: number;
+  last_error: { code?: string; correlation_id?: string } | null;
+  elapsed_ms: number;
+  report: Report;
+};
+
+const unit = new Intl.NumberFormat('fr', { maximumFractionDigits: 1 });
+const zeroReport: Report = {
+  created: 0, modified: 0, moved: 0, unchanged: 0, issues: 0, interrupted: false,
+  discovered: 0, examined: 0, indexed_folders: 0, indexing: false,
+};
+
+function formatBytes(bytes: number | null) {
+  if (bytes === null) return 'Indisponible';
+  const units = ['o', 'Kio', 'Mio', 'Gio', 'Tio'];
+  let n = 0;
+  while (bytes >= 1024 && n < units.length - 1) { bytes /= 1024; n++; }
+  return unit.format(bytes) + ' ' + units[n];
+}
+
+function ProgressPanel({ progress }: { progress: Progress }) {
+  const { report } = progress;
+  const indexed = report.created + report.modified + report.moved;
+  const checked = indexed + report.unchanged;
+  const running = progress.status === 'running';
+  const speed = progress.elapsed_ms >= 1000 ? report.examined * 1000 / progress.elapsed_ms : 0;
+  const phase = running
+    ? progress.source === null ? 'Démarrage de l’indexation…' : report.indexing ? 'Indexation en cours…' : 'Inventaire des dossiers…'
+    : progress.status === 'error' ? 'Indexation terminée avec des problèmes.' : 'Indexation terminée.';
+  return (
+    <section className="folder-progress" aria-label="Suivi de l’indexation">
+      <StatusMessage tone={running ? 'pending' : progress.status === 'error' ? 'error' : 'ready'}>{phase}</StatusMessage>
+      {progress.source && <p className="folder-current-source">{progress.source}</p>}
+      {running && <progress aria-label="Fichiers examinés" {...(report.indexing && report.discovered > 0
+        ? { value: report.examined, max: report.discovered } : {})} />}
+      <dl className="folder-metrics">
+        <div><dt>Racines traitées</dt><dd>{progress.sources_finished} / {progress.sources_total}</dd></div>
+        <div><dt>Dossiers avec photos vérifiées</dt><dd>{unit.format(report.indexed_folders)}</dd></div>
+        <div><dt>Fichiers examinés / découverts</dt><dd>{unit.format(report.examined)} / {unit.format(report.discovered)}</dd></div>
+        <div><dt>Fichiers ajoutés ou mis à jour</dt><dd>{unit.format(indexed)}</dd></div>
+        <div><dt>Fichiers déjà à jour</dt><dd>{unit.format(report.unchanged)}</dd></div>
+        <div><dt>Débit moyen depuis le départ</dt><dd>{unit.format(speed) + ' fichiers/s'}</dd></div>
+      </dl>
+      {!running && checked > 0 && <p>{unit.format(checked) + (checked === 1 ? ' photo vérifiée' : ' photos vérifiées')}</p>}
+      {!running && checked === 0 && progress.status === 'done' && <p>Aucune photo compatible n’a été indexée dans la sélection.</p>}
+      {report.issues > 0 && <p>{report.issues} problème{report.issues === 1 ? '' : 's'} de lecture.</p>}
+      {progress.sources_failed > 0 && <p>{progress.sources_failed} source{progress.sources_failed === 1 ? '' : 's'} en échec.
+        {progress.last_error?.code && <> Code {progress.last_error.code}.</>}
+      </p>}
+      {report.interrupted && <p>Le dernier passage a été interrompu.</p>}
+    </section>
+  );
+}
 type NodeState = { location: Location; opened: boolean; data?: Contents; pending?: boolean; failed?: boolean };
 
 function key({ root, path }: Location) {
@@ -45,7 +114,8 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
   importRevision: number;
   onIndexed: () => void;
 }) {
-  const [roots, setRoots] = useState<Root[]>([]);
+  const [overview, setOverview] = useState<Overview>();
+  const roots = overview?.roots ?? [];
   const [rules, setRules] = useState<Record<string, FolderRule[]>>({});
   const [nodes, setNodes] = useState<Record<string, NodeState>>({});
   const [active, setActive] = useState<Location>();
@@ -54,7 +124,10 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
   const [loadingRoots, setLoadingRoots] = useState(true);
   const [choosing, setChoosing] = useState(false);
   const [loadingPage, setLoadingPage] = useState(false);
-  const [indexing, setIndexing] = useState<string>();
+  const [progress, setProgress] = useState<Progress>();
+  const [submitting, setSubmitting] = useState(false);
+  const indexing = submitting || progress?.status === 'running';
+  const lastProgress = useRef<Progress | undefined>(undefined);
   const [status, setStatus] = useState<{ text: string; error: boolean }>();
   const [rootError, setRootError] = useState(false);
   const request = useRef(new Map<string, symbol>());
@@ -62,7 +135,7 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
 
   const refreshRoots = useCallback(async () => {
     try {
-      setRoots(await invoke<Root[]>('folder_roots'));
+      setOverview(await invoke<Overview>('folder_roots'));
       setRootError(false);
     } catch { setRootError(true); }
     finally { setLoadingRoots(false); }
@@ -103,32 +176,46 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
     finally { setChoosing(false); }
   }
 
-  async function indexSelection() {
-    const picked = roots.filter((root) => rules[root.id]?.some((rule) => rule.included));
-    if (!picked.length) return;
-    let processed = 0;
-    let issues = 0;
-    let failed = 0;
-    let interrupted = false;
-    setStatus(undefined);
-    try {
-      for (const root of picked) {
-        setIndexing(root.id);
-        try {
-          const report = await invoke<Report>('index_folders', { id: root.id, rules: rules[root.id] });
-          processed += report.created + report.modified + report.moved + report.unchanged;
-          issues += report.issues;
-          interrupted ||= report.interrupted;
-        } catch { failed++; }
+  useEffect(() => {
+    let mounted = true;
+    const poll = async () => {
+      try {
+        const current = await invoke<Progress | null>('folder_index_progress');
+        if (!mounted || !current || (submitting && current.status !== 'running')) return;
+        const previous = lastProgress.current;
+        lastProgress.current = current;
+        setProgress(current);
+        if (!submitting && previous?.status === 'running' && current.status !== 'running') onIndexed();
+      } catch {
+        if (mounted && !submitting && lastProgress.current?.status === 'running') {
+          setStatus({ text: 'Le suivi de la progression est momentanément indisponible.', error: true });
+        }
       }
-      const text = [
-        processed ? processed.toLocaleString('fr') + (processed === 1 ? ' photo vérifiée' : ' photos vérifiées') : 'Aucune photo indexée lors de ce passage',
-        issues ? issues + (issues === 1 ? ' problème de lecture' : ' problèmes de lecture') : '',
-        failed ? failed + (failed === 1 ? ' source en échec' : ' sources en échec') : '',
-        interrupted ? 'Passage interrompu' : '',
-      ].filter(Boolean).join(' · ');
-      setStatus({ text, error: issues > 0 || failed > 0 || interrupted });
-    } finally { setIndexing(undefined); onIndexed(); }
+    };
+    void poll();
+    const timer = window.setInterval(() => { void poll(); }, 600);
+    return () => { mounted = false; window.clearInterval(timer); };
+  }, [submitting, onIndexed]);
+
+  async function indexSelection() {
+    const selections = roots.filter((root) => rules[root.id]?.some((rule) => rule.included))
+      .map((root) => ({ id: root.id, rules: rules[root.id] }));
+    if (!selections.length || indexing) return;
+    setSubmitting(true);
+    setStatus(undefined);
+    setProgress({
+      status: 'running', source: null, sources_total: selections.length, sources_finished: 0,
+      sources_failed: 0, last_error: null, elapsed_ms: 0, report: zeroReport,
+    });
+    try {
+      const result = await invoke<Progress>('index_folders', { selections });
+      lastProgress.current = result;
+      setProgress(result);
+    } catch (reason) {
+      setProgress(undefined);
+      const code = typeof reason === 'object' && reason && 'code' in reason ? String(reason.code) : undefined;
+      setStatus({ text: 'Impossible de lancer ou de terminer l’indexation.' + (code ? ' Code ' + code + '.' : ''), error: true });
+    } finally { setSubmitting(false); onIndexed(); }
   }
 
   function folderRow(location: Location, name: string, count?: number) {
@@ -136,11 +223,11 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
     const node = nodes[id];
     const state = folderCheck(location.path, rules[location.root.id] ?? []);
     const indexed = node?.data?.indexed ?? count;
-    const caption = node?.pending ? 'Lecture…'
-      : node?.failed || node?.data?.accessible === false ? 'Indisponible'
-      : indexed === undefined ? 'Statut à charger'
+    const countLabel = indexed === undefined ? 'Statut à charger'
       : indexed === 0 ? 'Aucune photo indexée'
       : indexed.toLocaleString('fr') + (indexed === 1 ? ' photo indexée' : ' photos indexées');
+    const caption = node?.failed || node?.data?.accessible === false
+      ? 'Indisponible · ' + countLabel : node?.pending && indexed === undefined ? 'Lecture…' : countLabel;
     return (
       <li key={id}>
         <div className="folder-row" data-current={active && id === key(active)}>
@@ -157,9 +244,10 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
             setActive(location);
             setSelected(undefined);
             setViewer(undefined);
-            if (!node?.data || node.failed) void load(location);
+            if (!node?.data || node.failed) void load(location, true);
+            else setNodes((old) => ({ ...old, [id]: { ...old[id], opened: true } }));
           }}>{name}</button>
-          <span className="folder-state">{indexing === location.root.id && !location.path.length ? 'Indexation en cours…' : caption}</span>
+          <span className="folder-state">{indexing && progress?.source === location.root.label && !location.path.length ? 'Indexation en cours…' : caption}</span>
         </div>
         {node?.opened && node.data && node.data.folders.length > 0 && (
           <ul className="folder-children">
@@ -188,6 +276,13 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
           </ActionButton>
         </div>
         <p className="library-muted">Une coche inclut le dossier et ses sous-dossiers. Une barre indique une sélection partielle.</p>
+        {overview && <dl className="folder-metrics" aria-label="Taille de la photothèque et de l’index">
+          <div><dt>Dossiers indexés</dt><dd>{unit.format(overview.folders)}</dd></div>
+          <div><dt>Fichiers indexés</dt><dd>{unit.format(overview.files)}</dd></div>
+          <div><dt>Taille cumulée des fichiers indexés</dt><dd>{formatBytes(overview.original_bytes)}</dd></div>
+          <div><dt>Taille de l’index SQLite</dt><dd>{formatBytes(overview.catalog_bytes)}</dd></div>
+        </dl>}
+        {progress && <ProgressPanel progress={progress} />}
         {status && <StatusMessage tone={status.error ? 'error' : 'ready'}>{status.text}</StatusMessage>}
         {rootError && <StatusMessage tone="error">La liste des dossiers est indisponible.</StatusMessage>}
         {loadingRoots ? <p role="status">Chargement des dossiers…</p>
@@ -198,7 +293,7 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
         <h2 className="font-semibold">{active.path.at(-1) ?? active.root.label}</h2>
         {(activeNode?.failed || data?.accessible === false) && <p role="status">Dossier indisponible.</p>}
         {activeNode?.pending && !data && <p role="status">Chargement des photos…</p>}
-        {data && photos.length === 0 && <p>Aucune photo indexée directement dans ce dossier.</p>}
+        {data && photos.length === 0 && <p>{data.indexed ? 'Les photos indexées de cette branche sont dans ses sous-dossiers.' : 'Aucune photo indexée directement dans ce dossier.'}</p>}
         {!!photos.length && <VirtualPhotoGrid photos={photos} selectedIds={new Set(selected ? [selected] : [])}
           lookup={readDetails} loadThumbnail={loadThumbnail} importRevision={importRevision}
           onSelect={setSelected} onOpen={setViewer} viewportRef={viewportRef} focusRequest={null} />}

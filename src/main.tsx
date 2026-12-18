@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ActionButton } from './components/ActionButton';
 import { IndexingDashboard } from './components/IndexingDashboard';
@@ -135,6 +135,8 @@ function App() {
     setState(await checkEngine());
   }
 
+  const refreshImportedFolders = useCallback(() => setImportRevision((revision) => revision + 1), []);
+
   function toggleFormat(format: IndexFormat) {
     setFormats((current) => current.includes(format)
       ? current.filter((entry) => entry !== format)
@@ -152,7 +154,7 @@ function App() {
       objectDetection={objectDetection}
       importing={importing.size > 0}
       importRevision={importRevision}
-      onFoldersIndexed={() => setImportRevision((revision) => revision + 1)}
+      onFoldersIndexed={refreshImportedFolders}
       importSucceeded={importing.size === 0 && importNotice?.failed === false}
       importStatus={importing.size > 0
         ? <StatusMessage tone="pending">Import en cours · {importing.size} {importing.size > 1 ? 'dossiers' : 'dossier'}</StatusMessage>

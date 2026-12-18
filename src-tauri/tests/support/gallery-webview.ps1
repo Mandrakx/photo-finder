@@ -302,7 +302,12 @@ try {
                     }
                     if ($rootToggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Indeterminate) { throw 'État partiel absent sur la racine.' }
                     Click-Control (Named $app 'Indexer la sélection')
+                    $null = Named $app "Suivi de l’indexation" 15
                     $null = Named $app '1 photo vérifiée' 90
+                    $null = Named $app 'Indexation terminée.'
+                    $null = Named $app 'Débit moyen depuis le départ'
+                    $null = Named $app 'Taille cumulée des fichiers indexés'
+                    $null = Named $app "Taille de l’index SQLite"
                     Click-Control (Named $app 'Inclus')
                     $null = Named $app 'Inclus.jpg'
                     Click-Control (Named $app 'Exclus')
@@ -327,6 +332,9 @@ try {
                     (Get-Pattern (Named $app "Développer $($source.FullName)") ([Windows.Automation.ExpandCollapsePattern]::Pattern)).Expand()
                     Click-Control (Named $app 'Inclus')
                     $null = Named $app 'Inclus.jpg'
+                    $labels = $app.FindAll($scope,[Windows.Automation.Condition]::TrueCondition) |
+                        ForEach-Object {$_.Current.Name}
+                    if (!($labels -match '(?<!\d)1 photo indexée')) { throw 'Statut indexé absent après redémarrage.' }
                     Assert-Source
                     'Arbre natif : racine et photo conservées après redémarrage.'
                     continue

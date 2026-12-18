@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, HashSet};
 use std::io;
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use photo_finder::library::Library;
 use photo_finder_indexer::{FolderScope, ScanReport};
@@ -56,16 +58,6 @@ fn path_key(path: &Path) -> String {
         .to_uppercase()
 }
 
-fn catalog_prefix(path: &Path) -> String {
-    format!(
-        "{}/",
-        path.to_string_lossy()
-            .replace('\\', "/")
-            .trim_end_matches('/')
-            .to_ascii_uppercase()
-    )
-}
-
 fn relative(parts: &[String]) -> io::Result<PathBuf> {
     let mut path = PathBuf::new();
     for part in parts {
@@ -97,24 +89,71 @@ fn lookup(id: &str, known: &[Source], selected: &[Source]) -> io::Result<Source>
         .ok_or_else(|| io::ErrorKind::NotFound.into())
 }
 
+#[derive(Serialize)]
+pub(crate) struct FolderOverview {
+    roots: Vec<FolderRoot>,
+    files: usize,
+    folders: usize,
+    original_bytes: u64,
+    catalog_bytes: Option<u64>,
+}
+
 #[tauri::command]
-pub(crate) async fn folder_roots(window: WebviewWindow) -> Result<Vec<FolderRoot>, PublicError> {
+pub(crate) async fn folder_roots(window: WebviewWindow) -> Result<FolderOverview, PublicError> {
     let selected = window.state::<SourceSelection>().locations()?;
     with_library(window, move |library| {
-        let known=known_sources(library).map_err(io_error)?;
-        let mut seen=HashSet::new();
-        let roots:Vec<_>=known.into_iter().chain(selected).filter(|(_,path,_)|seen.insert(path_key(path))).collect();
-        let mut reader=library.reader().map_err(io_error)?;
-        reader.snapshot(|tx|{
-            let mut statement=tx.prepare("SELECT count(DISTINCT upper(rtrim(replace(s.root_path,char(92),'/'),'/') || '/' || f.relative_path))
-                FROM main.files f JOIN main.sources s USING(source_id)
-                WHERE substr(upper(rtrim(replace(s.root_path,char(92),'/'),'/') || '/' || f.relative_path),1,length(?1))=?1")?;
-            roots.into_iter().map(|(id,path,_)| {
-                let indexed=statement.query_row([catalog_prefix(&path)],|row|row.get(0))?;
-                Ok(FolderRoot{id,label:path.to_string_lossy().into_owned(),indexed})
-            }).collect()
-        }).map_err(|error|io_error(io::Error::other(error)))
-    }).await
+        let known = known_sources(library).map_err(io_error)?;
+        let mut roots = BTreeMap::new();
+        for (id, path, _) in known.into_iter().chain(selected) {
+            roots.entry(path_key(&path)).or_insert_with(|| FolderRoot {
+                id,
+                label: path.to_string_lossy().into_owned(),
+                indexed: 0,
+            });
+        }
+        let mut files = HashSet::new();
+        let mut folders = HashSet::new();
+        let mut original_bytes = 0u64;
+        library
+            .reader()
+            .map_err(io_error)?
+            .snapshot(|tx| {
+                let mut statement = tx.prepare(
+                    "SELECT s.root_path, f.relative_path, c.byte_size FROM main.files f
+                 JOIN main.sources s USING(source_id) JOIN main.contents c USING(content_id)",
+                )?;
+                let mut rows = statement.query([])?;
+                while let Some(row) = rows.next()? {
+                    let root: String = row.get(0)?;
+                    let relative: String = row.get(1)?;
+                    let full = Path::new(&root).join(relative);
+                    if !files.insert(path_key(&full)) {
+                        continue;
+                    }
+                    original_bytes = original_bytes.saturating_add(row.get(2)?);
+                    if let Some(parent) = full.parent() {
+                        folders.insert(path_key(parent));
+                        for ancestor in parent.ancestors() {
+                            if let Some(root) = roots.get_mut(&path_key(ancestor)) {
+                                root.indexed += 1;
+                            }
+                        }
+                    }
+                }
+                Ok(())
+            })
+            .map_err(|error| io_error(io::Error::other(error)))?;
+        let mut roots: Vec<_> = roots.into_values().collect();
+        roots.sort_by_key(|root| root.indexed == 0);
+        Ok(FolderOverview {
+            roots,
+            files: files.len(),
+            folders: folders.len(),
+            original_bytes,
+            catalog_bytes: library.catalog_bytes().ok(),
+        })
+    })
+    .await
 }
 
 fn folder_contents(
@@ -143,35 +182,51 @@ fn folder_contents(
         .into_iter()
         .map(|name| (name.to_uppercase(), ChildFolder { name, indexed: 0 }))
         .collect();
-    let prefix = catalog_prefix(&absolute);
+    let prefix = format!("{}/", path_key(&absolute));
     let mut photo_ids = HashSet::new();
     let mut direct = Vec::new();
     let mut files = HashSet::new();
-    library.reader()?.snapshot(|tx|{
-        let mut stmt=tx.prepare("SELECT f.photo_id,f.relative_path,s.root_path,i.root_identity
+    library
+        .reader()?
+        .snapshot(|tx| {
+            let mut stmt = tx.prepare(
+                "SELECT f.photo_id,f.relative_path,s.root_path,i.root_identity
             FROM main.files f JOIN main.sources s USING(source_id)
             JOIN main.local_source_identities i USING(source_id)
-            WHERE substr(upper(rtrim(replace(s.root_path,char(92),'/'),'/') || '/' || f.relative_path),1,length(?1))=?1
-            ORDER BY f.photo_id")?;
-        let mut rows=stmt.query([&prefix])?;
-        while let Some(row)=rows.next()? {
-            let id:String=row.get(0)?;
-            let path:String=row.get(1)?;
-            let root:String=row.get(2)?;
-            let full=Path::new(&root).join(&path);
-            if !files.insert(path_key(&full)) {continue;}
-            let name_parts:Vec<_>=full.components().skip(absolute.components().count()).collect();
-            if name_parts.len()>1 {
-                let name=name_parts[0].as_os_str().to_string_lossy();
-                children.entry(name.to_uppercase()).or_insert_with(||ChildFolder{name:name.into_owned(),indexed:0}).indexed+=1;
-            } else if let Some(name)=full.file_name().and_then(|name|name.to_str()) {
-                if id.as_str()>after && direct.len()<61 && photo_ids.insert(id.clone()) {
-                    direct.push((id,name.to_owned(),root,row.get(3)?,path));
+            ORDER BY f.photo_id",
+            )?;
+            let mut rows = stmt.query([])?;
+            while let Some(row) = rows.next()? {
+                let id: String = row.get(0)?;
+                let path: String = row.get(1)?;
+                let root: String = row.get(2)?;
+                let full = Path::new(&root).join(&path);
+                let key = path_key(&full);
+                if !key.starts_with(&prefix) || !files.insert(key) {
+                    continue;
+                }
+                let name_parts: Vec<_> = full
+                    .components()
+                    .skip(absolute.components().count())
+                    .collect();
+                if name_parts.len() > 1 {
+                    let name = name_parts[0].as_os_str().to_string_lossy();
+                    children
+                        .entry(name.to_uppercase())
+                        .or_insert_with(|| ChildFolder {
+                            name: name.into_owned(),
+                            indexed: 0,
+                        })
+                        .indexed += 1;
+                } else if let Some(name) = full.file_name().and_then(|name| name.to_str()) {
+                    if id.as_str() > after && direct.len() < 61 && photo_ids.insert(id.clone()) {
+                        direct.push((id, name.to_owned(), root, row.get(3)?, path));
+                    }
                 }
             }
-        }
-        Ok(())
-    }).map_err(io::Error::other)?;
+            Ok(())
+        })
+        .map_err(io::Error::other)?;
     let next_cursor = if direct.len() > 60 {
         direct.pop();
         direct.last().map(|p| p.0.clone())
@@ -227,76 +282,251 @@ fn strip_dir(path: &Path, root: &Path) -> Option<PathBuf> {
 
 /// Les sources imbriquées existantes conservent leurs identifiants. Le parcours
 /// de leur parent s'arrête à leur frontière, puis chacune traite sa part.
+#[derive(Deserialize)]
+pub(crate) struct FolderSelection {
+    id: String,
+    rules: Vec<FolderRule>,
+}
+
+#[derive(Clone, Serialize)]
+pub(crate) struct IndexProgress {
+    status: &'static str,
+    source: Option<String>,
+    sources_total: usize,
+    sources_finished: usize,
+    sources_failed: usize,
+    last_error: Option<serde_json::Value>,
+    elapsed_ms: u64,
+    report: ScanReport,
+}
+
+struct IndexRun {
+    start: Instant,
+    progress: IndexProgress,
+}
+
+#[derive(Default, Clone)]
+pub(crate) struct FolderIndexing(Arc<Mutex<Option<IndexRun>>>);
+
+impl FolderIndexing {
+    fn snapshot(&self) -> Option<IndexProgress> {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map(|run| {
+                let mut progress = run.progress.clone();
+                if progress.status == "running" {
+                    progress.elapsed_ms = run.start.elapsed().as_millis() as u64;
+                }
+                progress
+            })
+    }
+
+    fn update(&self, change: impl FnOnce(&mut IndexProgress)) {
+        if let Some(run) = self.0.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            run.progress.elapsed_ms = run.start.elapsed().as_millis() as u64;
+            change(&mut run.progress);
+        }
+    }
+}
+
+#[tauri::command]
+pub(crate) fn folder_index_progress(
+    state: tauri::State<'_, FolderIndexing>,
+) -> Option<IndexProgress> {
+    state.snapshot()
+}
+
+fn merge_report(total: &mut ScanReport, report: &ScanReport) {
+    total.created += report.created;
+    total.modified += report.modified;
+    total.moved += report.moved;
+    total.unchanged += report.unchanged;
+    total.issues += report.issues;
+    total.discovered += report.discovered;
+    total.examined += report.examined;
+    total.indexed_folders += report.indexed_folders;
+    total.interrupted |= report.interrupted;
+    total.indexing = report.indexing;
+}
+
 #[tauri::command]
 pub(crate) async fn index_folders(
     window: WebviewWindow,
-    id: String,
-    rules: Vec<FolderRule>,
-) -> Result<ScanReport, PublicError> {
-    let rules = rules
-        .into_iter()
-        .map(|rule| Ok((relative(&rule.path)?, rule.included)))
-        .collect::<io::Result<Vec<_>>>()
-        .map_err(io_error)?;
+    selections: Vec<FolderSelection>,
+) -> Result<IndexProgress, PublicError> {
+    if selections.is_empty() {
+        return Err(io_error(io::ErrorKind::InvalidInput.into()));
+    }
     let selected = window.state::<SourceSelection>().locations()?;
-    with_library(window, move |library| {
-        let known = known_sources(library).map_err(io_error)?;
-        let picked = lookup(&id, &known, &selected).map_err(io_error)?;
-        let base = &picked.1;
-        let scopes = rules
-            .iter()
-            .map(|(path, yes)| (path.to_string_lossy().into_owned(), *yes));
-        let requested = FolderScope::new(scopes).map_err(io_error)?;
-        if !requested.visits(Path::new("")) {
-            return Err(io_error(io::ErrorKind::InvalidInput.into()));
+    let state = window.state::<FolderIndexing>().inner().clone();
+    {
+        let mut run = state.0.lock().unwrap_or_else(|e| e.into_inner());
+        if run
+            .as_ref()
+            .is_some_and(|run| run.progress.status == "running")
+        {
+            return Err(PublicError::from_code("REVISION_CONFLICT"));
         }
-        let owner = known
-            .iter()
-            .filter(|s| strip_dir(base, &s.1).is_some())
-            .max_by_key(|s| s.1.components().count())
-            .unwrap_or(&picked);
-        let mut parts = vec![owner];
-        parts.extend(
-            known
-                .iter()
-                .filter(|s| s.0 != owner.0 && strip_dir(&s.1, base).is_some()),
-        );
+        *run = Some(IndexRun {
+            start: Instant::now(),
+            progress: IndexProgress {
+                status: "running",
+                source: None,
+                sources_total: selections.len(),
+                sources_finished: 0,
+                sources_failed: 0,
+                last_error: None,
+                elapsed_ms: 0,
+                report: ScanReport::default(),
+            },
+        });
+    }
+    let live = state.clone();
+    let result = with_library(window, move |library| {
         let mut total = ScanReport::default();
-        for (root_id, root, identity) in &parts {
-            let from_base = strip_dir(root, base);
-            let mut effective = BTreeMap::new();
-            if let Some(folder) = &from_base {
-                effective.insert(String::new(), requested.includes_folder(folder));
-            }
-            for (relative, included) in &rules {
-                if let Some(local) = strip_dir(&base.join(relative), root) {
-                    effective.insert(local.to_string_lossy().into_owned(), *included);
+        for selection in selections {
+            let result = (|| {
+                let known = known_sources(library).map_err(io_error)?;
+                let picked = lookup(&selection.id, &known, &selected).map_err(io_error)?;
+                live.update(|p| {
+                    p.source = Some(picked.1.to_string_lossy().into_owned());
+                    p.report = total.clone();
+                    p.report.indexing = false;
+                });
+                let rules = selection
+                    .rules
+                    .into_iter()
+                    .map(|rule| Ok((relative(&rule.path)?, rule.included)))
+                    .collect::<io::Result<Vec<_>>>()
+                    .map_err(io_error)?;
+                let completed = total.clone();
+                let mut last_update = Instant::now();
+                index_root(library, &known, &picked, &rules, |current| {
+                    if last_update.elapsed() >= Duration::from_millis(200) {
+                        live.update(|p| {
+                            p.report = completed.clone();
+                            merge_report(&mut p.report, current);
+                        });
+                        last_update = Instant::now();
+                    }
+                })
+            })();
+            live.update(|p| {
+                match result {
+                    Ok(report) => merge_report(&mut total, &report),
+                    Err(error) => {
+                        p.sources_failed += 1;
+                        p.last_error = serde_json::to_value(error).ok();
+                    }
                 }
-            }
-            // Remove overrides beneath any source owned by a different registry entry.
-            for child in parts
-                .iter()
-                .filter_map(|other| strip_dir(&other.1, root))
-                .filter(|folder| !folder.as_os_str().is_empty())
-            {
-                effective.retain(|path, _| strip_dir(Path::new(path), &child).is_none());
-                effective.insert(child.to_string_lossy().into_owned(), false);
-            }
-            let scope = FolderScope::new(effective).map_err(io_error)?;
-            if !scope.visits(Path::new("")) {
-                continue;
-            }
-            let report = library
-                .import_scoped(root_id, root, identity, Some(&scope))
-                .map_err(io_error)?;
-            total.created += report.created;
-            total.modified += report.modified;
-            total.moved += report.moved;
-            total.unchanged += report.unchanged;
-            total.issues += report.issues;
-            total.interrupted |= report.interrupted;
+                p.sources_finished += 1;
+                p.report = total.clone();
+            });
         }
-        Ok(total)
+        Ok(())
     })
-    .await
+    .await;
+    state.update(|p| {
+        p.status = if result.is_err()
+            || p.sources_failed != 0
+            || p.report.issues != 0
+            || p.report.interrupted
+        {
+            "error"
+        } else {
+            "done"
+        };
+    });
+    result?;
+    state
+        .snapshot()
+        .ok_or_else(|| PublicError::from_code("INTERNAL_ERROR"))
+}
+
+fn index_root(
+    library: &Library,
+    known: &[Source],
+    picked: &Source,
+    rules: &[(PathBuf, bool)],
+    mut progress: impl FnMut(&ScanReport),
+) -> Result<ScanReport, PublicError> {
+    let base = &picked.1;
+    let scopes = rules
+        .iter()
+        .map(|(path, yes)| (path.to_string_lossy().into_owned(), *yes));
+    let requested = FolderScope::new(scopes).map_err(io_error)?;
+    if !requested.visits(Path::new("")) {
+        return Err(io_error(io::ErrorKind::InvalidInput.into()));
+    }
+    let owner = known
+        .iter()
+        .filter(|s| strip_dir(base, &s.1).is_some())
+        .max_by_key(|s| s.1.components().count())
+        .unwrap_or(picked);
+    let mut parts = vec![owner];
+    parts.extend(
+        known
+            .iter()
+            .filter(|s| s.0 != owner.0 && strip_dir(&s.1, base).is_some()),
+    );
+    let mut total = ScanReport::default();
+    for (root_id, root, identity) in &parts {
+        let from_base = strip_dir(root, base);
+        let mut effective = BTreeMap::new();
+        if let Some(folder) = &from_base {
+            effective.insert(String::new(), requested.includes_folder(folder));
+        }
+        for (relative, included) in rules {
+            if let Some(local) = strip_dir(&base.join(relative), root) {
+                effective.insert(local.to_string_lossy().into_owned(), *included);
+            }
+        }
+        // Remove overrides beneath any source owned by a different registry entry.
+        for child in parts
+            .iter()
+            .filter_map(|other| strip_dir(&other.1, root))
+            .filter(|folder| !folder.as_os_str().is_empty())
+        {
+            effective.retain(|path, _| strip_dir(Path::new(path), &child).is_none());
+            effective.insert(child.to_string_lossy().into_owned(), false);
+        }
+        let scope = FolderScope::new(effective).map_err(io_error)?;
+        if !scope.visits(Path::new("")) {
+            continue;
+        }
+        let report = library
+            .import_observed(root_id, root, identity, Some(&scope), |current| {
+                let mut snapshot = total.clone();
+                merge_report(&mut snapshot, current);
+                progress(&snapshot);
+            })
+            .map_err(io_error)?;
+        merge_report(&mut total, &report);
+        progress(&total);
+        if report.interrupted {
+            break;
+        }
+    }
+    Ok(total)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn compares_catalog_and_disk_paths_with_accented_case() {
+        let catalog = Path::new(r"D:\Albums\ÉTÉ");
+        let parent = Path::new(r"d:\albums\été");
+        let child = Path::new(r"D:\Albums\ÉTÉ\Plage\photo.jpg");
+        assert_eq!(path_key(catalog), path_key(parent));
+        assert!(path_key(child).starts_with(&format!("{}/", path_key(parent))));
+        assert_eq!(
+            strip_dir(child, parent),
+            Some(PathBuf::from(r"Plage\photo.jpg"))
+        );
+        assert!(!path_key(Path::new(r"D:\Albums\Étés\photo.jpg"))
+            .starts_with(&format!("{}/", path_key(parent))));
+    }
 }

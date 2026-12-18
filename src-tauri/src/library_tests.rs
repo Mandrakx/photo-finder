@@ -553,10 +553,27 @@ fn scoped_import_excludes_siblings_and_preserves_existing_entries() {
     }
     let lib = Library::open(&f.profile).unwrap();
     let scope = FolderScope::new([("A".into(), true), ("A/Skip".into(), false)]).unwrap();
+    let mut progress = Vec::new();
     let report = lib
-        .import_with_scope("one", &f.source, &f.identity, Some(&scope), extract)
+        .import_with_scope(
+            "one",
+            &f.source,
+            &f.identity,
+            Some(&scope),
+            extract,
+            |report| {
+                progress.push(report.clone());
+            },
+        )
         .unwrap();
     assert_eq!((report.created, report.issues), (1, 0));
+    assert!(progress
+        .iter()
+        .any(|entry| !entry.indexing && entry.discovered == 1));
+    let finished = progress.last().unwrap();
+    assert!(finished.indexing);
+    assert_eq!((finished.examined, finished.indexed_folders), (1, 1));
+    assert!(lib.catalog_bytes().unwrap() > 0);
     let read = || {
         lib.reader()
             .unwrap()
@@ -569,7 +586,7 @@ fn scoped_import_excludes_siblings_and_preserves_existing_entries() {
     let photo_id = files[0].file.photo_id.clone();
     let scope = FolderScope::new([("B".into(), true)]).unwrap();
     let report = lib
-        .import_with_scope("one", &f.source, &f.identity, Some(&scope), extract)
+        .import_with_scope("one", &f.source, &f.identity, Some(&scope), extract, |_| {})
         .unwrap();
     assert_eq!((report.created, report.missing), (1, Some(0)));
     let files = read();

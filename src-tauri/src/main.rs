@@ -49,6 +49,7 @@ fn main() -> tauri::Result<()> {
     tauri::Builder::default()
         .manage(gallery::Gallery::default())
         .manage(source_selection::SourceSelection::default())
+        .manage(folder_tree::FolderIndexing::default())
         .invoke_handler(tauri::generate_handler![
             health_check,
             gallery::search,
@@ -66,6 +67,7 @@ fn main() -> tauri::Result<()> {
             folder_tree::folder_roots,
             folder_tree::read_folder,
             folder_tree::index_folders,
+            folder_tree::folder_index_progress,
             source_selection::selected_folders,
             source_selection::choose_folder,
             source_selection::remove_folder,

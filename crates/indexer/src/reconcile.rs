@@ -7,13 +7,17 @@ use std::io::{self, Read};
 use std::path::Path;
 use std::time::SystemTime;
 
-#[derive(Default, Debug, serde::Serialize)]
+#[derive(Clone, Default, Debug, serde::Serialize)]
 pub struct ScanReport {
     pub created: usize,
     pub modified: usize,
     pub moved: usize,
     pub unchanged: usize,
     pub issues: usize,
+    pub discovered: usize,
+    pub examined: usize,
+    pub indexed_folders: usize,
+    pub indexing: bool,
     pub interrupted: bool,
     /// Nombre des anciens emplacements absents après une passe complète et vérifiée.
     pub missing: Option<usize>,
@@ -57,7 +61,15 @@ pub fn reconcile_source(
     on_commit: impl FnMut(&ScanReport) -> bool,
 ) -> io::Result<ScanReport> {
     reconcile_scoped_source(
-        registry, source_id, root, reader, writer, None, extract, on_commit,
+        registry,
+        source_id,
+        root,
+        reader,
+        writer,
+        None,
+        extract,
+        on_commit,
+        |_| {},
     )
 }
 
@@ -71,6 +83,7 @@ pub fn reconcile_scoped_source(
     scope: Option<&crate::FolderScope>,
     mut extract: impl FnMut(&SourceRef, u64, SystemTime) -> io::Result<ExtractedMetadata>,
     mut on_commit: impl FnMut(&ScanReport) -> bool,
+    mut observe: impl FnMut(&ScanReport),
 ) -> io::Result<ScanReport> {
     let root_text = root.to_str().ok_or(io::ErrorKind::InvalidInput)?;
     // Pin the registered directory and its parents until the last batch commits.
@@ -89,7 +102,9 @@ pub fn reconcile_scoped_source(
         .map(|f| (f.file.location_key.as_str(), f))
         .collect();
     let mut report = ScanReport::default();
-    let (mut inventory, collisions) = scan_paths(registry, root, scope, &mut report)?;
+    let (mut inventory, collisions) = scan_paths(registry, root, scope, &mut report, &mut observe)?;
+    report.indexing = true;
+    observe(&report);
     let missing: Vec<_> = previous
         .iter()
         .filter(|old| !inventory.contains_key(&old.file.location_key))
@@ -130,7 +145,10 @@ pub fn reconcile_scoped_source(
         .map(|f| f.file.location_key.as_str())
         .collect();
     let mut pending = Vec::new();
+    let mut indexed_folders = HashSet::new();
     for item in inventory.into_values() {
+        observe(&report);
+        report.examined += 1;
         if collisions.contains(&item.key) {
             continue;
         }
@@ -142,6 +160,8 @@ pub fn reconcile_scoped_source(
                 && old.digest.is_some()
         }) {
             report.unchanged += 1;
+            indexed_folders.insert(folder_key(&item.key).to_owned());
+            report.indexed_folders = indexed_folders.len();
             continue;
         }
         let mut previous = existing;
@@ -194,7 +214,15 @@ pub fn reconcile_scoped_source(
             }
         }
         if pending.len() == INDEX_BATCH_SIZE {
-            flush(writer, source_id, root_text, &mut pending, &mut report)?;
+            flush(
+                writer,
+                source_id,
+                root_text,
+                &mut pending,
+                &mut report,
+                &mut indexed_folders,
+            )?;
+            observe(&report);
             if !on_commit(&report) {
                 report.interrupted = true;
                 return Ok(report);
@@ -202,7 +230,14 @@ pub fn reconcile_scoped_source(
         }
     }
     if !pending.is_empty() {
-        flush(writer, source_id, root_text, &mut pending, &mut report)?;
+        flush(
+            writer,
+            source_id,
+            root_text,
+            &mut pending,
+            &mut report,
+            &mut indexed_folders,
+        )?;
         on_commit(&report);
     }
     if report.issues == 0 {
@@ -223,7 +258,12 @@ pub fn reconcile_scoped_source(
             report.missing = Some(count);
         }
     }
+    observe(&report);
     Ok(report)
+}
+
+fn folder_key(file: &str) -> &str {
+    file.rsplit_once('/').map_or("", |(parent, _)| parent)
 }
 
 fn scan_paths(
@@ -231,6 +271,7 @@ fn scan_paths(
     root: &Path,
     scope: Option<&crate::FolderScope>,
     report: &mut ScanReport,
+    observe: &mut impl FnMut(&ScanReport),
 ) -> io::Result<(BTreeMap<String, Candidate>, HashSet<String>)> {
     let mut inventory = BTreeMap::new();
     let mut collisions = HashSet::new();
@@ -271,6 +312,8 @@ fn scan_paths(
             report.issues += 1;
             collisions.insert(key);
         }
+        report.discovered = inventory.len();
+        observe(report);
     }
     Ok((inventory, collisions))
 }
@@ -329,6 +372,7 @@ fn flush(
     root: &str,
     pending: &mut Vec<Prepared<'_>>,
     report: &mut ScanReport,
+    indexed_folders: &mut HashSet<String>,
 ) -> io::Result<()> {
     let (updates, _guards): (Vec<_>, Vec<_>) =
         pending.drain(..).map(|p| (p.update, p._guard)).unzip();
@@ -344,11 +388,13 @@ fn flush(
         .publish_index_batch(source_id, root, &updates)
         .map_err(db_error)?;
     for item in updates {
+        indexed_folders.insert(folder_key(&item.key).to_owned());
         match item.previous {
             None => report.created += 1,
             Some(old) if old.relative_path != item.path => report.moved += 1,
             Some(_) => report.modified += 1,
         }
     }
+    report.indexed_folders = indexed_folders.len();
     Ok(())
 }

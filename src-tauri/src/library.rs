@@ -140,6 +140,11 @@ impl Library {
         })
     }
 
+    /// Taille des fichiers SQLite du catalogue, journal et WAL inclus.
+    pub fn catalog_bytes(&self) -> io::Result<u64> {
+        self.storage.disk_bytes()
+    }
+
     pub fn reader(&self) -> io::Result<CatalogReader> {
         reader(&self.storage)
     }
@@ -304,10 +309,28 @@ impl Library {
         identity: &[u8],
         scope: Option<&FolderScope>,
     ) -> io::Result<ScanReport> {
-        self.import_with_scope(id, path, identity, scope, |source, size, modified| {
-            crate::worker::extract_metadata(source, size, modified)
-                .map_err(|_| io::Error::other("Échec de l’extraction des métadonnées."))
-        })
+        self.import_observed(id, path, identity, scope, |_| {})
+    }
+
+    pub fn import_observed(
+        &self,
+        id: &str,
+        path: &Path,
+        identity: &[u8],
+        scope: Option<&FolderScope>,
+        observe: impl FnMut(&ScanReport),
+    ) -> io::Result<ScanReport> {
+        self.import_with_scope(
+            id,
+            path,
+            identity,
+            scope,
+            |source, size, modified| {
+                crate::worker::extract_metadata(source, size, modified)
+                    .map_err(|_| io::Error::other("Échec de l’extraction des métadonnées."))
+            },
+            observe,
+        )
     }
 
     #[cfg(test)]
@@ -318,7 +341,7 @@ impl Library {
         identity: &[u8],
         extract: impl FnMut(&SourceRef, u64, SystemTime) -> io::Result<ExtractedMetadata>,
     ) -> io::Result<ScanReport> {
-        self.import_with_scope(id, path, identity, None, extract)
+        self.import_with_scope(id, path, identity, None, extract, |_| {})
     }
 
     fn import_with_scope(
@@ -328,6 +351,7 @@ impl Library {
         identity: &[u8],
         scope: Option<&FolderScope>,
         extract: impl FnMut(&SourceRef, u64, SystemTime) -> io::Result<ExtractedMetadata>,
+        observe: impl FnMut(&ScanReport),
     ) -> io::Result<ScanReport> {
         let mut registry = self
             .registry
@@ -371,6 +395,7 @@ impl Library {
             scope,
             extract,
             |_| true,
+            observe,
         )
     }
 }

@@ -107,6 +107,19 @@ impl CatalogStorage {
         self.open(OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE)
     }
 
+    pub fn disk_bytes(&self) -> io::Result<u64> {
+        use std::io::SeekFrom;
+        let mut total = 0u64;
+        for handle in &self.0.files {
+            let mut file = lock(handle);
+            let position = file.stream_position()?;
+            let size = file.seek(SeekFrom::End(0));
+            file.seek(SeekFrom::Start(position))?;
+            total = total.saturating_add(size?);
+        }
+        Ok(total)
+    }
+
     pub fn open_reader(&self) -> Result<Connection> {
         self.open(OpenFlags::SQLITE_OPEN_READ_ONLY)
     }
