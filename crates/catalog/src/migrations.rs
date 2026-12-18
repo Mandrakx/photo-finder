@@ -316,6 +316,49 @@ mod tests {
     }
 
     #[test]
+    fn preserves_legacy_photo_links_by_person_id_across_v11_upgrade() {
+        let mut previous = prototype();
+        migrate(&mut previous, &MIGRATIONS[..11], |_| Ok(())).unwrap();
+        previous
+            .execute_batch(
+                "INSERT INTO people VALUES ('one', 'Camille'), ('two', 'Camille');
+                 INSERT INTO photo_people VALUES ('p1', 'one'), ('p1', 'two');",
+            )
+            .unwrap();
+
+        let mut steps = MIGRATIONS[..11].to_vec();
+        steps.push(include_str!("../migrations/0012_legacy_photo_people.sql"));
+        let mut backup = None;
+        migrate(&mut previous, &steps, |connection| {
+            backup = Some(copy_database(connection)?);
+            Ok(())
+        })
+        .unwrap();
+        let restored = reopen(&previous.serialize(MAIN_DB).unwrap());
+        let backup = backup.unwrap();
+        assert_eq!(version(&backup), 11);
+        assert_eq!(version(&restored), 12);
+        let links = "SELECT pp.person_id FROM photo_people pp JOIN people USING (person_id)
+                     WHERE photo_id = 'p1' AND display_name = 'Camille' ORDER BY pp.person_id";
+        let historical = "SELECT person_id FROM legacy_photo_people WHERE photo_id = 'p1'
+                          ORDER BY person_id";
+        for (database, query) in [
+            (&backup, links),
+            (&restored, links),
+            (&restored, historical),
+        ] {
+            let ids = database
+                .prepare(query)
+                .unwrap()
+                .query_map([], |row| row.get::<_, String>(0))
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .unwrap();
+            assert_eq!(ids, ["one", "two"]);
+        }
+    }
+
+    #[test]
     fn rejects_newer_and_unrelated_snapshots() {
         let newer = reopen(&migrate_snapshot(None, None).unwrap());
         newer
