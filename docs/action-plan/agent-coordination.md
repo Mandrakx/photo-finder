@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U02-Y | A0 | 05bb9b8 | runtime-check · library_tests.rs, support/gallery-faces.ps1 et suivi U02 | 2026-12-18 18:24 UTC | 6 000 | DONE · réservé à 18:14 UTC après U02-X, libéré à 18:16 UTC · 52327f2 intégré, trois recherches vérifiées en galerie après correction |
 | U02-X | A0 | bf0cd67 | runtime-check · PhotoViewer.tsx, support/gallery-faces.ps1 et suivi U02 | 2026-12-18 18:19 UTC | 6 000 | DONE · réservé à 18:09 UTC après U02-W, libéré à 18:13 UTC · 4209a8f intégré, correction et recherche vérifiées en WebView |
 | U02-W | A0 | 3f7126e | runtime-check · library.rs, library/image_analysis.rs, library_tests.rs, face-detection.ts et suivi U02 | 2026-12-18 18:12 UTC | 6 000 | DONE · réservé à 18:06 UTC après U02-V, libéré à 18:07 UTC · dccde69 intégré, correction qualifiée côté commande |
 | U02-V | A0 | e9920e5 | runtime-check · crates/catalog (migration 0016, migrations.rs, repository.rs et connections/tests.rs), suivi U02 | 2026-12-18 18:12 UTC | 6 000 | DONE · réservé à 18:02 UTC après U02-U, libéré à 18:04 UTC · 12d1da7 intégré, correction indépendante qualifiée dans le catalogue |
