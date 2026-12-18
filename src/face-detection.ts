@@ -6,7 +6,8 @@ export type PersonOption = {
 
 export type FacePersonChoice =
   | { kind: 'existing'; person_id: string }
-  | { kind: 'create'; display_name: string };
+  | { kind: 'create'; display_name: string }
+  | { kind: 'reassign'; previous_person_id: string; person_id: string };
 
 export type FaceDetections = {
   faces: readonly {

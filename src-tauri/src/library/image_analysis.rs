@@ -82,6 +82,10 @@ impl Library {
         let invalid_choice = match &choice {
             FacePersonChoice::Existing { person_id } => person_id.trim().is_empty(),
             FacePersonChoice::Create { display_name } => display_name.trim().is_empty(),
+            FacePersonChoice::Reassign {
+                previous_person_id,
+                person_id,
+            } => previous_person_id.trim().is_empty() || person_id.trim().is_empty(),
         };
         if invalid_choice || face_id.is_empty() || !crate::frontend_contract::is_photo_id(photo_id)
         {
@@ -97,6 +101,12 @@ impl Library {
         match choice {
             FacePersonChoice::Existing { person_id } => writer
                 .confirm_face_person(photo_id, face_id, &person_id)
+                .map(|()| person_id),
+            FacePersonChoice::Reassign {
+                previous_person_id,
+                person_id,
+            } => writer
+                .reassign_face_person(photo_id, face_id, &previous_person_id, &person_id)
                 .map(|()| person_id),
             FacePersonChoice::Create { display_name } => {
                 writer.create_person_for_face(photo_id, face_id, &display_name)

@@ -792,6 +792,25 @@ fn viewer_reads_the_same_face_ids_after_analysis_and_reopen() {
             })
         );
     }
+    let second_face = faces[1]["face_id"].as_str().unwrap();
+    let correction = json!({
+        "kind": "reassign",
+        "previous_person_id": expected["faces"][1]["confirmed_person"]["person_id"],
+        "person_id": "one"
+    });
+    let correct = || {
+        reopened.assign_face_person(
+            photo,
+            second_face,
+            serde_json::from_value(correction.clone()).unwrap(),
+        )
+    };
+    assert_eq!(correct().ok().unwrap(), "one");
+    assert_eq!(correct().unwrap_err().code(), "REVISION_CONFLICT");
+    expected["faces"][1]["confirmed_person"] = expected["faces"][0]["confirmed_person"].clone();
+    drop(reopened);
+    let corrected = Library::open(&fixture.profile).unwrap();
+    assert_eq!(read(&corrected), expected);
     assert_eq!(before, source_manifest(&fixture.source));
 }
 

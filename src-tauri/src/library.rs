@@ -23,8 +23,16 @@ pub use thumbnail_cache::CacheStats;
 #[derive(serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FacePersonChoice {
-    Existing { person_id: String },
-    Create { display_name: String },
+    Existing {
+        person_id: String,
+    },
+    Create {
+        display_name: String,
+    },
+    Reassign {
+        previous_person_id: String,
+        person_id: String,
+    },
 }
 
 struct Backing(CatalogFile);
