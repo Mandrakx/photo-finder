@@ -106,3 +106,36 @@ pub fn install_panic_hook() {
         previous(info);
     }));
 }
+
+/// Register on the WebView STA. WebView2 owns the handler until the view closes.
+pub fn watch_webview(window: &tauri::WebviewWindow) {
+    use webview2_com::{Microsoft::Web::WebView2::Win32::*, ProcessFailedEventHandler};
+    use windows::core::Interface;
+
+    let scheduled = window.with_webview(|view| unsafe {
+        let registration = view.controller().CoreWebView2().and_then(|core| {
+            let mut pid = 0;
+            let browser_pid = core.BrowserProcessId(&mut pid).ok().map(|_| pid);
+            let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
+                let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                let kind = args.as_ref().and_then(|a| a.ProcessFailedKind(&mut kind).ok()).map(|_| kind.0);
+                let details = args.and_then(|a| a.cast::<ICoreWebView2ProcessFailedEventArgs2>().ok());
+                let mut reason = COREWEBVIEW2_PROCESS_FAILED_REASON::default();
+                let reason = details.as_ref().and_then(|a| a.Reason(&mut reason).ok()).map(|_| reason.0);
+                let mut code = 0;
+                let exit = details.and_then(|a| a.ExitCode(&mut code).ok()).map(|_| format!("0x{:08X}", code as u32));
+                record(&format!("WEBVIEW_PROCESS_FAILED browser_pid={browser_pid:?} kind={kind:?} reason={reason:?} exit={}", exit.as_deref().unwrap_or("unknown")));
+                Ok(())
+            }));
+            core.add_ProcessFailed(&handler, &mut 0)?;
+            record(&format!("WEBVIEW_MONITOR_READY browser_pid={browser_pid:?}"));
+            Ok(())
+        });
+        if let Err(e) = registration {
+            record(&format!("WEBVIEW_MONITOR_FAILED hresult={:#010X}", e.code().0));
+        }
+    });
+    if scheduled.is_err() {
+        record("WEBVIEW_MONITOR_UNAVAILABLE");
+    }
+}

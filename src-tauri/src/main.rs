@@ -81,6 +81,9 @@ fn main() -> tauri::Result<()> {
         ])
         .setup(|app| {
             diagnostics::initialize(app.path().app_log_dir().ok());
+            if let Some(window) = app.get_webview_window("main") {
+                diagnostics::watch_webview(&window);
+            }
             diagnostics::record("TAURI_SETUP_READY");
             Ok(())
         })
