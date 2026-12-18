@@ -1634,6 +1634,30 @@ fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision
     let initial = regions(&mut reader, &first.file_id, 1);
     assert_eq!(initial.iter().map(|r| r.1).collect::<Vec<_>>(), [0.1, 0.5]);
     assert_ne!(initial[0].0, initial[1].0);
+    // Une copie importée après l'analyse réutilise le cache dès son ajout.
+    let copy = FileLocation {
+        photo_id: "copy".into(),
+        file_id: "copy-file".into(),
+        relative_path: "copy.jpg".into(),
+        location_key: "copy.jpg".into(),
+        source_id: first.source_id.clone(),
+        content_id: first.content_id.clone(),
+        revision: 1,
+    };
+    writer
+        .apply_changes(&[
+            CatalogChange::AddPhoto {
+                photo_id: &copy.photo_id,
+            },
+            CatalogChange::AddFile(&copy),
+        ])
+        .unwrap();
+    let copied = regions(&mut reader, &copy.file_id, 1);
+    assert_eq!(copied.iter().map(|r| r.1).collect::<Vec<_>>(), [0.1, 0.5]);
+    assert_ne!(copied[0].0, copied[1].0);
+    assert!(copied
+        .iter()
+        .all(|r| initial.iter().all(|other| other.0 != r.0)));
     let retry = Analysis {
         analysis_id: "retry".into(),
         payload_json: r#"{"faces":[]}"#.into(),
@@ -1670,6 +1694,16 @@ fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision
     ));
     assert!(regions(&mut reader, &first.file_id, 2).is_empty());
     assert_eq!(regions(&mut reader, &first.file_id, 1), initial);
+
+    drop(reader);
+    drop(writer);
+    let reopened = Connection::open_with_flags(
+        directory.join("catalogue-synthetique.sqlite3"),
+        OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .unwrap();
+    let mut reader = CatalogReader::configure(reopened).unwrap();
+    assert_eq!(regions(&mut reader, &copy.file_id, 1), copied);
 }
 
 #[test]
