@@ -47,6 +47,18 @@ struct CatalogSource {
 }
 
 impl CatalogReader {
+    pub fn registered_local_source_ids(&mut self) -> rusqlite::Result<Vec<String>> {
+        self.snapshot(|connection| {
+            let mut query = connection.prepare(
+                "SELECT s.source_id FROM main.sources s
+                 JOIN main.local_source_identities i USING(source_id)
+                 WHERE s.kind='local' ORDER BY s.source_id",
+            )?;
+            let rows = query.query_map([], |row| row.get(0))?;
+            rows.collect()
+        })
+    }
+
     /// Relit uniquement les sources avant la migration d'un profil Windows v11 ou ultérieur.
     pub fn restore_profile_sources(
         connection: Connection,

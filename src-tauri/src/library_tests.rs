@@ -687,6 +687,79 @@ fn seed_face_webview_catalog() {
     assert_eq!(before, source_manifest(&source));
 }
 
+#[test]
+fn backfills_registered_albums_across_pages_and_preserves_a_pause() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::{JobCheckpoint, JobState};
+    use std::num::NonZeroU16;
+
+    let first = Fixture::new();
+    let second = Fixture::new();
+    for index in 0..64u8 {
+        fs::write(
+            first.source.join(format!("{index}.jpg")),
+            [255, 216, 255, 224, index, 0],
+        )
+        .unwrap();
+    }
+    let manifests = || {
+        (
+            source_manifest(&first.source),
+            source_manifest(&second.source),
+        )
+    };
+    let before = manifests();
+    let seed = Library::open(&first.profile).unwrap();
+    for (id, fixture) in [("first", &first), ("second", &second)] {
+        seed.import_with(id, &fixture.source, &fixture.identity, extract)
+            .unwrap();
+    }
+    drop(seed);
+    let wake = BackgroundDispatcher::default().waker();
+    let library = Library::open(&first.profile).unwrap();
+    library.enqueue_imported_face_jobs(&wake).unwrap();
+    let jobs = |library: &Library, state| {
+        library
+            .reader()
+            .unwrap()
+            .jobs_by_state(state, None, NonZeroU16::MAX)
+            .unwrap()
+    };
+    let mut queued = jobs(&library, JobState::Queued);
+    assert_eq!(
+        queued
+            .iter()
+            .filter(|j| j.spec.source_id == "first")
+            .count(),
+        65
+    );
+    assert_eq!(
+        queued
+            .iter()
+            .filter(|j| j.spec.source_id == "second")
+            .count(),
+        1
+    );
+    let job = queued.pop().unwrap();
+    let paused = library
+        .checkpoint_background_job(
+            &job,
+            JobCheckpoint {
+                state: JobState::Paused,
+                ..job.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
+    drop(library);
+
+    let reopened = Library::open(&first.profile).unwrap();
+    reopened.enqueue_imported_face_jobs(&wake).unwrap();
+    assert_eq!(jobs(&reopened, JobState::Queued), queued);
+    assert_eq!(jobs(&reopened, JobState::Paused), vec![paused]);
+    assert_eq!(manifests(), before);
+}
+
 /// U03-S/T/U : pause persistante entre deux lots YuNet sur un album déjà importé.
 #[test]
 #[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]

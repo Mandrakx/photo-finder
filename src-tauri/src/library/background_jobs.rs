@@ -30,6 +30,23 @@ impl Library {
         Ok(stored)
     }
 
+    pub fn enqueue_imported_face_jobs(&self, wake: &BackgroundWake) -> io::Result<()> {
+        let sources = self
+            .reader()?
+            .registered_local_source_ids()
+            .map_err(io::Error::other)?;
+        let size = NonZeroU16::new(64).unwrap();
+        for source in sources {
+            let mut after = None;
+            while let Some(last) =
+                self.enqueue_missing_face_page(&source, after.as_deref(), size, wake)?
+            {
+                after = Some(last);
+            }
+        }
+        Ok(())
+    }
+
     pub fn enqueue_missing_face_page(
         &self,
         source: &str,

@@ -1,6 +1,7 @@
 use crate::{error::PublicError, source_selection::SourceSelection};
 use photo_finder::frontend_contract::{Filters, Request, SearchParams};
 use photo_finder::library::Library;
+use photo_finder::worker::scheduler::BackgroundDispatcher;
 use photo_finder_catalog::GalleryPhotoDetails;
 use photo_finder_indexer::ScanReport;
 use serde_json::{json, Value};
@@ -12,7 +13,10 @@ use std::sync::{Arc, Mutex};
 use tauri::{Manager, WebviewWindow};
 
 #[derive(Default)]
-pub(crate) struct Gallery(Mutex<Option<Arc<Library>>>);
+pub(crate) struct Gallery {
+    current: Mutex<Option<Arc<Library>>>,
+    dispatcher: BackgroundDispatcher,
+}
 
 fn internal() -> PublicError {
     PublicError::from_code("INTERNAL_ERROR")
@@ -30,11 +34,26 @@ pub(crate) fn io_error(error: io::Error) -> PublicError {
 
 impl Gallery {
     fn library(&self, profile: &Path) -> Result<Arc<Library>, PublicError> {
-        let mut current = self.0.lock().map_err(|_| internal())?;
+        let mut current = self.current.lock().map_err(|_| internal())?;
         if let Some(library) = current.as_ref() {
             return Ok(Arc::clone(library));
         }
         let library = Arc::new(Library::open(profile).map_err(io_error)?);
+        let producer = Arc::clone(&library);
+        let wake = self.dispatcher.waker();
+        if let Err(error) = std::thread::Builder::new()
+            .name("face-backfill".into())
+            .spawn(move || {
+                if let Err(error) = producer.enqueue_imported_face_jobs(&wake) {
+                    crate::diagnostics::record(&analysis_error_line(
+                        "faces.backfill",
+                        &io_error(error),
+                    ));
+                }
+            })
+        {
+            crate::diagnostics::record(&analysis_error_line("faces.backfill", &io_error(error)));
+        }
         *current = Some(Arc::clone(&library));
         Ok(library)
     }
@@ -410,6 +429,52 @@ mod tests {
                     error.correlation_id()
                 )
             );
+        }
+    }
+
+    #[test]
+    #[ignore = "profil isolé préparé par seed_face_webview_catalog"]
+    fn opening_gallery_queues_the_seeded_face_album() {
+        let case = std::env::var("PHOTO_FINDER_WEBVIEW_CASE").unwrap();
+        let suffix = case.strip_prefix("int014").unwrap();
+        assert_eq!(suffix.len(), 32);
+        assert!(suffix.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        let profile = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap())
+            .join(format!("io.github.mandrakx.{case}"));
+        let seed = Library::open(&profile).unwrap();
+        let queued = |library: &Library| {
+            library
+                .reader()
+                .unwrap()
+                .jobs_by_state(
+                    photo_finder_catalog::JobState::Queued,
+                    None,
+                    NonZeroU16::MAX,
+                )
+                .unwrap()
+        };
+        assert!(queued(&seed).is_empty());
+        drop(seed);
+
+        let gallery = Gallery::default();
+        let library = gallery
+            .library(&profile)
+            .unwrap_or_else(|_| panic!("ouverture du profil"));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let jobs = queued(&library);
+            if jobs.len() == 3 {
+                assert!(jobs
+                    .iter()
+                    .all(|job| job.spec.source_id == "fixtures" && job.spec.operation == "faces"));
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "travaux en file : {}",
+                jobs.len()
+            );
+            std::thread::sleep(Duration::from_millis(20));
         }
     }
 
