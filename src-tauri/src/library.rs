@@ -1,4 +1,5 @@
 //! Accès au catalogue local, protégé par les identités des racines et fichiers.
+mod background_jobs;
 mod image_analysis;
 mod thumbnail_cache;
 use catalog_storage::{CatalogStorage, LogicalFile};
@@ -98,6 +99,7 @@ pub struct Library {
     registry: Mutex<RootRegistry>,
     image_decoder: Mutex<()>,
     image_analysis: Mutex<()>,
+    background_consumer: Mutex<()>,
     cache: thumbnail_cache::Cache,
     cache_error: std::sync::atomic::AtomicBool,
     prefetch: Mutex<()>,
@@ -126,18 +128,20 @@ impl Library {
                 .map_err(source_error)
         })?;
         let storage = storage(files)?;
-        reader(&storage)?;
-        Ok(Self {
+        let library = Self {
             profile: profile.to_owned(),
             worker_profiles,
             storage,
             registry: Mutex::new(restored),
             image_decoder: Mutex::new(()),
             image_analysis: Mutex::new(()),
+            background_consumer: Mutex::new(()),
             cache: Default::default(),
             cache_error: Default::default(),
             prefetch: Mutex::new(()),
-        })
+        };
+        library.recover_background_jobs()?;
+        Ok(library)
     }
 
     /// Taille des fichiers SQLite du catalogue, journal et WAL inclus.

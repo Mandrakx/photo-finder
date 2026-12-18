@@ -1,0 +1,94 @@
+use super::{denied, Library};
+use crate::worker::scheduler::{BackgroundDispatcher, BackgroundWake, DispatchStep};
+use chrono::NaiveDateTime;
+use photo_finder_catalog::{
+    CatalogChange, CatalogWriter, JobCheckpoint, JobSpec, JobState, StoredJob,
+};
+use std::{io, num::NonZeroU16};
+
+impl Library {
+    pub(super) fn recover_background_jobs(&self) -> io::Result<()> {
+        let mut reader = self.reader()?;
+        if !reader
+            .jobs_by_state(JobState::Running, None, NonZeroU16::MIN)
+            .map_err(io::Error::other)?
+            .is_empty()
+        {
+            self.write_background_jobs(CatalogWriter::recover_interrupted_jobs)?;
+        }
+        Ok(())
+    }
+
+    /// Notify the consumer only after the new request is visible in SQLite.
+    pub fn enqueue_background_job(
+        &self,
+        job: &JobSpec,
+        wake: &BackgroundWake,
+    ) -> io::Result<StoredJob> {
+        let stored = self.write_background_jobs(|writer| writer.enqueue_job(job))?;
+        wake.notify();
+        Ok(stored)
+    }
+
+    /// The sequence binds a publication to the state observed by this consumer.
+    pub fn checkpoint_background_job(
+        &self,
+        job: &StoredJob,
+        checkpoint: JobCheckpoint,
+        changes: &[CatalogChange<'_>],
+    ) -> io::Result<StoredJob> {
+        self.write_background_jobs(|writer| {
+            writer.checkpoint_job(&job.spec.job_id, job.sequence, checkpoint, changes)
+        })
+    }
+
+    /// Run the library's single consumer for the supplied operation. Each callback
+    /// admits and processes at most one batch, then checkpoints it before returning
+    /// NextBatch. SQLite snapshots and the writer lock are released during work.
+    pub fn dispatch_background_jobs(
+        &self,
+        dispatcher: BackgroundDispatcher,
+        operation: &str,
+        local_now: impl FnMut() -> NaiveDateTime,
+        mut batch: impl FnMut(NaiveDateTime, StoredJob) -> io::Result<DispatchStep>,
+    ) -> io::Result<()> {
+        let _consumer = self
+            .background_consumer
+            .try_lock()
+            .map_err(|error| match error {
+                std::sync::TryLockError::WouldBlock => io::ErrorKind::WouldBlock.into(),
+                std::sync::TryLockError::Poisoned(_) => {
+                    io::Error::other("Répartiteur indisponible.")
+                }
+            })?;
+        let mut reader = self.reader()?;
+        dispatcher.run(local_now, |now| {
+            match reader
+                .next_background_job(operation)
+                .map_err(io::Error::other)?
+            {
+                Some(job) => batch(now, job),
+                None => Ok(DispatchStep::Idle),
+            }
+        })
+    }
+
+    fn write_background_jobs<T>(
+        &self,
+        write: impl FnOnce(&mut CatalogWriter) -> rusqlite::Result<T>,
+    ) -> io::Result<T> {
+        let registry = self
+            .registry
+            .lock()
+            .map_err(|_| io::Error::other("Catalogue indisponible."))?;
+        let _destination = registry.application_root(&self.profile).map_err(denied)?;
+        let mut writer =
+            CatalogWriter::configure(self.storage.open_writer().map_err(io::Error::other)?)
+                .map_err(io::Error::other)?;
+        write(&mut writer).map_err(io::Error::other)
+    }
+}
+
+#[cfg(test)]
+#[path = "background_jobs/tests.rs"]
+mod tests;

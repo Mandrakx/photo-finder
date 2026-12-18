@@ -153,6 +153,25 @@ impl CatalogReader {
         self.snapshot(|connection| load_job(connection, job_id).optional())
     }
 
+    /// Termine d'abord le travail engagé, puis sélectionne une demande en attente
+    /// pour l'opération du consommateur. Les pauses ne sont reprises que sur action.
+    pub fn next_background_job(&mut self, operation: &str) -> Result<Option<StoredJob>> {
+        self.snapshot(|connection| {
+            let mut query = connection.prepare(&format!(
+                "{JOB_SELECT} WHERE state = ?1 AND operation = ?2 ORDER BY job_id LIMIT 1"
+            ))?;
+            for state in [JobState::Running, JobState::Queued] {
+                if let Some(job) = query
+                    .query_row(params![state.as_str(), operation], read_job)
+                    .optional()?
+                {
+                    return Ok(Some(job));
+                }
+            }
+            Ok(None)
+        })
+    }
+
     /// Parcourt les travaux d’un état par identifiant, après une borne exclusive.
     pub fn jobs_by_state(
         &mut self,
