@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U01-G | A0 | 2ee0e94 | runtime-check · library_tests.rs, pilote WebView Visages et suivi U01 | 2026-12-18 16:15 UTC | 6 000 | DONE · réservé à 16:00 UTC, libéré à 16:08 UTC · b435c6d intégré, catalogue de trois copies et diagnostic aperçu vérifiés en WebView, reprise sur le portrait sous U01 |
 | U01-F | A0 | 209ed5d | runtime-check · build Cargo Windows, préparation de distribution et suivi U01 | 2026-12-18 16:10 UTC | 6 000 | DONE · réservé à 15:53 UTC, libéré à 15:57 UTC · b4bec32 intégré, build Cargo neuf et réutilisation validés, deux inférences CPU et quatre copies intactes |
 | U01-E | A0 | `13d7bcd` | runtime-check · worker Rust, registre V1, contrat erreurs, visionneuse, tests et suivi U01 | 2026-12-18 16:00 UTC | 6 000 | DONE · libérée à 15:50 UTC · e3f03d8 intégré, deux tests Rust Windows, cinq tests Node et build validés · recette WebView restante sous U01 |
 | U01-D | A0 | `2ce6702` | runtime-check · diagnostic aperçu (contrat erreurs V1, bibliothèque, visionneuse, recettes), suivi U01 | 2026-12-18 15:50 UTC | 6 000 | Réservation libérée à 15:47 UTC · diagnostic intégré en 4cd18fd, tests Rust et build validés · recette WebView BLOCKED au sélecteur des copies, reprise sous U01 |
