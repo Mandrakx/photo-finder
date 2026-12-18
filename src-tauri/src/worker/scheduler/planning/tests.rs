@@ -196,3 +196,57 @@ fn a_cpu_batch_requires_a_fresh_rest_sample_after_interactive_or_background_work
         assert_eq!(admission.run(priority, TIMEOUT, |_| Ok(())), Ok(()));
     }
 }
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires qualify-gpu-usage.py --admission-test on the RTX 3090"]
+fn gpu_batch_waits_for_external_load_then_runs_at_rest() {
+    let profile =
+        std::path::PathBuf::from(std::env::var_os("PHOTO_FINDER_GPU_TEST_PROFILE").unwrap());
+    let mut policy = BackgroundPolicy::from_profile(&profile).unwrap();
+    let admission = Admission::default();
+    let start = Instant::now();
+    let mut gpu_waits = 0;
+    loop {
+        assert!(
+            start.elapsed() < Duration::from_secs(40),
+            "GPU admission timed out"
+        );
+        let batch = ScheduledBatch {
+            backend: ComputeBackend::Gpu,
+            ..request(&mut policy, 22)
+        };
+        let outcome = admission
+            .try_scheduled(batch, TIMEOUT, |_| {
+                assert!(
+                    profile.join("load-stopped").is_file(),
+                    "admitted under load"
+                );
+                Ok(())
+            })
+            .unwrap();
+        match outcome {
+            BatchOutcome::Finished(()) => {
+                assert!(gpu_waits >= 5);
+                println!("GPU batch admitted after load stopped; {gpu_waits} waits under load");
+                return;
+            }
+            BatchOutcome::Waiting(wait) => {
+                if !profile.join("load-stopped").exists()
+                    && matches!(
+                        wait,
+                        BatchWait::Policy(BackgroundDecision::WaitForLowUsage(
+                            LowUsageWait::LoadTooHighOrNotYetStable(ComputeBackend::Gpu)
+                        ))
+                    )
+                {
+                    gpu_waits += 1;
+                    if gpu_waits == 5 {
+                        std::fs::write(profile.join("observed-wait"), []).unwrap();
+                    }
+                }
+                std::thread::sleep(wait.retry_after(monday(22)).unwrap());
+            }
+        }
+    }
+}

@@ -1,11 +1,15 @@
 """AI-011 reference measurement. Run with the Windows CUDA worker's python -B."""
 
 import argparse
+import json
+import os
 import re
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from statistics import median
+from tempfile import TemporaryDirectory
 
 import torch
 
@@ -54,15 +58,58 @@ def measure(device_uuid, phase, collector):
     return median(readings)
 
 
+def qualify_admission(executable, device_uuid):
+    test = "worker::scheduler::planning::tests::gpu_batch_waits_for_external_load_then_runs_at_rest"
+    with TemporaryDirectory() as directory:
+        profile = Path(directory)
+        config = profile / "config"
+        config.mkdir()
+        usage = dict(enabled=True, idleSeconds=1, cpuResume=90, cpuSuspend=99,
+                     gpuResume=25, gpuSuspend=75)
+        settings = {"enabled": False, "windows": [], "lowUsage": usage}
+        (config / "settings.json").write_text(json.dumps({"version": 1, "backgroundSchedule": settings}))
+        matrix = torch.ones((4096, 4096), device="cuda:0", dtype=torch.float16)
+        result = torch.empty_like(matrix)
+        with subprocess.Popen(
+            [executable, "--exact", test, "--ignored", "--nocapture"],
+            env={**os.environ, "PHOTO_FINDER_GPU_TEST_PROFILE": directory},
+        ) as probe:
+            try:
+                deadline = time.monotonic() + 45
+                while not (profile / "observed-wait").exists():
+                    if probe.poll() is not None or time.monotonic() >= deadline:
+                        raise RuntimeError("Scheduler did not report five GPU waits under load")
+                    torch.mm(matrix, matrix, out=result)
+                    torch.cuda.synchronize()
+                percent = int(subprocess.check_output(
+                    ["nvidia-smi", "--id=GPU-" + device_uuid, "--query-gpu=utilization.gpu",
+                     "--format=csv,noheader,nounits"], text=True, timeout=5,
+                ).strip())
+                print(f"GPU load at fifth wait: {percent} % (resume 25 %, suspend 75 %)", flush=True)
+                if percent < usage["gpuSuspend"]:
+                    raise RuntimeError("Expected GPU load above the profile suspension threshold")
+                (profile / "load-stopped").touch()
+                if probe.wait(timeout=30):
+                    raise RuntimeError("GPU admission test failed")
+            finally:
+                if probe.poll() is None:
+                    probe.kill()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--collector-test", help="Rust photo_finder library test executable")
-    collector = parser.parse_args().collector_test
+    parser.add_argument("--admission-test", help="Run the real GPU batch admission test")
+    args = parser.parse_args()
+    collector = args.collector_test
     device = torch.cuda.get_device_properties(0)
     if device.name != "NVIDIA GeForce RTX 3090":
         raise RuntimeError(f"Expected RTX 3090, found {device.name}")
     print(f"{device.name}, torch {torch.__version__}", flush=True)
     device_uuid = str(device.uuid)
+    if args.admission_test:
+        qualify_admission(args.admission_test, device_uuid)
+        return
     before = measure(device_uuid, "idle", collector)
     matrix = torch.ones((4096, 4096), device="cuda:0", dtype=torch.float16)
     result = torch.empty_like(matrix)
