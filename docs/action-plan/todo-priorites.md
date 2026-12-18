@@ -43,6 +43,15 @@ Consulter le [plan d’action détaillé](plan-visages.md) pour les recettes de 
 - Limites — FAC-001 reste TODO. Le montage reprend le même portrait deux fois. Le seuil et la qualité sur corpus indépendant, le plein écran, la recette du rattrapage et le traitement à l’import restent ouverts. La recette utilise un runtime local isolé avec les poids vérifiés de FAC-001-A dans `yunet/model.onnx`, `worker/faces/`, OpenCV, NumPy et Pillow accessibles au Python embarqué, et ExifTool pour l’import. Aucun original n’a été ouvert. La comparaison RTX 3090 de FAC-003 reste à exécuter sur GPU.
 - Suite — Reprendre FAC-001 sur des copies annotées indépendantes à deux résolutions. Préparer le rattrapage avec AI-011 et vérifier la reprise avant de cocher FAC-001. Les parcours INT-015 attendent toujours OBJ-007 puis OBJ-008. L’usage local des seuils d’OBJ-005 reste en attente.
 
+- [x] **AI-011-A** Évaluer les plages hebdomadaires des calculs lourds à partir de l’heure locale et déterminer le prochain début de créneau.
+
+### Reprise après AI-011-A
+
+- Fichiers — `src-tauri/src/background_schedule.rs` et export dans `src-tauri/src/lib.rs`, plan, registre et ce TODO. A0 a travaillé en série dans `.worktrees/ai-011-a` depuis `32bb080`, réservation à 02:01 UTC, budget de 8 000 tokens, réserve à 02:50:01 UTC et fin avant 03:05:01 UTC. Le calcul du calendrier ne lit et n’écrit aucun fichier. Les essais Tauri utilisent des données isolées.
+- Tests — Depuis le worktree, `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --target-dir ../../src-tauri/target` (52 succès, 14 ignorés) et `cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --target-dir ../../src-tauri/target --all-targets -- -D warnings` réussissent. Six cas natifs sur CPU avec horloge fournie vérifient les réglages invalides, minuit et le changement de semaine, les chevauchements, les minutes et la réévaluation après un saut d’horloge. `python -X utf8 docs/action-plan/status-v1.py` donne 82/161 DONE.
+- Limites — AI-011 reste ouverte. La mesure de charge, les réglages persistants, l’admission réelle entre lots, la reprise et la recette Windows sur deux traitements restent à livrer. La recette RTX 3090 est réservée à un essai GPU. Les trois parcours INT-015 restent ouverts, OBJ-007 et OBJ-008 attendent leurs prérequis, et les seuils OBJ-005 restent écartés pour l’usage local.
+- Suite — Pour AI-011, implémenter la décision de faible utilisation à partir d’échantillons simulés avec seuils de reprise et de suspension, puis la combiner au calendrier. Pour FAC-001, reprendre dès qu’un lot indépendant de copies annotées est disponible. Audit des licences en pause.
+
 ## Vagues parallèles
 
 En parallèle de FAC-001, réserver AI-011 pour la [planification des calculs lourds](plan-visages.md#planification-des-calculs-lourds). Vérifier ce prérequis avant FAC-004.
