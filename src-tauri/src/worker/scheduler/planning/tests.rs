@@ -197,6 +197,76 @@ fn a_cpu_batch_requires_a_fresh_rest_sample_after_interactive_or_background_work
     }
 }
 
+#[test]
+fn missing_gpu_measurement_defers_the_batch_until_hours_mode_is_selected() {
+    let admission = Admission::default();
+    let thresholds = LoadThresholds::new(25, 75).unwrap();
+    let quiet = Duration::from_secs(1);
+    let mut policy = BackgroundPolicy::LowUsage(
+        LowUsage::new(
+            quiet,
+            quiet,
+            Duration::from_secs(60),
+            thresholds,
+            thresholds,
+        )
+        .unwrap(),
+    );
+    let idle = UsageSample {
+        idle_for: Some(Duration::from_secs(120)),
+        cpu_percent: Some(0),
+        gpu_percent: Some(0),
+    };
+    let now = Instant::now();
+    policy.observe(now - quiet, idle);
+    policy.observe(now, idle);
+    assert_eq!(
+        policy.evaluate(now, monday(22), ComputeBackend::Gpu),
+        BackgroundDecision::Allowed
+    );
+
+    for _ in 0..2 {
+        let batch = ScheduledBatch {
+            backend: ComputeBackend::Gpu,
+            ..request(&mut policy, 22)
+        };
+        let outcome = admission.try_scheduled_with(
+            batch,
+            TIMEOUT,
+            |_, _| {
+                Ok(UsageSample {
+                    gpu_percent: None,
+                    ..idle
+                })
+            },
+            |_| panic!("GPU measurement is missing"),
+        );
+        assert_eq!(
+            outcome,
+            Ok(BatchOutcome::<()>::Waiting(BatchWait::Policy(
+                BackgroundDecision::WaitForLowUsage(LowUsageWait::LoadUnavailable(
+                    ComputeBackend::Gpu
+                ))
+            )))
+        );
+    }
+
+    let mut policy = BackgroundPolicy::Hours(hours());
+    let batch = ScheduledBatch {
+        backend: ComputeBackend::Gpu,
+        ..request(&mut policy, 22)
+    };
+    assert_eq!(
+        admission.try_scheduled_with(
+            batch,
+            TIMEOUT,
+            |_, _| panic!("hours mode must not require telemetry"),
+            |_| Ok(42),
+        ),
+        Ok(BatchOutcome::Finished(42))
+    );
+}
+
 #[cfg(windows)]
 #[test]
 #[ignore = "requires qualify-gpu-usage.py --admission-test on the RTX 3090"]
