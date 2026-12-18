@@ -203,11 +203,8 @@ impl Transport {
         })
     }
 
-    pub(super) fn negotiate(&self) -> Result<Capabilities, WorkerError> {
-        Capabilities::negotiate(
-            self.send("hello", serde_json::json!({}), Duration::from_secs(15))?
-                .wait()?,
-        )
+    pub(super) fn negotiate(&self, timeout: Duration) -> Result<Capabilities, WorkerError> {
+        Capabilities::negotiate(self.send("hello", serde_json::json!({}), timeout)?.wait()?)
     }
 
     pub(super) fn infer(

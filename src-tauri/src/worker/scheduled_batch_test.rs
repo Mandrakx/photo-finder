@@ -12,14 +12,27 @@ fn scheduled_cpu_batches() {
         AnalysisSpec, PhotoInput, PhotoRevision,
     };
     use chrono::{Days, NaiveDate, Weekday};
-    use std::{collections::BTreeSet, num::NonZeroUsize};
+    use std::{
+        collections::BTreeSet,
+        num::NonZeroUsize,
+        sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        },
+    };
 
     let exe = std::env::current_exe().unwrap();
     let runtime = exe.parent().unwrap().join("worker-runtime");
-    let child = launch(&runtime, "-I -B -S -u inference_probe.py").unwrap();
-    let worker = connect(child).expect("synthetic backend negotiation");
-    assert_eq!(worker.capabilities().devices, ["cpu"]);
-    let scheduler = WorkerScheduler::new(worker);
+    let starts = Arc::new(AtomicUsize::new(0));
+    let start_count = Arc::clone(&starts);
+    let scheduler = WorkerScheduler::lazy(move |budget| {
+        start_count.fetch_add(1, Ordering::Relaxed);
+        let started = Instant::now();
+        let child = launch(&runtime, "-I -B -S -u inference_probe.py").unwrap();
+        let worker = connect_with_preview(child, Vec::new(), budget.saturating_sub(started.elapsed()))?;
+        assert_eq!(worker.capabilities().devices, ["cpu"]);
+        Ok(worker)
+    });
     let spec = AnalysisSpec {
         kind: "synthetic",
         model: "synthetic",
@@ -98,11 +111,17 @@ fn scheduled_cpu_batches() {
         attempt(&mut first, time(21, 59), None, false, &mut early).unwrap(),
         outside
     );
+    let pause = Some(BackgroundBlock::ManualPause);
+    assert_eq!(
+        attempt(&mut first, time(22, 0), pause, true, &mut early).unwrap(),
+        BatchOutcome::Waiting(BatchWait::Blocked(BackgroundBlock::ManualPause))
+    );
+    assert_eq!(starts.load(Ordering::Relaxed), 0);
     assert!(matches!(
         attempt(&mut first, time(22, 0), None, false, &mut fail),
         Err(RecoveryError::Checkpoint("checkpoint rolled back"))
     ));
-    let pause = Some(BackgroundBlock::ManualPause);
+    assert_eq!(starts.load(Ordering::Relaxed), 1);
     assert_eq!(
         attempt(&mut second, time(22, 0), pause, true, &mut early).unwrap(),
         BatchOutcome::Waiting(BatchWait::Blocked(BackgroundBlock::ManualPause))
@@ -139,6 +158,7 @@ fn scheduled_cpu_batches() {
     let BatchOutcome::Waiting(BatchWait::Sampling(rest)) = observe_cpu() else {
         panic!("Windows CPU counters need a rest interval")
     };
+    assert_eq!(BatchWait::Sampling(rest).retry_after(close), Some(rest));
     std::thread::sleep(rest);
     assert!(matches!(
         observe_cpu(),
@@ -162,4 +182,5 @@ fn scheduled_cpu_batches() {
         BatchOutcome::Finished(RecoveryState::Complete)
     );
     assert_eq!(published.len(), 2);
+    assert_eq!(starts.load(Ordering::Relaxed), 1);
 }

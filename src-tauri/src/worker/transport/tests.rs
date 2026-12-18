@@ -245,7 +245,7 @@ fn handshake_requires_v1_and_well_formed_capabilities() {
         let mut peer = Peer::new();
         thread::scope(|scope| {
             let session = &peer.transport;
-            let handshake = scope.spawn(|| session.negotiate());
+            let handshake = scope.spawn(|| session.negotiate(Duration::from_secs(15)));
             let mut line = String::new();
             peer.requests.read_line(&mut line).unwrap();
             let req: Value = serde_json::from_str(&line).unwrap();

@@ -134,16 +134,53 @@ impl Admission {
 /// Share one scheduler among producers (for example via Arc). It owns the session
 /// so all work on that worker crosses the same admission boundary.
 pub struct WorkerScheduler {
-    worker: WorkerSession,
+    worker: Mutex<Session>,
     admission: Admission,
+}
+
+enum Session {
+    Ready(WorkerSession),
+    Pending(Box<dyn FnMut(Duration) -> Result<WorkerSession, WorkerError> + Send>),
 }
 
 impl WorkerScheduler {
     pub fn new(worker: WorkerSession) -> Self {
         Self {
-            worker,
+            worker: Mutex::new(Session::Ready(worker)),
             admission: Admission::default(),
         }
+    }
+
+    /// Open the session on the first admitted request. The factory receives
+    /// the remaining execution budget, including negotiation and model loading.
+    pub fn lazy(
+        open: impl FnMut(Duration) -> Result<WorkerSession, WorkerError> + Send + 'static,
+    ) -> Self {
+        Self {
+            worker: Mutex::new(Session::Pending(Box::new(open))),
+            admission: Admission::default(),
+        }
+    }
+
+    /// Called only with an admission permit. Startup and inference share a budget.
+    fn with_worker<T>(
+        &self,
+        timeout: Duration,
+        work: impl FnOnce(&WorkerSession, Duration) -> Result<T, WorkerError>,
+    ) -> Result<T, WorkerError> {
+        let started = Instant::now();
+        let mut session = self.worker.lock().unwrap();
+        if let Session::Pending(open) = &mut *session {
+            *session = Session::Ready(open(timeout)?);
+        }
+        let Session::Ready(worker) = &*session else {
+            unreachable!("session has been opened")
+        };
+        let remaining = timeout.saturating_sub(started.elapsed());
+        if remaining.is_zero() {
+            return Err(WorkerError::TimedOut);
+        }
+        work(worker, remaining)
     }
 
     pub fn infer_photo_batch<'a>(
@@ -151,10 +188,11 @@ impl WorkerScheduler {
         batch: PhotoBatch<'a>,
         timeout: Duration,
     ) -> Result<Vec<PhotoResult<'a>>, WorkerError> {
-        self.admission
-            .run(Priority::Background, timeout, |remaining| {
-                self.worker.infer_photo_batch(batch, remaining)
+        self.admission.run(Priority::Background, timeout, |budget| {
+            self.with_worker(budget, |worker, remaining| {
+                worker.infer_photo_batch(batch, remaining)
             })
+        })
     }
 
     /// Attempt one batch without queuing while the scheduling conditions are unmet.
@@ -165,8 +203,10 @@ impl WorkerScheduler {
         request: ScheduledBatch<'_>,
         timeout: Duration,
     ) -> Result<BatchOutcome<Vec<PhotoResult<'a>>>, WorkerError> {
-        self.admission.try_scheduled(request, timeout, |remaining| {
-            self.worker.infer_photo_batch(batch, remaining)
+        self.admission.try_scheduled(request, timeout, |budget| {
+            self.with_worker(budget, |worker, remaining| {
+                worker.infer_photo_batch(batch, remaining)
+            })
         })
     }
 
@@ -177,10 +217,10 @@ impl WorkerScheduler {
         timeout: Duration,
     ) -> Result<InferenceResults, WorkerError> {
         self.admission
-            .run(Priority::Interactive, timeout, |remaining| {
-                self.worker
-                    .infer(batch, vector_dimension, remaining)?
-                    .wait()
+            .run(Priority::Interactive, timeout, |budget| {
+                self.with_worker(budget, |worker, remaining| {
+                    worker.infer(batch, vector_dimension, remaining)?.wait()
+                })
             })
     }
 
