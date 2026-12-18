@@ -691,6 +691,7 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
   - Preuve partielle — [AI-011-C](todo-priorites.md#reprise-après-ai-011-c) transmet l’inactivité de la session Windows et la charge CPU mesurée au repos à la politique. Les mesures GPU et l’application de la politique aux lots restent ouvertes.
   - Preuve partielle — [AI-011-D](todo-priorites.md#reprise-après-ai-011-d) raccorde le collecteur Windows à l’admission des lots de fond et à leur reprise dans l’ordonnanceur. La recette synthétique CPU vérifie les créneaux, la pause manuelle et la reprise d’une publication sans nouvelle inférence.
   - Preuve partielle — [AI-011-E](todo-priorites.md#reprise-après-ai-011-e) diffère le démarrage du worker jusqu’à la première admission et fournit le délai de réévaluation selon le motif d’attente. La recette Windows CPU synthétique vérifie un seul démarrage pour deux lots. La file persistante et le réveil du répartiteur restent à raccorder.
+  - Preuve partielle — [AI-011-F](todo-priorites.md#reprise-après-ai-011-f) arme le réveil sur événement ou échéance et relit l’heure locale à chaque tentative. La recette Windows CPU synthétique reprend au créneau suivant. La file persistante et les événements de la photothèque restent à raccorder.
 
 <a id="lot-ui"></a>
 
