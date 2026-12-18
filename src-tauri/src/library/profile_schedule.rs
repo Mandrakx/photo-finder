@@ -109,7 +109,17 @@ impl crate::library::Library {
         serde_json::to_writer_pretty(&mut output, &doc)?;
         output.flush()?;
         output.as_file().sync_all()?;
+        let policy = saved.policy()?;
+        let mut active = self
+            .face_policy
+            .lock()
+            .map_err(|_| io::Error::other("Horaires indisponibles."))?;
         output.persist(config.join("settings.json"))?;
+        *active = Some(policy);
+        drop(active);
+        if let Some(wake) = &self.face_import_wake {
+            wake.notify();
+        }
         Ok(saved)
     }
 }

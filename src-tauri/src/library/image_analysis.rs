@@ -189,8 +189,16 @@ impl Library {
         local_now: impl FnMut() -> NaiveDateTime,
         publish: impl FnMut(&StoredJob),
     ) -> io::Result<()> {
-        let mut policy = BackgroundPolicy::from_profile(&self.profile)?;
-        self.dispatch_face_jobs(dispatcher, &mut policy, local_now, publish)
+        self.dispatch_face_jobs_with_admission(dispatcher, local_now, publish, |model, now| {
+            let mut active = self
+                .face_policy
+                .lock()
+                .map_err(|_| io::Error::other("Horaires indisponibles."))?;
+            if active.is_none() {
+                *active = Some(BackgroundPolicy::from_profile(&self.profile)?);
+            }
+            Ok(model.wait_for_cpu(active.as_mut().unwrap(), now))
+        })
     }
 
     /// Réévalue l'admission avant chaque prise en charge, y compris après un réveil.
@@ -199,7 +207,19 @@ impl Library {
         dispatcher: BackgroundDispatcher,
         policy: &mut BackgroundPolicy,
         local_now: impl FnMut() -> NaiveDateTime,
+        publish: impl FnMut(&StoredJob),
+    ) -> io::Result<()> {
+        self.dispatch_face_jobs_with_admission(dispatcher, local_now, publish, |model, now| {
+            Ok(model.wait_for_cpu(policy, now))
+        })
+    }
+
+    fn dispatch_face_jobs_with_admission(
+        &self,
+        dispatcher: BackgroundDispatcher,
+        local_now: impl FnMut() -> NaiveDateTime,
         mut publish: impl FnMut(&StoredJob),
+        mut admission: impl FnMut(&mut RestSampler, NaiveDateTime) -> io::Result<Option<BatchWait>>,
     ) -> io::Result<()> {
         self.dispatch_background_jobs(dispatcher, worker::FACES.kind, local_now, |now, job| {
             let mut model = match self.image_analysis.try_lock() {
@@ -211,7 +231,7 @@ impl Library {
                     return Err(io::Error::other("Moteur indisponible."));
                 }
             };
-            if let Some(wait) = model.wait_for_cpu(policy, now) {
+            if let Some(wait) = admission(&mut model, now)? {
                 return Ok(DispatchStep::Waiting(wait));
             }
             let spec = worker::FACES;

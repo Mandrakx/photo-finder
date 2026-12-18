@@ -9,6 +9,7 @@ param(
     [string]$FaceJobFixtures,
     [switch]$ScheduleSettings,
     [switch]$FaceJobControls,
+    [switch]$FaceJobSchedule,
     [switch]$FaceJobNavigation,
     [switch]$FaceJobViewerClose,
     [string]$FaceReference,
@@ -315,6 +316,13 @@ try {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
     }
+    if ($FaceJobSchedule) {
+        $config = New-Item -ItemType Directory -Path (Join-Path $profile 'config') -Force
+        $day = (Get-Date).AddDays(3).ToString('ddd', [cultureinfo]::InvariantCulture)
+        $settings = @{ enabled = $true; windows = @(@{ day = $day; start = '09:00'; end = '10:00' }) }
+        @{ version = 1; backgroundSchedule = $settings } | ConvertTo-Json -Depth 5 |
+            Set-Content -LiteralPath (Join-Path $config 'settings.json')
+    }
     foreach ($pass in $passes) {
         $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
         try {
@@ -453,6 +461,33 @@ try {
                     Click-Control (Named $app 'Paramètres')
                     Click-Control (Named $app 'Importer le dossier photos-recette')
                     Click-Control (Named $app 'Indexation')
+                    if ($FaceJobSchedule) {
+                        $null = Named $app 'Mettre en pause'
+                        $queued = Read-FaceJobs
+                        foreach ($job in $queued.Values) {
+                            if ($job.state -ne 'queued' -or $job.attempts -ne 0 -or $null -ne $job.published) {
+                                throw "Travail déjà engagé hors créneau pour $($job.relative_path)."
+                            }
+                        }
+                        Click-Control (Named $app 'Paramètres')
+                        $checkbox = Named $app 'Limiter les analyses de visages aux plages horaires'
+                        $toggle = Get-Pattern $checkbox ([Windows.Automation.TogglePattern]::Pattern)
+                        if ($toggle.Current.ToggleState -ne 'On') { throw 'Restriction horaire attendue.' }
+                        $toggle.Toggle()
+                        Click-Control (Named $app 'Enregistrer les horaires')
+                        $null = Named $app 'Horaires enregistrés.'
+                        Click-Control (Named $app 'Indexation')
+                        Assert-FinishedFaceCards 2
+                        $done = Read-FaceJobs
+                        foreach ($name in $queued.Keys) {
+                            if ($done[$name].job_id -ne $queued[$name].job_id -or $done[$name].state -ne 'completed' -or
+                                $done[$name].attempts -ne 1 -or $null -eq $done[$name].published) {
+                                throw "Une tentative et une publication attendues pour $name."
+                            }
+                        }
+                        Write-Output "PID $($process.Id) · Apollo et ISS, de zéro à une tentative après enregistrement."
+                        continue
+                    }
                     if ($FaceJobNavigation -or $FaceJobViewerClose) {
                         $null = Named $app 'Mettre en pause'
                         $jobs = Read-FaceJobs
