@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-BK | A0 | ac403dc | runtime-check · recette native GPU indisponible dans library/background_jobs/tests.rs et suivi U03 | 2026-12-18 23:40 UTC | 6 000 | DONE · après BG et BJ, réservation CPU libérée après rejeu de a16fd76 sur main avant 23:40 UTC |
 | U03-BJ | A0 | 8ecad8e | runtime-check · répartiteur, bibliothèque, IPC Indexation, tableau de bord, recette GPU et suivi U03 | 2026-12-18 23:34 UTC | 6 000 | DONE · réservé à 23:19 UTC après BI, libéré à 23:23 UTC après rejeu de a40d026 sur main, jeton GPU libre |
 | U03-BI | A0 | d8c66d4 | runtime-check · admission dans scheduler/planning.rs, test library/background_jobs/tests.rs et qualify-gpu-usage.py, suivi U03 · RTX exclusive | 2026-12-18 23:29 UTC | 6 000 | DONE · réservé à 23:14 UTC après BH, libéré après rejeu de 25528fc sur main avant 23:19 UTC |
 | U03-BH | A0 | e4407b4 | runtime-check · recette WebView dans src-tauri/tests, suivi U03 | 2026-12-18 23:23 UTC | 8 000 | DONE · après BG, réservé à 23:08 UTC et libéré à 23:12 UTC après rejeu de 38600de sur main, CPU et bureau Windows |
