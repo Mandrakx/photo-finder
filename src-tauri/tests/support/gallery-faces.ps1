@@ -3,12 +3,13 @@ function Open-FaceFixture([string]$stem) {
     $label = if ($stem -eq 'visage-illisible') { "Miniature indisponible $stem.jpg" } else { "$stem.jpg" }
     $tile = Named (Named $app 'Photos') $label
     [void][GalleryWindows]::SetForegroundWindow($app.Current.NativeWindowHandle)
-    if (!$tile.Current.IsKeyboardFocusable) {
-        $tile = Find-Control $tile $elementType::IsKeyboardFocusableProperty $true
+    $selection = Get-Pattern $tile ([Windows.Automation.TogglePattern]::Pattern)
+    if ($selection.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) {
+        $selection.Toggle()
     }
-    $tile.SetFocus()
-    Send-ViewerKey 'o'
+    $null = Click-Control (Named $app 'Ouvrir la visionneuse')
     $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
+    $null = Named $viewer "$stem.jpg"
     $button = Named $viewer 'Visages'
     $expand = $null
     if ($button.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$expand)) {
@@ -77,9 +78,13 @@ function Check-Faces([int]$pass) {
     $null = Named $viewer '2 visages détectés.' 60
     $bounds = Get-FaceBounds $viewer 2
     $first = Named $viewer 'Visage 1'
-    $first.SetFocus()
-    Send-ViewerKey '{ENTER}'
-    $null = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+    $faceSelection = Get-Pattern $first ([Windows.Automation.TogglePattern]::Pattern)
+    $faceSelection.Toggle()
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($faceSelection.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) {
+        if ($timer.Elapsed.TotalSeconds -ge 5) { throw 'Le cadre Visage 1 reste désélectionné.' }
+        Start-Sleep -Milliseconds 100
+    }
     Click-Control (Named $viewer 'Agrandir le zoom')
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {

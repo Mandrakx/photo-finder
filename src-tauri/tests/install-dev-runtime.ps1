@@ -20,6 +20,7 @@ $stage = Join-Path $application.DirectoryName ("worker-runtime-" + [guid]::NewGu
 $qualify = Join-Path $PSScriptRoot 'qualify-image-runtime.ps1'
 try {
     Copy-Item -LiteralPath $source.FullName -Destination $stage -Recurse
+    & (Join-Path $PSScriptRoot '../../worker/distribution/grant-worker-read.ps1') -Runtime $stage
     & $qualify -RuntimeRoot $stage -FacesOnly:$FacesOnly
     [IO.Directory]::Move($stage, $destination)
 } finally {

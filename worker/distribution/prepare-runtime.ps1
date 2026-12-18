@@ -66,6 +66,7 @@ if ($FaceAssets) {
     & (Join-Path $repo.FullName 'src-tauri/tests/qualify-image-runtime.ps1') -RuntimeRoot $runtime -FacesOnly | Write-Host
 }
 
+& (Join-Path $PSScriptRoot 'grant-worker-read.ps1') -Runtime $runtime
 # Exercise the command used by the Rust launcher with only the staged interpreter.
 $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $runtime 'python.exe'))
 $start.UseShellExecute = $false
