@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory)][string]$Project,
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
+    [string]$FaceJobFixtures,
     [string]$FaceReference,
     [ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [switch]$FolderTree
@@ -111,7 +112,11 @@ if (!$FaceFixtures) {
 }
 
 $source = New-Item -ItemType Directory -Path (Join-Path $base 'photos-recette')
-if ($FolderTree) {
+if ($FaceJobFixtures) {
+    foreach ($name in 'S69-31739.jpg','iss045e019776.jpg') {
+        [IO.File]::Copy((Resolve-Path -LiteralPath (Join-Path $FaceJobFixtures $name)).Path, (Join-Path $source $name), $false)
+    }
+} elseif ($FolderTree) {
     foreach ($name in 'Inclus','Exclus') {
         $dst = New-Item -ItemType Directory -Path (Join-Path $source.FullName $name)
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $dst.FullName "$name.jpg")
@@ -249,7 +254,7 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
 $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
-    $passes = if ($FaceOmission) { 1 } else { 1..2 }
+    $passes = if ($FaceOmission -or $FaceJobFixtures) { 1 } else { 1..2 }
     foreach ($pass in $passes) {
         $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
         try {
@@ -275,7 +280,11 @@ try {
                 continue
             }
             if ($pass -eq 1) {
-                if ($FolderTree) {
+                if ($FaceJobFixtures) {
+                    Click-Control (Named $app 'Indexation')
+                    $null = Named $app 'Aucun travail suivi.'
+                }
+                if ($FolderTree -or $FaceJobFixtures) {
                     Click-Control (Named $app 'Dossiers')
                     Click-Control (Named $app 'Ajouter une racine')
                 } else {
@@ -323,6 +332,27 @@ try {
                     Start-Sleep -Milliseconds 100
                 }
                 if (!$confirmed) { throw 'Bouton natif de confirmation du sélecteur introuvable.' }
+                if ($FaceJobFixtures) {
+                    $null = Named $app "Développer $($source.FullName)"
+                    Click-Control (Named $app 'Paramètres')
+                    Click-Control (Named $app 'Importer le dossier photos-recette')
+                    Click-Control (Named $app 'Indexation')
+                    $items = [Windows.Automation.PropertyCondition]::new(
+                        $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem)
+                    $timer = [Diagnostics.Stopwatch]::StartNew()
+                    do {
+                        $cards = @($app.FindAll($scope, $items) | ForEach-Object { $_.Current.Name } |
+                            Where-Object { $_ -like 'Analyse IA*' })
+                        $finished = @($cards -match '^Analyse IA\s*Terminé\s*1 / 1 réussis · 0 en erreur$')
+                        if ($cards.Count -eq 2 -and $finished.Count -eq 2) { break }
+                        Start-Sleep -Milliseconds 200
+                    } while ($timer.Elapsed.TotalSeconds -lt 60)
+                    if ($cards.Count -ne 2 -or $finished.Count -ne 2) {
+                        throw "Deux cartes d’analyse terminées à 1/1 attendues. Observées : $($cards -join ', ')."
+                    }
+                    Write-Output "PID $($process.Id) · deux cartes Analyse IA terminées à 1/1, zéro erreur."
+                    continue
+                }
                 if ($FolderTree) {
                     (Get-Pattern (Named $app "Développer $($source.FullName)") ([Windows.Automation.ExpandCollapsePattern]::Pattern)).Expand()
                     $rootToggle = Get-Pattern (Named $app "Indexer $($source.FullName)") ([Windows.Automation.TogglePattern]::Pattern)

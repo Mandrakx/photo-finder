@@ -2,7 +2,9 @@
 # RuntimeRoot is the already-qualified worker-runtime containing Strawberry Perl and ExifTool.
 [CmdletBinding(DefaultParameterSetName='Gallery')]
 param(
-    [Parameter(Mandatory, ParameterSetName='Gallery')][string]$RuntimeRoot,
+    [Parameter(Mandatory, ParameterSetName='Gallery')]
+    [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$RuntimeRoot,
+    [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$FaceJobFixtures,
     [string]$Project = (Split-Path (Split-Path $PSScriptRoot)),
     [string]$FrontendDist = (Join-Path $Project 'dist'),
     [Parameter(ParameterSetName='Gallery')][string]$SemanticQualificationRoot,
@@ -71,6 +73,7 @@ try {
         $exe = Join-Path $base 'photo-finder.exe'
         [IO.File]::Copy($binary, $exe, $false)
         $launch = @{ AppExecutable = $exe; RuntimeRoot = $RuntimeRoot; SemanticQualificationRoot = $SemanticQualificationRoot; FolderTree = $FolderTree }
+        if ($FaceJobFixtures) { $launch.FaceJobFixtures = $FaceJobFixtures }
     }
 } finally { $env:TAURI_CONFIG = $previousConfig }
 
