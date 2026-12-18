@@ -14,8 +14,13 @@ use tauri::{Manager, WebviewWindow};
 
 #[derive(Default)]
 pub(crate) struct Gallery {
-    current: Mutex<Option<Arc<Library>>>,
+    current: Mutex<Option<OpenGallery>>,
     dispatcher: BackgroundDispatcher,
+}
+
+struct OpenGallery {
+    library: Arc<Library>,
+    producer: Option<std::thread::JoinHandle<()>>,
 }
 
 fn internal() -> PublicError {
@@ -35,13 +40,16 @@ pub(crate) fn io_error(error: io::Error) -> PublicError {
 impl Gallery {
     fn library(&self, profile: &Path) -> Result<Arc<Library>, PublicError> {
         let mut current = self.current.lock().map_err(|_| internal())?;
-        if let Some(library) = current.as_ref() {
-            return Ok(Arc::clone(library));
+        let wake = self.dispatcher.waker();
+        if wake.is_stopped() {
+            return Err(internal());
+        }
+        if let Some(open) = current.as_ref() {
+            return Ok(Arc::clone(&open.library));
         }
         let library = Arc::new(Library::open(profile).map_err(io_error)?);
         let producer = Arc::clone(&library);
-        let wake = self.dispatcher.waker();
-        if let Err(error) = std::thread::Builder::new()
+        let producer = std::thread::Builder::new()
             .name("face-backfill".into())
             .spawn(move || {
                 if let Err(error) = producer.enqueue_imported_face_jobs(&wake) {
@@ -51,11 +59,38 @@ impl Gallery {
                     ));
                 }
             })
-        {
-            crate::diagnostics::record(&analysis_error_line("faces.backfill", &io_error(error)));
-        }
-        *current = Some(Arc::clone(&library));
+            .map_err(|error| {
+                crate::diagnostics::record(&analysis_error_line(
+                    "faces.backfill",
+                    &io_error(error),
+                ));
+            })
+            .ok();
+        *current = Some(OpenGallery {
+            library: Arc::clone(&library),
+            producer,
+        });
         Ok(library)
+    }
+
+    pub(crate) fn shutdown(&self) {
+        self.dispatcher.waker().stop();
+        let open = self
+            .current
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .take();
+        if let Some(producer) = open.and_then(|open| open.producer) {
+            if producer.join().is_err() {
+                crate::diagnostics::record(&analysis_error_line("faces.backfill", &internal()));
+            }
+        }
+    }
+}
+
+impl Drop for Gallery {
+    fn drop(&mut self) {
+        self.shutdown();
     }
 }
 
@@ -430,6 +465,22 @@ mod tests {
                 )
             );
         }
+    }
+
+    #[test]
+    fn closing_gallery_releases_profile_and_prevents_restart() {
+        let profile = std::env::temp_dir().join(format!("gallery-exit-{}", uuid::Uuid::new_v4()));
+        let gallery = Gallery::default();
+        let library = gallery.library(&profile).ok().unwrap();
+        let observed = Arc::downgrade(&library);
+        let reopened = gallery.library(&profile).ok().unwrap();
+        assert!(Arc::ptr_eq(&library, &reopened));
+        drop((library, reopened));
+        gallery.shutdown();
+        assert!(observed.upgrade().is_none());
+        assert!(gallery.library(&profile).is_err());
+        gallery.shutdown();
+        std::fs::remove_dir_all(profile).unwrap();
     }
 
     #[test]

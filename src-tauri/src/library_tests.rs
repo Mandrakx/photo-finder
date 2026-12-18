@@ -717,7 +717,6 @@ fn backfills_registered_albums_across_pages_and_preserves_a_pause() {
     drop(seed);
     let wake = BackgroundDispatcher::default().waker();
     let library = Library::open(&first.profile).unwrap();
-    library.enqueue_imported_face_jobs(&wake).unwrap();
     let jobs = |library: &Library, state| {
         library
             .reader()
@@ -725,6 +724,20 @@ fn backfills_registered_albums_across_pages_and_preserves_a_pause() {
             .jobs_by_state(state, None, NonZeroU16::MAX)
             .unwrap()
     };
+    let stopping = BackgroundDispatcher::default().waker();
+    library
+        .enqueue_missing_face_page("first", None, NonZeroU16::new(64).unwrap(), &stopping)
+        .unwrap()
+        .unwrap();
+    let first_page = jobs(&library, JobState::Queued);
+    assert_eq!(first_page.len(), 64);
+    stopping.stop();
+    library.enqueue_imported_face_jobs(&stopping).unwrap();
+    assert_eq!(jobs(&library, JobState::Queued), first_page);
+    drop(library);
+
+    let library = Library::open(&first.profile).unwrap();
+    library.enqueue_imported_face_jobs(&wake).unwrap();
     let mut queued = jobs(&library, JobState::Queued);
     assert_eq!(
         queued

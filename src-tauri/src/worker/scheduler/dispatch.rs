@@ -28,6 +28,10 @@ struct Signal {
 pub struct BackgroundWake(Arc<Signal>);
 
 impl BackgroundWake {
+    pub fn is_stopped(&self) -> bool {
+        self.0.state.lock().unwrap().stopped
+    }
+
     pub fn notify(&self) {
         self.0.state.lock().unwrap().notified = true;
         self.0.changed.notify_one();

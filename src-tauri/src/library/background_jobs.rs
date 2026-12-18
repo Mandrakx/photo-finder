@@ -38,10 +38,14 @@ impl Library {
         let size = NonZeroU16::new(64).unwrap();
         for source in sources {
             let mut after = None;
-            while let Some(last) =
-                self.enqueue_missing_face_page(&source, after.as_deref(), size, wake)?
-            {
-                after = Some(last);
+            loop {
+                if wake.is_stopped() {
+                    return Ok(());
+                }
+                after = self.enqueue_missing_face_page(&source, after.as_deref(), size, wake)?;
+                if after.is_none() {
+                    break;
+                }
             }
         }
         Ok(())

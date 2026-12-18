@@ -102,9 +102,12 @@ fn main() -> tauri::Result<()> {
             ));
         })
         .build(tauri::generate_context!())?;
-    result.run(|_app, event| match event {
+    result.run(|app, event| match event {
         tauri::RunEvent::Ready => diagnostics::record("EVENT_LOOP_READY"),
-        tauri::RunEvent::Exit => diagnostics::record("APP_EXIT_CLEAN"),
+        tauri::RunEvent::Exit => {
+            app.state::<gallery::Gallery>().shutdown();
+            diagnostics::record("APP_EXIT_CLEAN");
+        }
         _ => {}
     });
     Ok(())
