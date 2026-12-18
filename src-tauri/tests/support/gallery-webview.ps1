@@ -11,6 +11,7 @@ param(
     [switch]$FaceJobControls,
     [switch]$FaceJobLowUsage,
     [switch]$FaceJobActivity,
+    [switch]$FaceJobCombined,
     [switch]$FaceJobSchedule,
     [switch]$FaceJobSchedulePause,
     [switch]$FaceJobScheduleOpening,
@@ -321,6 +322,25 @@ function Assert-FinishedFaceCards([int]$expected) {
     Write-Output "PID $($process.Id) · $expected carte(s) Analyse IA terminée(s) à 1/1, zéro erreur."
 }
 
+function Assert-CombinedFaceWait($queued, $label) {
+    foreach ($job in $queued.Values) {
+        $card = Find-Control $app $elementType::AutomationIdProperty "job-$($job.job_id)"
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while (!$card.Current.Name.Contains($label)) {
+            if ($timer.Elapsed.TotalSeconds -ge 10) { throw "Motif attendu ($label) sur la carte : $($card.Current.Name)" }
+            Start-Sleep -Milliseconds 200
+        }
+    }
+    $snapshot = Read-FaceJobs
+    foreach ($name in $queued.Keys) {
+        $job = $snapshot[$name]
+        if ($job.job_id -ne $queued[$name].job_id -or $job.state -ne 'queued' -or
+            $job.attempts -ne 0 -or $null -ne $job.published) {
+            throw "Admission prématurée pour $name."
+        }
+    }
+}
+
 function Assert-FaceAdmissionInterrupted {
     $null = Named $app 'Mettre en pause'
     if ($FaceJobActivity) {
@@ -590,11 +610,12 @@ try {
                         Set-Field (Named $app 'Seuil de suspension CPU (%)') '100'
                         Set-Field (Named $app 'Seuil de reprise CPU (%)') '95'
                         # Calibrer après la fermeture du sélecteur natif, qui peut réinitialiser l’inactivité.
-                        $idle = if ($FaceJobActivity) { 22 } else { [GalleryWindows]::IdleSeconds() + 22 }
+                        $idle = if ($FaceJobActivity -or $FaceJobCombined) { 22 } else { [GalleryWindows]::IdleSeconds() + 22 }
                         Set-Field (Named $app "Durée d’inactivité (secondes)") ([string]$idle)
                         Click-Control (Named $app 'Enregistrer les réglages')
                         $null = Named $app 'Réglages enregistrés.'
-                        $waitLabel = "En attente de la durée d’inactivité réglée dans Performances."
+                        $idleLabel = "En attente de la durée d’inactivité réglée dans Performances."
+                        if (!$FaceJobCombined) { $waitLabel = $idleLabel }
                     }
                     Click-Control (Named $app 'Importer le dossier photos-recette')
                     Click-Control (Named $app 'Indexation')
@@ -629,7 +650,22 @@ try {
                                 throw "Motif de pause ISS inattendu : $($iss.Current.Name)"
                             }
                         }
-                        if ($FaceJobScheduleOpening) {
+                        if ($FaceJobCombined) {
+                            while ([GalleryWindows]::IdleSeconds() -lt $idle) {
+                                if ((Get-Date) -ge $opening) { throw "Repos hors créneau non observé." }
+                                Start-Sleep -Milliseconds 200
+                            }
+                            Assert-CombinedFaceWait $queued $waitLabel
+                            if ((Get-Date) -ge $opening -or [GalleryWindows]::IdleSeconds() -lt $idle) { throw "Repos hors créneau attendu." }
+                            Write-Output "PID $($process.Id) · hors plage au repos, deux cartes en attente et zéro tentative."
+                            while ((Get-Date) -lt $opening.AddSeconds(-5)) { Start-Sleep -Milliseconds 200 }
+                            if ((Get-Date) -ge $opening) { throw "Activité attendue avant ouverture." }
+                            [GalleryWindows]::SignalActivity()
+                            while ((Get-Date) -lt $opening) { Start-Sleep -Milliseconds 200 }
+                            Assert-CombinedFaceWait $queued $idleLabel
+                            if ([GalleryWindows]::IdleSeconds() -ge $idle) { throw "Activité attendue dans le créneau." }
+                            Write-Output "PID $($process.Id) · plage ouverte à $start, inactivité sous $idle s, deux cartes en attente et zéro tentative."
+                        } elseif ($FaceJobScheduleOpening) {
                             if ((Get-Date) -ge $opening) { throw "Les cartes doivent être observées avant l’ouverture." }
                             Write-Output "PID $($process.Id) · deux travaux en attente, ouverture prévue à $start."
                             while ((Get-Date) -lt $opening) {
