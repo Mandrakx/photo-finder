@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U02-Q | A0 | ba241c4 | runtime-check · src/{face-detection.ts,main.tsx,components/PhotoViewer.tsx}, recette WebView Visages et suivi U02 | 2026-12-18 17:46 UTC | 6 000 | DONE · réservé à 17:36 UTC après U02-P, libéré à 17:39 UTC après intégration de cb67dee et deux passages WebView |
 | U02-P | A0 | e24e1e6 | runtime-check · src-tauri/src/{gallery.rs,main.rs,library_tests.rs,library/image_analysis.rs}, suivi U02 | 2026-12-18 17:43 UTC | 6 000 | DONE · libéré à 17:34 UTC après intégration de 6f5b8b4, test de réouverture et build Windows réussis |
 | U02-O | A0 | f04f796 | runtime-check · crates/catalog/src/{repository.rs,lib.rs,connections/tests.rs}, suivi U02 | 2026-12-18 17:40 UTC | 6 000 | DONE · après U02-N, libéré à 17:31 UTC · ccfbdc8 intégré, 42 tests catalogue réussis |
 | U02-N | A0 | 342748d | runtime-check · src/face-detection.ts, main.tsx, components/PhotoViewer.tsx, recette WebView Visages et suivi U02 | 2026-12-18 17:29 UTC | 6 000 | DONE · réservé à 17:23 UTC après U02-M, libéré à 17:28 UTC · 16c1764 intégré, deux passages WebView validés |
