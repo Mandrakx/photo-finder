@@ -66,7 +66,7 @@ fn profile_schedule_keeps_face_job_queued_across_reopen() {
                     }
                     closed
                 },
-                |_| panic!("Lot engagÃ© hors crÃ©neau"),
+                |_| panic!("Lot engagé hors créneau"),
             )
             .unwrap();
         assert_eq!(calls, 2);
@@ -328,7 +328,7 @@ fn face_detection_cpu_requests_survive_reopen_and_track_the_file_revision() {
 
     let library = Library::open(&fixture.profile).unwrap();
     assert_eq!(enqueue(&library, &photo.photo_id).unwrap(), paused);
-    // Changer seulement la rÃ©vision cataloguÃ©e. La copie de la source ne bouge pas.
+    // Changer seulement la révision cataloguée. La copie de la source ne bouge pas.
     library
         .write_background_jobs(|writer| {
             writer.apply_changes(&[CatalogChange::ReviseFile {
