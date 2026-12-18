@@ -1,4 +1,4 @@
-"""Compter les fausses détections YuNet sur six témoins sans visage (FAC-001)."""
+"""Compter les fausses détections YuNet sur des témoins sans visage (FAC-001)."""
 
 import argparse
 import json
@@ -23,19 +23,33 @@ SCENES = (
 )
 
 
+# Lot indépendant de U03-O, annoté avant inférence. Aucun visage ni zone
+# ambiguë sur ces deux vues entières distribuées par scikit-image.
+INDEPENDENT_SCENES = (
+    ("Hubble eXtreme Deep Field (NASA, 2012)", "hubble_deep_field.jpg",
+     "3a19c5dd8a927a9334bb1229a6d63711b1c0c767fb27e2286e7c84a3e2c2f5f4"),
+    ("Motorcycle (Middlebury 2014, vue gauche)", "motorcycle_left.png",
+     "db18e9c4157617403c3537a6ba355dfeafe9a7eabb6b9b94cb33f6525dd49179"),
+)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("samples", type=Path)
     parser.add_argument("model", type=Path)
+    parser.add_argument("--independent", action="store_true",
+                        help="Mesurer les deux témoins indépendants à 384 et 512 px")
     args = parser.parse_args()
     before = manifest(args.samples)
-    for _, name, digest in SCENES:
+    scenes = INDEPENDENT_SCENES if args.independent else SCENES
+    for _, name, digest in scenes:
         if before[name][2] != digest:
             raise ValueError(f"Copie différente de celle annotée : {name}")
-    for scene, name, _ in SCENES:
+    for scene, name, _ in scenes:
         with Image.open(args.samples / name) as image:
             source = image.convert("RGB")
-        for width in (384, 512, source.width):
+        widths = (384, 512) if args.independent else (384, 512, source.width)
+        for width in widths:
             for threshold in (0.90, 0.75):
                 count = sum(1 for _ in detections(source, width, args.model, threshold))
                 if manifest(args.samples) != before:
