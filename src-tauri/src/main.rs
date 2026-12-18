@@ -65,6 +65,7 @@ fn main() -> tauri::Result<()> {
             gallery::analyze_photo_objects,
             gallery::encode_photo_image,
             gallery::photo_face_detections,
+            gallery::set_open_photo,
             gallery::analyze_photo_faces,
             gallery::assign_face_person,
             gallery::face_person_options,

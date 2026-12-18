@@ -1,10 +1,85 @@
 use super::*;
 use crate::background_policy::{BackgroundDecision, BackgroundPolicy, ComputeBackend};
 use crate::background_schedule::{WeeklySchedule, WeeklyWindow};
-use crate::library::tests::{extract, Fixture};
+use crate::library::tests::{extract, source_manifest, Fixture};
 use crate::worker::scheduler::BatchWait;
 use chrono::{NaiveDate, TimeDelta, Weekday};
 use std::{fs, time::Instant};
+
+#[test]
+fn facial_consumer_follows_viewer_navigation_close_and_manual_pause() {
+    let fixture = Fixture::new();
+    fs::write(fixture.source.join("second.jpg"), [255, 216, 255, 224, 2]).unwrap();
+    let before = source_manifest(&fixture.source);
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let library = Library::open(&fixture.profile).unwrap();
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let photos = library
+        .reader()
+        .unwrap()
+        .search_gallery("", None, None, NonZeroU16::new(2).unwrap())
+        .unwrap()
+        .entries;
+    let mut jobs: Vec<_> = photos
+        .into_iter()
+        .map(|photo| {
+            let job = library
+                .enqueue_face_detection(&photo.photo_id, &wake)
+                .ok()
+                .unwrap();
+            (job.spec.job_id, photo.photo_id)
+        })
+        .collect();
+    jobs.sort();
+    let [first, second] = jobs.as_slice() else {
+        panic!("Deux photos attendues")
+    };
+    library.set_open_photo(Some(second.1.clone()));
+    let mut steps = 0;
+    library
+        .dispatch_background_jobs(
+            dispatcher,
+            "faces",
+            || chrono::Local::now().naive_local(),
+            |_, job| {
+                match steps {
+                    0 => {
+                        assert_eq!(job.spec.job_id, second.0);
+                        library.set_open_photo(Some(first.1.clone()));
+                    }
+                    1 => {
+                        assert_eq!(job.spec.job_id, first.0);
+                        library.set_open_photo(Some(second.1.clone()));
+                    }
+                    2 => {
+                        assert_eq!(job.spec.job_id, second.0);
+                        library.set_open_photo(None);
+                    }
+                    3 => {
+                        assert_eq!(job.spec.job_id, first.0);
+                        library.pause_face_job(&second.0)?.unwrap();
+                        library.set_open_photo(Some(second.1.clone()));
+                    }
+                    4 => {
+                        assert_eq!(job.spec.job_id, first.0);
+                        wake.stop();
+                    }
+                    _ => unreachable!(),
+                }
+                steps += 1;
+                Ok(DispatchStep::NextBatch)
+            },
+        )
+        .unwrap();
+    assert_eq!(steps, 5);
+    let paused = library.reader().unwrap().job(&second.0).unwrap().unwrap();
+    assert_eq!(paused.checkpoint.state, JobState::Paused);
+    assert_eq!(paused.attempts, 0);
+    assert_eq!(source_manifest(&fixture.source), before);
+}
 
 #[test]
 fn face_detection_cpu_requests_survive_reopen_and_track_the_file_revision() {

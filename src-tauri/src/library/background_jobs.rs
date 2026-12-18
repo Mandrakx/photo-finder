@@ -7,6 +7,13 @@ use photo_finder_catalog::{
 use std::{io, num::NonZeroU16};
 
 impl Library {
+    pub fn set_open_photo(&self, photo_id: Option<String>) {
+        *self.open_photo.lock().unwrap() = photo_id;
+        if let Some(wake) = &self.face_import_wake {
+            wake.notify();
+        }
+    }
+
     pub(super) fn recover_background_jobs(&self) -> io::Result<()> {
         let mut reader = self.reader()?;
         if !reader
@@ -169,10 +176,16 @@ impl Library {
             })?;
         let mut reader = self.reader()?;
         dispatcher.run(local_now, |now| {
-            match reader
-                .next_background_job(operation)
-                .map_err(io::Error::other)?
-            {
+            let open_photo = if operation == crate::worker::FACES.kind {
+                self.open_photo.lock().unwrap().clone()
+            } else {
+                None
+            };
+            let next = match open_photo {
+                Some(id) => reader.next_face_job_for_open_photo(&id),
+                None => reader.next_background_job(operation),
+            };
+            match next.map_err(io::Error::other)? {
                 Some(job) => batch(now, job),
                 None => Ok(DispatchStep::Idle),
             }

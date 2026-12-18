@@ -597,7 +597,7 @@ fn unsafe_cache_location_keeps_memory_rendering_and_existing_file_intact() {
 }
 
 /// Chemin relatif, taille, date, lecture seule et empreinte de chaque entrée, dossiers compris.
-fn source_manifest(root: &Path) -> Vec<(PathBuf, u64, SystemTime, bool, blake3::Hash)> {
+pub(super) fn source_manifest(root: &Path) -> Vec<(PathBuf, u64, SystemTime, bool, blake3::Hash)> {
     let mut entries = Vec::new();
     let mut pending = vec![root.to_path_buf()];
     while let Some(directory) = pending.pop() {

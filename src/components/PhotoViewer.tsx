@@ -1,3 +1,4 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { viewerImage, viewerPan } from '../viewer-image';
 import type { LoadPhotoImage } from '../photo-image-loader';
@@ -484,7 +485,22 @@ function ViewerContents({
   );
 }
 
+// Serialize native updates across viewer mounts and skip superseded navigation.
+let pendingPriority = Promise.resolve();
+let latestPriority = 0;
+function setOpenPhoto(photoId: string | null) {
+  if (!isTauri()) return;
+  const revision = ++latestPriority;
+  pendingPriority = pendingPriority.then(async () => {
+    if (revision === latestPriority) await invoke('set_open_photo', { photoId });
+  }).catch(() => { console.warn('Priorité de la visionneuse indisponible.'); });
+}
+
 export function PhotoViewer(props: ViewerProps) {
+  useEffect(() => {
+    setOpenPhoto(props.photo.id);
+    return () => setOpenPhoto(null);
+  }, [props.photo.id]);
   const dialog = useRef<HTMLDialogElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);

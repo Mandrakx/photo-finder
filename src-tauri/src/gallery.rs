@@ -189,6 +189,18 @@ fn analysis_error_line(feature: &str, error: &PublicError) -> String {
 }
 
 #[tauri::command]
+pub(crate) async fn set_open_photo(
+    window: WebviewWindow,
+    photo_id: Option<String>,
+) -> Result<(), PublicError> {
+    with_library(window, move |library| {
+        library.set_open_photo(photo_id);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn import_source(
     window: WebviewWindow,
     source_id: String,
