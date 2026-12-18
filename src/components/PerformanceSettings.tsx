@@ -2,14 +2,11 @@ import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ActionButton } from './ActionButton';
 import { StatusMessage } from './StatusMessage';
+import { scheduleDays } from '../schedule-days';
 
 type ScheduleWindow = { day: string; start: string; end: string };
 type Schedule = { enabled: boolean; windows: ScheduleWindow[] };
 
-const days = [
-  ['Mon', 'Lundi'], ['Tue', 'Mardi'], ['Wed', 'Mercredi'], ['Thu', 'Jeudi'],
-  ['Fri', 'Vendredi'], ['Sat', 'Samedi'], ['Sun', 'Dimanche'],
-];
 const firstWindow = { day: 'Mon', start: '22:00', end: '07:00' };
 
 export function PerformanceSettings() {
@@ -74,7 +71,7 @@ export function PerformanceSettings() {
               <fieldset key={i} className="flex flex-wrap items-end gap-3">
                 <legend>Plage {i + 1}</legend>
                 <label>Jour <select value={w.day} onChange={(e) => updateWindow(i, { day: e.target.value })}>
-                  {days.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                  {Object.entries(scheduleDays).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
                 </select></label>
                 <label>Début <input type="time" required value={w.start} onChange={(e) => updateWindow(i, { start: e.target.value })} /></label>
                 <label>Fin <input type="time" required value={w.end} onChange={(e) => updateWindow(i, { end: e.target.value })} /></label>

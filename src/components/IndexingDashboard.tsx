@@ -1,3 +1,6 @@
+import { invoke } from '@tauri-apps/api/core';
+import { useEffect, useState } from 'react';
+import { scheduleDays } from '../schedule-days';
 import type { IndexingProgress } from '../indexing-progress';
 import type { IndexingView, JobControl } from '../indexing-monitor';
 import { ActionButton } from './ActionButton';
@@ -21,12 +24,32 @@ const stages: Record<IndexingProgress['stage'], string> = {
 
 const count = new Intl.NumberFormat('fr');
 const percent = new Intl.NumberFormat('fr', { style: 'percent' });
+type ScheduleWait = { day: keyof typeof scheduleDays; time: string; job_ids: string[] };
 
 export function IndexingDashboard({ view, onControl, onReconnect }: {
   view: IndexingView;
   onControl: (command: JobControl, jobId: string) => void;
   onReconnect: () => void;
 }) {
+  const [wait, setWait] = useState<ScheduleWait | null>(null);
+  const hasQueuedAnalysis = view.jobs.some((job) => job.stage === 'analysis' && job.state === 'queued');
+  useEffect(() => {
+    if (!hasQueuedAnalysis) {
+      setWait(null);
+      return;
+    }
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      const next = await invoke<ScheduleWait | null>('face_schedule_wait').catch(() => null);
+      if (active) {
+        setWait(next);
+        timer = setTimeout(refresh, 5000);
+      }
+    }
+    void refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, [hasQueuedAnalysis]);
   const sources = new Map<string, IndexingProgress[]>();
   for (const job of view.jobs) {
     const jobs = sources.get(job.source_id) ?? [];
@@ -58,6 +81,11 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
                     <span className="indexing-state rounded-full border px-3 py-1 text-sm font-medium"
                       data-state={job.state}>{states[job.state]}</span>
                   </div>
+                  {job.state === 'queued' && wait?.job_ids.includes(job.job_id) && (
+                    <p className="library-muted text-sm">
+                      Hors créneau. Prochaine ouverture {scheduleDays[wait.day].toLowerCase()} à {wait.time}.
+                    </p>
+                  )}
                   {job.total !== null && job.total > 0 && (
                     <div className="flex items-center gap-3 tabular-nums">
                       <progress className="min-w-0" aria-label={`Progression de ${stage} pour ${source}`}

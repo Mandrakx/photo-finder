@@ -319,7 +319,9 @@ try {
     }
     if ($FaceJobSchedule) {
         $config = New-Item -ItemType Directory -Path (Join-Path $profile 'config') -Force
-        $day = (Get-Date).AddDays(3).ToString('ddd', [cultureinfo]::InvariantCulture)
+        $opening = (Get-Date).AddDays(3)
+        $day = $opening.ToString('ddd', [cultureinfo]::InvariantCulture)
+        $waitLabel = 'Hors créneau. Prochaine ouverture ' + $opening.ToString('dddd', [cultureinfo]'fr-FR') + ' à 09:00.'
         $settings = @{ enabled = $true; windows = @(@{ day = $day; start = '09:00'; end = '10:00' }) }
         @{ version = 1; backgroundSchedule = $settings } | ConvertTo-Json -Depth 5 |
             Set-Content -LiteralPath (Join-Path $config 'settings.json')
@@ -471,10 +473,21 @@ try {
                             }
                         }
                         if ($FaceJobSchedulePause) {
+                            foreach ($job in $queued.Values) {
+                                $card = Find-Control $app $elementType::AutomationIdProperty "job-$($job.job_id)"
+                                $timer = [Diagnostics.Stopwatch]::StartNew()
+                                while (!$card.Current.Name.Contains($waitLabel)) {
+                                    if ($timer.Elapsed.TotalSeconds -ge 15) { throw "Ouverture attendue ($waitLabel) sur la carte : $($card.Current.Name)" }
+                                    Start-Sleep -Milliseconds 200
+                                }
+                            }
                             $issCardId = "job-$($queued['iss045e019776.jpg'].job_id)"
                             $iss = Find-Control $app $elementType::AutomationIdProperty $issCardId
                             Click-Control (Named $iss 'Mettre en pause')
                             $null = Named $iss 'Reprendre'
+                            if ($iss.Current.Name -notmatch 'En pause' -or $iss.Current.Name -match 'Hors créneau') {
+                                throw "Motif de pause ISS inattendu : $($iss.Current.Name)"
+                            }
                         }
                         Click-Control (Named $app 'Paramètres')
                         $checkbox = Named $app 'Limiter les analyses de visages aux plages horaires'
@@ -493,6 +506,9 @@ try {
                             }
                             $iss = Find-Control $app $elementType::AutomationIdProperty $issCardId
                             $resume = Named $iss 'Reprendre'
+                            if ($apollo.Current.Name -match 'Hors créneau' -or $iss.Current.Name -match 'Hors créneau') {
+                                throw 'Motif horaire encore affiché après admission ou en pause.'
+                            }
                             $paused = Read-FaceJobs
                             $held = $paused['iss045e019776.jpg']
                             $finished = $paused['S69-31739.jpg']
