@@ -807,33 +807,62 @@ fn resumes_imported_face_copies_after_reopen() {
             })
             .collect::<Vec<_>>()
     };
-    use crate::worker::scheduler::{BackgroundDispatcher, DispatchStep};
+    use crate::background_policy::BackgroundPolicy;
+    use crate::background_schedule::{WeeklySchedule, WeeklyWindow};
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use chrono::{NaiveDate, TimeDelta, Weekday};
     use photo_finder_catalog::{JobCheckpoint, JobState, StoredJob};
 
     let dispatch_one = |library: &Library, expected: &StoredJob| {
         let dispatcher = BackgroundDispatcher::default();
         let wake = dispatcher.waker();
-        let mut selected = false;
-        library
-            .dispatch_background_jobs(
-                dispatcher,
-                "faces",
-                || {
-                    wake.stop(); // Une seule sélection, même si la file est vide.
-                    chrono::DateTime::UNIX_EPOCH.naive_utc()
-                },
-                |_, job| {
-                    assert_eq!(job, *expected);
-                    let result = library.run_face_batch(&job)?;
-                    assert_eq!(result.checkpoint.state, JobState::Completed);
-                    assert_eq!(result.checkpoint.completed, 1);
-                    assert_eq!(result.attempts, 1);
-                    selected = true;
-                    Ok(DispatchStep::NextBatch)
-                },
-            )
+        let opening = NaiveDate::from_ymd_opt(2026, 12, 21)
+            .unwrap()
+            .and_hms_opt(22, 0, 0)
             .unwrap();
-        assert!(selected);
+        let window = WeeklyWindow::new(
+            Weekday::Mon,
+            opening.time(),
+            (opening + TimeDelta::hours(1)).time(),
+        )
+        .unwrap();
+        let mut policy = BackgroundPolicy::Hours(WeeklySchedule::new(vec![window]).unwrap());
+        let mut calls = 0;
+        library
+            .dispatch_face_jobs(dispatcher, &mut policy, || {
+                calls += 1;
+                match calls {
+                    1 => opening - TimeDelta::milliseconds(20),
+                    2 => {
+                        assert_eq!(
+                            library
+                                .reader()
+                                .unwrap()
+                                .job(&expected.spec.job_id)
+                                .unwrap()
+                                .as_ref(),
+                            Some(expected)
+                        );
+                        opening
+                    }
+                    3 => {
+                        wake.stop();
+                        opening
+                    }
+                    _ => panic!("réveil inattendu"),
+                }
+            })
+            .unwrap();
+        assert_eq!(calls, 3);
+        let result = library
+            .reader()
+            .unwrap()
+            .job(&expected.spec.job_id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(result.checkpoint.state, JobState::Completed);
+        assert_eq!(result.checkpoint.completed, 1);
+        assert_eq!(result.attempts, 1);
     };
     let wake = BackgroundDispatcher::default().waker();
     let enqueue_page = |library: &Library, after: Option<&str>| {

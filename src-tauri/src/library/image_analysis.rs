@@ -1,6 +1,10 @@
 use super::{DisplaySize, FacePersonChoice, Library};
-use crate::worker::scheduler::BackgroundWake;
+use crate::background_policy::BackgroundPolicy;
+use crate::worker::scheduler::{
+    BackgroundDispatcher, BackgroundWake, BatchWait, DispatchStep, RestSampler,
+};
 use crate::{worker, PublicError};
+use chrono::NaiveDateTime;
 use photo_finder_catalog::{
     Analysis, CatalogChange, CatalogWriter, FileLocation, GalleryOriginal, JobCheckpoint, JobSpec,
     JobState, StoredJob,
@@ -14,6 +18,12 @@ fn internal() -> PublicError {
 }
 
 impl Library {
+    fn interactive_model(&self) -> Result<std::sync::MutexGuard<'_, RestSampler>, PublicError> {
+        let mut model = self.image_analysis.lock().map_err(|_| internal())?;
+        *model = RestSampler::default();
+        Ok(model)
+    }
+
     /// Programme YuNet CPU pour le fichier principal et la révision lus dans le catalogue.
     /// Une nouvelle demande identique conserve le travail et son état, même en pause.
     pub fn enqueue_face_detection(
@@ -155,7 +165,7 @@ impl Library {
         &self,
         photo_id: &str,
     ) -> Result<worker::ViewerFaceDetections, PublicError> {
-        let _model = self.image_analysis.lock().map_err(|_| internal())?;
+        let _model = self.interactive_model()?;
         let location = self.analysis_source(photo_id)?;
         let file = &location.file;
         let analysis = self.face_analysis_for(&location)?;
@@ -173,18 +183,40 @@ impl Library {
         }
     }
 
-    /// Exécute une demande faciale après admission du lot par le répartiteur.
-    pub fn run_face_batch(&self, job: &StoredJob) -> io::Result<StoredJob> {
+    /// Réévalue l'admission avant chaque prise en charge, y compris après un réveil.
+    pub fn dispatch_face_jobs(
+        &self,
+        dispatcher: BackgroundDispatcher,
+        policy: &mut BackgroundPolicy,
+        local_now: impl FnMut() -> NaiveDateTime,
+    ) -> io::Result<()> {
+        self.dispatch_background_jobs(dispatcher, worker::FACES.kind, local_now, |now, job| {
+            let mut model = match self.image_analysis.try_lock() {
+                Ok(model) => model,
+                Err(std::sync::TryLockError::WouldBlock) => {
+                    return Ok(DispatchStep::Waiting(BatchWait::WorkerBusy));
+                }
+                Err(std::sync::TryLockError::Poisoned(_)) => {
+                    return Err(io::Error::other("Moteur indisponible."));
+                }
+            };
+            if let Some(wait) = model.wait_for_cpu(policy, now) {
+                return Ok(DispatchStep::Waiting(wait));
+            }
+            *model = RestSampler::default();
+            self.run_face_batch(&job)?;
+            Ok(DispatchStep::NextBatch)
+        })
+    }
+
+    /// Le consommateur détient le verrou du modèle pendant cette opération.
+    fn run_face_batch(&self, job: &StoredJob) -> io::Result<StoredJob> {
         let spec = worker::FACES;
         if job.spec.operation != spec.kind
             || job.spec.configuration != format!("{}/{}/cpu", spec.model, spec.model_version)
         {
             return Err(io::Error::other("Configuration de détection incompatible."));
         }
-        let _model = self
-            .image_analysis
-            .lock()
-            .map_err(|_| io::Error::other("Moteur indisponible."))?;
         let running = self.checkpoint_background_job(
             job,
             JobCheckpoint {
@@ -245,7 +277,7 @@ impl Library {
     /// Analyse l'aperçu du fichier principal et publie pour la révision lue.
     /// La valeur de retour est le nombre de régions publiées.
     pub fn analyze_objects(&self, photo_id: &str) -> Result<usize, PublicError> {
-        let _model = self.image_analysis.lock().map_err(|_| internal())?;
+        let _model = self.interactive_model()?;
         let location = self.analysis_source(photo_id)?;
         let file = &location.file;
         let analysis = self
@@ -265,7 +297,7 @@ impl Library {
     /// Encode le fichier principal avec SigLIP 2 et conserve un vecteur par contenu et modèle.
     pub fn encode_image(&self, photo_id: &str) -> Result<(), PublicError> {
         // Un seul modèle d'image chargé à la fois pour ce profil.
-        let _model = self.image_analysis.lock().map_err(|_| internal())?;
+        let _model = self.interactive_model()?;
         let location = self.analysis_source(photo_id)?;
         let file = &location.file;
         let spec = worker::IMAGE_VECTOR;

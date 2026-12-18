@@ -66,7 +66,7 @@ impl BatchWait {
 
 /// Discarded whenever any work starts on this scheduler, including interactive work.
 #[derive(Default)]
-pub(super) struct RestSampler(Option<RestWindow>);
+pub(crate) struct RestSampler(Option<RestWindow>);
 
 struct RestWindow {
     started: Instant,
@@ -75,6 +75,21 @@ struct RestWindow {
 }
 
 impl RestSampler {
+    pub(crate) fn wait_for_cpu(
+        &mut self,
+        policy: &mut BackgroundPolicy,
+        local_now: NaiveDateTime,
+    ) -> Option<BatchWait> {
+        ScheduledBatch {
+            policy,
+            local_now,
+            backend: ComputeBackend::Cpu,
+            blocked_by: None,
+            run_now: false,
+        }
+        .wait(self, Self::observe)
+    }
+
     fn observe(&mut self, now: Instant) -> Result<UsageSample, Duration> {
         let Some(window) = self.0.as_mut() else {
             self.0 = Some(RestWindow {

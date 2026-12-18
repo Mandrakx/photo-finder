@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 mod dispatch;
 mod planning;
 pub use dispatch::{BackgroundDispatcher, BackgroundWake, DispatchStep};
-use planning::RestSampler;
+pub(crate) use planning::RestSampler;
 pub use planning::{BackgroundBlock, BatchOutcome, BatchWait, ScheduledBatch};
 
 /// Independently bound both queues so background producers cannot fill interactive capacity.
