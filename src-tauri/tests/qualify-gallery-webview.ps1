@@ -8,6 +8,7 @@ param(
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobControls,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobNavigation,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobViewerClose,
+    [Parameter(Mandatory, ParameterSetName='Schedule')][switch]$ScheduleSettings,
     [string]$Project = (Split-Path (Split-Path $PSScriptRoot)),
     [string]$FrontendDist = (Join-Path $Project 'dist'),
     [Parameter(ParameterSetName='Gallery')][string]$SemanticQualificationRoot,
@@ -80,6 +81,7 @@ try {
         $exe = Join-Path $base 'photo-finder.exe'
         [IO.File]::Copy($binary, $exe, $false)
         $launch = @{ AppExecutable = $exe; RuntimeRoot = $RuntimeRoot; SemanticQualificationRoot = $SemanticQualificationRoot; FolderTree = $FolderTree }
+        if ($ScheduleSettings) { $launch.ScheduleSettings = $true }
         if ($FaceJobFixtures) { $launch.FaceJobFixtures = $FaceJobFixtures }
         if ($FaceJobNavigation) { $launch.FaceJobNavigation = $true }
         if ($FaceJobViewerClose) { $launch.FaceJobViewerClose = $true }

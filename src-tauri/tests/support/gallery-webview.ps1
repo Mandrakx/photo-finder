@@ -7,6 +7,7 @@ param(
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
     [string]$FaceJobFixtures,
+    [switch]$ScheduleSettings,
     [switch]$FaceJobControls,
     [switch]$FaceJobNavigation,
     [switch]$FaceJobViewerClose,
@@ -105,7 +106,7 @@ Assert-DirectPath $exe
 if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains($identifier)) {
     throw 'Identifiant isolé absent du binaire.'
 }
-if (!$FaceFixtures) {
+if (!$FaceFixtures -and !$ScheduleSettings) {
     Assert-DirectPath $RuntimeRoot
     if (Get-ChildItem -LiteralPath $RuntimeRoot -Recurse -Force -Attributes ReparsePoint) { throw 'Runtime indirect.' }
     $runtime = Join-Path $base 'worker-runtime'
@@ -133,7 +134,7 @@ if ($FaceJobFixtures) {
     if ($FaceReference) {
         [IO.File]::Copy((Resolve-Path -LiteralPath $FaceReference).Path, (Join-Path $source 'visage-reference.jpg'), $false)
     }
-} else {
+} elseif (!$ScheduleSettings) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'balise.jpg')
     $png = Join-Path $Project 'qa/corpus/reference-v1/sources/local/sans-gps.png'
     [IO.File]::Copy($png, (Join-Path $source 'grille-ete-temoin.png'), $false)
@@ -330,6 +331,30 @@ try {
                 Start-Sleep -Milliseconds 100
             }
             if (!$app) { throw 'Fenêtre Photo Finder introuvable pour ce processus.' }
+            if ($ScheduleSettings) {
+                Click-Control (Named $app 'Paramètres')
+                $checkbox = Named $app 'Limiter les analyses de visages aux plages horaires'
+                $toggle = Get-Pattern $checkbox ([Windows.Automation.TogglePattern]::Pattern)
+                $path = Join-Path $profile 'config/settings.json'
+                if ($pass -eq 1) {
+                    if ($toggle.Current.ToggleState -ne 'Off') { throw 'Profil neuf attendu sans restriction.' }
+                    $toggle.Toggle()
+                    Click-Control (Named $app 'Ajouter une plage')
+                    Click-Control (Named $app 'Retirer la plage 1')
+                } else {
+                    if ($toggle.Current.ToggleState -ne 'On') { throw 'Interrupteur non restauré.' }
+                    $null = Named $app 'Ajouter une plage'
+                    $toggle.Toggle()
+                }
+                Click-Control (Named $app 'Enregistrer les horaires')
+                $null = Named $app 'Horaires enregistrés.'
+                $schedule = (Get-Content -Raw -LiteralPath $path | ConvertFrom-Json).backgroundSchedule
+                if ($schedule.enabled -ne ($pass -eq 1) -or $schedule.windows.Count -ne 1 -or
+                    $schedule.windows[0].day -ne 'Mon' -or $schedule.windows[0].start -ne '22:00' -or
+                    $schedule.windows[0].end -ne '07:00') { throw 'Horaires enregistrés inattendus.' }
+                Write-Output "PID $($process.Id) · passage $pass, interrupteur et plage nocturne vérifiés."
+                continue
+            }
             if ($FaceFixtures) {
                 if ($FaceOmission) {
                     Check-FaceOmission $FaceOmission

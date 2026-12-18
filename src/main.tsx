@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ActionButton } from './components/ActionButton';
+import { PerformanceSettings } from './components/PerformanceSettings';
 import { IndexingDashboard } from './components/IndexingDashboard';
 import { LibraryNavigation } from './components/LibraryNavigation';
 import { indexFormats, SourceSettings, type IndexFormat, type Folder } from './components/SourceSettings';
@@ -172,6 +173,7 @@ function App() {
       settings={(
       <div className="grid max-w-3xl gap-5">
         <SourceSettings importing={importing} onImport={importFolder} engineReady={state === 'ready'} selectedFormats={formats} onToggleFormat={toggleFormat} />
+        <PerformanceSettings />
         <section className="settings-card grid justify-items-start gap-3" aria-labelledby="engine-title">
           <h2 id="engine-title" className="font-semibold">Moteur local</h2>
           <StatusMessage id="engine-status" tone={statusTones[state]}>{messages[state]}</StatusMessage>
