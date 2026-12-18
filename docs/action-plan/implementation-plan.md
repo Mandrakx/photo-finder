@@ -686,7 +686,7 @@ A3 · `worker/core/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-NFR-007](../requirements/11-non-functional/resource-consumption.md), [REQ-UI-008](../requirements/08-user-interface/settings.md) · [ADR-0034](../adr/0034-background-scheduling.md)
   - Résultat attendu — Politique commune aux tâches lourdes CPU et GPU. Interrupteur persistant, modes faible utilisation, horaires ou cumul, suspension après le lot et reprise automatique. Afficher le motif et la prochaine condition de reprise. Garder les actions légères disponibles.
   - Recette — Suivre la [recette de planification](plan-visages.md#planification-des-calculs-lourds) sur une tâche faciale et une autre tâche intensive. Vérifier dérogation ponctuelle, maintien des pauses et restauration des réglages.
-  - Preuve — À renseigner.
+  - Preuve partielle — [AI-011-A](todo-priorites.md#reprise-après-ai-011-a) vérifie sur CPU les plages hebdomadaires, les créneaux nocturnes et la prochaine ouverture selon une heure locale fournie. Le raccordement aux lots et la décision de faible utilisation restent ouverts.
 
 <a id="lot-ui"></a>
 
