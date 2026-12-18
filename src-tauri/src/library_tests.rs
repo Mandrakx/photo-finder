@@ -745,6 +745,12 @@ fn viewer_reads_the_same_face_ids_after_analysis_and_reopen() {
         .unwrap();
     drop(writer);
     let mut expected = result.clone();
+    let options =
+        |lib: &Library| serde_json::to_value(lib.face_person_options().ok().unwrap()).unwrap();
+    assert_eq!(
+        options(&library),
+        json!([{"person_id":"one","display_name":"Camille","portrait":null}])
+    );
     let choices = [
         json!({"kind":"existing","person_id":"one"}),
         json!({"kind":"create","display_name":" Camille "}),
@@ -768,6 +774,24 @@ fn viewer_reads_the_same_face_ids_after_analysis_and_reopen() {
     let reopened = Library::open(&fixture.profile).unwrap();
     assert_eq!(read(&reopened), expected);
     assert_eq!(analyze(&reopened), expected);
+    let people = options(&reopened);
+    let people = people.as_array().unwrap();
+    assert_eq!(people.len(), 2);
+    for face in expected["faces"].as_array().unwrap() {
+        let person = &face["confirmed_person"];
+        let option = people
+            .iter()
+            .find(|p| p["person_id"] == person["person_id"])
+            .unwrap();
+        assert_eq!(option["display_name"], "Camille");
+        assert_eq!(
+            option["portrait"],
+            json!({
+                "photo_id": photo, "x": face["x"], "y": face["y"],
+                "width": face["width"], "height": face["height"]
+            })
+        );
+    }
     assert_eq!(before, source_manifest(&fixture.source));
 }
 

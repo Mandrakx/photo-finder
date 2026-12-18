@@ -300,6 +300,13 @@ pub(crate) async fn analyze_photo_faces(
 }
 
 #[tauri::command]
+pub(crate) async fn face_person_options(
+    window: WebviewWindow,
+) -> Result<Vec<photo_finder_catalog::PersonOption>, PublicError> {
+    with_library(window, |library| library.face_person_options()).await
+}
+
+#[tauri::command]
 pub(crate) async fn assign_face_person(
     window: WebviewWindow,
     photo_id: String,

@@ -63,6 +63,15 @@ impl Library {
         self.read_faces(photo_id, None)
     }
 
+    pub fn face_person_options(
+        &self,
+    ) -> Result<Vec<photo_finder_catalog::PersonOption>, PublicError> {
+        self.reader()
+            .map_err(|_| internal())?
+            .person_options()
+            .map_err(|_| internal())
+    }
+
     /// Confirme le choix explicite sur le cadre courant et renvoie l'identité enregistrée.
     pub fn assign_face_person(
         &self,
