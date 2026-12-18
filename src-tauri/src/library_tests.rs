@@ -536,6 +536,60 @@ fn source_manifest(root: &Path) -> Vec<(PathBuf, u64, SystemTime, bool, blake3::
     entries
 }
 
+/// Prépare le catalogue isolé avant le lancement WebView de la recette Visages.
+#[test]
+#[ignore = "appelé par la recette WebView avec ses trois copies"]
+fn seed_face_webview_catalog() {
+    let case = std::env::var("PHOTO_FINDER_WEBVIEW_CASE").unwrap();
+    let suffix = case.strip_prefix("int014").unwrap();
+    assert_eq!(suffix.len(), 32);
+    assert!(suffix.bytes().all(|b| b.is_ascii_hexdigit()));
+    let source = std::env::temp_dir().join(&case).join("photos-recette");
+    let profile = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap())
+        .join(format!("io.github.mandrakx.{case}"));
+    assert!(!profile.exists());
+    let before = source_manifest(&source);
+    let names = before.iter().map(|entry| &entry.0).collect::<Vec<_>>();
+    assert_eq!(
+        names,
+        [
+            "visage-groupe.jpg",
+            "visage-illisible.jpg",
+            "visage-vide.jpg"
+        ]
+        .map(Path::new)
+    );
+    let library = Library::open(&profile).unwrap();
+    let identity = library
+        .registry
+        .lock()
+        .unwrap()
+        .prepare_local_source(&source)
+        .unwrap()
+        .catalog_key();
+    let report = library
+        .import_with("fixtures", &source, &identity, extract)
+        .unwrap();
+    assert_eq!(report.created, 3);
+    drop(library);
+
+    let library = Library::open(&profile).unwrap();
+    let files = library
+        .reader()
+        .unwrap()
+        .indexed_files("fixtures", source.to_str().unwrap())
+        .unwrap();
+    assert_eq!(files.len(), 3);
+    for entry in files {
+        assert!(library
+            .face_detections(&entry.file.photo_id)
+            .ok()
+            .unwrap()
+            .is_none());
+    }
+    assert_eq!(before, source_manifest(&source));
+}
+
 #[test]
 fn faces_report_unreadable_preview_before_starting_inference() {
     let image = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");

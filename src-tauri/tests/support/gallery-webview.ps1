@@ -201,6 +201,17 @@ function Submit-Search([string]$text, [string]$exact, [string]$expected) {
 . (Join-Path $PSScriptRoot 'gallery-tags.ps1')
 . (Join-Path $PSScriptRoot 'gallery-text.ps1')
 if ($FaceFixtures) { . (Join-Path $PSScriptRoot 'gallery-faces.ps1') }
+if ($FaceFixtures) {
+    $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
+    try {
+        $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
+        cargo test --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --lib library::tests::seed_face_webview_catalog -- --ignored --exact
+        if ($LASTEXITCODE -or !(Test-Path -LiteralPath $profile -PathType Container)) {
+            throw 'Préchargement du catalogue de recette Visages en échec.'
+        }
+        Assert-Source
+    } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
+}
 function Check-Gallery {
     Check-FilteredViewer
     Submit-Search '' '' '60 photos trouvées.'
@@ -249,6 +260,10 @@ try {
                 Start-Sleep -Milliseconds 100
             }
             if (!$app) { throw 'Fenêtre Photo Finder introuvable pour ce processus.' }
+            if ($FaceFixtures) {
+                Check-Faces $pass
+                continue
+            }
             if ($pass -eq 1) {
                 if ($FolderTree) {
                     Click-Control (Named $app 'Dossiers')
@@ -273,29 +288,25 @@ try {
                     $windowNames = foreach ($handle in $windows) { $elementType::FromHandle($handle).Current.Name }
                     throw "Sélecteur absent des fenêtres du processus : $($windowNames -join ', ')"
                 }
-                if ($FaceFixtures) {
-                    Enter-FaceFixtureFolder $picker $source.FullName $process.Id
-                } else {
-                    $editCondition = [Windows.Automation.PropertyCondition]::new(
-                        $elementType::IsValuePatternAvailableProperty, $true)
-                    $entered = $false
-                    foreach ($attempt in 1..50) {
-                        $folderFields = @($picker.FindAll($scope, $editCondition) | Where-Object {
-                            $_.Current.Name -in @('Folder:', 'Dossier :', 'Dossier:') -or
-                                $_.Current.AutomationId -in @('1148', '1152', 'FileNameControlHost')
-                        })
-                        if ($folderFields.Count) {
-                            $pattern = Get-Pattern $folderFields[0] ([Windows.Automation.ValuePattern]::Pattern)
-                            $pattern.SetValue($source.FullName)
-                            $entered = $pattern.Current.Value -eq $source.FullName
-                        } else {
-                            $entered = [GalleryWindows]::SetFolder($handle, $source.FullName)
-                        }
-                        if ($entered) { break }
-                        Start-Sleep -Milliseconds 100
+                $editCondition = [Windows.Automation.PropertyCondition]::new(
+                    $elementType::IsValuePatternAvailableProperty, $true)
+                $entered = $false
+                foreach ($attempt in 1..50) {
+                    $folderFields = @($picker.FindAll($scope, $editCondition) | Where-Object {
+                        $_.Current.Name -in @('Folder:', 'Dossier :', 'Dossier:') -or
+                            $_.Current.AutomationId -in @('1148', '1152', 'FileNameControlHost')
+                    })
+                    if ($folderFields.Count) {
+                        $pattern = Get-Pattern $folderFields[0] ([Windows.Automation.ValuePattern]::Pattern)
+                        $pattern.SetValue($source.FullName)
+                        $entered = $pattern.Current.Value -eq $source.FullName
+                    } else {
+                        $entered = [GalleryWindows]::SetFolder($handle, $source.FullName)
                     }
-                    if (!$entered) { throw 'Chemin synthétique non confirmé dans le sélecteur.' }
+                    if ($entered) { break }
+                    Start-Sleep -Milliseconds 100
                 }
+                if (!$entered) { throw 'Chemin synthétique non confirmé dans le sélecteur.' }
                 $confirmed = $false
                 foreach ($attempt in 1..50) {
                     if ([GalleryWindows]::ConfirmFolder($handle)) { $confirmed = $true; break }
@@ -329,13 +340,6 @@ try {
                     $null = Named $app 'Aucune photo indexée directement dans ce dossier.'
                     Assert-Source
                     'Arbre natif : état partiel, branche exclue et photo indexée vérifiés.'
-                    continue
-                }
-                if ($FaceFixtures) {
-                    Click-Control (Named $app 'Dossiers')
-                    $null = Named $app 'Import terminé pour photos-recette.' 180
-                    Click-Control (Named $app 'Ouvrir la photothèque')
-                    Check-Faces $pass
                     continue
                 }
                 Click-Control (Named $app 'Photothèque')
@@ -375,10 +379,6 @@ try {
 
                     Assert-Source
                     'Arbre natif : racine et photo conservées après redémarrage.'
-                    continue
-                }
-                if ($FaceFixtures) {
-                    Check-Faces $pass
                     continue
                 }
                 # The controls can appear while the initial catalog query is still loading.
