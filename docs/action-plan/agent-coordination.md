@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U02-J | A0 | 16cce9c | runtime-check · migration v15, repository.rs, tests catalogue et démarrage, suivi U02 | 2026-12-18 17:22 UTC | 6 000 | DONE · réservé à 17:08 UTC après U02-I, libéré à 17:10 UTC · 5262f85 intégré, 42 tests catalogue et migration du profil réussis |
 | U02-I | A0 | 5185ed9 | runtime-check · lecture catalogue, bibliothèque, contrat visionneuse, tests et suivi U02 | 2026-12-18 17:17 UTC | 6 000 | DONE · réservé à 17:02 UTC, libéré à 17:06 UTC · 51a5700 intégré, identifiants relus et sélection vérifiée sur deux lancements WebView |
 | U02-H | A0 | 37e7a96 | runtime-check · repository.rs, connections/tests.rs et suivi U02 · révision vers un contenu déjà analysé | 2026-12-18 17:05 UTC | 6 000 | DONE · réservé à 16:59 UTC, libéré à 17:00 UTC · 643c199 intégré, 41 tests catalogue réussis |
 | U02-G | A0 | e7bfda7 | runtime-check · migration v14, tests migrations et démarrage, suivi U02 | 2026-12-18 17:10 UTC | 6 000 | DONE · réservé à 16:55 UTC après U02-F, libéré à 16:57 UTC · 7fabe8e intégré, 41 tests catalogue et démarrage v11 réussis |
