@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory)][string]$Project,
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
+    [ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
@@ -244,7 +245,8 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
 $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
-    foreach ($pass in 1..2) {
+    $passes = if ($FaceOmission) { 1 } else { 1..2 }
+    foreach ($pass in $passes) {
         $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
         try {
             $app = $null
@@ -261,6 +263,10 @@ try {
             }
             if (!$app) { throw 'Fenêtre Photo Finder introuvable pour ce processus.' }
             if ($FaceFixtures) {
+                if ($FaceOmission) {
+                    Check-FaceOmission $FaceOmission
+                    continue
+                }
                 Check-Faces $pass
                 continue
             }

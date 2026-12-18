@@ -7,6 +7,7 @@ param(
     [string]$FrontendDist = (Join-Path $Project 'dist'),
     [Parameter(ParameterSetName='Gallery')][string]$SemanticQualificationRoot,
     [Parameter(Mandatory, ParameterSetName='Faces')][string]$FaceFixtures,
+    [Parameter(ParameterSetName='Faces')][ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
@@ -35,6 +36,22 @@ try {
             throw "Python embarqué absent à côté du binaire Cargo : $runtime"
         }
         $launch = @{ AppExecutable = $binary; FaceFixtures = $FaceFixtures }
+        if ($FaceOmission) {
+            # Run the negative case in a fresh installation. Preserve the Cargo build for normal launches.
+            $exe = Join-Path $base 'photo-finder.exe'
+            [IO.File]::Copy($binary, $exe, $false)
+            if ($FaceOmission -eq 'Weights') {
+                $model = Get-Item -LiteralPath (Join-Path $runtime 'yunet/model.onnx') -ErrorAction Stop
+                $copy = Join-Path $base 'worker-runtime'
+                robocopy.exe $runtime $copy /E /XF $model.FullName /NFL /NDL /NJH /NJS | Out-Null
+                if ($LASTEXITCODE -ge 8 -or (Test-Path -LiteralPath (Join-Path $copy 'yunet/model.onnx')) -or
+                    !(Test-Path -LiteralPath (Join-Path $copy 'python.exe') -PathType Leaf)) {
+                    throw 'Installation de recette sans poids YuNet incomplète.'
+                }
+            }
+            $launch.AppExecutable = $exe
+            $launch.FaceOmission = $FaceOmission
+        }
     } else {
         $exe = Join-Path $base 'photo-finder.exe'
         [IO.File]::Copy($binary, $exe, $false)

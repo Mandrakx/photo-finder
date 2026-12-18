@@ -49,26 +49,39 @@ function Get-FaceBounds($viewer, [double]$aspect) {
     } while ($true)
 }
 
-function Check-Faces([int]$pass) {
-    $viewer = Open-FaceFixture 'visage-illisible'
-    $null = Named $viewer 'Aperçu indisponible.'
+function Check-FaceDiagnostic($viewer, [string]$code, [string]$message) {
     $null = Named $viewer 'Visages non analysés.'
     Click-Control (Named $viewer 'Analyser les visages')
-    $null = Named $viewer "L’aperçu de cette photo est illisible." 60
+    $null = Named $viewer $message 60
     $diagnostic = $viewer.FindAll($scope, [Windows.Automation.Condition]::TrueCondition) |
         ForEach-Object { $_.Current.Name } |
-        Select-String -Pattern 'Code PREVIEW_UNREADABLE · diagnostic ([0-9a-f-]{36})' |
+        Select-String -Pattern "Code $code · diagnostic ([0-9a-f-]{36})" |
         Select-Object -First 1
-    if (!$diagnostic) { throw 'Diagnostic de décodage absent de la visionneuse.' }
+    if (!$diagnostic) { throw "Diagnostic $code absent de la visionneuse." }
     $correlation = $diagnostic.Matches[0].Groups[1].Value
-    $line = "pid=$($process.Id) ANALYSIS_ERROR feature=faces.analyze code=PREVIEW_UNREADABLE correlation=$correlation"
+    $line = "pid=$($process.Id) ANALYSIS_ERROR feature=faces.analyze code=$code correlation=$correlation"
     $journal = Join-Path $env:LOCALAPPDATA 'io.github.mandrakx.photofinder/logs/photo-finder.log'
     if (!(Select-String -LiteralPath $journal -SimpleMatch $line -Quiet)) {
-        throw 'Diagnostic de décodage absent du journal pour cette analyse.'
+        throw "Diagnostic $code absent du journal pour cette analyse."
     }
     Click-Control (Named $viewer 'Fermer')
     Assert-Source
-    "Aperçu illisible vérifié dans la visionneuse et le journal · PID $($process.Id) · $correlation"
+    "$message · $line"
+}
+
+function Check-FaceOmission([string]$omission) {
+    $viewer = Open-FaceFixture 'visage-groupe'
+    if ($omission -eq 'Runtime') {
+        Check-FaceDiagnostic $viewer 'FACE_RUNTIME_MISSING' 'Le moteur facial est incomplet. Python embarqué est absent.'
+    } else {
+        Check-FaceDiagnostic $viewer 'YUNET_WEIGHTS_MISSING' 'Les poids du modèle facial YuNet sont absents.'
+    }
+}
+
+function Check-Faces([int]$pass) {
+    $viewer = Open-FaceFixture 'visage-illisible'
+    $null = Named $viewer 'Aperçu indisponible.'
+    Check-FaceDiagnostic $viewer 'PREVIEW_UNREADABLE' "L’aperçu de cette photo est illisible."
 
     $viewer = Open-FaceFixture 'visage-groupe'
     if ($pass -eq 1) {
