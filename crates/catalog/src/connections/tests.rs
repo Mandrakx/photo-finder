@@ -1680,13 +1680,21 @@ fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision
     }
     assert_eq!(regions(&mut reader, &first.file_id, 1), initial);
     assert_eq!(regions(&mut reader, &second.file_id, 1), shared);
+    // Un contenu inédit n'a pas encore de cadres pour cette révision.
     writer
-        .apply_changes(&[CatalogChange::ReviseFile {
-            file_id: &first.file_id,
-            expected_revision: 1,
-            new_revision: 2,
-            content_id: "c1",
-        }])
+        .apply_changes(&[
+            CatalogChange::AddContent {
+                content_id: "c2",
+                byte_size: 100,
+                blake3: None,
+            },
+            CatalogChange::ReviseFile {
+                file_id: &first.file_id,
+                expected_revision: 1,
+                new_revision: 2,
+                content_id: "c2",
+            },
+        ])
         .unwrap();
     assert!(matches!(
         writer.apply_changes(&[CatalogChange::PublishAnalysis {
@@ -1697,6 +1705,21 @@ fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision
     ));
     assert!(regions(&mut reader, &first.file_id, 2).is_empty());
     assert_eq!(regions(&mut reader, &first.file_id, 1), initial);
+    // Le contenu initial revient : nouvelle révision, mêmes zones, nouveaux identifiants.
+    writer
+        .apply_changes(&[CatalogChange::ReviseFile {
+            file_id: &first.file_id,
+            expected_revision: 2,
+            new_revision: 3,
+            content_id: "c1",
+        }])
+        .unwrap();
+    let revised = regions(&mut reader, &first.file_id, 3);
+    assert_eq!(revised.iter().map(|r| r.1).collect::<Vec<_>>(), [0.1, 0.5]);
+    assert_ne!(revised[0].0, revised[1].0);
+    assert!(revised
+        .iter()
+        .all(|r| initial.iter().all(|other| other.0 != r.0)));
 
     drop(reader);
     drop(writer);
@@ -1708,6 +1731,8 @@ fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision
     let mut reader = CatalogReader::configure(reopened).unwrap();
     assert_eq!(regions(&mut reader, &copy.file_id, 1), copied);
     assert_eq!(regions(&mut reader, &second.file_id, 1), shared);
+    assert_eq!(regions(&mut reader, &first.file_id, 1), initial);
+    assert_eq!(regions(&mut reader, &first.file_id, 3), revised);
 }
 
 #[test]

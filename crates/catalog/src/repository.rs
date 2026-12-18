@@ -209,6 +209,7 @@ pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Resu
             if updated != 1 {
                 return Err(rusqlite::Error::QueryReturnedNoRows);
             }
+            materialize_cached_face_regions(connection, content_id, Some(file_id))?;
         }
         CatalogChange::MoveFile {
             from,
@@ -316,7 +317,8 @@ pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Resu
     Ok(())
 }
 
-/// À l'import, traiter le nouveau fichier. À la publication, traiter toutes les copies.
+/// À l'import ou au changement de révision, traiter le fichier concerné.
+/// À la publication, traiter toutes les copies.
 fn materialize_cached_face_regions(
     connection: &Connection,
     content_id: &str,
