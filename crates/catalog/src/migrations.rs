@@ -25,6 +25,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0014_backfill_cached_face_regions.sql"),
     include_str!("../migrations/0015_face_confirmation.sql"),
     include_str!("../migrations/0016_rejected_face_people.sql"),
+    include_str!("../migrations/0017_face_job_stage.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
@@ -264,6 +265,63 @@ mod tests {
         let current = reopen(&fresh);
         assert_eq!(version(&current), SCHEMA_VERSION);
         assert_eq!(migrate_snapshot(Some(&fresh), None).unwrap(), fresh);
+    }
+
+    #[test]
+    fn upgrades_face_progress_and_preserves_a_manual_pause() {
+        use crate::{CatalogReader, CatalogWriter, JobSpec, JobStage, JobState};
+
+        let mut db = prototype();
+        migrate(&mut db, &MIGRATIONS[..16], |_| Ok(())).unwrap();
+        db.execute_batch(
+            "INSERT INTO background_jobs
+             (job_id, source_id, operation, target_id, target_revision, configuration,
+              state, completed, total, sequence, attempts) VALUES
+             ('paused','s1','faces','f1',1,'cpu','paused',0,NULL,3,1),
+             ('done','s1','faces','f2',1,'cpu','completed',1,1,6,2),
+             ('index','s1','indexation','source',1,'v1','queued',0,NULL,1,0);",
+        )
+        .unwrap();
+        migrate(&mut db, MIGRATIONS, |_| Ok(())).unwrap();
+        let directory = test_directory();
+        let path = directory.join("migrated.sqlite3");
+        fs::write(&path, db.serialize(MAIN_DB).unwrap().as_ref()).unwrap();
+        let mut writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+        let mut reader = CatalogReader::configure(
+            Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+        )
+        .unwrap();
+        let paused = reader.job("paused").unwrap().unwrap();
+        assert_eq!(paused.checkpoint.state, JobState::Paused);
+        assert_eq!(paused.checkpoint.stage, JobStage::Analysis);
+        assert_eq!(paused.checkpoint.total, Some(1));
+        assert_eq!((paused.sequence, paused.attempts), (4, 1));
+        let done = reader.job("done").unwrap().unwrap();
+        assert_eq!(done.checkpoint.state, JobState::Completed);
+        assert_eq!(done.checkpoint.stage, JobStage::Analysis);
+        assert_eq!(
+            (done.checkpoint.completed, done.checkpoint.total),
+            (1, Some(1))
+        );
+        assert_eq!((done.sequence, done.attempts), (7, 2));
+        let index = reader.job("index").unwrap().unwrap();
+        assert_eq!(index.checkpoint.stage, JobStage::Discovery);
+        assert_eq!((index.sequence, index.checkpoint.total), (1, None));
+
+        assert_eq!(writer.enqueue_job(&paused.spec).unwrap(), paused);
+        let next = writer
+            .enqueue_job(&JobSpec {
+                job_id: "new".into(),
+                target_revision: 2,
+                ..paused.spec
+            })
+            .unwrap();
+        assert_eq!(next.checkpoint.state, JobState::Queued);
+        assert_eq!(next.checkpoint.stage, JobStage::Analysis);
+        assert_eq!(
+            (next.checkpoint.completed, next.checkpoint.total),
+            (0, Some(1))
+        );
     }
 
     #[test]

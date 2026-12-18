@@ -261,10 +261,15 @@ impl CatalogReader {
 }
 
 pub(crate) fn insert_job(connection: &Connection, job: &JobSpec) -> Result<()> {
+    let (stage, total) = if job.operation == "faces" {
+        (JobStage::Analysis, Some(1))
+    } else {
+        (JobStage::Discovery, None)
+    };
     connection.execute(
         "INSERT INTO main.background_jobs
-         (source_id, operation, target_id, target_revision, configuration, job_id)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         (source_id, operation, target_id, target_revision, configuration, job_id, stage, total)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
          ON CONFLICT (source_id, operation, target_id, target_revision, configuration)
          DO NOTHING",
         params![
@@ -273,7 +278,9 @@ pub(crate) fn insert_job(connection: &Connection, job: &JobSpec) -> Result<()> {
             job.target_id,
             job.target_revision,
             job.configuration,
-            job.job_id
+            job.job_id,
+            stage.as_str(),
+            total
         ],
     )?;
     Ok(())
