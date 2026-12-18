@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-AF | A0 | 122f418 | runtime-check · crates/catalog/src/jobs.rs, src-tauri/src/{gallery.rs,main.rs,library/background_jobs.rs,library/background_jobs/tests.rs,library_tests.rs}, suivi U03 | 2026-12-18 20:26 UTC | 6 000 | DONE · réservé à 20:20 UTC après U03-AE, libéré à 20:24 UTC après rejeu de 68281bb sur main, CPU |
 | U03-AE | A0 | d3624c7 | runtime-check · src-tauri/tests/{qualify-gallery-webview.ps1,support/gallery-webview.ps1}, suivi U03 | 2026-12-18 20:24 UTC | 10 000 | DONE · réservé après U03-AD à 20:14 UTC, libéré à 20:19 UTC après rejeu WebView de 6a1c3c2 sur main, CPU |
 | U03-AD | A0 | 1f4af71 | runtime-check · crates/catalog/src/jobs.rs, src-tauri/src/{gallery.rs,library.rs,library/background_jobs.rs}, suivi U03 | 2026-12-18 20:19 UTC | 6 000 | DONE · réservé à 20:09 UTC après U03-AC, libéré à 20:12 UTC après rejeu de 5a54839 sur main, CPU |
 | U03-AC | A0 | d0f98e5 | runtime-check · src-tauri/src/{gallery.rs,library/image_analysis.rs,library_tests.rs}, suivi U03 | 2026-12-18 20:15 UTC | 6 000 | DONE · réservé à 20:05 UTC après U03-AA/AB, libéré à 20:07 UTC après rejeu de dcda195 sur main, CPU |
