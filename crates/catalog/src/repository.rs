@@ -161,39 +161,25 @@ impl CatalogWriter {
         face_id: &str,
         person_id: &str,
     ) -> Result<()> {
+        self.write(|tx| confirm_face_person(tx, photo_id, face_id, person_id))
+    }
+
+    /// Crée une identité distincte, même en cas d’homonymie, et la confirme sur le cadre.
+    pub fn create_person_for_face(
+        &mut self,
+        photo_id: &str,
+        face_id: &str,
+        display_name: &str,
+    ) -> Result<String> {
         self.write(|tx| {
-            let previous: Option<String> = tx.query_row(
-                "SELECT c.person_id
-                 FROM main.gallery_primary_file p
-                 JOIN main.files f USING (file_id)
-                 JOIN main.face_regions r ON r.file_id = f.file_id AND r.photo_id = p.photo_id
-                    AND r.file_revision = f.file_revision AND r.content_id = f.content_id
-                 LEFT JOIN main.confirmed_face_people c ON c.face_id = r.face_id
-                 WHERE p.photo_id = ?1 AND r.face_id = ?2",
-                (photo_id, face_id),
-                |r| r.get(0),
+            let person_id: String = tx.query_row(
+                "INSERT INTO main.people (person_id, display_name)
+                 VALUES (lower(hex(randomblob(16))), ?1) RETURNING person_id",
+                [display_name.trim()],
+                |row| row.get(0),
             )?;
-            if let Some(previous) = previous {
-                return if previous == person_id {
-                    Ok(())
-                } else {
-                    Err(rusqlite::Error::QueryReturnedNoRows)
-                };
-            }
-            tx.execute(
-                "INSERT INTO main.confirmed_face_people (face_id, person_id) VALUES (?1, ?2)",
-                (face_id, person_id),
-            )?;
-            tx.execute(
-                "INSERT INTO main.photo_people (photo_id, person_id) VALUES (?1, ?2)
-                 ON CONFLICT (photo_id, person_id) DO NOTHING",
-                (photo_id, person_id),
-            )?;
-            tx.execute(
-                "UPDATE main.photos SET annotation_revision = annotation_revision + 1 WHERE photo_id = ?1",
-                [photo_id],
-            )?;
-            Ok(())
+            confirm_face_person(tx, photo_id, face_id, &person_id)?;
+            Ok(person_id)
         })
     }
 
@@ -206,6 +192,46 @@ impl CatalogWriter {
             Ok(())
         })
     }
+}
+
+fn confirm_face_person(
+    tx: &Connection,
+    photo_id: &str,
+    face_id: &str,
+    person_id: &str,
+) -> Result<()> {
+    let previous: Option<String> = tx.query_row(
+        "SELECT c.person_id
+         FROM main.gallery_primary_file p
+         JOIN main.files f USING (file_id)
+         JOIN main.face_regions r ON r.file_id = f.file_id AND r.photo_id = p.photo_id
+            AND r.file_revision = f.file_revision AND r.content_id = f.content_id
+         LEFT JOIN main.confirmed_face_people c ON c.face_id = r.face_id
+         WHERE p.photo_id = ?1 AND r.face_id = ?2",
+        (photo_id, face_id),
+        |r| r.get(0),
+    )?;
+    if let Some(previous) = previous {
+        return if previous == person_id {
+            Ok(())
+        } else {
+            Err(rusqlite::Error::QueryReturnedNoRows)
+        };
+    }
+    tx.execute(
+        "INSERT INTO main.confirmed_face_people (face_id, person_id) VALUES (?1, ?2)",
+        (face_id, person_id),
+    )?;
+    tx.execute(
+        "INSERT INTO main.photo_people (photo_id, person_id) VALUES (?1, ?2)
+         ON CONFLICT (photo_id, person_id) DO NOTHING",
+        (photo_id, person_id),
+    )?;
+    tx.execute(
+        "UPDATE main.photos SET annotation_revision = annotation_revision + 1 WHERE photo_id = ?1",
+        [photo_id],
+    )?;
+    Ok(())
 }
 
 pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Result<()> {

@@ -1597,7 +1597,7 @@ fn confirms_two_faces_for_distinct_people_with_the_same_name() {
         .write(|tx| {
             add_photo(tx, "p1")?;
             tx.execute_batch(
-                "INSERT INTO people VALUES ('one','Camille'),('two','Camille');
+                "INSERT INTO people VALUES ('one','Camille');
              INSERT INTO face_regions
                (face_id, photo_id, file_id, file_revision, content_id, model_id,
                 model_version, detection_index, x, y, width, height, score) VALUES
@@ -1609,7 +1609,13 @@ fn confirms_two_faces_for_distinct_people_with_the_same_name() {
     writer.confirm_face_person("p1", "left", "one").unwrap();
     assert!(writer.confirm_face_person("p1", "left", "two").is_err());
     assert!(writer.confirm_face_person("p1", "right", "absent").is_err());
-    writer.confirm_face_person("p1", "right", "two").unwrap();
+    assert!(writer.create_person_for_face("p1", "left", "Léa").is_err());
+    assert!(writer.create_person_for_face("p1", "right", "  ").is_err());
+    let second = writer
+        .create_person_for_face("p1", "right", " Camille ")
+        .unwrap();
+    assert_ne!(second, "one");
+    assert!(writer.confirm_face_person("p1", "left", &second).is_err());
     writer.confirm_face_person("p1", "left", "one").unwrap();
     drop(reader);
     drop(writer);
@@ -1633,10 +1639,7 @@ fn confirms_two_faces_for_distinct_people_with_the_same_name() {
         .unwrap();
     assert_eq!(
         rows,
-        [
-            ("left".into(), "one".into()),
-            ("right".into(), "two".into())
-        ]
+        [("left".into(), "one".into()), ("right".into(), second)]
     );
     let revision: i64 = db
         .query_row(
@@ -1646,6 +1649,14 @@ fn confirms_two_faces_for_distinct_people_with_the_same_name() {
         )
         .unwrap();
     assert_eq!(revision, 3);
+    let counts: (i64, i64) = db
+        .query_row(
+            "SELECT count(*), sum(display_name = 'Camille') FROM people",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(counts, (2, 2));
 }
 
 #[test]
