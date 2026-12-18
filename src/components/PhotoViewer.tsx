@@ -16,6 +16,10 @@ const panelTitles: Record<ViewerPanel, string> = {
   metadata: 'Métadonnées', objects: 'Objets détectés', faces: 'Visages',
 };
 
+function regionKey(target: EventTarget | null) {
+  return target instanceof Element ? target.closest<HTMLElement>('[data-viewer-region]')?.dataset.viewerRegion : undefined;
+}
+
 type FaceState =
   | { status: 'loading' | 'idle' | 'analyzing' }
   | { status: 'error'; diagnostic?: ReturnType<typeof analysisErrorDetails> }
@@ -55,6 +59,9 @@ function ViewerContents({
   const [objects, setObjects] = useState<ObjectRegions | null>();
   const [analyzing, setAnalyzing] = useState(false);
   const [objectError, setObjectError] = useState<ReturnType<typeof analysisErrorDetails>>();
+  const [hoveredRegion, setHoveredRegion] = useState<string>();
+  const [focusedRegion, setFocusedRegion] = useState<string>();
+  const highlightedRegion = hoveredRegion ?? focusedRegion;
   useEffect(() => {
     if (!objectDetection) return;
     let active = true;
@@ -175,6 +182,12 @@ function ViewerContents({
     pan(0, 0, zoomLevels[next]);
   }
 
+  function togglePanel(next: ViewerPanel) {
+    setHoveredRegion(undefined);
+    setFocusedRegion(undefined);
+    onTogglePanel(next);
+  }
+
   function resetZoom() {
     setZoomIndex(0);
     setOffset(centered);
@@ -203,18 +216,18 @@ function ViewerContents({
         <h2 id="viewer-title" className="min-w-0 break-words text-lg font-semibold">{photo.title}</h2>
         <div className="viewer-toolbar-actions">
           <ActionButton aria-pressed={panel === 'metadata'} aria-controls="viewer-panel"
-            onClick={() => onTogglePanel('metadata')}>
+            onClick={() => togglePanel('metadata')}>
             Métadonnées
           </ActionButton>
           {objectDetection && (
             <ActionButton aria-pressed={panel === 'objects'} aria-controls="viewer-panel"
-              onClick={() => onTogglePanel('objects')}>
+              onClick={() => togglePanel('objects')}>
               Objets détectés
             </ActionButton>
           )}
           {faceDetection && (
             <ActionButton aria-pressed={panel === 'faces'} aria-controls="viewer-panel"
-              onClick={() => onTogglePanel('faces')}>
+              onClick={() => togglePanel('faces')}>
               Visages
             </ActionButton>
           )}
@@ -259,6 +272,7 @@ function ViewerContents({
           <div className="viewer-regions" style={{ width: imageBox.width, height: imageBox.height, transform }}>
             {photo.regions?.map(({ x, y, width, height, note }, index) => (
               <span className="viewer-region" key={index}
+                data-highlighted={highlightedRegion === `note-${index}`}
                 style={{ left: `${100 * x}%`, top: `${100 * y}%`, width: `${100 * width}%`, height: `${100 * height}%` }}>
                 <span className="viewer-region-number" aria-hidden="true">{index + 1}</span>
                 <span className="sr-only">{note}</span>
@@ -266,6 +280,7 @@ function ViewerContents({
             ))}
             {automaticRegions?.map(({ x, y, width, height }, index) => (
               <span className="viewer-region viewer-object-region" key={`object-${index}`} aria-hidden="true"
+                data-highlighted={highlightedRegion === `object-${index}`}
                 style={{ left: `${100 * x}%`, top: `${100 * y}%`, width: `${100 * width}%`, height: `${100 * height}%` }}>
                 <span className="viewer-region-number">O{index + 1}</span>
               </span>
@@ -284,7 +299,11 @@ function ViewerContents({
         )}
       </div>
       <section id="viewer-panel" className="viewer-panel" hidden={!panel}
-        aria-labelledby={panel ? 'viewer-panel-title' : undefined} tabIndex={0}>
+        aria-labelledby={panel ? 'viewer-panel-title' : undefined} tabIndex={0}
+        onPointerOver={(event) => setHoveredRegion(regionKey(event.target))}
+        onPointerLeave={() => setHoveredRegion(undefined)}
+        onFocus={(event) => setFocusedRegion(regionKey(event.target))}
+        onBlur={(event) => setFocusedRegion(regionKey(event.relatedTarget))}>
         {panel && <h3 id="viewer-panel-title" className="mb-3 font-semibold">{panelTitles[panel]}</h3>}
         {panel === 'metadata' && <PhotoMetadata metadata={photo.metadata} personalKeywords={personalKeywords}
           personalText={personalText} regions={photo.regions} />}
@@ -294,25 +313,25 @@ function ViewerContents({
               onClick={() => { void analyzeObjects(); }}>
               Analyser les objets
             </ActionButton>
-            <p role="status" className="library-muted">
+            <p role="status" className="library-muted text-sm">
               {analyzing ? 'Analyse des objets en cours…' : objectError ? 'Analyse des objets indisponible.'
                 : objects === undefined ? 'Lecture de l’analyse…' : objects === null ? 'Photo non analysée.'
                 : objects.regions.length === 0 ? 'Aucun objet détecté.' : ''}
               {objectError && ` Code ${objectError.code} · diagnostic ${objectError.correlationId}.`}
               {objects?.regions.length && source?.kind !== 'preview' ? ' Aperçu indisponible pour les zones.' : null}
             </p>
-            {objects && (
-              <>
-                <p className="library-muted break-all">Modèle {objects.model_id} · Révision {objects.model_version}</p>
-                {!!objects.regions.length && (
-                  <ol aria-label="Zones détectées">
-                    {objects.regions.map(({ label_fr, score }, index) => (
-                      <li key={index}>O{index + 1} · {label_fr} · {confidence.format(score)}</li>
-                    ))}
-                  </ol>
-                )}
-              </>
+            {!!objects?.regions.length && (
+              <ol className="viewer-object-list" aria-label="Zones détectées" role="list">
+                {objects.regions.map(({ label_fr, score }, index) => (
+                  <li key={index} data-viewer-region={`object-${index}`} tabIndex={automaticRegions ? 0 : undefined}>
+                    <span className="library-muted">O{index + 1}</span>
+                    <strong className="font-semibold">{label_fr}</strong>
+                    <span className="tabular-nums">{confidence.format(score)}</span>
+                  </li>
+                ))}
+              </ol>
             )}
+            {objects && <p className="library-muted break-all text-xs">Modèle {objects.model_id} · Révision {objects.model_version}</p>}
           </div>
         )}
         {panel === 'faces' && (
