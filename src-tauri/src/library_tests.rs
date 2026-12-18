@@ -536,6 +536,30 @@ fn source_manifest(root: &Path) -> Vec<(PathBuf, u64, SystemTime, bool, blake3::
     entries
 }
 
+#[test]
+fn faces_report_unreadable_preview_before_starting_inference() {
+    let image = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");
+    let f = Fixture::with_image(&image[..image.len() - 2]);
+    let before = source_manifest(&f.source);
+    let library = Library::open(&f.profile).unwrap();
+    library
+        .import_with("one", &f.source, &f.identity, extract)
+        .unwrap();
+    let photo = library
+        .reader()
+        .unwrap()
+        .indexed_files("one", f.source.to_str().unwrap())
+        .unwrap()
+        .pop()
+        .unwrap()
+        .file
+        .photo_id;
+    let error = library.analyze_faces(&photo).err().expect("truncated JPEG");
+    assert_eq!(error.code(), "PREVIEW_UNREADABLE");
+    assert!(library.face_detections(&photo).ok().unwrap().is_none());
+    assert_eq!(before, source_manifest(&f.source));
+}
+
 /// SEC-011 : le manifeste des copies reste identique après import, rendu, analyse et corrections.
 #[test]
 fn sec011_source_manifest_is_unchanged_by_every_user_flow() {

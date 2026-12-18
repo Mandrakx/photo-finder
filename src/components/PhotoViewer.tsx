@@ -3,6 +3,7 @@ import { viewerImage, viewerPan } from '../viewer-image';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import type { FaceDetection, FaceDetections } from '../face-detection';
 import type { ObjectDetection, ObjectRegions } from '../object-regions';
+import errorCodes from '../../contracts/v1/error-codes.json';
 import { analysisErrorDetails } from '../analysis-error';
 import { ActionButton } from './ActionButton';
 import { PhotoMetadata } from './PhotoMetadata';
@@ -138,7 +139,10 @@ function ViewerContents({
     case 'loading': faceStatus = 'Lecture de l’analyse des visages…'; break;
     case 'idle': faceStatus = 'Visages non analysés.'; break;
     case 'analyzing': faceStatus = 'Analyse des visages en cours…'; break;
-    case 'error': faceStatus = 'Analyse des visages indisponible.'; break;
+    case 'error':
+      faceStatus = faceState.diagnostic?.code === 'PREVIEW_UNREADABLE'
+        ? errorCodes.PREVIEW_UNREADABLE.message : 'Analyse des visages indisponible.';
+      break;
     case 'ready':
       faceStatus = faces.length === 0 ? 'Aucun visage détecté.'
         : faces.length === 1 ? '1 visage détecté.' : String(faces.length) + ' visages détectés.';
@@ -344,7 +348,7 @@ function ViewerContents({
               </ActionButton>
             )}
             <p role="status" className="library-muted">
-              {faceStatus}
+              <span>{faceStatus}</span>
               {faceState.status === 'error' && faceState.diagnostic
                 && ` Code ${faceState.diagnostic.code} · diagnostic ${faceState.diagnostic.correlationId}.`}
             </p>

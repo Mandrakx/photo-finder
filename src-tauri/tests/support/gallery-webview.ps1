@@ -273,25 +273,29 @@ try {
                     $windowNames = foreach ($handle in $windows) { $elementType::FromHandle($handle).Current.Name }
                     throw "Sélecteur absent des fenêtres du processus : $($windowNames -join ', ')"
                 }
-                $editCondition = [Windows.Automation.PropertyCondition]::new(
-                    $elementType::IsValuePatternAvailableProperty, $true)
-                $entered = $false
-                foreach ($attempt in 1..50) {
-                    $folderFields = @($picker.FindAll($scope, $editCondition) | Where-Object {
-                        $_.Current.Name -in @('Folder:', 'Dossier :', 'Dossier:') -or
-                            $_.Current.AutomationId -in @('1148', '1152', 'FileNameControlHost')
-                    })
-                    if ($folderFields.Count) {
-                        $pattern = Get-Pattern $folderFields[0] ([Windows.Automation.ValuePattern]::Pattern)
-                        $pattern.SetValue($source.FullName)
-                        $entered = $pattern.Current.Value -eq $source.FullName
-                    } else {
-                        $entered = [GalleryWindows]::SetFolder($handle, $source.FullName)
+                if ($FaceFixtures) {
+                    Enter-FaceFixtureFolder $picker $source.FullName $process.Id
+                } else {
+                    $editCondition = [Windows.Automation.PropertyCondition]::new(
+                        $elementType::IsValuePatternAvailableProperty, $true)
+                    $entered = $false
+                    foreach ($attempt in 1..50) {
+                        $folderFields = @($picker.FindAll($scope, $editCondition) | Where-Object {
+                            $_.Current.Name -in @('Folder:', 'Dossier :', 'Dossier:') -or
+                                $_.Current.AutomationId -in @('1148', '1152', 'FileNameControlHost')
+                        })
+                        if ($folderFields.Count) {
+                            $pattern = Get-Pattern $folderFields[0] ([Windows.Automation.ValuePattern]::Pattern)
+                            $pattern.SetValue($source.FullName)
+                            $entered = $pattern.Current.Value -eq $source.FullName
+                        } else {
+                            $entered = [GalleryWindows]::SetFolder($handle, $source.FullName)
+                        }
+                        if ($entered) { break }
+                        Start-Sleep -Milliseconds 100
                     }
-                    if ($entered) { break }
-                    Start-Sleep -Milliseconds 100
+                    if (!$entered) { throw 'Chemin synthétique non confirmé dans le sélecteur.' }
                 }
-                if (!$entered) { throw 'Chemin synthétique non confirmé dans le sélecteur.' }
                 $confirmed = $false
                 foreach ($attempt in 1..50) {
                     if ([GalleryWindows]::ConfirmFolder($handle)) { $confirmed = $true; break }

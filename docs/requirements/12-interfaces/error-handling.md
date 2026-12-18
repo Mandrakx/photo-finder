@@ -17,6 +17,7 @@ Le [schéma d’erreur V1](../../../contracts/v1/error.schema.json) décrit le c
 | `SOURCE_OFFLINE` | Attendre le retour de la source |
 | `GPU_MEMORY` | Réduire le lot puis suspendre à une image |
 | `DISK_FULL` | Suspendre jusqu’à libération d’espace |
+| `PREVIEW_UNREADABLE` | Signaler l’aperçu endommagé avant l’inférence |
 | `INTERNAL_ERROR` | Afficher un message générique et arrêter la tentative |
 
 `retryable: true` indique qu’une reprise est possible si l’opération est idempotente et qu’une condition change. Par exemple, attendre le retour d’une source ou libérer de l’espace. Un conflit de révision exige une nouvelle demande sur les valeurs rechargées. Le code de corrélation relie l’erreur au journal local.

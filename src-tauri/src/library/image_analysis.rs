@@ -4,6 +4,7 @@ use crate::{worker, PublicError};
 use photo_finder_catalog::{
     Analysis, CatalogChange, CatalogWriter, FileLocation, GalleryOriginal, JobSpec, StoredJob,
 };
+use photo_finder_indexer::decode::DecodeError;
 use serde::de::IgnoredAny;
 use std::io;
 
@@ -147,6 +148,13 @@ impl Library {
                 PublicError::from_code(match error.kind() {
                     io::ErrorKind::PermissionDenied => "UNSAFE_DESTINATION",
                     io::ErrorKind::NotFound => "SOURCE_OFFLINE",
+                    _ if error
+                        .get_ref()
+                        .and_then(|cause| cause.downcast_ref::<DecodeError>())
+                        == Some(&DecodeError::InvalidImage) =>
+                    {
+                        "PREVIEW_UNREADABLE"
+                    }
                     _ => "INTERNAL_ERROR",
                 })
             })?;

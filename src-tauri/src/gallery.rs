@@ -375,15 +375,20 @@ mod tests {
 
     #[test]
     fn image_analysis_diagnostics_log_only_safe_correlated_fields() {
-        let error = PublicError::from_code("SOURCE_OFFLINE");
-        let line = analysis_error_line("objects.analyze", &error);
-        assert_eq!(
-            line,
-            format!(
-                "ANALYSIS_ERROR feature=objects.analyze code=SOURCE_OFFLINE correlation={}",
-                error.correlation_id()
-            )
-        );
+        for (feature, code) in [
+            ("objects.analyze", "SOURCE_OFFLINE"),
+            ("faces.analyze", "PREVIEW_UNREADABLE"),
+        ] {
+            let error = PublicError::from_code(code);
+            let line = analysis_error_line(feature, &error);
+            assert_eq!(
+                line,
+                format!(
+                    "ANALYSIS_ERROR feature={feature} code={code} correlation={}",
+                    error.correlation_id()
+                )
+            );
+        }
     }
 
     fn root() -> PathBuf {

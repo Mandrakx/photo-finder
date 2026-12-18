@@ -1,3 +1,32 @@
+function Enter-FaceFixtureFolder($picker, [string]$folder, [int]$processId) {
+    # Navigate the dialog itself before confirming, even if Windows restored a prior selection.
+    $dialog = [IntPtr]$picker.Current.NativeWindowHandle
+    [void][GalleryWindows]::SetForegroundWindow($dialog)
+    if ([GalleryWindows]::GetForegroundWindow() -ne $dialog) { throw 'Sélecteur hors du premier plan.' }
+    [Windows.Forms.SendKeys]::SendWait('%d')
+    $address = $elementType::FocusedElement
+    if ($address.Current.ProcessId -ne $processId -or $address.Current.ControlType -ne [Windows.Automation.ControlType]::Edit) {
+        throw "Barre d’adresse du sélecteur indisponible."
+    }
+    $value = $address.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+    $value.SetValue($folder)
+    if ($value.Current.Value -ne $folder -or [GalleryWindows]::GetForegroundWindow() -ne $dialog) {
+        throw 'Adresse du dossier de recette non confirmée.'
+    }
+    [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    $toolbars = [Windows.Automation.PropertyCondition]::new(
+        $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::ToolBar)
+    $entered = $false
+    foreach ($attempt in 1..50) {
+        $entered = @($picker.FindAll($scope, $toolbars) | Where-Object {
+            $_.Current.Name -match ('^(Address|Adresse)\s*:\s*' + [regex]::Escape($folder) + '$')
+        }).Count -eq 1
+        if ($entered) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    if (!$entered) { throw 'Dossier actif du sélecteur différent des copies de recette.' }
+}
+
 # The group is stored in portrait orientation with EXIF 6; its upright image is 2:1.
 function Open-FaceFixture([string]$stem) {
     Submit-Search $stem '' '1 photo trouvée.' | Out-Host
@@ -89,7 +118,18 @@ function Check-Faces([int]$pass) {
     $null = Named $viewer 'Aperçu indisponible.'
     $null = Named $viewer 'Visages non analysés.'
     Click-Control (Named $viewer 'Analyser les visages')
-    $null = Named $viewer 'Analyse des visages indisponible.' 60
+    $null = Named $viewer "L’aperçu de cette photo est illisible." 60
+    $diagnostic = $viewer.FindAll($scope, [Windows.Automation.Condition]::TrueCondition) |
+        ForEach-Object { $_.Current.Name } |
+        Select-String -Pattern 'Code PREVIEW_UNREADABLE · diagnostic ([0-9a-f-]{36})' |
+        Select-Object -First 1
+    if (!$diagnostic) { throw 'Diagnostic de décodage absent de la visionneuse.' }
+    $correlation = $diagnostic.Matches[0].Groups[1].Value
+    $line = "pid=$($process.Id) ANALYSIS_ERROR feature=faces.analyze code=PREVIEW_UNREADABLE correlation=$correlation"
+    $journal = Join-Path $env:LOCALAPPDATA 'io.github.mandrakx.photofinder/logs/photo-finder.log'
+    if (!(Select-String -LiteralPath $journal -SimpleMatch $line -Quiet)) {
+        throw 'Diagnostic de décodage absent du journal pour cette analyse.'
+    }
     Click-Control (Named $viewer 'Fermer')
     Assert-Source
     "Passage $pass : orientation EXIF, deux cadres sélectionnables et alignés au zoom, absence et échec distincts, copies intactes."
