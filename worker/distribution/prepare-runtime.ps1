@@ -1,6 +1,11 @@
 #requires -Version 7.4
+# -FaceAssets ajoute le modèle YuNet (model.onnx) et les trois wheels Windows
+# épinglées ci-dessous depuis un dossier d'entrées local. Préparation hors ligne.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Archive)
+param(
+    [Parameter(Mandatory)][string]$Archive,
+    [string]$FaceAssets
+)
 
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
@@ -34,6 +39,28 @@ Get-ChildItem -LiteralPath (Join-Path $repo.FullName 'worker/core') -File -Filte
     Copy-Item -Destination $core.FullName
 $contract = New-Item -ItemType Directory -Path (Join-Path $runtime 'contracts/v1')
 Copy-Item -LiteralPath (Join-Path $repo.FullName 'contracts/v1/error-codes.json') -Destination $contract.FullName
+
+if ($FaceAssets) {
+    $wheels = [ordered]@{
+        'numpy-2.2.6-cp312-cp312-win_amd64.whl' = 'c1f9540be57940698ed329904db803cf7a402f3fc200bfe599334c9bd84a40b2'
+        'opencv_python_headless-4.12.0.88-cp37-abi3-win_amd64.whl' = '86b413bdd6c6bf497832e346cd5371995de148e579b9774f8eba686dee3f5528'
+        'pillow-11.3.0-cp312-cp312-win_amd64.whl' = 'a6444696fce635783440b7f7a9fc24b3ad10a9ea3f0ab66c5905be1c19ccf17d'
+    }
+    $packages = Join-Path $runtime 'packages'
+    foreach ($name in $wheels.Keys) {
+        $path = (Get-Item -LiteralPath (Join-Path $FaceAssets $name)).FullName
+        if ((Get-FileHash -LiteralPath $path).Hash -ne $wheels[$name]) {
+            throw "Empreinte incorrecte pour $name."
+        }
+        [IO.Compression.ZipFile]::ExtractToDirectory($path, $packages)
+    }
+    Add-Content -LiteralPath (Join-Path $runtime 'python312._pth') -Value "`npackages" -Encoding ascii
+    $faces = New-Item -ItemType Directory -Path (Join-Path $runtime 'worker/faces')
+    Copy-Item -LiteralPath (Join-Path $repo.FullName 'worker/faces/stdio_detector.py') -Destination $faces.FullName
+    $yunet = New-Item -ItemType Directory -Path (Join-Path $runtime 'yunet')
+    Copy-Item -LiteralPath (Join-Path $FaceAssets 'model.onnx') -Destination $yunet.FullName
+    & (Join-Path $repo.FullName 'src-tauri/tests/qualify-image-runtime.ps1') -RuntimeRoot $runtime -FacesOnly | Write-Host
+}
 
 # Exercise the command used by the Rust launcher with only the staged interpreter.
 $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $runtime 'python.exe'))
