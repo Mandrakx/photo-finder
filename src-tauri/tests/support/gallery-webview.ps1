@@ -1,7 +1,8 @@
 # Private entry point for exercising an isolated executable built by qualify-gallery-webview.ps1.
 param(
     [Parameter(Mandatory)][string]$Case,
-    [Parameter(Mandatory)][string]$RuntimeRoot,
+    [Parameter(Mandatory)][string]$AppExecutable,
+    [string]$RuntimeRoot,
     [Parameter(Mandatory)][string]$Project,
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
@@ -10,7 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Case -cnotmatch '^int014[0-9a-f]{32}$') { throw 'Identifiant de recette invalide.' }
 $base = Join-Path ([IO.Path]::GetTempPath()) $Case
-$exe = Join-Path $base 'photo-finder.exe'
+$exe = $AppExecutable
 $identifier = "io.github.mandrakx.$Case"
 $profile = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) $identifier
 if (Test-Path -LiteralPath $profile) { throw 'Le profil de recette existe déjà.' }
@@ -98,12 +99,14 @@ Assert-DirectPath $exe
 if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains($identifier)) {
     throw 'Identifiant isolé absent du binaire.'
 }
-Assert-DirectPath $RuntimeRoot
-if (Get-ChildItem -LiteralPath $RuntimeRoot -Recurse -Force -Attributes ReparsePoint) { throw 'Runtime indirect.' }
-$runtime = Join-Path $base 'worker-runtime'
-Copy-Item -LiteralPath $RuntimeRoot -Destination $runtime -Recurse
-icacls.exe $runtime /grant '*S-1-15-2-2:(OI)(CI)(RX)' | Out-Null
-if ($LASTEXITCODE) { throw 'Exécution confinée du runtime impossible.' }
+if (!$FaceFixtures) {
+    Assert-DirectPath $RuntimeRoot
+    if (Get-ChildItem -LiteralPath $RuntimeRoot -Recurse -Force -Attributes ReparsePoint) { throw 'Runtime indirect.' }
+    $runtime = Join-Path $base 'worker-runtime'
+    Copy-Item -LiteralPath $RuntimeRoot -Destination $runtime -Recurse
+    icacls.exe $runtime /grant '*S-1-15-2-2:(OI)(CI)(RX)' | Out-Null
+    if ($LASTEXITCODE) { throw 'Exécution confinée du runtime impossible.' }
+}
 
 $source = New-Item -ItemType Directory -Path (Join-Path $base 'photos-recette')
 if ($FolderTree) {

@@ -1,18 +1,15 @@
 # Run from PowerShell 7 on an interactive Windows desktop, after building the frontend.
 # RuntimeRoot is the already-qualified worker-runtime containing Strawberry Perl and ExifTool.
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='Gallery')]
 param(
-    [Parameter(Mandatory)][string]$RuntimeRoot,
+    [Parameter(Mandatory, ParameterSetName='Gallery')][string]$RuntimeRoot,
     [string]$Project = (Split-Path (Split-Path $PSScriptRoot)),
     [string]$FrontendDist = (Join-Path $Project 'dist'),
-    [string]$SemanticQualificationRoot,
-    [string]$FaceFixtures,
-    [switch]$FolderTree
+    [Parameter(ParameterSetName='Gallery')][string]$SemanticQualificationRoot,
+    [Parameter(Mandatory, ParameterSetName='Faces')][string]$FaceFixtures,
+    [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
-if ($FaceFixtures -and ($FolderTree -or $SemanticQualificationRoot)) {
-    throw 'La recette Visages utilise son propre dossier de copies.'
-}
 # Build a unique native application identifier, so both launches share only this test's catalog.
 $case = 'int014' + [guid]::NewGuid().ToString('N')
 $identifier = "io.github.mandrakx.$case"
@@ -32,8 +29,17 @@ try {
     $build = cargo build --locked --manifest-path $manifest --bin photo-finder --message-format=json-render-diagnostics
     if ($LASTEXITCODE) { throw 'Compilation de la recette impossible.' }
     $binary = $build | ConvertFrom-Json | Where-Object { $_.executable -and $_.target.name -eq 'photo-finder' } | Select-Object -ExpandProperty executable -Last 1
-    $exe = Join-Path $base 'photo-finder.exe'
-    [IO.File]::Copy($binary, $exe, $false)
+    if ($FaceFixtures) {
+        $runtime = Join-Path (Split-Path $binary) 'worker-runtime'
+        if (!(Test-Path -LiteralPath (Join-Path $runtime 'python.exe') -PathType Leaf)) {
+            throw "Python embarqué absent à côté du binaire Cargo : $runtime"
+        }
+        $launch = @{ AppExecutable = $binary; FaceFixtures = $FaceFixtures }
+    } else {
+        $exe = Join-Path $base 'photo-finder.exe'
+        [IO.File]::Copy($binary, $exe, $false)
+        $launch = @{ AppExecutable = $exe; RuntimeRoot = $RuntimeRoot; SemanticQualificationRoot = $SemanticQualificationRoot; FolderTree = $FolderTree }
+    }
 } finally { $env:TAURI_CONFIG = $previousConfig }
 
-& (Join-Path $PSScriptRoot 'support/gallery-webview.ps1') -Case $case -RuntimeRoot $RuntimeRoot -Project $Project -SemanticQualificationRoot $SemanticQualificationRoot -FolderTree:$FolderTree -FaceFixtures $FaceFixtures
+& (Join-Path $PSScriptRoot 'support/gallery-webview.ps1') -Case $case -Project $Project @launch
