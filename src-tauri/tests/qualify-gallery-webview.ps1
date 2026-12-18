@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$RuntimeRoot,
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$FaceJobFixtures,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobControls,
+    [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobLowUsage,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobSchedule,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobSchedulePause,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobScheduleOpening,
@@ -24,7 +25,7 @@ param(
     [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
-if (@($FaceJobNavigation, $FaceJobViewerClose, $FaceJobControls, $FaceJobSchedule, $FaceJobSchedulePause, $FaceJobScheduleOpening, $FaceJobScheduleClosing).Where({ $_ }).Count -gt 1) {
+if (@($FaceJobNavigation, $FaceJobViewerClose, $FaceJobControls, $FaceJobLowUsage, $FaceJobSchedule, $FaceJobSchedulePause, $FaceJobScheduleOpening, $FaceJobScheduleClosing).Where({ $_ }).Count -gt 1) {
     throw 'Choisir une seule recette de travaux faciaux.'
 }
 # Build a unique native application identifier, so both launches share only this test's catalog.
@@ -90,6 +91,7 @@ try {
         if ($FaceJobNavigation) { $launch.FaceJobNavigation = $true }
         if ($FaceJobViewerClose) { $launch.FaceJobViewerClose = $true }
         if ($FaceJobControls) { $launch.FaceJobControls = $true }
+        if ($FaceJobLowUsage) { $launch.FaceJobLowUsage = $true }
         if ($FaceJobScheduleClosing) { $launch.FaceJobScheduleClosing = $true }
         if ($FaceJobScheduleOpening) { $launch.FaceJobScheduleOpening = $true }
         if ($FaceJobSchedule -or $FaceJobSchedulePause -or $FaceJobScheduleOpening -or $FaceJobScheduleClosing) { $launch.FaceJobSchedule = $true }

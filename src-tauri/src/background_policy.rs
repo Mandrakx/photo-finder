@@ -6,7 +6,8 @@ use chrono::{NaiveDateTime, NaiveTime, Weekday};
 
 use crate::background_schedule::{ScheduleDecision, WeeklySchedule};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "UPPERCASE")]
 pub enum ComputeBackend {
     Cpu,
     Gpu,
@@ -19,7 +20,8 @@ pub enum BackgroundDecision {
     WaitForLowUsage(LowUsageWait),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "reason", content = "resource", rename_all = "snake_case")]
 pub enum LowUsageWait {
     UserActivity,
     ActivityUnavailable,

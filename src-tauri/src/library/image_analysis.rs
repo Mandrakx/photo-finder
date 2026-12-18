@@ -201,8 +201,14 @@ impl Library {
         let decision = self.with_face_policy(|policy| {
             policy.evaluate(std::time::Instant::now(), now, ComputeBackend::Cpu)
         })?;
-        let BackgroundDecision::WaitUntil { day, time } = decision else {
-            return Ok(None);
+        use super::profile_schedule::FaceWaitCondition;
+        let condition = match decision {
+            BackgroundDecision::Allowed => return Ok(None),
+            BackgroundDecision::WaitUntil { day, time } => FaceWaitCondition::Schedule {
+                day: day.to_string(),
+                time: time.format("%H:%M").to_string(),
+            },
+            BackgroundDecision::WaitForLowUsage(wait) => FaceWaitCondition::LowUsage(wait),
         };
         let job_ids: Vec<_> = self
             .reader()?
@@ -212,11 +218,7 @@ impl Library {
             .filter(|job| job.checkpoint.state == JobState::Queued)
             .map(|job| job.spec.job_id)
             .collect();
-        Ok((!job_ids.is_empty()).then(|| super::FaceScheduleWait {
-            day: day.to_string(),
-            time: time.format("%H:%M").to_string(),
-            job_ids,
-        }))
+        Ok((!job_ids.is_empty()).then_some(super::FaceScheduleWait { condition, job_ids }))
     }
 
     pub fn dispatch_profile_face_jobs(

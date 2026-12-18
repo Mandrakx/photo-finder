@@ -24,7 +24,21 @@ const stages: Record<IndexingProgress['stage'], string> = {
 
 const count = new Intl.NumberFormat('fr');
 const percent = new Intl.NumberFormat('fr', { style: 'percent' });
-type ScheduleWait = { day: keyof typeof scheduleDays; time: string; job_ids: string[] };
+type ScheduleWait = { job_ids: string[] } & (
+  | { day: keyof typeof scheduleDays; time: string }
+  | { reason: 'user_activity' | 'activity_unavailable' }
+  | { reason: 'load_unavailable' | 'load_too_high_or_not_yet_stable'; resource: 'CPU' | 'GPU' }
+);
+
+function waitMessage(wait: ScheduleWait) {
+  if ('day' in wait) return `Hors créneau. Prochaine ouverture ${scheduleDays[wait.day].toLowerCase()} à ${wait.time}.`;
+  switch (wait.reason) {
+    case 'user_activity': return 'En attente de la durée d’inactivité réglée dans Performances.';
+    case 'activity_unavailable': return 'Mesure d’inactivité indisponible. Vous pouvez choisir les plages horaires dans Performances.';
+    case 'load_unavailable': return `Mesure de charge ${wait.resource} indisponible. Vous pouvez choisir les plages horaires dans Performances.`;
+    case 'load_too_high_or_not_yet_stable': return `En attente d’une charge ${wait.resource} durablement faible.`;
+  }
+}
 
 export function IndexingDashboard({ view, onControl, onReconnect }: {
   view: IndexingView;
@@ -83,7 +97,7 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
                   </div>
                   {job.state === 'queued' && wait?.job_ids.includes(job.job_id) && (
                     <p className="library-muted text-sm">
-                      Hors créneau. Prochaine ouverture {scheduleDays[wait.day].toLowerCase()} à {wait.time}.
+                      {waitMessage(wait)}
                     </p>
                   )}
                   {job.total !== null && job.total > 0 && (

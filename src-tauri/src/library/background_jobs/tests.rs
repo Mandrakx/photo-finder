@@ -109,6 +109,75 @@ fn profile_schedule_keeps_face_job_queued_across_reopen() {
 }
 
 #[test]
+fn indexing_reports_low_usage_for_queued_face_jobs() {
+    use crate::background_policy::UsageSample;
+    use std::time::Duration;
+
+    let fixture = Fixture::new();
+    let before = source_manifest(&fixture.source);
+    let library = Library::open(&fixture.profile).unwrap();
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    library
+        .enqueue_imported_face_jobs(&BackgroundDispatcher::default().waker())
+        .unwrap();
+    let id = library.reader().unwrap().unfinished_face_jobs().unwrap()[0]
+        .spec
+        .job_id
+        .clone();
+    let settings = serde_json::json!({"enabled": true, "idleSeconds": 10, "cpuResume": 20,
+                                      "cpuSuspend": 40, "gpuResume": 10, "gpuSuspend": 30});
+    library
+        .save_background_settings(false, None, Some(serde_json::from_value(settings).unwrap()))
+        .unwrap();
+    let local = chrono::Local::now().naive_local();
+    let wait = || serde_json::to_value(library.face_schedule_wait(local).unwrap()).unwrap();
+    for (idle, load, mut expected) in [
+        (
+            None,
+            None,
+            serde_json::json!({"reason":"activity_unavailable"}),
+        ),
+        (
+            Some(0),
+            Some(5),
+            serde_json::json!({"reason":"user_activity"}),
+        ),
+        (
+            Some(30),
+            None,
+            serde_json::json!({"reason":"load_unavailable","resource":"CPU"}),
+        ),
+        (
+            Some(30),
+            Some(90),
+            serde_json::json!({"reason":"load_too_high_or_not_yet_stable","resource":"CPU"}),
+        ),
+    ] {
+        library
+            .face_policy
+            .lock()
+            .unwrap()
+            .as_mut()
+            .unwrap()
+            .observe(
+                Instant::now(),
+                UsageSample {
+                    idle_for: idle.map(Duration::from_secs),
+                    cpu_percent: load,
+                    gpu_percent: None,
+                },
+            );
+        expected["job_ids"] = serde_json::json!([id]);
+        assert_eq!(wait(), expected);
+    }
+    library.pause_face_job(&id).unwrap().unwrap();
+    assert!(wait().is_null());
+    assert_eq!(source_manifest(&fixture.source), before);
+}
+
+#[test]
 fn facial_consumer_follows_viewer_navigation_close_and_manual_pause() {
     let fixture = Fixture::new();
     fs::write(fixture.source.join("second.jpg"), [255, 216, 255, 224, 2]).unwrap();

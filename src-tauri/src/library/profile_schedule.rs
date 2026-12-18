@@ -9,9 +9,16 @@ use std::time::Duration;
 
 #[derive(Serialize)]
 pub struct FaceScheduleWait {
-    pub(super) day: String,
-    pub(super) time: String,
+    #[serde(flatten)]
+    pub(super) condition: FaceWaitCondition,
     pub(super) job_ids: Vec<String>,
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+pub(super) enum FaceWaitCondition {
+    Schedule { day: String, time: String },
+    LowUsage(crate::background_policy::LowUsageWait),
 }
 
 #[derive(Default, Deserialize, Serialize)]

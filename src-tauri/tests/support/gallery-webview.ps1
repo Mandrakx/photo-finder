@@ -9,6 +9,7 @@ param(
     [string]$FaceJobFixtures,
     [switch]$ScheduleSettings,
     [switch]$FaceJobControls,
+    [switch]$FaceJobLowUsage,
     [switch]$FaceJobSchedule,
     [switch]$FaceJobSchedulePause,
     [switch]$FaceJobScheduleOpening,
@@ -39,6 +40,14 @@ public static class GalleryWindows {
         var handle = CreateFileW(folder, 1, 0, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero);
         if (handle.IsInvalid) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         return handle;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInput { public uint Size, Tick; }
+    [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LastInput input);
+    public static uint IdleSeconds() {
+        var input = new LastInput { Size = (uint)Marshal.SizeOf(typeof(LastInput)) };
+        if (!GetLastInputInfo(ref input)) throw new InvalidOperationException("GetLastInputInfo");
+        return unchecked((uint)Environment.TickCount - input.Tick) / 1000;
     }
     private delegate bool Callback(IntPtr window, IntPtr param);
     [DllImport("user32.dll")] private static extern bool EnumWindows(Callback callback, IntPtr param);
@@ -546,26 +555,38 @@ try {
                 if ($FaceJobFixtures) {
                     $null = Named $app "Développer $($source.FullName)"
                     Click-Control (Named $app 'Paramètres')
+                    if ($FaceJobLowUsage) {
+                        $low = Get-Pattern (Named $app 'Attendre une faible utilisation du poste') ([Windows.Automation.TogglePattern]::Pattern)
+                        $low.Toggle()
+                        Set-Field (Named $app 'Seuil de suspension CPU (%)') '100'
+                        Set-Field (Named $app 'Seuil de reprise CPU (%)') '95'
+                        # Calibrer après la fermeture du sélecteur natif, qui peut réinitialiser l’inactivité.
+                        $idle = [GalleryWindows]::IdleSeconds() + 22
+                        Set-Field (Named $app "Durée d’inactivité (secondes)") ([string]$idle)
+                        Click-Control (Named $app 'Enregistrer les réglages')
+                        $null = Named $app 'Réglages enregistrés.'
+                        $waitLabel = "En attente de la durée d’inactivité réglée dans Performances."
+                    }
                     Click-Control (Named $app 'Importer le dossier photos-recette')
                     Click-Control (Named $app 'Indexation')
                     if ($FaceJobScheduleClosing) {
                         Assert-FaceScheduleClosing
                         continue
                     }
-                    if ($FaceJobSchedule) {
+                    if ($FaceJobSchedule -or $FaceJobLowUsage) {
                         $null = Named $app 'Mettre en pause'
                         $queued = Read-FaceJobs
                         foreach ($job in $queued.Values) {
                             if ($job.state -ne 'queued' -or $job.attempts -ne 0 -or $null -ne $job.published) {
-                                throw "Travail déjà engagé hors créneau pour $($job.relative_path)."
+                                throw "Travail déjà engagé avant admission pour $($job.relative_path)."
                             }
                         }
-                        if ($FaceJobSchedulePause -or $FaceJobScheduleOpening) {
+                        if ($FaceJobSchedulePause -or $FaceJobScheduleOpening -or $FaceJobLowUsage) {
                             foreach ($job in $queued.Values) {
                                 $card = Find-Control $app $elementType::AutomationIdProperty "job-$($job.job_id)"
                                 $timer = [Diagnostics.Stopwatch]::StartNew()
                                 while (!$card.Current.Name.Contains($waitLabel)) {
-                                    if ($timer.Elapsed.TotalSeconds -ge 15) { throw "Ouverture attendue ($waitLabel) sur la carte : $($card.Current.Name)" }
+                                    if ($timer.Elapsed.TotalSeconds -ge 15) { throw "Condition de reprise attendue ($waitLabel) sur la carte : $($card.Current.Name)" }
                                     Start-Sleep -Milliseconds 200
                                 }
                             }
@@ -592,6 +613,8 @@ try {
                                 }
                                 Start-Sleep -Milliseconds 200
                             }
+                        } elseif ($FaceJobLowUsage) {
+                            Write-Output "PID $($process.Id) · deux cartes à zéro tentative. $waitLabel Seuil de repos : $idle s."
                         } else {
                             Click-Control (Named $app 'Paramètres')
                             $checkbox = Named $app 'Limiter les analyses de visages aux plages horaires'
@@ -634,6 +657,8 @@ try {
                         if ($FaceJobSchedulePause) {
                             if ($done['S69-31739.jpg'].published -ne $finished.published) { throw 'Publication Apollo remplacée.' }
                             Write-Output "PID $($process.Id) · Apollo publiée, ISS à zéro tentative en pause puis publiée sur reprise manuelle."
+                        } elseif ($FaceJobLowUsage) {
+                            Write-Output "PID $($process.Id) · deux publications automatiques après inactivité, une tentative par photo."
                         } elseif ($FaceJobScheduleOpening) {
                             Write-Output "PID $($process.Id) · Apollo et ISS publiées une fois à l’ouverture du créneau, Indexation toujours affichée."
                         } else {
