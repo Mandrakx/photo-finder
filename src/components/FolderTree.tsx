@@ -5,6 +5,7 @@ import { folderCheck, setFolderCheck, type FolderRule } from '../folder-selectio
 import type { LoadPhotoImage } from '../photo-image-loader';
 import type { DetailLookup } from '../photo-details';
 import { ActionButton } from './ActionButton';
+import { Icon } from './Icons';
 import { PhotoViewer } from './PhotoViewer';
 import { StatusMessage } from './StatusMessage';
 import { VirtualPhotoGrid, type PhotoSummary } from './VirtualPhotoGrid';
@@ -139,6 +140,7 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
   const [active, setActive] = useState<Location>();
   const [selected, setSelected] = useState<string>();
   const [viewer, setViewer] = useState<number>();
+  const [focusRequest, setFocusRequest] = useState<{ index: number } | null>(null);
   const [loadingRoots, setLoadingRoots] = useState(true);
   const [choosing, setChoosing] = useState(false);
   const [loadingPage, setLoadingPage] = useState(false);
@@ -258,34 +260,41 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
     const node = nodes[id];
     const state = folderCheck(location.path, rules[location.root.id] ?? []);
     const indexed = node?.data?.indexed ?? count;
+    const unavailable = node?.failed || node?.data?.accessible === false;
+    const running = indexing && progress?.source === location.root.label && location.path.length === 0;
+    const pending = running || (node?.pending && indexed === undefined);
+    const current = active !== undefined && id === key(active);
     const countLabel = indexed === undefined ? 'Statut à charger'
       : indexed === 0 ? 'Aucune photo indexée'
       : indexed.toLocaleString('fr') + (indexed === 1 ? ' photo indexée' : ' photos indexées');
-    const caption = node?.failed || node?.data?.accessible === false
-      ? 'Indisponible · ' + countLabel : node?.pending && indexed === undefined ? 'Lecture…' : countLabel;
+    const caption = running ? 'Indexation en cours…' : unavailable ? 'Indisponible · ' + countLabel
+      : pending ? 'Lecture…' : countLabel;
     return (
       <li key={id}>
-        <div className="folder-row" data-current={active && id === key(active)}>
+        <div className="folder-row" data-current={current}>
           <button type="button" className="folder-reveal" aria-label={(node?.opened ? 'Replier ' : 'Développer ') + name}
             aria-expanded={node?.opened ?? false} onClick={() => {
               if (node?.opened) setNodes((old) => ({ ...old, [id]: { ...old[id], opened: false } }));
               else if (node?.data) setNodes((old) => ({ ...old, [id]: { ...old[id], opened: true } }));
               else void load(location, true);
-            }}>{node?.opened ? '▾' : '▸'}</button>
+            }}><Icon name={node?.opened ? 'chevronDown' : 'chevronRight'} /></button>
           <FolderCheckbox name={name} state={state} disabled={Boolean(indexing)} onChange={() => {
             setRules((old) => ({ ...old, [location.root.id]: setFolderCheck(location.path, old[location.root.id] ?? [], state !== true) }));
           }} />
           <CatalogCheckbox name={name} indexed={indexed ?? 0}
             coverage={coverage[location.root.id]?.[location.path.join('/').toUpperCase()]}
             failed={coverage[location.root.id] === null} />
-          <button type="button" className="folder-name" onClick={() => {
+          <button type="button" className="folder-name" aria-current={current ? 'true' : undefined} onClick={() => {
             setActive(location);
             setSelected(undefined);
             setViewer(undefined);
+            setFocusRequest(null);
             if (!node?.data || node.failed) void load(location, true);
             else setNodes((old) => ({ ...old, [id]: { ...old[id], opened: true } }));
-          }}>{name}</button>
-          <span className="folder-state">{indexing && progress?.source === location.root.label && !location.path.length ? 'Indexation en cours…' : caption}</span>
+          }}><Icon name="dossiers" /> <span>{name}</span></button>
+          <span className="folder-state" data-tone={pending ? 'pending' : unavailable ? 'error' : indexed ? 'ready' : 'empty'}>
+            {caption}
+          </span>
         </div>
         {node?.opened && node.data && node.data.folders.length > 0 && (
           <ul className="folder-children">
@@ -306,9 +315,9 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
 
   return (
     <div className="folder-workspace">
-      <section aria-label="Arborescence des dossiers">
+      <section aria-label="Arborescence des dossiers" className="folder-tree">
         <div className="folder-actions">
-          <ActionButton busy={choosing} disabled={Boolean(indexing)} onClick={() => void addFolder()}>Ajouter une racine</ActionButton>
+          <ActionButton variant="secondary" busy={choosing} disabled={Boolean(indexing)} onClick={() => void addFolder()}>Ajouter une racine</ActionButton>
           <ActionButton variant="primary" disabled={!hasSelection} busy={Boolean(indexing)} onClick={() => void indexSelection()}>
             Indexer la sélection
           </ActionButton>
@@ -323,25 +332,32 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
         {progress && <ProgressPanel progress={progress} />}
         {status && <StatusMessage tone={status.error ? 'error' : 'success'}>{status.text}</StatusMessage>}
         {rootError && <StatusMessage tone="error">La liste des dossiers est indisponible.</StatusMessage>}
-        {loadingRoots ? <p role="status">Chargement des dossiers…</p>
-          : !roots.length && !rootError ? <p>Aucune racine. Ajoutez un dossier pour parcourir ses sous-dossiers.</p>
+        {loadingRoots ? <StatusMessage tone="pending">Chargement des dossiers…</StatusMessage>
+          : !roots.length && !rootError ? <p className="library-muted">Aucune racine. Ajoutez un dossier pour parcourir ses sous-dossiers.</p>
           : <ul className="folder-roots">{roots.map((root) => folderRow({ root, path: [] }, root.label, root.indexed))}</ul>}
       </section>
-      {active && <section aria-label="Photos du dossier" className="folder-photos">
-        <h2 className="font-semibold">{active.path.at(-1) ?? active.root.label}</h2>
-        {(activeNode?.failed || data?.accessible === false) && <p role="status">Dossier indisponible.</p>}
-        {activeNode?.pending && !data && <p role="status">Chargement des photos…</p>}
-        {data && photos.length === 0 && <p>{data.indexed ? 'Les photos indexées de cette branche sont dans ses sous-dossiers.' : 'Aucune photo indexée directement dans ce dossier.'}</p>}
-        {!!photos.length && <VirtualPhotoGrid photos={photos} selectedIds={new Set(selected ? [selected] : [])}
+      {active && <section aria-labelledby="folder-photos-title" className="folder-photos">
+        <h2 id="folder-photos-title" className="font-semibold">
+          {[active.root.label, ...active.path].map((part, index) => (
+            <span key={index}>{index > 0 && <span className="library-muted"> / </span>}{part}</span>
+          ))}
+        </h2>
+        {(activeNode?.failed || data?.accessible === false) && <StatusMessage tone="error">Dossier indisponible.</StatusMessage>}
+        {activeNode?.pending && !data && <StatusMessage tone="pending">Chargement des photos…</StatusMessage>}
+        {data?.accessible && photos.length === 0 && <p className="library-muted">{data.indexed ? 'Les photos indexées de cette branche sont dans ses sous-dossiers.' : 'Aucune photo indexée directement dans ce dossier.'}</p>}
+        {!!photos.length && <VirtualPhotoGrid key={key(active)} photos={photos} selectedIds={new Set(selected ? [selected] : [])}
           lookup={readDetails} loadThumbnail={loadThumbnail} importRevision={importRevision}
-          onSelect={setSelected} onOpen={setViewer} viewportRef={viewportRef} focusRequest={null} />}
+          onSelect={setSelected} onOpen={setViewer} viewportRef={viewportRef} focusRequest={focusRequest} />}
         {data?.next_cursor && <ActionButton busy={loadingPage || activeNode?.pending} onClick={() => {
           setLoadingPage(true);
           void load(active, undefined, data.next_cursor ?? undefined).finally(() => setLoadingPage(false));
         }}>Afficher la suite du dossier</ActionButton>}
         {viewed && viewer !== undefined && <PhotoViewer photo={viewed} index={viewer} count={photos.length}
           loadThumbnail={loadThumbnail} loadPreview={loadPreview}
-          onStep={(step) => setViewer(viewer + step)} onClose={() => setViewer(undefined)} />}
+          onStep={(step) => setViewer(viewer + step)} onClose={() => {
+            setViewer(undefined);
+            setFocusRequest({ index: viewer });
+          }} />}
       </section>}
     </div>
   );

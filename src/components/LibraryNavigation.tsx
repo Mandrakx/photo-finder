@@ -5,6 +5,7 @@ import type { LoadPhotoImage } from '../photo-image-loader';
 import { usePhotoDetails } from '../use-photo-details';
 import { FolderTree } from './FolderTree';
 import { ActionButton } from './ActionButton';
+import { Icon } from './Icons';
 import { PersonalTags } from './PersonalTags';
 import { PersonalText } from './PersonalText';
 import { PhotoViewer } from './PhotoViewer';
@@ -13,21 +14,29 @@ import { SearchFilters } from './SearchFilters';
 import { StatusMessage } from './StatusMessage';
 import { availabilityLabels, VirtualPhotoGrid, type PhotoSummary } from './VirtualPhotoGrid';
 
-const sections = [
-  { id: 'phototheque', label: 'Photothèque' },
-  { id: 'dossiers', label: 'Dossiers' },
-  { id: 'favoris', label: 'Favoris' },
-  { id: 'personnes', label: 'Personnes' },
-  { id: 'objets', label: 'Objets' },
-  { id: 'lieux', label: 'Lieux' },
-  { id: 'albums', label: 'Albums' },
-  { id: 'doublons', label: 'Doublons' },
-  { id: 'chronologie', label: 'Chronologie' },
-  { id: 'indexation', label: 'Indexation' },
-  { id: 'parametres', label: 'Paramètres' },
+const navigation = [
+  { label: 'Bibliothèque', sections: [
+    { id: 'phototheque', label: 'Photothèque' },
+    { id: 'dossiers', label: 'Dossiers' },
+    { id: 'favoris', label: 'Favoris' },
+    { id: 'albums', label: 'Albums' },
+    { id: 'doublons', label: 'Doublons' },
+  ] },
+  { label: 'Explorer', sections: [
+    { id: 'chronologie', label: 'Chronologie' },
+    { id: 'personnes', label: 'Personnes' },
+    { id: 'objets', label: 'Objets' },
+    { id: 'lieux', label: 'Lieux' },
+  ] },
+  { label: 'Système', sections: [
+    { id: 'indexation', label: 'Indexation' },
+    { id: 'parametres', label: 'Paramètres' },
+  ] },
 ] as const;
 
-type Section = typeof sections[number]['id'];
+type NavigationItem = typeof navigation[number]['sections'][number];
+const sections: readonly NavigationItem[] = navigation.flatMap<NavigationItem>((group) => group.sections);
+type Section = NavigationItem['id'];
 type GallerySection = Exclude<Section, 'indexation' | 'parametres'>;
 
 type AvailabilityFilter = PhotoSummary['availability'] | 'all';
@@ -129,7 +138,7 @@ export function LibraryNavigation({
     }
   }, [section]);
 
-  const title = sections.find(({ id }) => id === section)?.label;
+  const title = sections.find(({ id }) => id === section)?.label ?? sections[0].label;
   const gallery = section === 'indexation' || section === 'parametres' || section === 'dossiers' ? null : section;
   const context = (gallery && galleries[gallery]) || emptyGallery;
   const searching = gallery === 'phototheque' && searchState.status !== 'idle';
@@ -151,6 +160,10 @@ export function LibraryNavigation({
     if (context.availability === 'all') return photos;
     return photos.filter((photo) => photo.availability === context.availability);
   }, [context.availability, photos]);
+  const criteria = searchState.status === 'ready' ? searchState.criteria : null;
+  const unfiltered = criteria && ('query' in criteria ? !criteria.query
+    : !criteria.visual_text && !criteria.filters.person_ids.length && !criteria.filters.place_id
+      && !criteria.filters.dates && !criteria.filters.objects.length);
   const selected = useMemo(
     () => context.selection.size > 0 ? visible.find(({ id }) => context.selection.has(id)) : undefined,
     [context.selection, visible],
@@ -230,71 +243,108 @@ export function LibraryNavigation({
   return (
     <div className="library-shell">
       <header className="library-toolbar">
-        <p className="whitespace-nowrap text-lg font-semibold">Photo Finder</p>
+        <p className="library-brand"><Icon name="brand" size={18} />Photo Finder</p>
         <form
-          className="library-search flex flex-wrap items-center gap-2"
+          className="library-search"
           role="search"
           onSubmit={(event) => {
             event.preventDefault();
             submitSearch(query, keyword);
           }}
         >
-          <label htmlFor="library-search-query" className="sr-only">Rechercher des photos</label>
-          <input
-            className="library-field min-w-0 flex-1"
-            id="library-search-query"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Rechercher des photos"
-          />
-          <label className="flex items-center gap-2 text-sm">
-            Mot-clé exact
+          <div className="library-search-query">
+            <label htmlFor="library-search-query" className="sr-only">Rechercher des photos</label>
+            <Icon name="search" size={18} />
+            <input
+              className="library-field"
+              id="library-search-query"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Rechercher…"
+            />
+          </div>
+          <label className="library-search-keyword">
+            <span>Mot-clé exact</span>
             <input className="library-field" value={keyword} onChange={(event) => setKeyword(event.target.value)} />
           </label>
-          <ActionButton variant="primary" type="submit">Rechercher</ActionButton>
-          {(query || keyword || page?.visual_text || page?.filters.objects.length) ? (
-            <ActionButton variant="ghost" onClick={() => {
-              setQuery('');
-              setKeyword('');
-              submitSearch('', '');
-            }}>
-              Réinitialiser
-            </ActionButton>
-          ) : null}
+          <div className="library-search-actions">
+            <ActionButton variant="primary" type="submit">Rechercher</ActionButton>
+            {(query || keyword || page?.visual_text || page?.filters.objects.length || page?.filters.person_ids.length
+              || page?.filters.place_id || page?.filters.dates || page?.suggestions.length) ? (
+              <ActionButton variant="ghost" className="inline-flex items-center gap-1.5"
+                aria-label="Réinitialiser" title="Réinitialiser" onClick={() => {
+                setQuery('');
+                setKeyword('');
+                submitSearch('', '');
+                document.getElementById('library-search-query')?.focus();
+              }}>
+                <Icon name="close" /> <span className="library-reset-label">Réinitialiser</span>
+              </ActionButton>
+            ) : null}
+          </div>
         </form>
       </header>
 
       <nav className="library-sidebar" aria-label="Rubriques">
-        <ul className="library-links">
-          {sections.map(({ id, label }) => (
-            <li key={id}>
-              <a className="library-link" href={`#${id}`} aria-current={id === section ? 'page' : undefined}>
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
+        {navigation.map(({ label, sections: links }) => (
+          <div className="library-nav-group" key={label}>
+            <p className="library-nav-label">{label}</p>
+            <ul className="library-links" aria-label={label}>
+              {links.map(({ id, label }) => (
+                <li key={id}>
+                  <a className="library-link" href={`#${id}`} aria-current={id === section ? 'page' : undefined}>
+                    <Icon name={id} size={18} /> {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
 
       <main className="library-viewport" ref={viewport} tabIndex={-1} aria-labelledby="section-title">
         <div className="library-content" data-details={showDetails}>
           <section className="min-w-0">
             <div className="library-section-header">
-              <h1 id="section-title" ref={heading} tabIndex={-1} className="text-2xl font-semibold">
-                {title}
-              </h1>
+              <div className="library-section-title">
+                <h1 id="section-title" ref={heading} tabIndex={-1} className="text-2xl font-semibold">{title}</h1>
+                {gallery && (!searching || page) && (
+                  <p className="library-result-count" aria-live="polite">
+                    {visible.length.toLocaleString('fr')} {visible.length === 1 ? 'photo' : 'photos'}
+                  </p>
+                )}
+              </div>
               {gallery && (
-                <ActionButton aria-expanded={showDetails} aria-controls="photo-details" onClick={() => setDetailsOpen(!detailsOpen)}>
-                  Détails
-                </ActionButton>
+                <div className="library-gallery-actions">
+                  <label className="library-availability">
+                    Disponibilité
+                    <select
+                      className="library-field"
+                      value={context.availability}
+                      onChange={(event) => {
+                        updateGallery({ availability: event.target.value as AvailabilityFilter });
+                        if (viewport.current) viewport.current.scrollTop = 0;
+                      }}
+                    >
+                      <option value="all">Toutes</option>
+                      {Object.entries(availabilityLabels).map(([id, label]) => (
+                        <option key={id} value={id}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <ActionButton className="inline-flex items-center gap-2" aria-expanded={showDetails}
+                    aria-controls="photo-details" onClick={() => setDetailsOpen(!detailsOpen)}>
+                    <Icon name="panel" /> Détails
+                  </ActionButton>
+                </div>
               )}
             </div>
-            {importStatus}
-            {importSucceeded && (
-              <ActionButton className="mb-3" onClick={openImportedPhotos}>
-                Ouvrir la photothèque
-              </ActionButton>
+            {(importStatus || importSucceeded) && (
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                {importStatus}
+                {importSucceeded && <ActionButton onClick={openImportedPhotos}>Ouvrir la photothèque</ActionButton>}
+              </div>
             )}
             {gallery && (
               <>
@@ -304,13 +354,14 @@ export function LibraryNavigation({
                 {searching && searchState.status === 'error' && (
                   <StatusMessage tone="error">La recherche est momentanément indisponible.</StatusMessage>
                 )}
-                {searching && searchState.status === 'ready' && (
+                {searching && criteria && !!page?.suggestions.length && (
                   <StatusMessage tone="ready">
-                    {page?.suggestions.length ? 'Analyse partielle. Des personnes ou des lieux restent à préciser.'
-                      : photos.length === 0 && 'query' in searchState.criteria && !searchState.criteria.query
-                        ? <>La photothèque est vide. <a className="underline" href="#parametres">Ajouter un dossier</a></>
-                      : photos.length === 0 ? 'Aucune photo ne correspond à la recherche.'
-                        : `${photos.length.toLocaleString('fr')} ${photos.length === 1 ? 'photo trouvée' : 'photos trouvées'}.`}
+                    Analyse partielle. Des personnes ou des lieux restent à préciser.
+                  </StatusMessage>
+                )}
+                {searching && unfiltered && photos.length === 0 && !page?.next_cursor && (
+                  <StatusMessage tone="ready">
+                    La photothèque est vide. <a className="underline" href="#parametres">Ajouter un dossier</a>
                   </StatusMessage>
                 )}
                 {searching && page && searchState.status !== 'pending' && (
@@ -321,28 +372,13 @@ export function LibraryNavigation({
                     onEdit={(filters, suggestion, selected) => {
                       if (selected) setFilterLabels((previous) => new Map(previous).set(selected.id, selected.label));
                       if (viewport.current) viewport.current.scrollTop = 0;
+                      heading.current?.focus({ preventScroll: true });
                       setViewer(null);
                       setKeyword(filters.objects[0] ?? '');
                       void search.edit(filters, page, suggestion);
                     }}
                   />
                 )}
-                <label className="mb-5 flex flex-wrap items-center gap-2 text-sm">
-                  Disponibilité
-                  <select
-                    className="library-field"
-                    value={context.availability}
-                    onChange={(event) => {
-                      updateGallery({ availability: event.target.value as AvailabilityFilter });
-                      if (viewport.current) viewport.current.scrollTop = 0;
-                    }}
-                  >
-                    <option value="all">Toutes</option>
-                    {Object.entries(availabilityLabels).map(([id, label]) => (
-                      <option key={id} value={id}>{label}</option>
-                    ))}
-                  </select>
-                </label>
                 {visible.length > 0 ? (
                   <VirtualPhotoGrid
                     lookup={searching ? readDetails : undefined}
@@ -356,8 +392,10 @@ export function LibraryNavigation({
                     focusRequest={focusRequest}
                     viewportRef={viewport}
                   />
-                ) : (!searching || photos.length > 0) && (
-                  <p className="library-muted">{photos.length === 0 ? 'Aucune photo chargée.' : 'Aucune photo ne correspond à ces critères.'}</p>
+                ) : (!searching || (criteria && (!unfiltered || photos.length > 0 || page?.next_cursor))) && (
+                  <p className="library-muted" role="status">
+                    {!searching && photos.length === 0 ? 'Aucune photo chargée.' : 'Aucune photo chargée ne correspond à ces critères.'}
+                  </p>
                 )}
                 {searching && page?.next_cursor && (
                   <ActionButton
