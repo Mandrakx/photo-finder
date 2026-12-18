@@ -335,6 +335,14 @@ try {
                     $labels = $app.FindAll($scope,[Windows.Automation.Condition]::TrueCondition) |
                         ForEach-Object {$_.Current.Name}
                     if (!($labels -match '(?<!\d)1 photo indexée')) { throw 'Statut indexé absent après redémarrage.' }
+                    $catalog = $app.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
+                        $elementType::NameProperty, 'Présence dans le catalogue · Inclus'))
+                    if (!$catalog) { throw 'Case du catalogue absente.' }
+                    $toggle = Get-Pattern $catalog ([Windows.Automation.TogglePattern]::Pattern)
+                    if ($toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) {
+                        throw 'Le dossier déjà indexé doit avoir une case du catalogue cochée.'
+                    }
+
                     Assert-Source
                     'Arbre natif : racine et photo conservées après redémarrage.'
                     continue

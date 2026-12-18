@@ -240,6 +240,13 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
           <FolderCheckbox name={name} state={state} disabled={Boolean(indexing)} onChange={() => {
             setRules((old) => ({ ...old, [location.root.id]: setFolderCheck(location.path, old[location.root.id] ?? [], state !== true) }));
           }} />
+          {indexed !== undefined && (
+            <input type="checkbox" className="folder-check" checked={indexed > 0} disabled
+              aria-label={'Présence dans le catalogue · ' + name}
+              title={indexed > 0
+                ? 'Ce dossier ou ses sous-dossiers contiennent des photos indexées.'
+                : 'Aucune photo de cette branche dans le catalogue.'} />
+          )}
           <button type="button" className="folder-name" onClick={() => {
             setActive(location);
             setSelected(undefined);
@@ -275,7 +282,7 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
             Indexer la sélection
           </ActionButton>
         </div>
-        <p className="library-muted">Une coche inclut le dossier et ses sous-dossiers. Une barre indique une sélection partielle.</p>
+        <p className="library-muted">La première case sélectionne la branche à indexer. Une barre indique une sélection partielle. La seconde case est cochée si le catalogue contient déjà des photos de cette branche.</p>
         {overview && <dl className="folder-metrics" aria-label="Taille de la photothèque et de l’index">
           <div><dt>Dossiers indexés</dt><dd>{unit.format(overview.folders)}</dd></div>
           <div><dt>Fichiers indexés</dt><dd>{unit.format(overview.files)}</dd></div>
