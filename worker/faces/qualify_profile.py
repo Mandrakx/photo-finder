@@ -1,4 +1,4 @@
-"""Mesurer les repères visibles de YuNet sur deux vues de profil annotées."""
+"""Mesurer les repères de profil et le rappel de YuNet sur des scènes annotées."""
 
 import argparse
 import json
@@ -38,6 +38,15 @@ WEDDING_SCENE = {
     "invite_partiellement_masque": (166, 178, 268, 348),
 }
 
+# Copie OBJ-005-B (1024 × 682), cadres fixés à vue avant inférence.
+# La troisième personne tourne le dos et ne présente aucun visage visible.
+BEACH_FILE = "68a6b366ad1a361d.jpg"
+BEACH_DIGEST = "9abed79fef65fcd6a5c413b15775fe1d3a8b722486f0fe8f7184483fe9d1247e"
+BEACH_SCENE = {
+    "premier_plan": (655, 121, 699, 177),
+    "arriere_plan": (893, 32, 927, 71),
+}
+
 
 def detections(source, size, model):
     preview = source.resize((size, round(size * source.height / source.width)), Image.Resampling.LANCZOS)
@@ -50,8 +59,8 @@ def detections(source, size, model):
         yield box, face
 
 
-def measure_scene(source, size, model):
-    remaining = dict(WEDDING_SCENE)
+def measure_scene(source, size, model, annotations):
+    remaining = dict(annotations)
     matched = {}
     false_positives = 0
     for box, _ in detections(source, size, model):
@@ -91,11 +100,14 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--wedding", action="store_true", help="Mesurer le profil de la copie de mariage OBJ-005-B")
     modes.add_argument("--wedding-scene", action="store_true", help="Mesurer les quatre visages en contexte")
+    modes.add_argument("--beach-scene", action="store_true", help="Mesurer les deux petits visages sur la plage")
     args = parser.parse_args()
     before = manifest(args.samples)
     name, digest, box, visible = "camera.png", DIGEST, FACE, VISIBLE
     if args.wedding or args.wedding_scene:
         name, digest, box, visible = WEDDING_FILE, WEDDING_DIGEST, WEDDING_FACE, WEDDING_VISIBLE
+    elif args.beach_scene:
+        name, digest = BEACH_FILE, BEACH_DIGEST
     if before[name][2] != digest:
         raise ValueError("Copie différente de celle annotée")
     with Image.open(args.samples / name) as image:
@@ -103,8 +115,9 @@ def main():
     if args.wedding:
         source = source.crop(WEDDING_CROP)
     for size in (384, 512):
-        if args.wedding_scene:
-            result = measure_scene(source, size, args.model)
+        if args.wedding_scene or args.beach_scene:
+            annotations = BEACH_SCENE if args.beach_scene else WEDDING_SCENE
+            result = measure_scene(source, size, args.model, annotations)
         else:
             result = measure(source, size, args.model, box, visible)
         if manifest(args.samples) != before:
