@@ -67,7 +67,7 @@ function Check-ViewerPhoto([string]$name, [double]$tileHeight, [switch]$FineDeta
 }
 
 function Check-ViewerMetadata([string]$name) {
-    $panel = Find-Control $app $elementType::AutomationIdProperty 'viewer-metadata'
+    $panel = Find-Control $app $elementType::AutomationIdProperty 'viewer-panel'
     $fixture = $viewerFixtures[$name]
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {

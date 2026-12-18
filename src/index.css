@@ -1033,12 +1033,6 @@
     background: rgb(103 232 249 / 15%);
   }
 
-  .viewer-objects,
-  .viewer-faces {
-    max-height: 25dvh;
-    overflow: auto;
-  }
-
   .viewer-region[data-highlighted="true"] {
     outline: 2px solid currentColor;
     outline-offset: 2px;

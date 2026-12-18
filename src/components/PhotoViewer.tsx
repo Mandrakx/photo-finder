@@ -11,13 +11,9 @@ import { availabilityLabels, type PhotoSummary } from './VirtualPhotoGrid';
 const zoomLevels = [1, 1.5, 2, 3, 4];
 const centered = { x: 0, y: 0 };
 const confidence = new Intl.NumberFormat('fr', { style: 'percent', maximumFractionDigits: 1 });
-type PanelControls = {
-  metadataOpen: boolean;
-  onToggleMetadata: () => void;
-  objectsOpen: boolean;
-  onToggleObjects: () => void;
-  facesOpen: boolean;
-  onToggleFaces: () => void;
+type ViewerPanel = 'metadata' | 'objects' | 'faces';
+const panelTitles: Record<ViewerPanel, string> = {
+  metadata: 'Métadonnées', objects: 'Objets détectés', faces: 'Visages',
 };
 
 type FaceState =
@@ -42,9 +38,14 @@ type ViewerProps = {
 
 function ViewerContents({
   photo, index, count, loadThumbnail, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
-  metadataOpen, onToggleMetadata, personalKeywords, personalText, objectDetection, objectsOpen, onToggleObjects,
-  faceDetection, facesOpen, onToggleFaces,
-}: ViewerProps & PanelControls & { fullscreen: boolean; onFullscreen: () => void; fullscreenError: boolean }) {
+  panel, onTogglePanel, personalKeywords, personalText, objectDetection, faceDetection,
+}: ViewerProps & {
+  panel: ViewerPanel | null;
+  onTogglePanel: (panel: ViewerPanel) => void;
+  fullscreen: boolean;
+  onFullscreen: () => void;
+  fullscreenError: boolean;
+}) {
   const [zoomIndex, setZoomIndex] = useState(0);
   const [offset, setOffset] = useState(centered);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -121,9 +122,9 @@ function ViewerContents({
     thumbnailUrl: cached ?? photo.thumbnailUrl,
   }, failed);
   const url = source?.url;
-  const automaticRegions = objectsOpen && source?.kind === 'preview' ? objects?.regions : undefined;
+  const automaticRegions = panel === 'objects' && source?.kind === 'preview' ? objects?.regions : undefined;
   const faces = faceState.status === 'ready' ? faceState.faces : [];
-  const visibleFaces = facesOpen && source?.kind === 'preview' ? faces : [];
+  const visibleFaces = panel === 'faces' && source?.kind === 'preview' ? faces : [];
   const showRegions = !!photo.regions?.length || !!automaticRegions?.length || visibleFaces.length > 0;
   let faceStatus: string;
   switch (faceState.status) {
@@ -181,7 +182,7 @@ function ViewerContents({
 
   function useShortcut(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.target instanceof HTMLElement && event.target.closest('.viewer-metadata')) return;
+    if (event.target instanceof HTMLElement && event.target.closest('.viewer-panel')) return;
     switch (event.key) {
       case 'ArrowLeft': event.shiftKey ? pan(64, 0) : onStep(-1); break;
       case 'ArrowRight': event.shiftKey ? pan(-64, 0) : onStep(1); break;
@@ -197,24 +198,23 @@ function ViewerContents({
   }
 
   return (
-    <div className="viewer-layout" data-metadata={metadataOpen} onKeyDown={useShortcut}>
+    <div className="viewer-layout" data-panel={panel !== null} onKeyDown={useShortcut}>
       <header className="viewer-toolbar">
         <h2 id="viewer-title" className="min-w-0 break-words text-lg font-semibold">{photo.title}</h2>
         <div className="viewer-toolbar-actions">
-          <ActionButton
-            aria-expanded={metadataOpen}
-            aria-controls={metadataOpen ? 'viewer-metadata' : undefined}
-            onClick={onToggleMetadata}
-          >Métadonnées</ActionButton>
+          <ActionButton aria-pressed={panel === 'metadata'} aria-controls="viewer-panel"
+            onClick={() => onTogglePanel('metadata')}>
+            Métadonnées
+          </ActionButton>
           {objectDetection && (
-            <ActionButton aria-expanded={objectsOpen} aria-controls={objectsOpen ? 'viewer-objects' : undefined}
-              onClick={onToggleObjects}>
+            <ActionButton aria-pressed={panel === 'objects'} aria-controls="viewer-panel"
+              onClick={() => onTogglePanel('objects')}>
               Objets détectés
             </ActionButton>
           )}
           {faceDetection && (
-            <ActionButton aria-expanded={facesOpen} aria-controls={facesOpen ? 'viewer-faces' : undefined}
-              onClick={onToggleFaces}>
+            <ActionButton aria-pressed={panel === 'faces'} aria-controls="viewer-panel"
+              onClick={() => onTogglePanel('faces')}>
               Visages
             </ActionButton>
           )}
@@ -283,32 +283,13 @@ function ViewerContents({
           </div>
         )}
       </div>
-      {metadataOpen && <PhotoMetadata metadata={photo.metadata} personalKeywords={personalKeywords}
-        personalText={personalText} regions={photo.regions} />}
-      <div className="viewer-controls">
-        <div className="viewer-actions" role="group" aria-label="Navigation entre les photos">
-          <ActionButton disabled={index === 0} onClick={() => onStep(-1)}>Précédente</ActionButton>
-          <ActionButton disabled={index === count - 1} onClick={() => onStep(1)}>Suivante</ActionButton>
-          <p className="library-muted whitespace-nowrap tabular-nums" role="status">{index + 1} / {count}</p>
-        </div>
-        <div className="viewer-actions" role="group" aria-label="Zoom">
-          <ActionButton disabled={!source || zoomIndex === 0} aria-label="Réduire le zoom" onClick={() => changeZoom(-1)}>−</ActionButton>
-          <ActionButton disabled={!source} className="whitespace-nowrap tabular-nums"
-            aria-label={`Zoom ${zoom * 100} %. Réinitialiser à 100 %`} onClick={resetZoom}>
-            {zoom * 100} %
-          </ActionButton>
-          <ActionButton disabled={!source || zoomIndex === zoomLevels.length - 1} aria-label="Agrandir le zoom" onClick={() => changeZoom(1)}>+</ActionButton>
-        </div>
-        <div className="viewer-actions viewer-display">
-          <ActionButton aria-pressed={fullscreen} onClick={onFullscreen}>Plein écran</ActionButton>
-          <p className="library-muted text-sm" role="status">
-            {source?.kind === 'thumbnail' && 'Aperçu de la miniature. '}
-            {photo.availability !== 'available' && `Original indisponible — ${availabilityLabels[photo.availability]}. `}
-            {fullscreenError && 'Le plein écran système est indisponible.'}
-          </p>
-        </div>
-        {objectsOpen && (
-          <section id="viewer-objects" aria-label="Objets détectés" className="viewer-objects">
+      <section id="viewer-panel" className="viewer-panel" hidden={!panel}
+        aria-labelledby={panel ? 'viewer-panel-title' : undefined} tabIndex={0}>
+        {panel && <h3 id="viewer-panel-title" className="mb-3 font-semibold">{panelTitles[panel]}</h3>}
+        {panel === 'metadata' && <PhotoMetadata metadata={photo.metadata} personalKeywords={personalKeywords}
+          personalText={personalText} regions={photo.regions} />}
+        {panel === 'objects' && (
+          <div className="grid gap-3 justify-items-start">
             <ActionButton variant="primary" disabled={analyzing || (objects === undefined && !objectError) || photo.availability !== 'available'}
               onClick={() => { void analyzeObjects(); }}>
               Analyser les objets
@@ -332,10 +313,10 @@ function ViewerContents({
                 )}
               </>
             )}
-          </section>
+          </div>
         )}
-        {facesOpen && (
-          <section id="viewer-faces" aria-label="Détection des visages" className="viewer-faces">
+        {panel === 'faces' && (
+          <div className="grid gap-3 justify-items-start">
             {faceState.status !== 'ready' && (
               <ActionButton
                 disabled={faceState.status === 'loading' || faceState.status === 'analyzing' || photo.availability !== 'available'}
@@ -351,8 +332,31 @@ function ViewerContents({
             {selectedFace !== undefined && visibleFaces[selectedFace] && (
               <p id="viewer-face-selection" role="status">Visage {selectedFace + 1} sélectionné · {confidence.format(visibleFaces[selectedFace].score)}</p>
             )}
-          </section>
+          </div>
         )}
+      </section>
+      <div className="viewer-controls">
+        <div className="viewer-actions" role="group" aria-label="Navigation entre les photos">
+          <ActionButton disabled={index === 0} onClick={() => onStep(-1)}>Précédente</ActionButton>
+          <ActionButton disabled={index === count - 1} onClick={() => onStep(1)}>Suivante</ActionButton>
+          <p className="library-muted whitespace-nowrap tabular-nums" role="status">{index + 1} / {count}</p>
+        </div>
+        <div className="viewer-actions" role="group" aria-label="Zoom">
+          <ActionButton disabled={!source || zoomIndex === 0} aria-label="Réduire le zoom" onClick={() => changeZoom(-1)}>−</ActionButton>
+          <ActionButton disabled={!source} className="whitespace-nowrap tabular-nums"
+            aria-label={`Zoom ${zoom * 100} %. Réinitialiser à 100 %`} onClick={resetZoom}>
+            {zoom * 100} %
+          </ActionButton>
+          <ActionButton disabled={!source || zoomIndex === zoomLevels.length - 1} aria-label="Agrandir le zoom" onClick={() => changeZoom(1)}>+</ActionButton>
+        </div>
+        <div className="viewer-actions viewer-display">
+          <ActionButton aria-pressed={fullscreen} onClick={onFullscreen}>Plein écran</ActionButton>
+          <p className="library-muted text-sm" role="status">
+            {source?.kind === 'thumbnail' && 'Aperçu de la miniature. '}
+            {photo.availability !== 'available' && `Original indisponible — ${availabilityLabels[photo.availability]}. `}
+            {fullscreenError && 'Le plein écran système est indisponible.'}
+          </p>
+        </div>
         <p id="viewer-help" className="sr-only">
           Les flèches gauche et droite changent de photo. Les touches + et − modifient le zoom, et 0 le réinitialise. Maintenez Maj et utilisez les flèches pour déplacer l’image. Échap ferme la visionneuse.
         </p>
@@ -366,9 +370,9 @@ export function PhotoViewer(props: ViewerProps) {
   const screen = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
-  const [metadataOpen, setMetadataOpen] = useState(false);
-  const [objectsOpen, setObjectsOpen] = useState(false);
-  const [facesOpen, setFacesOpen] = useState(false);
+  const [panel, setPanel] = useState<ViewerPanel | null>(null);
+  const available = (panel === 'objects' && !props.objectDetection) || (panel === 'faces' && !props.faceDetection)
+    ? null : panel;
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -423,12 +427,8 @@ export function PhotoViewer(props: ViewerProps) {
           fullscreen={fullscreen}
           onFullscreen={toggleFullscreen}
           fullscreenError={fullscreenError}
-          metadataOpen={metadataOpen}
-          onToggleMetadata={() => setMetadataOpen((open) => !open)}
-          objectsOpen={objectsOpen && !!props.objectDetection}
-          onToggleObjects={() => setObjectsOpen((open) => !open)}
-          facesOpen={facesOpen && !!props.faceDetection}
-          onToggleFaces={() => setFacesOpen((open) => !open)}
+          panel={available}
+          onTogglePanel={(next) => setPanel((current) => current === next ? null : next)}
         />
       </div>
     </dialog>
