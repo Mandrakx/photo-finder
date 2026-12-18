@@ -4,7 +4,7 @@
 
 **[ADR-0020](0020-original-files-immutability.md) s’applique à toutes les décisions.** Les originaux et leurs dossiers restent strictement en lecture seule. [ADR-0027](0027-proportionate-security.md) limite la sécurité à cet invariant.
 
-Les 17 décisions `Accepted` fixent les règles de conception. Les 5 décisions `Proposed` désignent des technologies candidates à valider sur la machine cible. Le statut indique le choix technique, indépendamment de l’avancement du code.
+Les décisions `Accepted` fixent les règles de conception. Les décisions `Proposed` désignent des solutions candidates à valider sur la machine cible. Le statut indique le choix technique, indépendamment de l’avancement du code.
 
 | Référence | Décision | Statut |
 |---|---|---|
@@ -34,6 +34,7 @@ Les 17 décisions `Accepted` fixent les règles de conception. Les 5 décisions 
 | [ADR-0025](0025-local-captions.md) | Décrire les photos localement et indexer les descriptions | Proposed |
 | [ADR-0026](0026-local-gallery-storage.md) | Ouvrir le catalogue local sur des handles vérifiés | Accepted |
 | [ADR-0027](0027-proportionate-security.md) | Proportionner la sécurité à un usage personnel local | Accepted |
+| [ADR-0028](0028-face-retrieval.md) | Retrouver les autres photos après identification d’un visage | Proposed |
 
 ## Faire évoluer une décision
 
