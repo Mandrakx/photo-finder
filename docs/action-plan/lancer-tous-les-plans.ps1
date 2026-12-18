@@ -3,6 +3,7 @@
 .SYNOPSIS
 Exécute successivement les plans Photo Finder via les lanceurs Codex existants.
 .DESCRIPTION
+La série attend la fin d’une exécution Look & Feel déjà en cours.
 Un échec ou un dépassement de durée est enregistré et la série se poursuit.
 Les plans ordinaires précèdent la recherche d’un créneau GPU pour les recettes.
 Code final 1 si un lancement a échoué, 2 si seul le travail GPU est reporté,
@@ -160,6 +161,31 @@ function Wait-GpuSlot {
     } while ([DateTimeOffset]::UtcNow -lt $deadline)
 }
 
+function Wait-PreviousLookAndFeel {
+    $previousLock = Join-Path $repo 'target/look-and-feel/session.lock'
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $nextUpdate = [TimeSpan]::Zero
+    while ($true) {
+        try {
+            $handle = [IO.File]::Open($previousLock, 'Open', 'Read', 'None')
+            $handle.Dispose()
+        } catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] {
+            return
+        } catch [IO.IOException] {
+            # Windows signale un verrou détenu par une violation de partage ou de verrouillage.
+            if (($_.Exception.HResult -band 0xffff) -notin 32, 33) { throw }
+            if ($clock.Elapsed -ge $nextUpdate) {
+                Write-Host "Exécution Look & Feel en cours · série en attente depuis $($clock.Elapsed.ToString('hh\:mm\:ss'))."
+                $nextUpdate = $clock.Elapsed.Add([TimeSpan]::FromMinutes(1))
+            }
+            Start-Sleep -Seconds 5
+            continue
+        }
+        if ($nextUpdate -gt [TimeSpan]::Zero) { Write-Host 'Le verrou Look & Feel est libre. Démarrage de la série.' }
+        return
+    }
+}
+
 function Invoke-Plan([string]$Name, [hashtable]$Plan, [string]$AttemptPath) {
     $scriptPath = Join-Path $PSScriptRoot $Plan.Script
     if (!(Test-Path -LiteralPath $scriptPath -PathType Leaf)) { throw "Lanceur introuvable : $scriptPath" }
@@ -242,6 +268,7 @@ try {
         } | ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding utf8
     }
     Write-Host "Série $id · journaux dans $run"
+    Wait-PreviousLookAndFeel
     $failed = $false
     $gpuDeferred = $false
     foreach ($name in $steps) {
