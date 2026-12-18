@@ -52,6 +52,15 @@ Consulter le [plan d’action détaillé](plan-visages.md) pour les recettes de 
 - Limites — AI-011 reste ouverte. La mesure de charge, les réglages persistants, l’admission réelle entre lots, la reprise et la recette Windows sur deux traitements restent à livrer. La recette RTX 3090 est réservée à un essai GPU. Les trois parcours INT-015 restent ouverts, OBJ-007 et OBJ-008 attendent leurs prérequis, et les seuils OBJ-005 restent écartés pour l’usage local.
 - Suite — Pour AI-011, implémenter la décision de faible utilisation à partir d’échantillons simulés avec seuils de reprise et de suspension, puis la combiner au calendrier. Pour FAC-001, reprendre dès qu’un lot indépendant de copies annotées est disponible. Audit des licences en pause.
 
+- [x] **AI-011-B** Décider de l’admission des lots selon l’inactivité et la charge lissée, seule ou cumulée aux horaires hebdomadaires.
+
+### Reprise après AI-011-B
+
+- Fichiers — `src-tauri/src/background_policy.rs`, export dans `src-tauri/src/lib.rs`, plan, registre et ce TODO. A0 a travaillé en série dans `.worktrees/ai-011-b` depuis `3057d55`. La politique combine l’heure locale avec des mesures datées par une horloge monotone. Elle lisse sur deux échantillons, exige une durée de charge basse avant reprise et applique un seuil distinct de suspension. Le module ne lit et n’écrit aucun fichier. Aucun original n’a été ouvert.
+- Tests — Depuis le worktree, avec le dossier `dist` recopié depuis la branche de départ pour la compilation Tauri, `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --target-dir ../../src-tauri/target` (59 succès, 14 ignorés) et `cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --target-dir ../../src-tauri/target --all-targets -- -D warnings` réussissent. Sept tests d’AI-011-B choisissent explicitement le backend CPU et utilisent des mesures simulées. Les décisions liées à une charge GPU simulée vérifient la logique sans lancer de recette matérielle. `python -X utf8 docs/action-plan/status-v1.py` donne 82/161 DONE.
+- Limites — AI-011 reste TODO. La collecte Windows de l’inactivité et de la charge extérieure, les réglages persistants, leur interface, l’admission réelle entre lots, les pauses et la reprise restent à livrer. La recette RTX 3090 exige une mesure matérielle et reste ouverte. FAC-001 attend des copies annotées indépendantes. Les trois parcours INT-015 restent ouverts, OBJ-007 et OBJ-008 attendent leurs prérequis, et les seuils OBJ-005 restent écartés pour l’usage local.
+- Suite — Raccorder la collecte Windows de l’inactivité et de la charge CPU extérieure, puis brancher la politique avant le chargement du modèle et entre lots. Vérifier la priorité des pauses manuelles et la reprise sur deux traitements avec copies isolées. Préparer séparément la mesure RTX 3090. Audit des licences en pause.
+
 ## Vagues parallèles
 
 En parallèle de FAC-001, réserver AI-011 pour la [planification des calculs lourds](plan-visages.md#planification-des-calculs-lourds). Vérifier ce prérequis avant FAC-004.
