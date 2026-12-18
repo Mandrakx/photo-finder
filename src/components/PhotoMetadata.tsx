@@ -1,5 +1,3 @@
-import { Fragment } from 'react';
-
 const fields = [
   ['takenAt', 'Date de prise de vue'],
   ['utcOffset', 'Décalage horaire'],
@@ -37,55 +35,72 @@ export function PhotoMetadata({ metadata, personalKeywords, personalText, region
   personalText?: string | null;
   regions?: readonly Readonly<{ note: string }>[];
 }) {
+  const present: { label: string; values: { origin: Origin; provenance: string; value: string }[] }[] = [];
+  const absent: string[] = [];
+  for (const [field, label] of fields) {
+    const entry = metadata?.[field];
+    const values = origins.flatMap(([origin, provenance]) => {
+      const value = origin === 'fileDate'
+        ? (field === 'takenAt' && !entry?.extracted?.trim() ? metadata?.takenAt?.fileDate : undefined)
+        : entry?.[origin];
+      return value?.trim() ? [{ origin, provenance, value }] : [];
+    });
+    if (values.length) present.push({ label, values });
+    else absent.push(label);
+  }
+
   return (
-    <section
-      id="viewer-metadata"
-      className="viewer-metadata"
-      aria-labelledby="viewer-metadata-title"
-      tabIndex={0}
-    >
-      <h3 id="viewer-metadata-title" className="font-semibold">Métadonnées</h3>
-      <dl>
-        {fields.map(([field, label]) => {
-          const entry = metadata?.[field];
-          const present = origins.flatMap(([origin, provenance]) => {
-            const value = origin === 'fileDate'
-              ? (field === 'takenAt' && !entry?.extracted?.trim() ? metadata?.takenAt?.fileDate : undefined)
-              : entry?.[origin];
-            return value?.trim() ? [{ origin, provenance, value }] : [];
-          });
-          return (
-            <Fragment key={field}>
+    <>
+      {(present.length > 0 || personalKeywords || personalText !== undefined) && (
+        <dl className="viewer-metadata-list">
+          {present.map(({ label, values }) => (
+            <div key={label}>
               <dt>{label}</dt>
-              {present.length ? present.map(({ origin, provenance, value }) => (
-                <dd key={origin}>
-                  {value} <span className="library-muted">({provenance})</span>
+              {values.map(({ origin, provenance, value }) => (
+                <dd key={origin} className="viewer-metadata-value">
+                  <span>{value}</span>
+                  <span className="viewer-provenance">{provenance}</span>
                 </dd>
-              )) : <dd className="library-muted">Absente</dd>}
-            </Fragment>
-          );
-        })}
-        {personalKeywords && (
-          <>
-            <dt>Tags personnels</dt>
-            <dd>{personalKeywords.length ? personalKeywords.join(', ') : 'Aucun'}</dd>
-          </>
-        )}
-        {personalText !== undefined && (
-          <>
-            <dt>Texte personnel</dt>
-            <dd className="whitespace-pre-wrap break-words">{personalText || 'Aucun'}</dd>
-          </>
-        )}
-      </dl>
+              ))}
+            </div>
+          ))}
+          {personalKeywords && (
+            <div>
+              <dt>Tags personnels</dt>
+              <dd>{personalKeywords.length ? personalKeywords.join(', ') : 'Aucun'}</dd>
+            </div>
+          )}
+          {personalText !== undefined && (
+            <div>
+              <dt>Texte personnel</dt>
+              <dd className="whitespace-pre-wrap">{personalText || 'Aucun'}</dd>
+            </div>
+          )}
+        </dl>
+      )}
       {!!regions?.length && (
         <div className="mt-4">
           <h4 className="font-semibold">Notes sur les zones</h4>
           <ol className="list-decimal space-y-1 pl-5">
-            {regions.map(({ note }, index) => <li className="whitespace-pre-wrap break-words" key={index}>{note}</li>)}
+            {regions.map(({ note }, index) => (
+              <li className="whitespace-pre-wrap" key={index} data-viewer-region={`note-${index}`} tabIndex={0}>{note}</li>
+            ))}
           </ol>
         </div>
       )}
-    </section>
+      {absent.length > 0 && (
+        <details className="viewer-metadata-absent">
+          <summary className="font-semibold">Champs absents ({absent.length})</summary>
+          <dl className="viewer-metadata-list">
+            {absent.map((label) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd className="library-muted">Absente</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+    </>
   );
 }

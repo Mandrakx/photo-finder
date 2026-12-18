@@ -9,12 +9,11 @@ import { availabilityLabels, type PhotoSummary } from './VirtualPhotoGrid';
 const zoomLevels = [1, 1.5, 2, 3, 4];
 const centered = { x: 0, y: 0 };
 const confidence = new Intl.NumberFormat('fr', { style: 'percent', maximumFractionDigits: 1 });
-type PanelControls = {
-  metadataOpen: boolean;
-  onToggleMetadata: () => void;
-  objectsOpen: boolean;
-  onToggleObjects: () => void;
-};
+type ViewerPanel = 'metadata' | 'objects';
+
+function regionKey(target: EventTarget | null) {
+  return target instanceof Element ? target.closest<HTMLElement>('[data-viewer-region]')?.dataset.viewerRegion : undefined;
+}
 
 type ViewerProps = {
   photo: PhotoSummary;
@@ -32,8 +31,14 @@ type ViewerProps = {
 
 function ViewerContents({
   photo, index, count, loadThumbnail, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
-  metadataOpen, onToggleMetadata, personalKeywords, personalText, objectDetection, objectsOpen, onToggleObjects,
-}: ViewerProps & PanelControls & { fullscreen: boolean; onFullscreen: () => void; fullscreenError: boolean }) {
+  panel, onTogglePanel, personalKeywords, personalText, objectDetection,
+}: ViewerProps & {
+  panel: ViewerPanel | null;
+  onTogglePanel: (panel: ViewerPanel) => void;
+  fullscreen: boolean;
+  onFullscreen: () => void;
+  fullscreenError: boolean;
+}) {
   const [zoomIndex, setZoomIndex] = useState(0);
   const [offset, setOffset] = useState(centered);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -43,6 +48,10 @@ function ViewerContents({
   const [objects, setObjects] = useState<ObjectRegions | null>();
   const [analyzing, setAnalyzing] = useState(false);
   const [objectError, setObjectError] = useState(false);
+  const readingObjects = objects === undefined && !analyzing && !objectError;
+  const [hoveredRegion, setHoveredRegion] = useState<string>();
+  const [focusedRegion, setFocusedRegion] = useState<string>();
+  const highlightedRegion = hoveredRegion ?? focusedRegion;
   useEffect(() => {
     if (!objectDetection) return;
     let active = true;
@@ -84,7 +93,7 @@ function ViewerContents({
     thumbnailUrl: cached ?? photo.thumbnailUrl,
   }, failed);
   const url = source?.url;
-  const automaticRegions = objectsOpen && source?.kind === 'preview' ? objects?.regions : undefined;
+  const automaticRegions = panel === 'objects' && source?.kind === 'preview' ? objects?.regions : undefined;
   const showRegions = !!photo.regions?.length || !!automaticRegions?.length;
   const transform = `translate(${offset.x}px, ${offset.y}px) scale(${zoom})`;
 
@@ -123,9 +132,20 @@ function ViewerContents({
     pan(0, 0, zoomLevels[next]);
   }
 
+  function resetZoom() {
+    setZoomIndex(0);
+    setOffset(centered);
+  }
+
+  function togglePanel(next: ViewerPanel) {
+    setHoveredRegion(undefined);
+    setFocusedRegion(undefined);
+    onTogglePanel(next);
+  }
+
   function useShortcut(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.target instanceof HTMLElement && event.target.closest('.viewer-metadata')) return;
+    if (event.target instanceof Element && event.target.closest('.viewer-panel')) return;
     switch (event.key) {
       case 'ArrowLeft': event.shiftKey ? pan(64, 0) : onStep(-1); break;
       case 'ArrowRight': event.shiftKey ? pan(-64, 0) : onStep(1); break;
@@ -134,25 +154,25 @@ function ViewerContents({
       case '+':
       case '=': changeZoom(1); break;
       case '-': changeZoom(-1); break;
-      case '0': setZoomIndex(0); setOffset(centered); break;
+      case '0': resetZoom(); break;
       default: return;
     }
     event.preventDefault();
   }
 
   return (
-    <div className="viewer-layout" data-metadata={metadataOpen} onKeyDown={useShortcut}>
+    <div className="viewer-layout" data-panel={panel !== null} onKeyDown={useShortcut}>
       <header className="viewer-toolbar">
         <h2 id="viewer-title" className="min-w-0 break-words text-lg font-semibold">{photo.title}</h2>
         <div className="viewer-toolbar-actions">
           <ActionButton
-            aria-expanded={metadataOpen}
-            aria-controls={metadataOpen ? 'viewer-metadata' : undefined}
-            onClick={onToggleMetadata}
+            aria-pressed={panel === 'metadata'}
+            aria-controls="viewer-panel"
+            onClick={() => togglePanel('metadata')}
           >Métadonnées</ActionButton>
           {objectDetection && (
-            <ActionButton aria-expanded={objectsOpen} aria-controls={objectsOpen ? 'viewer-objects' : undefined}
-              onClick={onToggleObjects}>
+            <ActionButton aria-pressed={panel === 'objects'} aria-controls="viewer-panel"
+              onClick={() => togglePanel('objects')}>
               Objets détectés
             </ActionButton>
           )}
@@ -187,8 +207,7 @@ function ViewerContents({
             onLoad={({ currentTarget }) => setAspectRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)}
             onError={() => {
               setFailed((previous) => new Set([...previous, source.url]));
-              setZoomIndex(0);
-              setOffset(centered);
+              resetZoom();
               setAspectRatio(undefined);
             }}
           />
@@ -197,6 +216,7 @@ function ViewerContents({
           <div className="viewer-regions" style={{ width: imageBox.width, height: imageBox.height, transform }}>
             {photo.regions?.map(({ x, y, width, height, note }, index) => (
               <span className="viewer-region" key={index}
+                data-highlighted={highlightedRegion === `note-${index}`}
                 style={{ left: `${100 * x}%`, top: `${100 * y}%`, width: `${100 * width}%`, height: `${100 * height}%` }}>
                 <span className="viewer-region-number" aria-hidden="true">{index + 1}</span>
                 <span className="sr-only">{note}</span>
@@ -204,6 +224,7 @@ function ViewerContents({
             ))}
             {automaticRegions?.map(({ x, y, width, height }, index) => (
               <span className="viewer-region viewer-object-region" key={`object-${index}`} aria-hidden="true"
+                data-highlighted={highlightedRegion === `object-${index}`}
                 style={{ left: `${100 * x}%`, top: `${100 * y}%`, width: `${100 * width}%`, height: `${100 * height}%` }}>
                 <span className="viewer-region-number">O{index + 1}</span>
               </span>
@@ -211,51 +232,68 @@ function ViewerContents({
           </div>
         )}
       </div>
-      {metadataOpen && <PhotoMetadata metadata={photo.metadata} personalKeywords={personalKeywords}
-        personalText={personalText} regions={photo.regions} />}
-      <div className="viewer-controls">
-        <div className="viewer-actions">
-          <ActionButton disabled={index === 0} onClick={() => onStep(-1)}>Précédente</ActionButton>
-          <ActionButton disabled={index === count - 1} onClick={() => onStep(1)}>Suivante</ActionButton>
-          <ActionButton disabled={!source || zoomIndex === 0} aria-label="Réduire le zoom" onClick={() => changeZoom(-1)}>−</ActionButton>
-          <span aria-label="Zoom">{zoom * 100} %</span>
-          <ActionButton disabled={!source || zoomIndex === zoomLevels.length - 1} aria-label="Agrandir le zoom" onClick={() => changeZoom(1)}>+</ActionButton>
-          <ActionButton aria-pressed={fullscreen} onClick={onFullscreen}>Plein écran</ActionButton>
-        </div>
-        <p className="library-muted" role="status">
-          {source?.kind === 'thumbnail' && 'Aperçu de la miniature. '}
-          {photo.availability !== 'available' && `Original indisponible — ${availabilityLabels[photo.availability]}. `}
-          {fullscreenError && 'Le plein écran système est indisponible. '}
-          {index + 1} / {count}
-        </p>
-        {objectsOpen && (
-          <section id="viewer-objects" aria-label="Objets détectés" className="viewer-objects">
-            <ActionButton variant="primary" disabled={analyzing || (objects === undefined && !objectError) || photo.availability !== 'available'}
+      <section id="viewer-panel" className="viewer-panel" hidden={!panel}
+        aria-labelledby={panel ? 'viewer-panel-title' : undefined} tabIndex={0}
+        onPointerOver={(event) => setHoveredRegion(regionKey(event.target))}
+        onPointerLeave={() => setHoveredRegion(undefined)}
+        onFocus={(event) => setFocusedRegion(regionKey(event.target))}
+        onBlur={(event) => setFocusedRegion(regionKey(event.relatedTarget))}
+      >
+        {panel && <h3 id="viewer-panel-title" className="mb-3 font-semibold">{panel === 'metadata' ? 'Métadonnées' : 'Objets détectés'}</h3>}
+        {panel === 'metadata' && <PhotoMetadata metadata={photo.metadata} personalKeywords={personalKeywords}
+          personalText={personalText} regions={photo.regions} />}
+        {panel === 'objects' && (
+          <div className="grid gap-3 justify-items-start">
+            <ActionButton variant="primary" busy={analyzing}
+              disabled={readingObjects || photo.availability !== 'available'}
               onClick={() => { void analyzeObjects(); }}>
               Analyser les objets
             </ActionButton>
-            <p role="status" className="library-muted">
+            <p role="status" className="library-muted text-sm">
               {analyzing ? 'Analyse des objets en cours…' : objectError ? 'Analyse des objets indisponible.'
-                : objects === undefined ? 'Lecture de l’analyse…' : objects === null ? 'Photo non analysée.'
-                : objects.regions.length === 0 ? 'Aucun objet détecté.' : ''}
+                : readingObjects ? 'Lecture de l’analyse…' : objects === null ? 'Photo non analysée.'
+                : objects?.regions.length === 0 ? 'Aucun objet détecté.' : ''}
               {objects?.regions.length && source?.kind !== 'preview' ? ' Aperçu indisponible pour les zones.' : null}
             </p>
-            {objects && (
-              <>
-                <p className="library-muted break-all">Modèle {objects.model_id} · Révision {objects.model_version}</p>
-                {!!objects.regions.length && (
-                  <ol aria-label="Zones détectées">
-                    {objects.regions.map(({ label_fr, score }, index) => (
-                      <li key={index}>O{index + 1} · {label_fr} · {confidence.format(score)}</li>
-                    ))}
-                  </ol>
-                )}
-              </>
+            {!!objects?.regions.length && (
+              <ol className="viewer-object-list" aria-label="Zones détectées" role="list">
+                {objects.regions.map(({ label_fr, score }, index) => (
+                  <li key={index} data-viewer-region={`object-${index}`} tabIndex={automaticRegions ? 0 : undefined}>
+                    <span className="library-muted">O{index + 1}</span>
+                    <strong className="font-semibold">{label_fr}</strong>
+                    <span className="tabular-nums">{confidence.format(score)}</span>
+                  </li>
+                ))}
+              </ol>
             )}
-          </section>
+            {objects && <p className="library-muted text-xs">Modèle {objects.model_id} · Révision {objects.model_version}</p>}
+          </div>
         )}
+      </section>
+      <div className="viewer-controls">
+        <div className="viewer-actions" role="group" aria-label="Navigation entre les photos">
+          <ActionButton disabled={index === 0} onClick={() => onStep(-1)}>Précédente</ActionButton>
+          <ActionButton disabled={index === count - 1} onClick={() => onStep(1)}>Suivante</ActionButton>
+          <p className="library-muted whitespace-nowrap tabular-nums" role="status">{index + 1} / {count}</p>
+        </div>
+        <div className="viewer-actions" role="group" aria-label="Zoom">
+          <ActionButton disabled={!source || zoomIndex === 0} aria-label="Réduire le zoom" onClick={() => changeZoom(-1)}>−</ActionButton>
+          <ActionButton disabled={!source} className="whitespace-nowrap tabular-nums"
+            aria-label={`Zoom ${zoom * 100} %. Réinitialiser à 100 %`} onClick={resetZoom}>
+            {zoom * 100} %
+          </ActionButton>
+          <ActionButton disabled={!source || zoomIndex === zoomLevels.length - 1} aria-label="Agrandir le zoom" onClick={() => changeZoom(1)}>+</ActionButton>
+        </div>
+        <div className="viewer-actions viewer-display">
+          <ActionButton aria-pressed={fullscreen} onClick={onFullscreen}>Plein écran</ActionButton>
+          <p className="library-muted text-sm" role="status">
+            {source?.kind === 'thumbnail' && 'Aperçu de la miniature. '}
+            {photo.availability !== 'available' && `Original indisponible — ${availabilityLabels[photo.availability]}. `}
+            {fullscreenError && 'Le plein écran système est indisponible.'}
+          </p>
+        </div>
         <p id="viewer-help" className="sr-only">
-          Les flèches gauche et droite changent de photo. Les touches + et − modifient le zoom. Maintenez Maj et utilisez les flèches pour déplacer l’image. Échap ferme la visionneuse.
+          Les flèches gauche et droite changent de photo. Les touches + et − modifient le zoom, et 0 le réinitialise. Maintenez Maj et utilisez les flèches pour déplacer l’image. Échap ferme la visionneuse.
         </p>
       </div>
     </div>
@@ -267,8 +305,7 @@ export function PhotoViewer(props: ViewerProps) {
   const screen = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
-  const [metadataOpen, setMetadataOpen] = useState(false);
-  const [objectsOpen, setObjectsOpen] = useState(false);
+  const [panel, setPanel] = useState<ViewerPanel | null>(null);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -323,10 +360,8 @@ export function PhotoViewer(props: ViewerProps) {
           fullscreen={fullscreen}
           onFullscreen={toggleFullscreen}
           fullscreenError={fullscreenError}
-          metadataOpen={metadataOpen}
-          onToggleMetadata={() => setMetadataOpen((open) => !open)}
-          objectsOpen={objectsOpen && !!props.objectDetection}
-          onToggleObjects={() => setObjectsOpen((open) => !open)}
+          panel={panel === 'objects' && !props.objectDetection ? null : panel}
+          onTogglePanel={(next) => setPanel((current) => current === next ? null : next)}
         />
       </div>
     </dialog>
