@@ -1,5 +1,5 @@
 use super::{DisplaySize, FacePersonChoice, Library};
-use crate::background_policy::BackgroundPolicy;
+use crate::background_policy::{BackgroundDecision, BackgroundPolicy, ComputeBackend};
 use crate::worker::scheduler::{
     BackgroundDispatcher, BackgroundWake, BatchWait, DispatchStep, RestSampler,
 };
@@ -183,6 +183,42 @@ impl Library {
         }
     }
 
+    fn with_face_policy<T>(&self, read: impl FnOnce(&mut BackgroundPolicy) -> T) -> io::Result<T> {
+        let mut active = self
+            .face_policy
+            .lock()
+            .map_err(|_| io::Error::other("Horaires indisponibles."))?;
+        if active.is_none() {
+            *active = Some(BackgroundPolicy::from_profile(&self.profile)?);
+        }
+        Ok(read(active.as_mut().unwrap()))
+    }
+
+    pub fn face_schedule_wait(
+        &self,
+        now: NaiveDateTime,
+    ) -> io::Result<Option<super::FaceScheduleWait>> {
+        let decision = self.with_face_policy(|policy| {
+            policy.evaluate(std::time::Instant::now(), now, ComputeBackend::Cpu)
+        })?;
+        let BackgroundDecision::WaitUntil { day, time } = decision else {
+            return Ok(None);
+        };
+        let job_ids: Vec<_> = self
+            .reader()?
+            .unfinished_face_jobs()
+            .map_err(io::Error::other)?
+            .into_iter()
+            .filter(|job| job.checkpoint.state == JobState::Queued)
+            .map(|job| job.spec.job_id)
+            .collect();
+        Ok((!job_ids.is_empty()).then(|| super::FaceScheduleWait {
+            day: day.to_string(),
+            time: time.format("%H:%M").to_string(),
+            job_ids,
+        }))
+    }
+
     pub fn dispatch_profile_face_jobs(
         &self,
         dispatcher: BackgroundDispatcher,
@@ -190,14 +226,7 @@ impl Library {
         publish: impl FnMut(&StoredJob),
     ) -> io::Result<()> {
         self.dispatch_face_jobs_with_admission(dispatcher, local_now, publish, |model, now| {
-            let mut active = self
-                .face_policy
-                .lock()
-                .map_err(|_| io::Error::other("Horaires indisponibles."))?;
-            if active.is_none() {
-                *active = Some(BackgroundPolicy::from_profile(&self.profile)?);
-            }
-            Ok(model.wait_for_cpu(active.as_mut().unwrap(), now))
+            self.with_face_policy(|policy| model.wait_for_cpu(policy, now))
         })
     }
 

@@ -185,6 +185,18 @@ fn analysis_error_line(feature: &str, error: &PublicError) -> String {
 }
 
 #[tauri::command]
+pub(crate) async fn face_schedule_wait(
+    window: WebviewWindow,
+) -> Result<Option<photo_finder::library::FaceScheduleWait>, PublicError> {
+    with_library(window, |library| {
+        library
+            .face_schedule_wait(chrono::Local::now().naive_local())
+            .map_err(io_error)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn background_schedule(
     window: WebviewWindow,
 ) -> Result<photo_finder::library::ScheduleSettings, PublicError> {

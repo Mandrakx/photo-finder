@@ -6,6 +6,13 @@ use serde_json::{json, Value};
 use std::io::{self, Write};
 use std::path::Path;
 
+#[derive(Serialize)]
+pub struct FaceScheduleWait {
+    pub(super) day: String,
+    pub(super) time: String,
+    pub(super) job_ids: Vec<String>,
+}
+
 #[derive(Default, Deserialize, Serialize)]
 pub struct ScheduleSettings {
     pub enabled: bool,

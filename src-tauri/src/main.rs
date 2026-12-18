@@ -74,6 +74,7 @@ fn main() -> tauri::Result<()> {
             gallery::set_personal_text,
             gallery::photo_thumbnail,
             gallery::thumbnail_cache,
+            gallery::face_schedule_wait,
             gallery::background_schedule,
             gallery::save_background_schedule,
             gallery::photo_preview,

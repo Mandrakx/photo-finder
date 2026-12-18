@@ -80,7 +80,31 @@ fn profile_schedule_keeps_face_job_queued_across_reopen() {
             Some(job)
         );
     }
-    assert_eq!(fs::read_to_string(path).unwrap(), settings.to_string());
+    assert_eq!(fs::read_to_string(&path).unwrap(), settings.to_string());
+    let current = Library::open(&fixture.profile).unwrap();
+    let wait = || serde_json::to_value(current.face_schedule_wait(closed).unwrap()).unwrap();
+    let expected = serde_json::json!({"day":"Mon","time":"22:00","job_ids":[job.spec.job_id]});
+    assert_eq!(wait(), expected);
+    assert!(current
+        .face_schedule_wait(monday.and_hms_opt(22, 0, 0).unwrap())
+        .unwrap()
+        .is_none());
+    current.pause_face_job(&job.spec.job_id).unwrap().unwrap();
+    assert!(wait().is_null());
+    current.resume_face_job(&job.spec.job_id).unwrap().unwrap();
+    assert_eq!(wait(), expected);
+    current.save_background_schedule(false, None).unwrap();
+    assert!(wait().is_null());
+    assert_eq!(
+        current
+            .reader()
+            .unwrap()
+            .job(&job.spec.job_id)
+            .unwrap()
+            .unwrap()
+            .attempts,
+        0
+    );
     assert_eq!(source_manifest(&fixture.source), before);
 }
 
