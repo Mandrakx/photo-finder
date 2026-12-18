@@ -177,10 +177,34 @@ function Check-Faces([int]$pass) {
 
     if ($FaceReference -and $pass -eq 2) {
         Check-FaceNameIndex
+        Check-FaceGallerySearch 'Camille U02' @('visage-groupe.jpg')
+        Check-FaceGallerySearch 'Paul U02' @('visage-groupe.jpg', 'visage-reference.jpg')
     }
 
     Assert-Source
     "Passage $pass : orientation EXIF, deux cadres sélectionnables et alignés au zoom, absence et échec distincts, copies intactes."
+}
+
+function Check-FaceGallerySearch([string]$name, [string[]]$expected) {
+    Set-Field (Named $app 'Rechercher des photos') $name
+    Click-Control (Named $app 'Rechercher')
+    $buttons = [Windows.Automation.PropertyCondition]::new(
+        $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $grid = $app.FindFirst($scope, [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, 'Photos'))
+        $actual = @(
+            if ($grid) { $grid.FindAll($scope, $buttons) | ForEach-Object { $_.Current.Name } | Sort-Object }
+        )
+        if (($actual -join '|') -ceq ($expected -join '|')) {
+            "Galerie après redémarrage, $name : $($actual -join ', ')."
+            return
+        }
+        Start-Sleep -Milliseconds 100
+    } while ($timer.Elapsed.TotalSeconds -lt 15)
+    $controls = $app.FindAll($scope, [Windows.Automation.Condition]::TrueCondition) |
+        ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique
+    throw "Recherche $name : vignettes [$($actual -join ', ')], contrôles [$($controls -join ', ')]."
 }
 
 function Read-FaceAssignments([string]$filename) {
