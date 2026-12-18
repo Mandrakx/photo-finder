@@ -668,3 +668,125 @@ fn cpu_dispatch_resumes_the_catalog_without_republishing_completed_work() {
     assert_eq!(before.modified().unwrap(), after.modified().unwrap());
     assert_eq!(hash, blake3::hash(&fs::read(original).unwrap()));
 }
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires qualify-gpu-usage.py --catalog-test on the RTX 3090"]
+fn gpu_catalog_batch_waits_then_computes_on_cuda() {
+    use crate::background_policy::LowUsageWait;
+    use crate::worker::scheduler::RestSampler;
+    use std::{path::PathBuf, process::Command, time::Duration};
+
+    const CUDA_CHECK: &str = r#"
+import torch
+matrix = torch.ones((1024, 1024), device="cuda:0")
+product = matrix @ matrix
+assert product.is_cuda and (product == 1024).all().item()
+"#;
+
+    let profile = PathBuf::from(std::env::var_os("PHOTO_FINDER_GPU_TEST_PROFILE").unwrap());
+    let python = std::env::var_os("PHOTO_FINDER_GPU_TEST_PYTHON").unwrap();
+    let fixture = Fixture::new();
+    let manifest = source_manifest(&fixture.source);
+    let library = Library::open(&fixture.profile).unwrap();
+    library
+        .import_with("source", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let operation = "synthetic-cuda";
+    let spec = JobSpec {
+        job_id: "matrix-batch".into(),
+        operation: operation.into(),
+        source_id: "source".into(),
+        target_id: "matrix".into(),
+        target_revision: 1,
+        configuration: "cuda:0".into(),
+    };
+    let queued = library.enqueue_background_job(&spec, &wake).unwrap();
+    let witness = library
+        .enqueue_background_job(
+            &JobSpec {
+                operation: "another-operation".into(),
+                job_id: "other-batch".into(),
+                ..spec
+            },
+            &wake,
+        )
+        .unwrap();
+    let mut policy = BackgroundPolicy::from_profile(&profile).unwrap();
+    let mut sampler = RestSampler::default();
+    let mut gpu_waits = 0;
+    let start = Instant::now();
+    library
+        .dispatch_background_jobs(
+            dispatcher,
+            operation,
+            || chrono::Local::now().naive_local(),
+            |now, job| {
+                assert!(start.elapsed() < Duration::from_secs(40));
+                assert_eq!(job, queued);
+                if let Some(wait) = sampler.wait_for_backend(&mut policy, now, ComputeBackend::Gpu)
+                {
+                    if matches!(
+                        wait,
+                        BatchWait::Policy(BackgroundDecision::WaitForLowUsage(
+                            LowUsageWait::LoadTooHighOrNotYetStable(ComputeBackend::Gpu)
+                        ))
+                    ) && !profile.join("load-stopped").exists()
+                    {
+                        gpu_waits += 1;
+                        if gpu_waits == 5 {
+                            println!(
+                                "job {} queued at attempt {}: {wait:?}",
+                                job.spec.job_id, job.attempts
+                            );
+                            fs::write(profile.join("observed-wait"), [])?;
+                        }
+                    }
+                    return Ok(DispatchStep::Waiting(wait));
+                }
+                assert!(gpu_waits >= 5 && profile.join("load-stopped").is_file());
+                let running = library.checkpoint_background_job(
+                    &job,
+                    JobCheckpoint {
+                        state: JobState::Running,
+                        ..job.checkpoint
+                    },
+                    &[],
+                )?;
+                let status = Command::new(&python)
+                    .args(["-B", "-c", CUDA_CHECK])
+                    .status()?;
+                assert!(status.success());
+                library.checkpoint_background_job(
+                    &running,
+                    JobCheckpoint {
+                        state: JobState::Completed,
+                        completed: 1,
+                        total: Some(1),
+                        ..running.checkpoint
+                    },
+                    &[],
+                )?;
+                wake.stop();
+                Ok(DispatchStep::NextBatch)
+            },
+        )
+        .unwrap();
+    drop(library);
+    let reopened = Library::open(&fixture.profile).unwrap();
+    let mut reader = reopened.reader().unwrap();
+    let done = reader.job(&queued.spec.job_id).unwrap().unwrap();
+    assert_eq!(done.checkpoint.state, JobState::Completed);
+    assert_eq!(
+        (
+            done.attempts,
+            done.checkpoint.completed,
+            done.checkpoint.total
+        ),
+        (1, 1, Some(1))
+    );
+    assert_eq!(reader.job(&witness.spec.job_id).unwrap(), Some(witness));
+    assert_eq!(source_manifest(&fixture.source), manifest);
+}

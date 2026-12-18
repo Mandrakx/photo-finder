@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -58,8 +59,10 @@ def measure(device_uuid, phase, collector):
     return median(readings)
 
 
-def qualify_admission(executable, device_uuid):
+def qualify_admission(executable, device_uuid, catalog=False):
     test = "worker::scheduler::planning::tests::gpu_batch_waits_for_external_load_then_runs_at_rest"
+    if catalog:
+        test = "library::background_jobs::tests::gpu_catalog_batch_waits_then_computes_on_cuda"
     with TemporaryDirectory() as directory:
         profile = Path(directory)
         config = profile / "config"
@@ -72,7 +75,8 @@ def qualify_admission(executable, device_uuid):
         result = torch.empty_like(matrix)
         with subprocess.Popen(
             [executable, "--exact", test, "--ignored", "--nocapture"],
-            env={**os.environ, "PHOTO_FINDER_GPU_TEST_PROFILE": directory},
+            env={**os.environ, "PHOTO_FINDER_GPU_TEST_PROFILE": directory,
+                 "PHOTO_FINDER_GPU_TEST_PYTHON": sys.executable},
         ) as probe:
             try:
                 deadline = time.monotonic() + 45
@@ -100,6 +104,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--collector-test", help="Rust photo_finder library test executable")
     parser.add_argument("--admission-test", help="Run the real GPU batch admission test")
+    parser.add_argument("--catalog-test", help="Run the catalog dispatcher with a CUDA calculation")
     args = parser.parse_args()
     collector = args.collector_test
     device = torch.cuda.get_device_properties(0)
@@ -107,6 +112,9 @@ def main():
         raise RuntimeError(f"Expected RTX 3090, found {device.name}")
     print(f"{device.name}, torch {torch.__version__}", flush=True)
     device_uuid = str(device.uuid)
+    if args.catalog_test:
+        qualify_admission(args.catalog_test, device_uuid, catalog=True)
+        return
     if args.admission_test:
         qualify_admission(args.admission_test, device_uuid)
         return

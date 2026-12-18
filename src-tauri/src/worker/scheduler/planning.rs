@@ -80,14 +80,23 @@ impl RestSampler {
         policy: &mut BackgroundPolicy,
         local_now: NaiveDateTime,
     ) -> Option<BatchWait> {
+        self.wait_for_backend(policy, local_now, ComputeBackend::Cpu)
+    }
+
+    pub(crate) fn wait_for_backend(
+        &mut self,
+        policy: &mut BackgroundPolicy,
+        local_now: NaiveDateTime,
+        backend: ComputeBackend,
+    ) -> Option<BatchWait> {
         ScheduledBatch {
             policy,
             local_now,
-            backend: ComputeBackend::Cpu,
+            backend,
             blocked_by: None,
             run_now: false,
         }
-        .wait(self, |rest, now| rest.observe(now, ComputeBackend::Cpu))
+        .wait(self, |rest, now| rest.observe(now, backend))
     }
 
     fn observe(&mut self, now: Instant, backend: ComputeBackend) -> Result<UsageSample, Duration> {
