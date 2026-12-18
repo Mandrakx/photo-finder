@@ -17,6 +17,8 @@ Le [schéma d’erreur V1](../../../contracts/v1/error.schema.json) décrit le c
 | `SOURCE_OFFLINE` | Attendre le retour de la source |
 | `GPU_MEMORY` | Réduire le lot puis suspendre à une image |
 | `DISK_FULL` | Suspendre jusqu’à libération d’espace |
+| `FACE_RUNTIME_MISSING` | Signaler l’absence de Python dans le runtime adjacent |
+| `YUNET_WEIGHTS_MISSING` | Signaler les poids YuNet absents du runtime facial |
 | `PREVIEW_UNREADABLE` | Signaler l’aperçu endommagé avant l’inférence |
 | `INTERNAL_ERROR` | Afficher un message générique et arrêter la tentative |
 

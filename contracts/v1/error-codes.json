@@ -27,6 +27,14 @@
     "message": "L’espace de stockage est insuffisant. Libérez de l’espace pour reprendre le traitement.",
     "retryable": true
   },
+  "FACE_RUNTIME_MISSING": {
+    "message": "Le moteur facial est incomplet. Python embarqué est absent.",
+    "retryable": false
+  },
+  "YUNET_WEIGHTS_MISSING": {
+    "message": "Les poids du modèle facial YuNet sont absents.",
+    "retryable": false
+  },
   "PREVIEW_UNREADABLE": {
     "message": "L’aperçu de cette photo est illisible.",
     "retryable": false

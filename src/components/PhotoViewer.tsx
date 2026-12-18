@@ -139,10 +139,12 @@ function ViewerContents({
     case 'loading': faceStatus = 'Lecture de l’analyse des visages…'; break;
     case 'idle': faceStatus = 'Visages non analysés.'; break;
     case 'analyzing': faceStatus = 'Analyse des visages en cours…'; break;
-    case 'error':
-      faceStatus = faceState.diagnostic?.code === 'PREVIEW_UNREADABLE'
-        ? errorCodes.PREVIEW_UNREADABLE.message : 'Analyse des visages indisponible.';
+    case 'error': {
+      const code = faceState.diagnostic?.code;
+      faceStatus = code === 'PREVIEW_UNREADABLE' || code === 'FACE_RUNTIME_MISSING' || code === 'YUNET_WEIGHTS_MISSING'
+        ? errorCodes[code].message : 'Analyse des visages indisponible.';
       break;
+    }
     case 'ready':
       faceStatus = faces.length === 0 ? 'Aucun visage détecté.'
         : faces.length === 1 ? '1 visage détecté.' : String(faces.length) + ' visages détectés.';

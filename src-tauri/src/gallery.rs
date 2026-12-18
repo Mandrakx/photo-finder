@@ -378,6 +378,8 @@ mod tests {
         for (feature, code) in [
             ("objects.analyze", "SOURCE_OFFLINE"),
             ("faces.analyze", "PREVIEW_UNREADABLE"),
+            ("faces.analyze", "FACE_RUNTIME_MISSING"),
+            ("faces.analyze", "YUNET_WEIGHTS_MISSING"),
         ] {
             let error = PublicError::from_code(code);
             let line = analysis_error_line(feature, &error);

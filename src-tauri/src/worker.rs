@@ -98,6 +98,24 @@ pub(crate) fn preview_worker_error(error: WorkerError) -> PublicError {
     })
 }
 
+#[cfg(windows)]
+fn check_face_runtime(runtime: &std::path::Path) -> Result<(), PublicError> {
+    for (relative, missing) in [
+        ("python.exe", "FACE_RUNTIME_MISSING"),
+        ("yunet/model.onnx", "YUNET_WEIGHTS_MISSING"),
+    ] {
+        match runtime.join(relative).metadata() {
+            Ok(metadata) if metadata.is_file() => {}
+            Ok(_) => return Err(PublicError::from_code(missing)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Err(PublicError::from_code(missing));
+            }
+            Err(_) => return Err(PublicError::from_code("UNSAFE_DESTINATION")),
+        }
+    }
+    Ok(())
+}
+
 /// Send a single oriented preview without passing any source path to Python.
 #[cfg(windows)]
 pub(crate) fn infer_preview<'a>(
@@ -117,6 +135,9 @@ pub(crate) fn infer_preview<'a>(
     };
     let runtime =
         installed_runtime().ok_or_else(|| PublicError::from_code("UNSAFE_DESTINATION"))?;
+    if spec == FACES {
+        check_face_runtime(&runtime)?;
+    }
     let token = uuid::Uuid::new_v4();
     let reference = token.to_string();
     let inputs = [PhotoInput {
@@ -145,6 +166,30 @@ pub(crate) fn infer_preview<'a>(
         analysis: spec,
         output: result.output,
     })
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn distinguishes_missing_face_runtime_and_weights() {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        assert_eq!(
+            check_face_runtime(&root).unwrap_err().code(),
+            "FACE_RUNTIME_MISSING"
+        );
+        std::fs::create_dir(&root).unwrap();
+        std::fs::write(root.join("python.exe"), []).unwrap();
+        assert_eq!(
+            check_face_runtime(&root).unwrap_err().code(),
+            "YUNET_WEIGHTS_MISSING"
+        );
+        std::fs::create_dir(root.join("yunet")).unwrap();
+        std::fs::write(root.join("yunet/model.onnx"), []).unwrap();
+        assert!(check_face_runtime(&root).is_ok());
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }
 
 pub mod recovery;
