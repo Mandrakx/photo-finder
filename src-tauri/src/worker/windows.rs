@@ -792,6 +792,7 @@ mod tests {
 
     include!("detector_revision_test.rs");
     include!("vector_revision_test.rs");
+    include!("scheduled_batch_test.rs");
 
     #[test]
     #[ignore = "run tests/qualify-worker.ps1 to prepare an isolated deployment"]

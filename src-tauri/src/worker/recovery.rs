@@ -1,5 +1,5 @@
 //! Reprise bornée d'un lot après saturation GPU. Une étape soumet au plus un lot.
-use super::scheduler::WorkerScheduler;
+use super::scheduler::{BatchOutcome, ScheduledBatch, WorkerScheduler};
 use super::{photo_batches, AnalysisSpec, PhotoBatch, PhotoInput, PhotoResult, WorkerError};
 use std::num::NonZeroUsize;
 use std::time::Duration;
@@ -68,13 +68,45 @@ impl<'a> BatchRecovery<'a> {
         self.advance(|batch| worker.infer_photo_batch(batch, timeout), checkpoint)
     }
 
+    /// Reevaluate admission before the next inference, including after a manual resume.
+    /// Results already awaiting a checkpoint can be committed during a pause.
+    pub fn process_scheduled<E>(
+        &mut self,
+        worker: &WorkerScheduler,
+        request: ScheduledBatch<'_>,
+        timeout: Duration,
+        checkpoint: impl FnOnce(&RecoveryCheckpoint<'a>) -> Result<(), E>,
+    ) -> Result<BatchOutcome<RecoveryState>, RecoveryError<E>> {
+        self.advance_with(
+            |batch| worker.try_infer_scheduled(batch, request, timeout),
+            checkpoint,
+        )
+    }
+
     fn advance<E>(
         &mut self,
         submit: impl for<'b> FnOnce(PhotoBatch<'b>) -> Result<Vec<PhotoResult<'b>>, WorkerError>,
         checkpoint: impl FnOnce(&RecoveryCheckpoint<'a>) -> Result<(), E>,
     ) -> Result<RecoveryState, RecoveryError<E>> {
+        self.advance_with(
+            |batch| submit(batch).map(BatchOutcome::Finished),
+            checkpoint,
+        )
+        .map(|outcome| match outcome {
+            BatchOutcome::Finished(state) => state,
+            BatchOutcome::Waiting(_) => unreachable!("immediate submission"),
+        })
+    }
+
+    fn advance_with<E>(
+        &mut self,
+        submit: impl for<'b> FnOnce(
+            PhotoBatch<'b>,
+        ) -> Result<BatchOutcome<Vec<PhotoResult<'b>>>, WorkerError>,
+        checkpoint: impl FnOnce(&RecoveryCheckpoint<'a>) -> Result<(), E>,
+    ) -> Result<BatchOutcome<RecoveryState>, RecoveryError<E>> {
         if self.state != RecoveryState::Ready {
-            return Ok(self.state);
+            return Ok(BatchOutcome::Finished(self.state));
         }
         if self.staged.is_none() {
             let batch = photo_batches(&self.pending, self.analysis, self.limit)
@@ -82,7 +114,10 @@ impl<'a> BatchRecovery<'a> {
                 .next()
                 .expect("ready recovery has pending items");
             let count = batch.photos().len();
-            let results = submit(batch).map_err(RecoveryError::Worker)?;
+            let results = match submit(batch).map_err(RecoveryError::Worker)? {
+                BatchOutcome::Finished(results) => results,
+                BatchOutcome::Waiting(reason) => return Ok(BatchOutcome::Waiting(reason)),
+            };
             if results.len() != count {
                 return Err(RecoveryError::Worker(WorkerError::InvalidReply));
             }
@@ -130,7 +165,7 @@ impl<'a> BatchRecovery<'a> {
         self.pending = stage.remaining;
         self.limit = stage.next_limit;
         self.state = stage.state;
-        Ok(self.state)
+        Ok(BatchOutcome::Finished(self.state))
     }
 }
 

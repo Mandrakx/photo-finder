@@ -1,0 +1,150 @@
+use super::{Admission, Permit, WorkerError};
+use crate::background_policy::{BackgroundDecision, BackgroundPolicy, ComputeBackend, UsageSample};
+use chrono::NaiveDateTime;
+use std::time::{Duration, Instant};
+
+/// A stop condition supplied by the dispatcher for this job.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BackgroundBlock {
+    ManualPause,
+    ResourcesUnavailable,
+    SourceUnavailable,
+}
+
+pub struct ScheduledBatch<'a> {
+    pub policy: &'a mut BackgroundPolicy,
+    pub local_now: NaiveDateTime,
+    pub backend: ComputeBackend,
+    pub blocked_by: Option<BackgroundBlock>,
+    pub run_now: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BatchWait {
+    Blocked(BackgroundBlock),
+    WorkerBusy,
+    Sampling(Duration),
+    Policy(BackgroundDecision),
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum BatchOutcome<T> {
+    Finished(T),
+    Waiting(BatchWait),
+}
+
+const REST_INTERVAL: Duration = Duration::from_millis(250);
+
+/// Discarded whenever any work starts on this scheduler, including interactive work.
+#[derive(Default)]
+pub(super) struct RestSampler(Option<RestWindow>);
+
+struct RestWindow {
+    started: Instant,
+    #[cfg(windows)]
+    counters: crate::background_usage::WindowsRestUsage,
+}
+
+impl RestSampler {
+    fn observe(&mut self, now: Instant) -> Result<UsageSample, Duration> {
+        let Some(window) = self.0.as_mut() else {
+            self.0 = Some(RestWindow {
+                started: now,
+                #[cfg(windows)]
+                counters: crate::background_usage::WindowsRestUsage::begin(),
+            });
+            return Err(REST_INTERVAL);
+        };
+        let remaining = REST_INTERVAL.saturating_sub(now.duration_since(window.started));
+        if !remaining.is_zero() {
+            return Err(remaining);
+        }
+        window.started = now;
+
+        #[cfg(windows)]
+        return Ok(window.counters.sample());
+        #[cfg(not(windows))]
+        Ok(UsageSample {
+            idle_for: None,
+            cpu_percent: None,
+            gpu_percent: None,
+        })
+    }
+}
+
+impl Admission {
+    pub(super) fn try_scheduled<T>(
+        &self,
+        request: ScheduledBatch<'_>,
+        timeout: Duration,
+        work: impl FnOnce(Duration) -> Result<T, WorkerError>,
+    ) -> Result<BatchOutcome<T>, WorkerError> {
+        self.try_scheduled_with(request, timeout, RestSampler::observe, work)
+    }
+
+    fn try_scheduled_with<T>(
+        &self,
+        request: ScheduledBatch<'_>,
+        timeout: Duration,
+        observe: impl FnOnce(&mut RestSampler, Instant) -> Result<UsageSample, Duration>,
+        work: impl FnOnce(Duration) -> Result<T, WorkerError>,
+    ) -> Result<BatchOutcome<T>, WorkerError> {
+        let mut state = self.state.lock().unwrap();
+        if state.stopped {
+            return Err(WorkerError::Closed);
+        }
+        if let Some(reason) = request.blocked_by {
+            return Ok(BatchOutcome::Waiting(BatchWait::Blocked(reason)));
+        }
+        if state.running || state.next().is_some() {
+            return Ok(BatchOutcome::Waiting(BatchWait::WorkerBusy));
+        }
+        if let Some(wait) = request.wait(&mut state.rest, observe) {
+            return Ok(BatchOutcome::Waiting(wait));
+        }
+        let deadline = Instant::now()
+            .checked_add(timeout)
+            .ok_or(WorkerError::InvalidRequest)?;
+        if timeout.is_zero() {
+            return Err(WorkerError::TimedOut);
+        }
+        state.start();
+        drop(state);
+        let _permit = Permit(self);
+        self.execute(deadline, work).map(BatchOutcome::Finished)
+    }
+}
+
+impl ScheduledBatch<'_> {
+    fn wait(
+        self,
+        rest: &mut RestSampler,
+        observe: impl FnOnce(&mut RestSampler, Instant) -> Result<UsageSample, Duration>,
+    ) -> Option<BatchWait> {
+        if self.run_now {
+            return None;
+        }
+        let now = Instant::now();
+        let mut sampling = None;
+        if self.policy.requires_usage() {
+            match observe(rest, now) {
+                Ok(sample) => self.policy.observe(now, sample),
+                Err(remaining) => sampling = Some(remaining),
+            }
+        }
+        let decision = self.policy.evaluate(now, self.local_now, self.backend);
+        if matches!(decision, BackgroundDecision::WaitUntil { .. }) {
+            return Some(BatchWait::Policy(decision));
+        }
+        if let Some(remaining) = sampling {
+            return Some(BatchWait::Sampling(remaining));
+        }
+        match decision {
+            BackgroundDecision::Allowed => None,
+            decision => Some(BatchWait::Policy(decision)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

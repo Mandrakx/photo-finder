@@ -35,6 +35,10 @@ pub enum BackgroundPolicy {
 }
 
 impl BackgroundPolicy {
+    pub(crate) fn requires_usage(&self) -> bool {
+        matches!(self, Self::LowUsage(_) | Self::HoursAndLowUsage(_, _))
+    }
+
     /// Supply each fresh observation once, even while the calendar is closed.
     pub fn observe(&mut self, now: Instant, sample: UsageSample) {
         match self {
