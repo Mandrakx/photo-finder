@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActionButton } from './ActionButton';
+import { StatusMessage } from './StatusMessage';
 
 export function PersonalTags({ tags, onChange, onFilter }: {
   tags: readonly string[];
@@ -33,7 +34,7 @@ export function PersonalTags({ tags, onChange, onFilter }: {
             <li key={tag} className="flex flex-wrap items-center gap-2">
               <ActionButton className="max-w-full break-words" aria-label={`Filtrer par le tag personnel exact ${tag}`}
                 onClick={() => onFilter(tag)}>{tag}</ActionButton>
-              <ActionButton disabled={busy} aria-label={`Retirer le tag personnel ${tag}`}
+              <ActionButton variant="danger" disabled={busy} aria-label={`Retirer le tag personnel ${tag}`}
                 onClick={() => void change(tag, false)}>Retirer</ActionButton>
             </li>
           ))}
@@ -48,7 +49,7 @@ export function PersonalTags({ tags, onChange, onFilter }: {
           onChange={(event) => setDraft(event.target.value)} />
         <ActionButton type="submit" disabled={!draft.trim() || busy}>Ajouter</ActionButton>
       </form>
-      {error && <p role="alert">La modification a échoué. Vérifiez les tags puis réessayez.</p>}
+      {error && <StatusMessage tone="error" role="alert">La modification a échoué. Vérifiez les tags puis réessayez.</StatusMessage>}
     </section>
   );
 }

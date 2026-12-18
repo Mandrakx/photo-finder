@@ -35,7 +35,7 @@ export function ThumbnailSettings() {
   }
 
   return (
-    <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border)] p-4">
+    <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border-subtle)] p-4">
       <legend className="px-2 font-semibold">Miniatures sur ce PC</legend>
       {stats && <>
         <p role="status">{format.format(stats.entries)} miniature{stats.entries > 1 ? 's' : ''} · {format.format(stats.used_bytes / 1048576)} Mio sur {format.format(stats.limit_mib)} Mio</p>

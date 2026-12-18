@@ -156,7 +156,7 @@ function ViewerContents({
               Objets détectés
             </ActionButton>
           )}
-          <ActionButton autoFocus onClick={onClose}>Fermer</ActionButton>
+          <ActionButton variant="ghost" autoFocus onClick={onClose}>Fermer</ActionButton>
         </div>
       </header>
       <div
@@ -230,7 +230,7 @@ function ViewerContents({
         </p>
         {objectsOpen && (
           <section id="viewer-objects" aria-label="Objets détectés" className="viewer-objects">
-            <ActionButton disabled={analyzing || (objects === undefined && !objectError) || photo.availability !== 'available'}
+            <ActionButton variant="primary" disabled={analyzing || (objects === undefined && !objectError) || photo.availability !== 'available'}
               onClick={() => { void analyzeObjects(); }}>
               Analyser les objets
             </ActionButton>

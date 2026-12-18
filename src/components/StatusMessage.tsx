@@ -1,16 +1,17 @@
 import type { ReactNode } from 'react';
 
 type StatusMessageProps = {
-  tone: 'pending' | 'ready' | 'error';
+  tone: 'pending' | 'ready' | 'success' | 'error';
   children: ReactNode;
   id?: string;
+  role?: 'status' | 'alert';
 };
 
-export function StatusMessage({ tone, children, id }: StatusMessageProps) {
+export function StatusMessage({ tone, children, id, role = 'status' }: StatusMessageProps) {
   return (
     <p
       id={id}
-      role="status"
+      role={role}
       aria-atomic="true"
       data-tone={tone}
       className="status-message rounded-md border px-4 py-3 leading-relaxed"

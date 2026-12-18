@@ -79,7 +79,7 @@ export function SourceSettings({
         <h2 id="source-settings-title" className="text-xl font-semibold">Sources et formats</h2>
         <p className="library-muted">Ajouter un dossier lance son import en lecture seule.</p>
       </div>
-      <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border)] p-4">
+      <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border-subtle)] p-4">
         <legend className="px-2 font-semibold">Dossiers locaux</legend>
         {folders.length > 0 ? (
           <ul className="grid gap-2">
@@ -94,6 +94,7 @@ export function SourceSettings({
                     onClick={() => onImport({ id, label })}
                   >{importing.has(id) ? 'Import en cours…' : 'Importer'}</ActionButton>
                   <ActionButton
+                    variant="danger"
                     aria-label={`Retirer le dossier ${label}`}
                     disabled={foldersUnavailable || importing.has(id) || (operation !== null && (operation.command !== 'remove_folder' || operation.id !== id))}
                     busy={operation?.command === 'remove_folder' && operation.id === id}
@@ -105,13 +106,14 @@ export function SourceSettings({
           </ul>
         ) : <p className="library-muted">Aucun dossier sélectionné.</p>}
         <ActionButton
+          variant="primary"
           className="justify-self-start"
           disabled={foldersUnavailable || operation?.command === 'remove_folder'}
           busy={operation?.command === 'choose_folder'}
           onClick={() => void changeFolders({ command: 'choose_folder' })}
         >Ajouter un dossier</ActionButton>
       </fieldset>
-      <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border)] p-4">
+      <fieldset className="grid gap-3 rounded-md border border-[var(--theme-border-subtle)] p-4">
         <legend className="px-2 font-semibold">Préférences de formats</legend>
         <p className="library-muted">L’import local traite tous les formats pris en charge.</p>
         {heic === false && <StatusMessage tone="error">

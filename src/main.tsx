@@ -29,7 +29,7 @@ const messages: Record<EngineState, string> = {
 
 const statusTones = {
   starting: 'pending',
-  ready: 'ready',
+  ready: 'success',
   unavailable: 'error',
 } as const;
 
@@ -158,7 +158,7 @@ function App() {
       importSucceeded={importing.size === 0 && importNotice?.failed === false}
       importStatus={importing.size > 0
         ? <StatusMessage tone="pending">Import en cours · {importing.size} {importing.size > 1 ? 'dossiers' : 'dossier'}</StatusMessage>
-        : importNotice && <StatusMessage tone={importNotice.failed ? 'error' : 'ready'}>{importNotice.message}</StatusMessage>}
+        : importNotice && <StatusMessage tone={importNotice.failed ? 'error' : 'success'}>{importNotice.message}</StatusMessage>}
       indexing={<IndexingDashboard view={indexing} onControl={monitor.control} onReconnect={monitor.connect} />}
       settings={(
       <div className="grid gap-8">

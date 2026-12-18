@@ -50,7 +50,7 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
               const canResume = job.state === 'paused' || job.state === 'failed';
               const command = canResume ? 'resume_job' : 'pause_job';
               return (
-                <li key={job.job_id} className="grid justify-items-start gap-2 rounded-md border p-4">
+                <li key={job.job_id} className="indexing-card grid justify-items-start gap-2 rounded-md p-4">
                   <p className="font-medium">{stage} · {states[job.state]}</p>
                   {job.total === null ? (
                     <p>{count.format(job.completed)} fichiers observés</p>
