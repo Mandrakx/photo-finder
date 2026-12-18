@@ -204,6 +204,23 @@ impl CatalogWriter {
         })
     }
 
+    /// Une analyse faciale porte sur un seul fichier. Une nouvelle tentative
+    /// après échec remet ce fichier en attente sans compter l'erreur précédente.
+    pub fn resume_face_job(&mut self, job_id: &str) -> Result<Option<StoredJob>> {
+        self.write(|tx| {
+            let changed = tx.execute(
+                "UPDATE main.background_jobs SET state='queued', sequence=sequence+1,
+                     failed=CASE WHEN state='failed' THEN 0 ELSE failed END
+                 WHERE job_id=?1 AND operation='faces' AND state IN ('paused','failed')",
+                [job_id],
+            )?;
+            if changed == 0 {
+                return Ok(None);
+            }
+            load_job(tx, job_id).map(Some)
+        })
+    }
+
     /// À appeler au démarrage avant de reprendre les travaux. Invalide les anciennes séquences.
     pub fn recover_interrupted_jobs(&mut self) -> Result<usize> {
         self.write(|transaction| {

@@ -316,6 +316,25 @@ pub(crate) async fn get_job(window: WebviewWindow, request: Request) -> Value {
     command_response(id, result)
 }
 
+#[tauri::command]
+pub(crate) async fn resume_job(window: WebviewWindow, request: Request) -> Value {
+    let id = request.id.clone();
+    let result = match request.job_id() {
+        Ok(job_id) => {
+            with_library(window, move |library| {
+                let job = library
+                    .resume_face_job(&job_id)
+                    .map_err(io_error)?
+                    .ok_or_else(|| PublicError::from_code("INVALID_REQUEST"))?;
+                Ok(progress_payload(&job))
+            })
+            .await
+        }
+        Err(error) => Err(error),
+    };
+    command_response(id, result)
+}
+
 fn command_response(id: String, result: Result<Value, PublicError>) -> Value {
     match result {
         Ok(value) => json!({"version":1,"id":id,"result":value}),

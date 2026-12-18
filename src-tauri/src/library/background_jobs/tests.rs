@@ -116,6 +116,127 @@ fn face_detection_cpu_requests_survive_reopen_and_track_the_file_revision() {
 }
 
 #[test]
+fn manual_resume_wakes_an_idle_consumer_and_retries_only_the_selected_face() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let fixture = Fixture::new();
+    let seed = Library::open(&fixture.profile).unwrap();
+    seed.import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let seed_wake = BackgroundDispatcher::default().waker();
+    let paused = |id: &str| {
+        let job = seed
+            .enqueue_background_job(
+                &JobSpec {
+                    job_id: id.into(),
+                    source_id: "album".into(),
+                    operation: "faces".into(),
+                    target_id: id.into(),
+                    target_revision: 1,
+                    configuration: "yunet/2023mar/cpu".into(),
+                },
+                &seed_wake,
+            )
+            .unwrap();
+        seed.checkpoint_background_job(
+            &job,
+            JobCheckpoint {
+                state: JobState::Paused,
+                ..job.checkpoint
+            },
+            &[],
+        )
+        .unwrap()
+    };
+    let selected = paused("selected");
+    let other = paused("other");
+    drop(seed);
+
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let (events, published) = mpsc::channel();
+    let library = Library::open_for_gallery(&fixture.profile, wake.clone(), move |job| {
+        events
+            .send((job.spec.job_id.clone(), job.sequence, job.checkpoint))
+            .unwrap();
+    })
+    .unwrap();
+    let (steps, received) = mpsc::channel();
+    let timeout = Duration::from_secs(5);
+    std::thread::scope(|scope| {
+        let consumer = scope.spawn(|| {
+            dispatcher
+                .run(
+                    || chrono::Local::now().naive_local(),
+                    |_| {
+                        let ready = library
+                            .reader()?
+                            .next_background_job("faces")
+                            .map_err(io::Error::other)?;
+                        steps.send(ready.map(|job| job.spec.job_id)).unwrap();
+                        Ok::<_, io::Error>(DispatchStep::Idle)
+                    },
+                )
+                .unwrap();
+        });
+        // Stop the waiter even if an assertion fails.
+        struct Stop(BackgroundWake);
+        impl Drop for Stop {
+            fn drop(&mut self) {
+                self.0.stop();
+            }
+        }
+        let stop = Stop(wake);
+        assert_eq!(received.recv_timeout(timeout).unwrap(), None);
+        let resumed = library.resume_face_job("selected").unwrap().unwrap();
+        assert_eq!(resumed.sequence, selected.sequence + 1);
+        assert_eq!(resumed.checkpoint.state, JobState::Queued);
+        assert_eq!(resumed.attempts, 0);
+        assert_eq!(
+            received.recv_timeout(timeout).unwrap().as_deref(),
+            Some("selected")
+        );
+        assert_eq!(
+            published.try_recv().unwrap(),
+            ("selected".into(), resumed.sequence, resumed.checkpoint)
+        );
+        drop(stop);
+        consumer.join().unwrap();
+    });
+    let mut reader = library.reader().unwrap();
+    let queued = reader.job("selected").unwrap().unwrap();
+    let running = library
+        .checkpoint_background_job(
+            &queued,
+            JobCheckpoint {
+                state: JobState::Running,
+                ..queued.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
+    let failed = library
+        .checkpoint_background_job(
+            &running,
+            JobCheckpoint {
+                state: JobState::Failed,
+                failed: 1,
+                ..running.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
+    let retry = library.resume_face_job("selected").unwrap().unwrap();
+    assert_eq!(retry.sequence, failed.sequence + 1);
+    assert_eq!(retry.attempts, 1);
+    assert_eq!(retry.checkpoint, queued.checkpoint);
+    assert!(library.resume_face_job("selected").unwrap().is_none());
+    assert_eq!(reader.job("selected").unwrap(), Some(retry));
+    assert_eq!(reader.job("other").unwrap(), Some(other));
+}
+
+#[test]
 fn cpu_dispatch_resumes_the_catalog_without_republishing_completed_work() {
     let fixture = Fixture::new();
     let original = fixture.source.join("fixture.jpg");

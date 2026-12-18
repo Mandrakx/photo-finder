@@ -973,15 +973,11 @@ fn resumes_imported_face_copies_after_reopen() {
         Some(&paused)
     );
     let resumed = library
-        .checkpoint_background_job(
-            &paused,
-            JobCheckpoint {
-                state: JobState::Queued,
-                ..paused.checkpoint
-            },
-            &[],
-        )
+        .resume_face_job(&paused.spec.job_id)
+        .unwrap()
         .unwrap();
+    assert_eq!(resumed.sequence, paused.sequence + 1);
+    assert_eq!(resumed.attempts, 0);
     dispatch_one(&library, &resumed);
     assert!(library
         .reader()

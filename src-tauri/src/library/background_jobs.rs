@@ -30,6 +30,22 @@ impl Library {
         Ok(stored)
     }
 
+    pub fn resume_face_job(&self, job_id: &str) -> io::Result<Option<StoredJob>> {
+        let resumed = self.write_background_jobs(|writer| {
+            let resumed = writer.resume_face_job(job_id)?;
+            if let Some(job) = &resumed {
+                (self.publish_queued)(job);
+            }
+            Ok(resumed)
+        })?;
+        if resumed.is_some() {
+            if let Some(wake) = &self.face_import_wake {
+                wake.notify();
+            }
+        }
+        Ok(resumed)
+    }
+
     pub fn enqueue_imported_face_jobs(&self, wake: &BackgroundWake) -> io::Result<()> {
         let sources = self
             .reader()?
