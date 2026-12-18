@@ -3,15 +3,12 @@ use std::{env, path::PathBuf, process::Command};
 fn main() {
     tauri_build::build();
 
-    if cfg!(windows)
-        && env::var("TARGET").unwrap() == "x86_64-pc-windows-msvc"
-        && env::var("PROFILE").unwrap() == "debug"
-    {
-        prepare_dev_runtime();
+    if cfg!(windows) && env::var("TARGET").unwrap() == "x86_64-pc-windows-msvc" {
+        prepare_face_runtime();
     }
 }
 
-fn prepare_dev_runtime() {
+fn prepare_face_runtime() {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let repo = manifest.parent().unwrap();
     println!("cargo:rerun-if-env-changed=PHOTO_FINDER_FACE_ASSETS");
@@ -22,6 +19,11 @@ fn prepare_dev_runtime() {
         .unwrap_or_else(|| repo.join("target/face-assets"));
     println!("cargo:rerun-if-changed={}", assets.display());
     if configured.is_none() && !assets.exists() {
+        assert_ne!(
+            env::var("PROFILE").unwrap(),
+            "release",
+            "Livraison Windows : placer les archives du moteur facial dans target/face-assets ou définir PHOTO_FINDER_FACE_ASSETS."
+        );
         println!("cargo:warning=Pour préparer le moteur facial, placer les archives dans target/face-assets ou définir PHOTO_FINDER_FACE_ASSETS.");
         return;
     }
@@ -60,6 +62,6 @@ fn prepare_dev_runtime() {
     }
     assert!(
         command.status().expect("PowerShell 7.4 requis").success(),
-        "Préparation du runtime facial de développement en échec"
+        "Préparation du runtime facial en échec"
     );
 }
