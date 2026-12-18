@@ -106,6 +106,15 @@ Consulter le [plan d’action détaillé](plan-visages.md) pour les recettes de 
 - Limites — AI-011 reste TODO. Le consommateur couvre une opération à la fois. La recette SQLite simule le calcul et le rejeu Windows du worker est distinct. Les producteurs de la photothèque, le démarrage du consommateur dans Tauri, l’horloge de production, les notifications de réglages et de retour de source et les réglages persistants avec interface restent ouverts. La recette RTX 3090 exige un GPU. Aucun original n’a été ouvert.
 - Suite — Raccorder un premier producteur déjà qualifié pour l’usage local et son admission AI-011 à l’ouverture différée du worker, puis rejouer depuis l’application avec des copies isolées. INT-015-OBJETS attend OBJ-007, INT-015-PHRASE attend OBJ-008. L’usage local incertain reste en attente et l’audit des licences en pause.
 
+- [x] **AI-011-H** Inscrire une demande YuNet CPU par révision du fichier principal et conserver son état après réouverture du profil.
+
+### Reprise après AI-011-H
+
+- Fichiers — `src-tauri/src/library/image_analysis.rs`, `src-tauri/src/library/background_jobs/tests.rs`, plan, registre et ce TODO. A0 a réservé `.worktrees/ai-011-h` à 02:51 UTC depuis `6805f37`, budget de 8 000 tokens, échéance à 03:00 UTC. Point de reprise à 02:55 UTC sous `target/priorites/ai-011-h/`. Réservation libérée.
+- Tests — Depuis le worktree, `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, `cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --target-dir ../../src-tauri/target --quiet` (72 succès, 16 ignorés) et `cargo clippy --locked --offline --manifest-path src-tauri/Cargo.toml --target-dir ../../src-tauri/target --all-targets -- -D warnings` réussissent. La recette SQLite avec `ComputeBackend::Cpu` vérifie le refus d’une photo inconnue, la déduplication et la pause après réouverture, puis la sélection du travail pour une nouvelle révision cataloguée. Le nom, la taille, la date de modification, les permissions et l’empreinte de la copie synthétique sont préservés, sans fichier ajouté. `python -X utf8 docs/action-plan/status-v1.py` donne 82/161 DONE.
+- Limites — AI-011 reste TODO. Le producteur inscrit une demande sans lancer le modèle. Le démarrage du consommateur dans Tauri, le contrôle de révision à la consommation, l’admission du worker et les réglages persistants avec interface restent ouverts. La recette RTX 3090 exige un GPU. Aucun original n’a été ouvert.
+- Suite — Raccorder le consommateur YuNet CPU à l’ouverture différée du worker, vérifier la révision avant le calcul et publier via CAT-007 dans le checkpoint CAT-008. Rejouer depuis la galerie sur des copies isolées. INT-015-OBJETS attend OBJ-007, INT-015-PHRASE attend OBJ-008. Audit des licences en pause.
+
 ## Vagues parallèles
 
 En parallèle de FAC-001, réserver AI-011 pour la [planification des calculs lourds](plan-visages.md#planification-des-calculs-lourds). Vérifier ce prérequis avant FAC-004.

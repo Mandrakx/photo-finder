@@ -7,6 +7,115 @@ use chrono::{NaiveDate, TimeDelta, Weekday};
 use std::{fs, time::Instant};
 
 #[test]
+fn face_detection_cpu_requests_survive_reopen_and_track_the_file_revision() {
+    let fixture = Fixture::new();
+    let copy = fixture.source.join("fixture.jpg");
+    let before = fs::metadata(&copy).unwrap();
+    let hash = blake3::hash(&fs::read(&copy).unwrap());
+    let library = Library::open(&fixture.profile).unwrap();
+    library
+        .import_with("source", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let mut reader = library.reader().unwrap();
+    let photo = reader
+        .search_gallery("", None, None, NonZeroU16::MIN)
+        .unwrap()
+        .entries
+        .pop()
+        .unwrap();
+    let file = reader
+        .gallery_original(&photo.photo_id)
+        .unwrap()
+        .unwrap()
+        .file;
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let enqueue = |library: &Library, photo_id| {
+        library
+            .enqueue_face_detection(photo_id, &wake)
+            .map_err(|error| serde_json::to_value(error).unwrap())
+    };
+
+    assert_eq!(
+        enqueue(&library, "absent").unwrap_err()["code"],
+        "INVALID_REQUEST"
+    );
+    assert!(reader
+        .jobs_by_state(JobState::Queued, None, NonZeroU16::MIN)
+        .unwrap()
+        .is_empty());
+    let first = enqueue(&library, &photo.photo_id).unwrap();
+    assert_eq!(first.spec.operation, "faces");
+    assert_eq!(first.spec.configuration, "yunet/2023mar/cpu");
+    assert_eq!(first.spec.source_id, "source");
+    assert_eq!(first.spec.target_id, file.file_id);
+    assert_eq!(first.spec.target_revision, file.revision);
+    assert_eq!(first.checkpoint.state, JobState::Queued);
+    let paused = library
+        .checkpoint_background_job(
+            &first,
+            JobCheckpoint {
+                state: JobState::Paused,
+                ..first.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
+    drop(reader);
+    drop(library);
+
+    let library = Library::open(&fixture.profile).unwrap();
+    assert_eq!(enqueue(&library, &photo.photo_id).unwrap(), paused);
+    // Changer seulement la révision cataloguée. La copie de la source ne bouge pas.
+    library
+        .write_background_jobs(|writer| {
+            writer.apply_changes(&[CatalogChange::ReviseFile {
+                file_id: &file.file_id,
+                expected_revision: file.revision,
+                new_revision: file.revision + 1,
+                content_id: &file.content_id,
+            }])
+        })
+        .unwrap();
+    let revised = enqueue(&library, &photo.photo_id).unwrap();
+    assert_ne!(revised.spec.job_id, paused.spec.job_id);
+    assert_eq!(revised.spec.target_id, paused.spec.target_id);
+    assert_eq!(revised.spec.target_revision, file.revision + 1);
+    assert_eq!(enqueue(&library, &photo.photo_id).unwrap(), revised);
+
+    let backend = ComputeBackend::Cpu;
+    let now = NaiveDate::from_ymd_opt(2026, 12, 21)
+        .unwrap()
+        .and_hms_opt(22, 0, 0)
+        .unwrap();
+    let mut selected = None;
+    library
+        .dispatch_background_jobs(
+            dispatcher,
+            "faces",
+            || now,
+            |local_now, job| {
+                assert_eq!(
+                    BackgroundPolicy::Disabled.evaluate(Instant::now(), local_now, backend),
+                    BackgroundDecision::Allowed
+                );
+                selected = Some(job);
+                wake.stop();
+                Ok(DispatchStep::NextBatch)
+            },
+        )
+        .unwrap();
+    assert_eq!(selected, Some(revised));
+    assert!(matches!(library.face_detections(&photo.photo_id), Ok(None)));
+    let after = fs::metadata(&copy).unwrap();
+    assert_eq!(fs::read_dir(&fixture.source).unwrap().count(), 1);
+    assert_eq!(before.len(), after.len());
+    assert_eq!(before.modified().unwrap(), after.modified().unwrap());
+    assert_eq!(before.permissions(), after.permissions());
+    assert_eq!(hash, blake3::hash(&fs::read(copy).unwrap()));
+}
+
+#[test]
 fn cpu_dispatch_resumes_the_catalog_without_republishing_completed_work() {
     let fixture = Fixture::new();
     let original = fixture.source.join("fixture.jpg");

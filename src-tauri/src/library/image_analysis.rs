@@ -1,6 +1,9 @@
 use super::{DisplaySize, Library};
+use crate::worker::scheduler::BackgroundWake;
 use crate::{worker, PublicError};
-use photo_finder_catalog::{Analysis, CatalogChange, CatalogWriter, FileLocation, GalleryOriginal};
+use photo_finder_catalog::{
+    Analysis, CatalogChange, CatalogWriter, FileLocation, GalleryOriginal, JobSpec, StoredJob,
+};
 use serde::de::IgnoredAny;
 use std::io;
 
@@ -9,6 +12,33 @@ fn internal() -> PublicError {
 }
 
 impl Library {
+    /// Programme YuNet CPU pour le fichier principal et la révision lus dans le catalogue.
+    /// Une nouvelle demande identique conserve le travail et son état, même en pause.
+    pub fn enqueue_face_detection(
+        &self,
+        photo_id: &str,
+        wake: &BackgroundWake,
+    ) -> Result<StoredJob, PublicError> {
+        let file = self.analysis_source(photo_id)?.file;
+        let spec = worker::FACES;
+        self.enqueue_background_job(
+            &JobSpec {
+                job_id: uuid::Uuid::new_v4().to_string(),
+                source_id: file.source_id,
+                operation: spec.kind.into(),
+                target_id: file.file_id,
+                target_revision: file.revision,
+                configuration: format!("{}/{}/cpu", spec.model, spec.model_version),
+            },
+            wake,
+        )
+        .map_err(|error| match error.kind() {
+            io::ErrorKind::PermissionDenied => PublicError::from_code("UNSAFE_DESTINATION"),
+            io::ErrorKind::StorageFull => PublicError::from_code("DISK_FULL"),
+            _ => internal(),
+        })
+    }
+
     /// Relit les zones du fichier principal courant sans ouvrir la source.
     pub fn object_regions(
         &self,
