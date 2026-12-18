@@ -1,0 +1,161 @@
+use super::{AnalysisSpec, PhotoResult, WorkerError};
+use photo_finder_catalog::Analysis;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+pub const FACES: AnalysisSpec<'static> = AnalysisSpec {
+    kind: "faces",
+    model: "yunet",
+    model_version: "2023mar",
+    vector_dimension: None,
+};
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FaceDetections {
+    faces: Vec<Face>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Face {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    score: f64,
+    landmarks: Landmarks,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Landmarks {
+    right_eye: Point,
+    left_eye: Point,
+    nose: Point,
+    right_mouth: Point,
+    left_mouth: Point,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Point {
+    x: f64,
+    y: f64,
+}
+
+impl FaceDetections {
+    fn validate(self) -> Result<Self, WorkerError> {
+        let unit = 0.0..=1.0;
+        if !self.faces.iter().all(|face| {
+            [face.x, face.y, face.width, face.height, face.score]
+                .iter()
+                .all(|value| unit.contains(value))
+                && face.width > 0.0
+                && face.height > 0.0
+                && face.x + face.width <= 1.0 + 1e-9
+                && face.y + face.height <= 1.0 + 1e-9
+        }) {
+            return Err(WorkerError::InvalidReply);
+        }
+        Ok(self)
+    }
+
+    pub(crate) fn from_analysis(analysis: &Analysis) -> Result<Self, WorkerError> {
+        if analysis.kind != FACES.kind
+            || analysis.model_id != FACES.model
+            || analysis.model_version != FACES.model_version
+        {
+            return Err(WorkerError::InvalidReply);
+        }
+        serde_json::from_str::<Self>(&analysis.payload_json)
+            .map_err(|_| WorkerError::InvalidReply)?
+            .validate()
+    }
+}
+
+impl PhotoResult<'_> {
+    pub fn into_face_analysis(self) -> Result<Analysis, WorkerError> {
+        if self.analysis != FACES {
+            return Err(WorkerError::InvalidRequest);
+        }
+        let detections = serde_json::from_value::<FaceDetections>(self.output?.into())
+            .map_err(|_| WorkerError::InvalidReply)?
+            .validate()?;
+        Ok(Analysis {
+            analysis_id: Uuid::new_v4().to_string(),
+            content_id: self.revision.content_id.into(),
+            kind: FACES.kind.into(),
+            model_id: FACES.model.into(),
+            model_version: FACES.model_version.into(),
+            payload_json: serde_json::to_string(&detections)
+                .map_err(|_| WorkerError::InvalidReply)?,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::worker::PhotoRevision;
+    use serde_json::{json, Value};
+
+    fn result(faces: Value) -> PhotoResult<'static> {
+        PhotoResult {
+            revision: PhotoRevision {
+                file_id: "file",
+                photo_id: "photo",
+                content_id: "content",
+                file_revision: 3,
+            },
+            analysis: FACES,
+            output: Ok(serde_json::from_value(json!({ "faces": faces })).unwrap()),
+        }
+    }
+
+    fn face() -> Value {
+        json!({
+            "x": 0.0, "y": 0.2, "width": 0.25, "height": 0.25, "score": 0.95,
+            "landmarks": {
+                "right_eye": { "x": -0.02, "y": 0.29 },
+                "left_eye": { "x": 0.12, "y": 0.29 },
+                "nose": { "x": 0.07, "y": 0.34 },
+                "right_mouth": { "x": 0.01, "y": 0.40 },
+                "left_mouth": { "x": 0.13, "y": 0.40 }
+            }
+        })
+    }
+
+    #[test]
+    fn keeps_an_empty_detection_and_landmarks_beyond_the_edge() {
+        for faces in [json!([]), json!([face()])] {
+            let analysis = result(faces.clone()).into_face_analysis().unwrap();
+            assert_eq!(analysis.content_id, "content");
+            let restored = FaceDetections::from_analysis(&analysis).unwrap();
+            assert_eq!(
+                serde_json::to_value(restored).unwrap(),
+                json!({ "faces": faces })
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_a_box_outside_the_image_or_an_incomplete_landmark_set() {
+        let mut outside = face();
+        outside["width"] = json!(1.1);
+        assert!(matches!(
+            result(json!([outside])).into_face_analysis(),
+            Err(WorkerError::InvalidReply)
+        ));
+
+        let mut incomplete = face();
+        incomplete["landmarks"]
+            .as_object_mut()
+            .unwrap()
+            .remove("nose");
+        assert!(matches!(
+            result(json!([incomplete])).into_face_analysis(),
+            Err(WorkerError::InvalidReply)
+        ));
+    }
+}

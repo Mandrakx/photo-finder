@@ -391,7 +391,24 @@
     border: 2px solid #facc15;
   }
 
-  .viewer-objects {
+  .viewer-face-region {
+    pointer-events: auto;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    border: 2px solid #67e8f9;
+  }
+
+  .viewer-face-region[aria-pressed="true"],
+  .viewer-face-region:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+    background: rgb(103 232 249 / 15%);
+  }
+
+  .viewer-objects,
+  .viewer-faces {
     max-height: 25dvh;
     overflow: auto;
   }

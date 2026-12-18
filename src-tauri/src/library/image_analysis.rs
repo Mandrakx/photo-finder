@@ -24,6 +24,42 @@ impl Library {
             .map_err(worker::preview_worker_error)
     }
 
+    /// Relit la détection du contenu principal courant, y compris un résultat vide.
+    pub fn face_detections(
+        &self,
+        photo_id: &str,
+    ) -> Result<Option<worker::FaceDetections>, PublicError> {
+        let spec = worker::FACES;
+        self.reader()
+            .map_err(|_| internal())?
+            .gallery_primary_analysis(photo_id, spec.kind, spec.model, spec.model_version)
+            .map_err(|_| internal())?
+            .map(|analysis| worker::FaceDetections::from_analysis(&analysis))
+            .transpose()
+            .map_err(worker::preview_worker_error)
+    }
+
+    /// Analyse avec YuNet CPU à la demande dans la visionneuse.
+    pub fn analyze_faces(&self, photo_id: &str) -> Result<worker::FaceDetections, PublicError> {
+        let _model = self.image_analysis.lock().map_err(|_| internal())?;
+        let location = self.analysis_source(photo_id)?;
+        let file = &location.file;
+        let analysis = match self.stored_image_analysis(file, worker::FACES)? {
+            Some(stored) => stored,
+            None => self
+                .infer_image(&location, worker::FACES)?
+                .into_face_analysis()
+                .map_err(worker::preview_worker_error)?,
+        };
+        let detections = worker::FaceDetections::from_analysis(&analysis)
+            .map_err(worker::preview_worker_error)?;
+        self.publish_image_analysis(file, &analysis)?;
+        if self.analysis_source(photo_id)?.file != *file {
+            return Err(PublicError::from_code("REVISION_CONFLICT"));
+        }
+        Ok(detections)
+    }
+
     /// Analyse l'aperçu du fichier principal et publie pour la révision lue.
     /// La valeur de retour est le nombre de régions publiées.
     pub fn analyze_objects(&self, photo_id: &str) -> Result<usize, PublicError> {

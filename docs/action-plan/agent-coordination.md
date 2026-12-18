@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| FAC-001-B | A0 | `81416fd` | `.worktrees/fac-001-b` · `src-tauri/src/{gallery,main,worker,library}`, `src/` (visionneuse et raccordement), `src-tauri/tests/` (recette), suivi A0 et `target/priorites/fac-001-b/` | 2026-12-18 02:50 UTC | 18 000 | DONE · réservé à 01:44 UTC · validé à 01:57 UTC sur CPU · réservation libérée |
 | FAC-001-A | A0 | `a098d8e` | `.worktrees/fac-001-a` · `worker/faces/`, `worker/core/__main__.py`, suivi A0 et `target/priorites/fac-001-a/` | 2026-12-18 02:50 UTC | 12 000 | DONE · réservé à 01:36 UTC · validé à 01:40 UTC sur CPU · réservation libérée |
 | PLAN-FAC-ADR | A0 | `a58a641` | `.worktrees/plan-fac-adr` · ADR-0032 à 0034, AI-011, exigences UI et ressources, matrice, plan Visages, dépendances, priorités et plan V1 | 2026-12-18 01:25 UTC | 11000 | DONE · 04d2a47, f626267, 95ff196, b75564a · documentation, graphe et simulation Vagues validés, réservation libérée |
 | PLAN-VISUEL | A0 | `a58a641` | `.worktrees/plan-visuel` · docs/adr, plan visuel, plan général, dépendances, priorités et matrice de traçabilité | 2026-12-18 01:25 UTC | 11000 | DONE · afd7ef2 · 15 jalons, 167 tâches et 2 147 liens contrôlés, deux recettes hors ligne validées, réservation libérée |

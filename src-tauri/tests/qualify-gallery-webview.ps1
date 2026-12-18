@@ -6,9 +6,13 @@ param(
     [string]$Project = (Split-Path (Split-Path $PSScriptRoot)),
     [string]$FrontendDist = (Join-Path $Project 'dist'),
     [string]$SemanticQualificationRoot,
+    [string]$FaceFixtures,
     [switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
+if ($FaceFixtures -and ($FolderTree -or $SemanticQualificationRoot)) {
+    throw 'La recette Visages utilise son propre dossier de copies.'
+}
 # Build a unique native application identifier, so both launches share only this test's catalog.
 $case = 'int014' + [guid]::NewGuid().ToString('N')
 $identifier = "io.github.mandrakx.$case"
@@ -32,4 +36,4 @@ try {
     [IO.File]::Copy($binary, $exe, $false)
 } finally { $env:TAURI_CONFIG = $previousConfig }
 
-& (Join-Path $PSScriptRoot 'support/gallery-webview.ps1') -Case $case -RuntimeRoot $RuntimeRoot -Project $Project -SemanticQualificationRoot $SemanticQualificationRoot -FolderTree:$FolderTree
+& (Join-Path $PSScriptRoot 'support/gallery-webview.ps1') -Case $case -RuntimeRoot $RuntimeRoot -Project $Project -SemanticQualificationRoot $SemanticQualificationRoot -FolderTree:$FolderTree -FaceFixtures $FaceFixtures

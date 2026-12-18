@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][string]$RuntimeRoot,
     [Parameter(Mandatory)][string]$Project,
     [string]$SemanticQualificationRoot,
+    [string]$FaceFixtures,
     [switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
@@ -110,6 +111,12 @@ if ($FolderTree) {
         $dst = New-Item -ItemType Directory -Path (Join-Path $source.FullName $name)
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $dst.FullName "$name.jpg")
     }
+} elseif ($FaceFixtures) {
+    foreach ($name in 'visage-groupe.jpg','visage-vide.jpg','visage-illisible.jpg') {
+        $fixture = Join-Path $FaceFixtures $name
+        Assert-DirectPath $fixture
+        [IO.File]::Copy($fixture, (Join-Path $source $name), $false)
+    }
 } else {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'balise.jpg')
     $png = Join-Path $Project 'qa/corpus/reference-v1/sources/local/sans-gps.png'
@@ -131,7 +138,7 @@ function Get-SourceState {
     foreach ($item in @((Get-Item -LiteralPath $source.FullName)) + @(Get-ChildItem -LiteralPath $source.FullName -Force -Recurse | Sort-Object FullName)) {
         $item = Get-Item -LiteralPath $item.FullName -Force
         $hash = if (!$item.PSIsContainer) { (Get-FileHash -LiteralPath $item.FullName).Hash }
-        @($item.FullName, $item.CreationTimeUtc.Ticks, $item.LastWriteTimeUtc.Ticks, $item.Attributes,
+        @($item.FullName, $item.CreationTimeUtc.Ticks, $item.LastWriteTimeUtc.Ticks, $item.Length, $item.Attributes,
             (Get-Acl -LiteralPath $item.FullName).Sddl, $hash) -join '|'
     }
 }
@@ -190,6 +197,7 @@ function Submit-Search([string]$text, [string]$exact, [string]$expected) {
 . (Join-Path $PSScriptRoot 'gallery-viewer.ps1')
 . (Join-Path $PSScriptRoot 'gallery-tags.ps1')
 . (Join-Path $PSScriptRoot 'gallery-text.ps1')
+if ($FaceFixtures) { . (Join-Path $PSScriptRoot 'gallery-faces.ps1') }
 function Check-Gallery {
     Check-FilteredViewer
     Submit-Search '' '' '60 photos trouvées.'
@@ -316,6 +324,13 @@ try {
                     'Arbre natif : état partiel, branche exclue et photo indexée vérifiés.'
                     continue
                 }
+                if ($FaceFixtures) {
+                    Click-Control (Named $app 'Dossiers')
+                    $null = Named $app 'Import terminé pour photos-recette.' 180
+                    Click-Control (Named $app 'Ouvrir la photothèque')
+                    Check-Faces $pass
+                    continue
+                }
                 Click-Control (Named $app 'Photothèque')
                 $null = Named $app '32 photos trouvées.' 120
                 # The final batch may publish while the native search button is being invoked.
@@ -353,6 +368,10 @@ try {
 
                     Assert-Source
                     'Arbre natif : racine et photo conservées après redémarrage.'
+                    continue
+                }
+                if ($FaceFixtures) {
+                    Check-Faces $pass
                     continue
                 }
                 # The controls can appear while the initial catalog query is still loading.

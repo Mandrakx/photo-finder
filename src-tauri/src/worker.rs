@@ -4,6 +4,7 @@ use crate::PublicError;
 mod windows;
 
 mod batches;
+mod faces;
 mod objects;
 mod protocol;
 pub mod scheduler;
@@ -14,6 +15,7 @@ pub use batches::{
     photo_batches, AnalysisSpec, PhotoBatch, PhotoInput, PhotoResult, PhotoRevision,
     MAX_PHOTOS_PER_BATCH,
 };
+pub use faces::{FaceDetections, FACES};
 pub use objects::{ObjectRegions, OBJECTS};
 pub use protocol::{
     Capabilities, InferenceBatch, InferenceInput, InferenceItem, InferenceResults, Model,
@@ -110,6 +112,7 @@ pub(crate) fn infer_preview<'a>(
     let mode = match spec {
         OBJECTS => "--rt-detr-preview",
         IMAGE_VECTOR => "--siglip2-preview",
+        FACES => "--yunet-preview",
         _ => return Err(PublicError::from_code("INVALID_REQUEST")),
     };
     let runtime =
@@ -125,7 +128,10 @@ pub(crate) fn infer_preview<'a>(
         .next()
         .ok_or_else(|| PublicError::from_code("INTERNAL_ERROR"))?;
     let session = windows::start_preview(&runtime, mode, token, preview)?;
-    if spec == IMAGE_VECTOR && session.capabilities().devices != ["CPUExecutionProvider"] {
+    let devices = &session.capabilities().devices;
+    if (spec == IMAGE_VECTOR && devices != &["CPUExecutionProvider"])
+        || (spec == FACES && devices != &["cpu"])
+    {
         return Err(PublicError::from_code("VERSION_MISMATCH"));
     }
     let result = session

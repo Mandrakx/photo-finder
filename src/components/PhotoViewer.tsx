@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { viewerImage, viewerPan } from '../viewer-image';
 import type { LoadPhotoImage } from '../photo-image-loader';
+import type { FaceDetection, FaceDetections } from '../face-detection';
 import type { ObjectDetection, ObjectRegions } from '../object-regions';
 import { ActionButton } from './ActionButton';
 import { PhotoMetadata } from './PhotoMetadata';
@@ -14,7 +15,13 @@ type PanelControls = {
   onToggleMetadata: () => void;
   objectsOpen: boolean;
   onToggleObjects: () => void;
+  facesOpen: boolean;
+  onToggleFaces: () => void;
 };
+
+type FaceState =
+  | { status: 'loading' | 'idle' | 'analyzing' | 'error' }
+  | { status: 'ready'; faces: FaceDetections['faces'] };
 
 type ViewerProps = {
   photo: PhotoSummary;
@@ -23,6 +30,7 @@ type ViewerProps = {
   loadThumbnail?: LoadPhotoImage;
   loadPreview?: LoadPhotoImage;
   objectDetection?: ObjectDetection;
+  faceDetection?: FaceDetection;
   importRevision?: number;
   personalKeywords?: readonly string[];
   personalText?: string | null;
@@ -33,6 +41,7 @@ type ViewerProps = {
 function ViewerContents({
   photo, index, count, loadThumbnail, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
   metadataOpen, onToggleMetadata, personalKeywords, personalText, objectDetection, objectsOpen, onToggleObjects,
+  faceDetection, facesOpen, onToggleFaces,
 }: ViewerProps & PanelControls & { fullscreen: boolean; onFullscreen: () => void; fullscreenError: boolean }) {
   const [zoomIndex, setZoomIndex] = useState(0);
   const [offset, setOffset] = useState(centered);
@@ -65,6 +74,32 @@ function ViewerContents({
       setAnalyzing(false);
     }
   }
+  const [faceState, setFaceState] = useState<FaceState>({ status: 'loading' });
+  const [selectedFace, selectFace] = useState<number>();
+  useEffect(() => {
+    if (!faceDetection) return;
+    let active = true;
+    void faceDetection.read(photo.id).then(
+      (result) => {
+        if (active) setFaceState(result ? { status: 'ready', faces: result.faces } : { status: 'idle' });
+      },
+      () => { if (active) setFaceState({ status: 'error' }); },
+    );
+    return () => { active = false; };
+  }, [faceDetection, photo.id]);
+
+  async function analyzeFaces() {
+    if (!faceDetection) return;
+    setFaceState({ status: 'analyzing' });
+    selectFace(undefined);
+    try {
+      const result = await faceDetection.analyze(photo.id);
+      setFaceState({ status: 'ready', faces: result.faces });
+    } catch {
+      setFaceState({ status: 'error' });
+    }
+  }
+
   const stage = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const lastPointer = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -85,7 +120,21 @@ function ViewerContents({
   }, failed);
   const url = source?.url;
   const automaticRegions = objectsOpen && source?.kind === 'preview' ? objects?.regions : undefined;
-  const showRegions = !!photo.regions?.length || !!automaticRegions?.length;
+  const faces = faceState.status === 'ready' ? faceState.faces : [];
+  const visibleFaces = facesOpen && source?.kind === 'preview' ? faces : [];
+  const showRegions = !!photo.regions?.length || !!automaticRegions?.length || visibleFaces.length > 0;
+  let faceStatus: string;
+  switch (faceState.status) {
+    case 'loading': faceStatus = 'Lecture de l’analyse des visages…'; break;
+    case 'idle': faceStatus = 'Visages non analysés.'; break;
+    case 'analyzing': faceStatus = 'Analyse des visages en cours…'; break;
+    case 'error': faceStatus = 'Analyse des visages indisponible.'; break;
+    case 'ready':
+      faceStatus = faces.length === 0 ? 'Aucun visage détecté.'
+        : faces.length === 1 ? '1 visage détecté.' : String(faces.length) + ' visages détectés.';
+      if (faces.length > 0 && source?.kind !== 'preview') faceStatus += ' Aperçu indisponible pour les cadres.';
+      break;
+  }
   const transform = `translate(${offset.x}px, ${offset.y}px) scale(${zoom})`;
 
   useLayoutEffect(() => {
@@ -156,6 +205,12 @@ function ViewerContents({
               Objets détectés
             </ActionButton>
           )}
+          {faceDetection && (
+            <ActionButton aria-expanded={facesOpen} aria-controls={facesOpen ? 'viewer-faces' : undefined}
+              onClick={onToggleFaces}>
+              Visages
+            </ActionButton>
+          )}
           <ActionButton autoFocus onClick={onClose}>Fermer</ActionButton>
         </div>
       </header>
@@ -165,6 +220,7 @@ function ViewerContents({
         data-pannable={zoom > 1 && source !== null}
         onPointerDown={(event) => {
           if (zoom === 1 || !source || event.button !== 0 || !event.isPrimary) return;
+          if (event.target instanceof Element && event.target.closest('.viewer-face-region')) return;
           lastPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
@@ -207,6 +263,16 @@ function ViewerContents({
                 style={{ left: `${100 * x}%`, top: `${100 * y}%`, width: `${100 * width}%`, height: `${100 * height}%` }}>
                 <span className="viewer-region-number">O{index + 1}</span>
               </span>
+            ))}
+            {visibleFaces.map(({ x, y, width, height }, index) => (
+              <button
+                type="button" className="viewer-region viewer-face-region" key={index}
+                aria-label={'Visage ' + (index + 1)}
+                aria-pressed={selectedFace === index}
+                style={{ left: (100 * x) + '%', top: (100 * y) + '%', width: (100 * width) + '%', height: (100 * height) + '%' }}
+                onClick={() => selectFace(index)}>
+                <span className="viewer-region-number" aria-hidden="true">V{index + 1}</span>
+              </button>
             ))}
           </div>
         )}
@@ -254,6 +320,21 @@ function ViewerContents({
             )}
           </section>
         )}
+        {facesOpen && (
+          <section id="viewer-faces" aria-label="Détection des visages" className="viewer-faces">
+            {faceState.status !== 'ready' && (
+              <ActionButton
+                disabled={faceState.status === 'loading' || faceState.status === 'analyzing' || photo.availability !== 'available'}
+                onClick={() => { void analyzeFaces(); }}>
+                Analyser les visages
+              </ActionButton>
+            )}
+            <p role="status" className="library-muted">{faceStatus}</p>
+            {selectedFace !== undefined && visibleFaces[selectedFace] && (
+              <p id="viewer-face-selection" role="status">Visage {selectedFace + 1} sélectionné · {confidence.format(visibleFaces[selectedFace].score)}</p>
+            )}
+          </section>
+        )}
         <p id="viewer-help" className="sr-only">
           Les flèches gauche et droite changent de photo. Les touches + et − modifient le zoom. Maintenez Maj et utilisez les flèches pour déplacer l’image. Échap ferme la visionneuse.
         </p>
@@ -269,6 +350,7 @@ export function PhotoViewer(props: ViewerProps) {
   const [fullscreenError, setFullscreenError] = useState(false);
   const [metadataOpen, setMetadataOpen] = useState(false);
   const [objectsOpen, setObjectsOpen] = useState(false);
+  const [facesOpen, setFacesOpen] = useState(false);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -327,6 +409,8 @@ export function PhotoViewer(props: ViewerProps) {
           onToggleMetadata={() => setMetadataOpen((open) => !open)}
           objectsOpen={objectsOpen && !!props.objectDetection}
           onToggleObjects={() => setObjectsOpen((open) => !open)}
+          facesOpen={facesOpen && !!props.faceDetection}
+          onToggleFaces={() => setFacesOpen((open) => !open)}
         />
       </div>
     </dialog>

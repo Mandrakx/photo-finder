@@ -245,6 +245,28 @@ pub(crate) async fn encode_photo_image(
 }
 
 #[tauri::command]
+pub(crate) async fn photo_face_detections(
+    window: WebviewWindow,
+    photo_id: String,
+) -> Result<Option<photo_finder::worker::FaceDetections>, PublicError> {
+    if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    with_library(window, move |library| library.face_detections(&photo_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn analyze_photo_faces(
+    window: WebviewWindow,
+    photo_id: String,
+) -> Result<photo_finder::worker::FaceDetections, PublicError> {
+    if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    with_library(window, move |library| library.analyze_faces(&photo_id)).await
+}
+
+#[tauri::command]
 pub(crate) async fn photo_details(
     window: WebviewWindow,
     photo_id: String,

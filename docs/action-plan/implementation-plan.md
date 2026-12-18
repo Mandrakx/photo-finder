@@ -895,7 +895,8 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Afficher les cadres sur une photo orientée et distinguer absence de visage, attente et erreur. Sur copies isolées annotées, mesurer séparément les petits visages manqués et les fausses détections, à deux résolutions. Les étiquettes simulées de QA-001 suffisent uniquement aux essais fonctionnels.
   - Recette — Suivre le [protocole pilote](../adr/0028-face-retrieval.md#choisir-sur-mesures). Réserver les photos de test avant réglage. Isoler la détection du choix CPU ou CUDA. Tester le rattrapage des photos déjà importées.
-  - Preuve partielle — [FAC-001-A](todo-priorites.md#reprise-après-fac-001-a) vérifie le worker YuNet CPU sur un aperçu JPEG fourni en mémoire et renvoie cadres normalisés, scores et cinq repères. La visionneuse, le corpus annoté et le rattrapage restent à vérifier.
+  - Preuve partielle — [FAC-001-A](todo-priorites.md#reprise-après-fac-001-a) vérifie le worker YuNet CPU sur un aperçu JPEG fourni en mémoire et renvoie cadres normalisés, scores et cinq repères. Le corpus annoté et le rattrapage restent à vérifier.
+  - Preuve partielle — [FAC-001-B](todo-priorites.md#reprise-après-fac-001-b) relie YuNet CPU à la visionneuse. Deux passages WebView2 vérifient les cadres sélectionnables sur un JPEG orienté, le zoom, le résultat vide, l’échec de décodage et la relecture du catalogue après redémarrage.
 
 ### FAC-002
 

@@ -57,6 +57,8 @@ fn main() -> tauri::Result<()> {
             gallery::photo_object_regions,
             gallery::analyze_photo_objects,
             gallery::encode_photo_image,
+            gallery::photo_face_detections,
+            gallery::analyze_photo_faces,
             gallery::edit_personal_tag,
             gallery::set_personal_text,
             gallery::photo_thumbnail,

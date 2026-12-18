@@ -9,6 +9,7 @@ import { indexFormats, SourceSettings, type IndexFormat, type Folder } from './c
 import { StatusMessage } from './components/StatusMessage';
 import { createDetailLookup, type UpdatePersonalTag, type UpdatePersonalText } from './photo-details';
 import { createPhotoImageLoader } from './photo-image-loader';
+import type { FaceDetection } from './face-detection';
 import { createObjectDetection } from './object-regions';
 import type { SearchTransport } from './library-search';
 import { createIndexingMonitor, type IndexingTransport, type IndexingView } from './indexing-monitor';
@@ -46,6 +47,10 @@ const objectDetection = createObjectDetection(
   (photoId) => invoke('photo_object_regions', { photoId }),
   (photoId) => invoke('analyze_photo_objects', { photoId }),
 );
+const faceDetection: FaceDetection = {
+  read: (photoId) => invoke('photo_face_detections', { photoId }),
+  analyze: (photoId) => invoke('analyze_photo_faces', { photoId }),
+};
 const indexingTransport: IndexingTransport = {
   subscribe: (receive) => listen<unknown>('indexing_progress', ({ payload }) => receive(payload)),
   request: (command, request) => invoke(command, { request }),
@@ -152,6 +157,7 @@ function App() {
       loadThumbnail={loadThumbnail}
       loadPreview={loadPreview}
       objectDetection={objectDetection}
+      faceDetection={faceDetection}
       importing={importing.size > 0}
       importRevision={importRevision}
       onFoldersIndexed={refreshImportedFolders}
