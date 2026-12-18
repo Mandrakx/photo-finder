@@ -623,10 +623,7 @@ pub(super) fn source_manifest(root: &Path) -> Vec<(PathBuf, u64, SystemTime, boo
     entries
 }
 
-/// Prépare le catalogue isolé avant le lancement WebView de la recette Visages.
-#[test]
-#[ignore = "appelé par la recette WebView avec ses copies"]
-fn seed_face_webview_catalog() {
+fn webview_case_paths() -> (PathBuf, PathBuf) {
     let case = std::env::var("PHOTO_FINDER_WEBVIEW_CASE").unwrap();
     let suffix = case.strip_prefix("int014").unwrap();
     assert_eq!(suffix.len(), 32);
@@ -634,6 +631,37 @@ fn seed_face_webview_catalog() {
     let source = std::env::temp_dir().join(&case).join("photos-recette");
     let profile = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap())
         .join(format!("io.github.mandrakx.{case}"));
+    (source, profile)
+}
+
+#[test]
+#[ignore = "appelé entre les deux lancements WebView de la recette pause/reprise"]
+fn seed_indexing_webview_witness() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::JobSpec;
+
+    let (source, profile) = webview_case_paths();
+    let before = source_manifest(&source);
+    let library = Library::open(&profile).unwrap();
+    let faces = library.reader().unwrap().unfinished_face_jobs().unwrap();
+    assert_eq!(faces.len(), 1);
+    let witness = JobSpec {
+        job_id: "discovery-witness".into(),
+        operation: "qualification".into(),
+        ..faces[0].spec.clone()
+    };
+    library
+        .enqueue_background_job(&witness, &BackgroundDispatcher::default().waker())
+        .unwrap();
+    drop(library);
+    assert_eq!(before, source_manifest(&source));
+}
+
+/// Prépare le catalogue isolé avant le lancement WebView de la recette Visages.
+#[test]
+#[ignore = "appelé par la recette WebView avec ses copies"]
+fn seed_face_webview_catalog() {
+    let (source, profile) = webview_case_paths();
     assert!(!profile.exists());
     let before = source_manifest(&source);
     let names = before.iter().map(|entry| &entry.0).collect::<Vec<_>>();

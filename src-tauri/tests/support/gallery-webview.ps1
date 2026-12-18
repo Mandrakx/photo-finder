@@ -455,6 +455,14 @@ try {
             Set-Content -LiteralPath (Join-Path $config 'settings.json')
     }
     foreach ($pass in $passes) {
+        if ($FaceJobControls -and $pass -eq 2) {
+            $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
+            try {
+                $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
+                cargo test --offline --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --lib library::tests::seed_indexing_webview_witness -- --ignored --exact
+                if ($LASTEXITCODE) { throw 'Préparation du témoin de découverte impossible.' }
+            } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
+        }
         $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
         try {
             $app = $null
@@ -528,6 +536,13 @@ try {
                 if ($iss.Current.Name -notmatch 'En pause\s*0 / 1 réussis · 0 en erreur') {
                     throw "Pause ISS absente après redémarrage : $($iss.Current.Name)"
                 }
+                $witness = Find-Control $app $elementType::AutomationIdProperty 'job-discovery-witness'
+                $buttonCondition = [Windows.Automation.PropertyCondition]::new(
+                    $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+                if ($witness.Current.Name -notmatch 'Découverte\s*En file' -or $witness.FindFirst($scope, $buttonCondition)) {
+                    throw "État ou commandes inattendus sur le témoin : $($witness.Current.Name)"
+                }
+                Write-Output "PID $($process.Id) · découverte du témoin en file sans commande et du travail facial en pause avec reprise."
                 $restored = Read-FaceJobs
                 foreach ($name in $paused.Keys) {
                     foreach ($field in 'job_id','state','attempts','sequence','published') {

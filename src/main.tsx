@@ -55,7 +55,7 @@ const faceDetection: FaceDetection = {
   assignPerson: (photoId, faceId, choice) => invoke('assign_face_person', { photoId, faceId, choice }),
 };
 const indexingTransport: IndexingTransport = {
-  unfinished: () => invoke<unknown[]>('unfinished_face_jobs'),
+  unfinished: () => invoke<unknown[]>('unfinished_indexing_jobs'),
   subscribe: (receive) => listen<unknown>('indexing_progress', ({ payload }) => receive(payload)),
   request: (command, request) => invoke(command, { request }),
 };

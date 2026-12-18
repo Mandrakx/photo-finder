@@ -46,9 +46,26 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
   onReconnect: () => void;
 }) {
   const [waits, setWaits] = useState<ScheduleWait[]>([]);
-  const hasQueuedAnalysis = view.jobs.some((job) => job.stage === 'analysis' && job.state === 'queued');
+  const [faceJobIds, setFaceJobIds] = useState<ReadonlySet<string>>(new Set());
+  const unfinishedIds = view.jobs.filter((job) => job.state !== 'completed').map((job) => job.job_id).join(',');
   useEffect(() => {
-    if (!hasQueuedAnalysis) {
+    if (!unfinishedIds) return;
+    let active = true;
+    let retry: ReturnType<typeof setTimeout>;
+    async function readFaceJobs() {
+      try {
+        const jobs = await invoke<IndexingProgress[]>('unfinished_face_jobs');
+        if (active) setFaceJobIds(new Set(jobs.map((job) => job.job_id)));
+      } catch {
+        if (active) retry = setTimeout(readFaceJobs, 5000);
+      }
+    }
+    void readFaceJobs();
+    return () => { active = false; clearTimeout(retry); };
+  }, [unfinishedIds]);
+  const hasQueuedJobs = view.jobs.some((job) => job.state === 'queued');
+  useEffect(() => {
+    if (!hasQueuedJobs) {
       setWaits([]);
       return;
     }
@@ -65,7 +82,7 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
     }
     void refresh();
     return () => { active = false; clearTimeout(timer); };
-  }, [hasQueuedAnalysis]);
+  }, [hasQueuedJobs]);
   const sources = new Map<string, IndexingProgress[]>();
   for (const job of view.jobs) {
     const jobs = sources.get(job.source_id) ?? [];
@@ -122,7 +139,7 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
                         {count.format(job.failed)} en erreur
                       </span>
                     </p>
-                    {job.state !== 'completed' && (
+                    {job.state !== 'completed' && faceJobIds.has(job.job_id) && (
                       <ActionButton className="ml-auto" busy={view.pending.includes(job.job_id)}
                         onClick={() => onControl(command, job.job_id)}>
                         {canResume ? 'Reprendre' : 'Mettre en pause'}
