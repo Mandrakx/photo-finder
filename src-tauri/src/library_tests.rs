@@ -774,10 +774,7 @@ fn backfills_registered_albums_across_pages_and_preserves_a_pause() {
     assert_eq!(manifests(), before);
 }
 
-/// U03-S/T/U : pause persistante entre deux lots YuNet sur un album déjà importé.
-#[test]
-#[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]
-fn resumes_imported_face_copies_after_reopen() {
+fn face_copies_fixture() -> Fixture {
     let copies = PathBuf::from(std::env::var_os("PHOTO_FINDER_U03_COPIES").unwrap());
     let fixture = Fixture::with_image(&fs::read(copies.join("S69-31739.jpg")).unwrap());
     fs::copy(
@@ -785,6 +782,99 @@ fn resumes_imported_face_copies_after_reopen() {
         fixture.source.join("movie.jpg"),
     )
     .unwrap();
+    fixture
+}
+
+/// U03-AW : une fermeture horaire laisse finir le lot engagé et diffère le suivant.
+#[test]
+#[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]
+fn face_schedule_closes_during_first_batch() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use chrono::NaiveDate;
+    use photo_finder_catalog::JobState;
+    use std::cell::Cell;
+
+    let fixture = face_copies_fixture();
+    let before = source_manifest(&fixture.source);
+    let library = Library::open(&fixture.profile).unwrap();
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let windows = serde_json::json!([
+        {"day":"Mon","start":"09:00","end":"10:00"},
+        {"day":"Mon","start":"11:00","end":"12:00"}
+    ]);
+    library
+        .save_background_schedule(true, Some(serde_json::from_value(windows).unwrap()))
+        .unwrap();
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    library.enqueue_imported_face_jobs(&wake).unwrap();
+    let monday = NaiveDate::from_ymd_opt(2026, 12, 21).unwrap();
+    let closed = monday.and_hms_opt(10, 0, 0).unwrap();
+    let reopening = monday.and_hms_opt(11, 0, 0).unwrap();
+    let now = Cell::new(monday.and_hms_opt(9, 59, 59).unwrap());
+    let mut checked_closed = false;
+    let mut finished = Vec::new();
+    let jobs = |state| {
+        library
+            .reader()
+            .unwrap()
+            .jobs_by_state(state, None, std::num::NonZeroU16::MAX)
+            .unwrap()
+    };
+    assert_eq!(jobs(JobState::Queued).len(), 2);
+    library
+        .dispatch_profile_face_jobs(
+            dispatcher,
+            || {
+                if now.get() == closed {
+                    if checked_closed {
+                        // Le consommateur vient de réévaluer le second lot hors créneau.
+                        let queued = jobs(JobState::Queued);
+                        assert_eq!(queued.len(), 1);
+                        assert_eq!(queued[0].attempts, 0);
+                        assert_eq!(jobs(JobState::Completed).len(), 1);
+                        assert_eq!(count(&mut library.reader().unwrap(), "analyses"), 1);
+                        now.set(reopening);
+                    } else {
+                        checked_closed = true;
+                        wake.notify();
+                    }
+                }
+                now.get()
+            },
+            |job| {
+                assert_eq!(job.attempts, 1);
+                match (finished.len(), job.checkpoint.state) {
+                    (0, JobState::Running) => now.set(closed),
+                    (0, JobState::Completed) => {
+                        assert_eq!(now.get(), closed);
+                        finished.push(job.spec.job_id.clone());
+                    }
+                    (1, JobState::Running) => assert_eq!(now.get(), reopening),
+                    (1, JobState::Completed) => {
+                        assert_ne!(finished[0], job.spec.job_id);
+                        finished.push(job.spec.job_id.clone());
+                        wake.stop();
+                    }
+                    other => panic!("Transition inattendue {other:?}"),
+                }
+            },
+        )
+        .unwrap();
+    assert!(checked_closed);
+    assert_eq!(finished.len(), 2);
+    assert_eq!(jobs(JobState::Completed).len(), 2);
+    assert_eq!(count(&mut library.reader().unwrap(), "analyses"), 2);
+    assert_eq!(source_manifest(&fixture.source), before);
+}
+
+/// U03-S/T/U : pause persistante entre deux lots YuNet sur un album déjà importé.
+#[test]
+#[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]
+fn resumes_imported_face_copies_after_reopen() {
+    let fixture = face_copies_fixture();
     let before = source_manifest(&fixture.source);
     let library = Library::open(&fixture.profile).unwrap();
     let imported = library
