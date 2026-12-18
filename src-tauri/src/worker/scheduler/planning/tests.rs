@@ -162,7 +162,10 @@ fn a_cpu_batch_requires_a_fresh_rest_sample_after_interactive_or_background_work
     );
     let probe = |rest: &mut RestSampler, now| {
         assert!(rest.0.is_none());
-        assert_eq!(rest.observe(now).unwrap_err(), REST_INTERVAL);
+        assert_eq!(
+            rest.observe(now, ComputeBackend::Cpu).unwrap_err(),
+            REST_INTERVAL
+        );
         Err(REST_INTERVAL)
     };
     for priority in [Priority::Interactive, Priority::Background] {

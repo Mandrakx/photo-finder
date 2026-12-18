@@ -1,6 +1,8 @@
 //! Windows workload observations during a rest between heavy batches.
 
-use std::time::Duration;
+mod nvidia;
+
+use std::time::{Duration, Instant};
 
 use windows_sys::Win32::{
     Foundation::FILETIME,
@@ -11,7 +13,7 @@ use windows_sys::Win32::{
     UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO},
 };
 
-use crate::background_policy::UsageSample;
+use crate::background_policy::{ComputeBackend, UsageSample};
 
 /// One uninterrupted interval while Photo Finder and its workers rest.
 ///
@@ -21,16 +23,25 @@ use crate::background_policy::UsageSample;
 /// own process's CPU time separately from the system counters.
 pub struct WindowsRestUsage {
     previous_cpu: Option<CpuTimes>,
+    next_gpu_read: Instant,
+    gpu: Option<nvidia::GpuUsage>,
 }
 
 impl WindowsRestUsage {
     pub fn begin() -> Self {
         Self {
             previous_cpu: cpu_times(),
+            // NVML averages over up to one second. Exclude the previous batch.
+            next_gpu_read: Instant::now() + Duration::from_secs(1),
+            gpu: None,
         }
     }
 
     pub fn sample(&mut self) -> UsageSample {
+        self.sample_for(ComputeBackend::Gpu)
+    }
+
+    pub(crate) fn sample_for(&mut self, backend: ComputeBackend) -> UsageSample {
         let current_cpu = cpu_times();
         let previous_cpu = std::mem::replace(&mut self.previous_cpu, current_cpu);
         UsageSample {
@@ -38,8 +49,28 @@ impl WindowsRestUsage {
             cpu_percent: current_cpu
                 .zip(previous_cpu)
                 .and_then(|(current, previous)| current.busy_percent_since(previous)),
-            gpu_percent: None,
+            gpu_percent: if backend == ComputeBackend::Gpu {
+                self.gpu_percent()
+            } else {
+                None
+            },
         }
+    }
+
+    fn gpu_percent(&mut self) -> Option<u8> {
+        let now = Instant::now();
+        if now < self.next_gpu_read {
+            return None;
+        }
+        if self.gpu.is_none() {
+            self.gpu = nvidia::GpuUsage::open();
+        }
+        let percent = self.gpu.as_ref().and_then(nvidia::GpuUsage::percent);
+        if percent.is_none() {
+            self.gpu = None;
+            self.next_gpu_read = now + Duration::from_secs(5);
+        }
+        percent
     }
 }
 
@@ -158,6 +189,17 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "qualification Windows NVIDIA avec charge externe contrôlée"]
+    fn windows_gpu_rest_samples() {
+        let mut rest = WindowsRestUsage::begin();
+        for _ in 0..5 {
+            std::thread::sleep(Duration::from_secs(1));
+            let percent = rest.sample().gpu_percent.expect("mesure NVIDIA disponible");
+            println!("GPU_SAMPLE={percent}");
+        }
+    }
+
+    #[test]
     #[ignore = "recette Windows en session interactive et sur un seul groupe de processeurs"]
     fn windows_cpu_rest_in_interactive_session() {
         use crate::background_policy::{
@@ -170,7 +212,7 @@ mod tests {
         let mut rest = WindowsRestUsage::begin();
         let interval = Duration::from_millis(250);
         thread::sleep(interval);
-        let reading = rest.sample();
+        let reading = rest.sample_for(ComputeBackend::Cpu);
         let idle = reading.idle_for.expect("session Windows interactive");
         let cpu = reading.cpu_percent.expect("mesure CPU Windows disponible");
         assert!(cpu <= 100);

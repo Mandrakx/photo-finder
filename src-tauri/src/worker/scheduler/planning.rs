@@ -87,10 +87,10 @@ impl RestSampler {
             blocked_by: None,
             run_now: false,
         }
-        .wait(self, Self::observe)
+        .wait(self, |rest, now| rest.observe(now, ComputeBackend::Cpu))
     }
 
-    fn observe(&mut self, now: Instant) -> Result<UsageSample, Duration> {
+    fn observe(&mut self, now: Instant, backend: ComputeBackend) -> Result<UsageSample, Duration> {
         let Some(window) = self.0.as_mut() else {
             self.0 = Some(RestWindow {
                 started: now,
@@ -106,7 +106,7 @@ impl RestSampler {
         window.started = now;
 
         #[cfg(windows)]
-        return Ok(window.counters.sample());
+        return Ok(window.counters.sample_for(backend));
         #[cfg(not(windows))]
         Ok(UsageSample {
             idle_for: None,
@@ -123,7 +123,13 @@ impl Admission {
         timeout: Duration,
         work: impl FnOnce(Duration) -> Result<T, WorkerError>,
     ) -> Result<BatchOutcome<T>, WorkerError> {
-        self.try_scheduled_with(request, timeout, RestSampler::observe, work)
+        let backend = request.backend;
+        self.try_scheduled_with(
+            request,
+            timeout,
+            |rest, now| rest.observe(now, backend),
+            work,
+        )
     }
 
     fn try_scheduled_with<T>(
