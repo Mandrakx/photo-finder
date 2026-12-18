@@ -57,6 +57,7 @@ fn main() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             health_check,
             gallery::search,
+            gallery::unfinished_face_jobs,
             gallery::get_job,
             gallery::pause_job,
             gallery::resume_job,

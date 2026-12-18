@@ -5,6 +5,7 @@ type JobCommand = 'get_job' | 'pause_job' | 'resume_job';
 type Unsubscribe = () => void | Promise<void>;
 export type JobControl = Exclude<JobCommand, 'get_job'>;
 export type IndexingTransport = {
+  unfinished: () => Promise<unknown[]>;
   subscribe: (receive: (payload: unknown) => void) => Promise<Unsubscribe>;
   request: (command: JobCommand, request: Request<{ job_id: string }>) => Promise<unknown>;
 };
@@ -80,7 +81,12 @@ export function createIndexingMonitor(transport: IndexingTransport, publish: (vi
       unlisten = unsubscribe;
       connectionFailed = false;
       report();
-      await Promise.all(tracker.trackedJobs().map((jobId) => refreshJob(jobId, active)));
+      await Promise.all([
+        ...tracker.trackedJobs().map((jobId) => refreshJob(jobId, active)),
+        transport.unfinished().then((snapshots) => {
+          for (const snapshot of snapshots) accept(snapshot, 'get_job', active);
+        }),
+      ]);
     } catch {
       if (active === generation) {
         connectionFailed = true;

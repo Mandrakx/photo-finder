@@ -328,6 +328,19 @@ fn progress_payload(job: &StoredJob) -> Value {
 }
 
 #[tauri::command]
+pub(crate) async fn unfinished_face_jobs(window: WebviewWindow) -> Result<Vec<Value>, PublicError> {
+    with_library(window, |library| {
+        let jobs = library
+            .reader()
+            .map_err(io_error)?
+            .unfinished_face_jobs()
+            .map_err(|_| internal())?;
+        Ok(jobs.iter().map(progress_payload).collect())
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn get_job(window: WebviewWindow, request: Request) -> Value {
     let id = request.id.clone();
     let result = match request.job_id() {

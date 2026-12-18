@@ -286,13 +286,30 @@ with tempfile.TemporaryDirectory() as folder:
     $jobs
 }
 
+function Assert-FinishedFaceCards([int]$expected) {
+    $items = [Windows.Automation.PropertyCondition]::new(
+        $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $cards = @($app.FindAll($scope, $items) | ForEach-Object { $_.Current.Name } |
+            Where-Object { $_ -like 'Analyse IA*' })
+        $finished = @($cards -match '^Analyse IA\s*Terminé\s*1 / 1 réussis · 0 en erreur$')
+        if ($cards.Count -eq $expected -and $finished.Count -eq $expected) { break }
+        Start-Sleep -Milliseconds 200
+    } while ($timer.Elapsed.TotalSeconds -lt 60)
+    if ($cards.Count -ne $expected -or $finished.Count -ne $expected) {
+        throw "$expected carte(s) d’analyse terminée(s) à 1/1 attendues. Observées : $($cards -join ', ')."
+    }
+    Write-Output "PID $($process.Id) · $expected carte(s) Analyse IA terminée(s) à 1/1, zéro erreur."
+}
+
 $previousDpi = [GalleryPixels]::SetThreadDpiAwarenessContext(-4)
 $previousArgs = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
 $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
-    $passes = if ($FaceOmission -or $FaceJobFixtures) { 1 } else { 1..2 }
+    $passes = if ($FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls)) { 1 } else { 1..2 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
@@ -319,6 +336,38 @@ try {
                     continue
                 }
                 Check-Faces $pass
+                continue
+            }
+            if ($FaceJobControls -and $pass -eq 2) {
+                Click-Control (Named $app 'Indexation')
+                $iss = Find-Control $app $elementType::AutomationIdProperty "job-$($paused['iss045e019776.jpg'].job_id)"
+                $resume = Named $iss 'Reprendre'
+                if ($iss.Current.Name -notmatch 'En pause\s*0 / 1 réussis · 0 en erreur') {
+                    throw "Pause ISS absente après redémarrage : $($iss.Current.Name)"
+                }
+                $restored = Read-FaceJobs
+                foreach ($name in $paused.Keys) {
+                    foreach ($field in 'job_id','state','attempts','sequence','published') {
+                        if ($restored[$name].$field -ne $paused[$name].$field) {
+                            throw "Après redémarrage, champ $field modifié pour $name."
+                        }
+                    }
+                }
+                Click-Control $resume
+                Assert-FinishedFaceCards 1
+                $done = Read-FaceJobs
+                foreach ($name in $paused.Keys) {
+                    if ($done[$name].job_id -ne $paused[$name].job_id -or
+                        $done[$name].state -ne 'completed' -or $done[$name].attempts -ne 1) {
+                        throw "Une tentative terminée attendue pour $name."
+                    }
+                }
+                if ($done['S69-31739.jpg'].sequence -ne $paused['S69-31739.jpg'].sequence -or
+                    $done['S69-31739.jpg'].published -ne $paused['S69-31739.jpg'].published -or
+                    $null -eq $done['iss045e019776.jpg'].published) {
+                    throw 'La reprise ISS a modifié le travail Apollo.'
+                }
+                Write-Output 'ISS en pause à 0/1 puis terminée à 1/1. Une tentative par photo, séquence Apollo conservée.'
                 continue
             }
             if ($pass -eq 1) {
@@ -464,35 +513,10 @@ try {
                         if ($paused['iss045e019776.jpg'].state -ne 'paused' -or
                             $paused['iss045e019776.jpg'].attempts -ne 0 -or
                             $paused['S69-31739.jpg'].attempts -ne 1) { throw 'Tentatives inattendues avant reprise.' }
-                        Click-Control (Named $iss 'Reprendre')
+                        Write-Output "PID $($process.Id) · Apollo publiée, ISS en pause à zéro tentative avant fermeture."
+                        continue
                     }
-                    $items = [Windows.Automation.PropertyCondition]::new(
-                        $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem)
-                    $timer = [Diagnostics.Stopwatch]::StartNew()
-                    do {
-                        $cards = @($app.FindAll($scope, $items) | ForEach-Object { $_.Current.Name } |
-                            Where-Object { $_ -like 'Analyse IA*' })
-                        $finished = @($cards -match '^Analyse IA\s*Terminé\s*1 / 1 réussis · 0 en erreur$')
-                        if ($cards.Count -eq 2 -and $finished.Count -eq 2) { break }
-                        Start-Sleep -Milliseconds 200
-                    } while ($timer.Elapsed.TotalSeconds -lt 60)
-                    if ($cards.Count -ne 2 -or $finished.Count -ne 2) {
-                        throw "Deux cartes d’analyse terminées à 1/1 attendues. Observées : $($cards -join ', ')."
-                    }
-                    Write-Output "PID $($process.Id) · deux cartes Analyse IA terminées à 1/1, zéro erreur."
-                    if ($FaceJobControls) {
-                        $done = Read-FaceJobs
-                        foreach ($name in $paused.Keys) {
-                            if ($done[$name].job_id -ne $paused[$name].job_id -or
-                                $done[$name].state -ne 'completed' -or $done[$name].attempts -ne 1) {
-                                throw "Une tentative terminée attendue pour $name."
-                            }
-                        }
-                        if ($done['S69-31739.jpg'].sequence -ne $paused['S69-31739.jpg'].sequence) {
-                            throw 'La reprise ISS a modifié le travail Apollo.'
-                        }
-                        Write-Output 'ISS en pause à 0/1 puis terminée à 1/1. Une tentative par photo, séquence Apollo conservée.'
-                    }
+                    Assert-FinishedFaceCards 2
                     continue
                 }
                 if ($FolderTree) {
