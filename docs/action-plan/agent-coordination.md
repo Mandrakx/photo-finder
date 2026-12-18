@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-AM | A0 | baad29d | runtime-check · src-tauri/tests/support/gallery-webview.ps1 et suivi U03 | 2026-12-18 21:10 UTC | 8 000 | DONE · réservé à 20:59 UTC après U03-AH/AJ/AL, libéré à 21:01 UTC après rejeu de 1256e20 sur main, CPU |
 | U03-AL | A0 | e4c59f3 | runtime-check · deux pilotes PowerShell gallery-webview, suivi U03 | 2026-12-18 21:05 UTC | 8 000 | DONE · réservé à 20:54 UTC après U03-AK, libéré à 20:57 UTC après rejeu de 91b37e8 sur main, CPU |
 | U03-AK | A0 | 82a03cd | runtime-check · deux pilotes PowerShell gallery-webview, suivi U03 | 2026-12-18 21:00 UTC | 8 000 | DONE · réservé à 20:49 UTC après U03-AH/AJ, libéré à 20:53 UTC après rejeu de 296d341 sur main, CPU |
 | U03-AJ | A0 | b79fae5 | runtime-check · PhotoViewer.tsx, library.rs, library/background_jobs.rs et tests, library_tests.rs (manifeste), gallery.rs, main.rs, suivi U03 | 2026-12-18 20:53 UTC | 10 000 | DONE · réservé à 20:43 UTC après U03-AI, libéré à 20:47 UTC après rejeu de 8b1edf2 sur main, CPU |
