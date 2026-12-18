@@ -11,13 +11,8 @@ function Open-FaceFixture([string]$stem) {
     $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
     $null = Named $viewer "$stem.jpg"
     $button = Named $viewer 'Visages'
-    $expand = $null
-    if ($button.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$expand)) {
-        $expand.Expand()
-    } else {
-        $button.SetFocus()
-        Send-ViewerKey '{ENTER}'
-    }
+    $panel = Get-Pattern $button ([Windows.Automation.TogglePattern]::Pattern)
+    if ($panel.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { $panel.Toggle() }
     $viewer
 }
 
@@ -114,6 +109,13 @@ function Check-Faces([int]$pass) {
     if ([Math]::Abs(($larger[1].Left - $larger[0].Left) / $distance - 1.5) -gt 0.08) {
         throw 'Position relative des cadres incorrecte au zoom.'
     }
+    if ($pass -eq 1) {
+        Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Camille U02'
+        Click-Control (Named $viewer 'Créer et associer')
+    }
+    $null = Named $viewer 'Camille U02'
+    (Get-Pattern (Named $viewer 'Visage 2') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+    $null = Named $viewer 'Nom de la nouvelle personne'
     Click-Control (Named $viewer 'Fermer')
 
     $viewer = Open-FaceFixture 'visage-vide'

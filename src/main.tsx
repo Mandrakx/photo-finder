@@ -50,6 +50,9 @@ const objectDetection = createObjectDetection(
 const faceDetection: FaceDetection = {
   read: (photoId) => invoke('photo_face_detections', { photoId }),
   analyze: (photoId) => invoke('analyze_photo_faces', { photoId }),
+  createPerson: (photoId, faceId, displayName) => invoke('assign_face_person', {
+    photoId, faceId, choice: { kind: 'create', display_name: displayName },
+  }),
 };
 const indexingTransport: IndexingTransport = {
   subscribe: (receive) => listen<unknown>('indexing_progress', ({ payload }) => receive(payload)),

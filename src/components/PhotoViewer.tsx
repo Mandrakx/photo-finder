@@ -41,6 +41,34 @@ type ViewerProps = {
   onClose: () => void;
 };
 
+function CreateFacePerson({ onCreate }: { onCreate: (name: string) => Promise<void> }) {
+  const [name, setName] = useState('');
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <form className="grid gap-2" onSubmit={async (event) => {
+      event.preventDefault();
+      if (pending || !name.trim()) return;
+      setPending(true);
+      setFailed(false);
+      try {
+        await onCreate(name.trim());
+      } catch {
+        setFailed(true);
+      } finally {
+        setPending(false);
+      }
+    }}>
+      <label className="grid gap-1">
+        Nom de la nouvelle personne
+        <input value={name} onChange={(event) => setName(event.target.value)} disabled={pending} />
+      </label>
+      <ActionButton type="submit" disabled={!name.trim() || pending}>Créer et associer</ActionButton>
+      {failed && <p role="alert">Impossible de créer la personne pour ce visage.</p>}
+    </form>
+  );
+}
+
 function ViewerContents({
   photo, index, count, loadThumbnail, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
   panel, onTogglePanel, personalKeywords, personalText, objectDetection, faceDetection,
@@ -358,8 +386,20 @@ function ViewerContents({
             {selectedFace >= 0 && (
               <p id="viewer-face-selection" role="status">
                 Visage {selectedFace + 1} sélectionné · {confidence.format(visibleFaces[selectedFace].score)}
-                {visibleFaces[selectedFace].confirmed_person && ` · ${visibleFaces[selectedFace].confirmed_person.display_name}`}
+                {visibleFaces[selectedFace].confirmed_person && <> · <span>{visibleFaces[selectedFace].confirmed_person.display_name}</span></>}
               </p>
+            )}
+            {faceDetection && selectedFace >= 0 && !visibleFaces[selectedFace].confirmed_person && (
+              <CreateFacePerson key={visibleFaces[selectedFace].face_id} onCreate={async (displayName) => {
+                const faceId = visibleFaces[selectedFace].face_id;
+                const personId = await faceDetection.createPerson(photo.id, faceId, displayName);
+                setFaceState(current => current.status === 'ready' ? {
+                  ...current,
+                  faces: current.faces.map(face => face.face_id === faceId
+                    ? { ...face, confirmed_person: { person_id: personId, display_name: displayName } }
+                    : face),
+                } : current);
+              }} />
             )}
           </div>
         )}

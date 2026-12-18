@@ -13,4 +13,5 @@ export type FaceDetections = {
 export type FaceDetection = {
   read: (photoId: string) => Promise<FaceDetections | null>;
   analyze: (photoId: string) => Promise<FaceDetections>;
+  createPerson: (photoId: string, faceId: string, displayName: string) => Promise<string>;
 };
