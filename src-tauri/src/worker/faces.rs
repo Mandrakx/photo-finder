@@ -44,6 +44,36 @@ struct Point {
     y: f64,
 }
 
+#[derive(Debug, Serialize)]
+pub struct ViewerFaceDetections {
+    faces: Vec<IdentifiedFace>,
+}
+
+#[derive(Debug, Serialize)]
+struct IdentifiedFace {
+    face_id: String,
+    #[serde(flatten)]
+    detection: Face,
+}
+
+impl ViewerFaceDetections {
+    pub(crate) fn from_stored(
+        stored: photo_finder_catalog::PrimaryFaceAnalysis,
+    ) -> Result<Self, WorkerError> {
+        let detections = FaceDetections::from_analysis(&stored.analysis)?;
+        if detections.faces.len() != stored.face_ids.len() {
+            return Err(WorkerError::InvalidReply);
+        }
+        let faces = stored
+            .face_ids
+            .into_iter()
+            .zip(detections.faces)
+            .map(|(face_id, detection)| IdentifiedFace { face_id, detection })
+            .collect();
+        Ok(Self { faces })
+    }
+}
+
 impl FaceDetections {
     fn validate(self) -> Result<Self, WorkerError> {
         let unit = 0.0..=1.0;

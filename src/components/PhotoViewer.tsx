@@ -86,7 +86,7 @@ function ViewerContents({
     }
   }
   const [faceState, setFaceState] = useState<FaceState>({ status: 'loading' });
-  const [selectedFace, selectFace] = useState<number>();
+  const [selectedFaceId, selectFace] = useState<string>();
   useEffect(() => {
     if (!faceDetection) return;
     let active = true;
@@ -133,6 +133,7 @@ function ViewerContents({
   const automaticRegions = panel === 'objects' && source?.kind === 'preview' ? objects?.regions : undefined;
   const faces = faceState.status === 'ready' ? faceState.faces : [];
   const visibleFaces = panel === 'faces' && source?.kind === 'preview' ? faces : [];
+  const selectedFace = visibleFaces.findIndex(face => face.face_id === selectedFaceId);
   const showRegions = !!photo.regions?.length || !!automaticRegions?.length || visibleFaces.length > 0;
   let faceStatus: string;
   switch (faceState.status) {
@@ -291,13 +292,13 @@ function ViewerContents({
                 <span className="viewer-region-number">O{index + 1}</span>
               </span>
             ))}
-            {visibleFaces.map(({ x, y, width, height }, index) => (
+            {visibleFaces.map(({ face_id, x, y, width, height }, index) => (
               <button
-                type="button" className="viewer-region viewer-face-region" key={index}
+                type="button" className="viewer-region viewer-face-region" key={face_id}
                 aria-label={'Visage ' + (index + 1)}
                 aria-pressed={selectedFace === index}
                 style={{ left: (100 * x) + '%', top: (100 * y) + '%', width: (100 * width) + '%', height: (100 * height) + '%' }}
-                onClick={() => selectFace(index)}>
+                onClick={() => selectFace(face_id)}>
                 <span className="viewer-region-number" aria-hidden="true">V{index + 1}</span>
               </button>
             ))}
@@ -354,7 +355,7 @@ function ViewerContents({
               {faceState.status === 'error' && faceState.diagnostic
                 && ` Code ${faceState.diagnostic.code} · diagnostic ${faceState.diagnostic.correlationId}.`}
             </p>
-            {selectedFace !== undefined && visibleFaces[selectedFace] && (
+            {selectedFace >= 0 && (
               <p id="viewer-face-selection" role="status">Visage {selectedFace + 1} sélectionné · {confidence.format(visibleFaces[selectedFace].score)}</p>
             )}
           </div>

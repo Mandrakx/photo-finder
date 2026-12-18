@@ -275,7 +275,7 @@ pub(crate) async fn encode_photo_image(
 pub(crate) async fn photo_face_detections(
     window: WebviewWindow,
     photo_id: String,
-) -> Result<Option<photo_finder::worker::FaceDetections>, PublicError> {
+) -> Result<Option<photo_finder::worker::ViewerFaceDetections>, PublicError> {
     if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }
@@ -289,7 +289,7 @@ pub(crate) async fn photo_face_detections(
 pub(crate) async fn analyze_photo_faces(
     window: WebviewWindow,
     photo_id: String,
-) -> Result<photo_finder::worker::FaceDetections, PublicError> {
+) -> Result<photo_finder::worker::ViewerFaceDetections, PublicError> {
     if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }

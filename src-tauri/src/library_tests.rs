@@ -676,6 +676,72 @@ fn seed_face_webview_catalog() {
 }
 
 #[test]
+fn viewer_reads_the_same_face_ids_after_analysis_and_reopen() {
+    use photo_finder_catalog::{Analysis, CatalogChange};
+    use serde_json::json;
+
+    let fixture = Fixture::new();
+    let before = source_manifest(&fixture.source);
+    let library = Library::open(&fixture.profile).unwrap();
+    library
+        .import_with("one", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let file = library
+        .reader()
+        .unwrap()
+        .indexed_files("one", fixture.source.to_str().unwrap())
+        .unwrap()
+        .remove(0)
+        .file;
+    let photo = &file.photo_id;
+    assert!(matches!(library.face_detections(photo), Ok(None)));
+
+    let point = json!({"x":0.2,"y":0.3});
+    let face = |x: f64| {
+        json!({"x":x, "y":0.1, "width":0.25, "height":0.4, "score":0.9,
+        "landmarks":{"right_eye":point,"left_eye":point,"nose":point,"right_mouth":point,"left_mouth":point}})
+    };
+    let analysis = Analysis {
+        analysis_id: "fixture-faces".into(),
+        content_id: file.content_id.clone(),
+        kind: "faces".into(),
+        model_id: "yunet".into(),
+        model_version: "2023mar".into(),
+        payload_json: json!({"faces":[face(0.1),face(0.6)]}).to_string(),
+    };
+    CatalogWriter::configure(library.storage.open_writer().unwrap())
+        .unwrap()
+        .apply_changes(&[CatalogChange::PublishAnalysis {
+            file: &file,
+            analysis: &analysis,
+        }])
+        .unwrap();
+    let analyze =
+        |lib: &Library| serde_json::to_value(lib.analyze_faces(photo).ok().unwrap()).unwrap();
+    let read = |lib: &Library| {
+        serde_json::to_value(lib.face_detections(photo).ok().unwrap().unwrap()).unwrap()
+    };
+    let result = analyze(&library);
+    let faces = result["faces"].as_array().unwrap();
+    assert_eq!(faces.len(), 2);
+    for (detected, x) in faces.iter().zip([0.1, 0.6]) {
+        assert_eq!(detected["x"], x);
+        let stored_id: String = library.reader().unwrap().snapshot(|db| {
+            db.query_row("SELECT face_id FROM face_regions WHERE file_id = ?1 AND file_revision = ?2 AND x = ?3",
+                (&file.file_id, file.revision, x), |row| row.get(0))
+        }).unwrap();
+        assert_eq!(detected["face_id"], stored_id);
+    }
+    assert_ne!(faces[0]["face_id"], faces[1]["face_id"]);
+    assert_eq!(read(&library), result);
+    drop(library);
+    let reopened = Library::open(&fixture.profile).unwrap();
+    assert_eq!(read(&reopened), result);
+    assert_eq!(analyze(&reopened), result);
+    assert_eq!(before, source_manifest(&fixture.source));
+}
+
+#[test]
 fn faces_report_unreadable_preview_before_starting_inference() {
     let image = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");
     let f = Fixture::with_image(&image[..image.len() - 2]);

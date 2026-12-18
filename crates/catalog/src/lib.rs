@@ -36,6 +36,6 @@ pub use preferences::{PhotoPreferences, PreferenceEdits, PreferenceFilter, Ratin
 pub use region_notes::RegionNote;
 pub use repository::{
     Analysis, CatalogChange, Correction, FileLocation, FileMetadata, PhotoDetails, PhotoEntry,
-    PhotoPage, SourceKind,
+    PhotoPage, PrimaryFaceAnalysis, SourceKind,
 };
 pub use sources::SourceRegistrationError;

@@ -41,6 +41,13 @@ pub struct Analysis {
     pub payload_json: String,
 }
 
+pub struct PrimaryFaceAnalysis {
+    pub file_id: String,
+    pub revision: i64,
+    pub analysis: Analysis,
+    pub face_ids: Vec<String>,
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Correction {
     pub correction_id: String,
@@ -430,6 +437,63 @@ impl CatalogReader {
                     read_analysis,
                 )
                 .optional()
+        })
+    }
+
+    /// Lit le résultat YuNet et les identifiants propres à la révision dans le même instantané.
+    pub fn gallery_primary_face_analysis(
+        &mut self,
+        photo_id: &str,
+        model: &str,
+        version: &str,
+    ) -> Result<Option<PrimaryFaceAnalysis>> {
+        self.snapshot(|db| {
+            let Some((analysis, file_id, revision)) = db
+                .query_row(
+                    "SELECT a.analysis_id, a.content_id, a.kind, a.model_id, a.model_version,
+                        a.payload_json, f.file_id, f.file_revision
+                 FROM main.gallery_primary_file p JOIN main.files f USING (file_id)
+                 JOIN main.analyses a USING (content_id)
+                 WHERE p.photo_id = ?1 AND a.kind = 'faces'
+                   AND a.model_id = ?2 AND a.model_version = ?3",
+                    (photo_id, model, version),
+                    |row| {
+                        Ok((
+                            read_analysis(row)?,
+                            row.get::<_, String>(6)?,
+                            row.get::<_, i64>(7)?,
+                        ))
+                    },
+                )
+                .optional()?
+            else {
+                return Ok(None);
+            };
+            let mut query = db.prepare(
+                "SELECT face_id FROM main.face_regions
+                 WHERE photo_id = ?1 AND file_id = ?2 AND file_revision = ?3
+                   AND content_id = ?4 AND model_id = ?5 AND model_version = ?6
+                 ORDER BY detection_index",
+            )?;
+            let face_ids = query
+                .query_map(
+                    (
+                        photo_id,
+                        &file_id,
+                        revision,
+                        &analysis.content_id,
+                        model,
+                        version,
+                    ),
+                    |row| row.get(0),
+                )?
+                .collect::<Result<_>>()?;
+            Ok(Some(PrimaryFaceAnalysis {
+                analysis,
+                file_id,
+                revision,
+                face_ids,
+            }))
         })
     }
 

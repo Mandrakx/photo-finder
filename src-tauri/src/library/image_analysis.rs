@@ -59,19 +59,41 @@ impl Library {
     pub fn face_detections(
         &self,
         photo_id: &str,
-    ) -> Result<Option<worker::FaceDetections>, PublicError> {
+    ) -> Result<Option<worker::ViewerFaceDetections>, PublicError> {
+        self.read_faces(photo_id, None)
+    }
+
+    fn read_faces(
+        &self,
+        photo_id: &str,
+        expected: Option<&FileLocation>,
+    ) -> Result<Option<worker::ViewerFaceDetections>, PublicError> {
         let spec = worker::FACES;
-        self.reader()
+        let stored = self
+            .reader()
             .map_err(|_| internal())?
-            .gallery_primary_analysis(photo_id, spec.kind, spec.model, spec.model_version)
-            .map_err(|_| internal())?
-            .map(|analysis| worker::FaceDetections::from_analysis(&analysis))
+            .gallery_primary_face_analysis(photo_id, spec.model, spec.model_version)
+            .map_err(|_| internal())?;
+        if let Some(file) = expected {
+            if !stored.as_ref().is_some_and(|s| {
+                s.file_id == file.file_id
+                    && s.revision == file.revision
+                    && s.analysis.content_id == file.content_id
+            }) {
+                return Err(PublicError::from_code("REVISION_CONFLICT"));
+            }
+        }
+        stored
+            .map(worker::ViewerFaceDetections::from_stored)
             .transpose()
             .map_err(worker::preview_worker_error)
     }
 
     /// Analyse avec YuNet CPU à la demande dans la visionneuse.
-    pub fn analyze_faces(&self, photo_id: &str) -> Result<worker::FaceDetections, PublicError> {
+    pub fn analyze_faces(
+        &self,
+        photo_id: &str,
+    ) -> Result<worker::ViewerFaceDetections, PublicError> {
         let _model = self.image_analysis.lock().map_err(|_| internal())?;
         let location = self.analysis_source(photo_id)?;
         let file = &location.file;
@@ -82,13 +104,8 @@ impl Library {
                 .into_face_analysis()
                 .map_err(worker::preview_worker_error)?,
         };
-        let detections = worker::FaceDetections::from_analysis(&analysis)
-            .map_err(worker::preview_worker_error)?;
         self.publish_image_analysis(file, &analysis)?;
-        if self.analysis_source(photo_id)?.file != *file {
-            return Err(PublicError::from_code("REVISION_CONFLICT"));
-        }
-        Ok(detections)
+        self.read_faces(photo_id, Some(file))?.ok_or_else(internal)
     }
 
     /// Analyse l'aperçu du fichier principal et publie pour la révision lue.
