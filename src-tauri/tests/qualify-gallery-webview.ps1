@@ -7,6 +7,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$FaceJobFixtures,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobControls,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobLowUsage,
+    [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobGpuUnavailable,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobActivity,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobCombined,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobSchedule,
@@ -27,7 +28,7 @@ param(
     [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
-if (@($FaceJobNavigation, $FaceJobViewerClose, $FaceJobControls, $FaceJobLowUsage, $FaceJobActivity, $FaceJobCombined, $FaceJobSchedule, $FaceJobSchedulePause, $FaceJobScheduleOpening, $FaceJobScheduleClosing).Where({ $_ }).Count -gt 1) {
+if (@($FaceJobGpuUnavailable, $FaceJobNavigation, $FaceJobViewerClose, $FaceJobControls, $FaceJobLowUsage, $FaceJobActivity, $FaceJobCombined, $FaceJobSchedule, $FaceJobSchedulePause, $FaceJobScheduleOpening, $FaceJobScheduleClosing).Where({ $_ }).Count -gt 1) {
     throw 'Choisir une seule recette de travaux faciaux.'
 }
 # Build a unique native application identifier, so both launches share only this test's catalog.
@@ -42,6 +43,11 @@ $base = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath())
 Write-Output "Recette $case"
 $previousConfig = $env:TAURI_CONFIG
 try {
+    if ($FaceJobGpuUnavailable) {
+        $FrontendDist = Join-Path $Project "target/$case/frontend"
+        node (Join-Path $PSScriptRoot 'support/build-gpu-wait-fixture.mjs') $Project $FrontendDist
+        if ($LASTEXITCODE) { throw 'Compilation de la fixture WebView GPU impossible.' }
+    }
     $frontend = [IO.Path]::GetRelativePath((Join-Path $Project 'src-tauri'), (Resolve-Path -LiteralPath $FrontendDist).Path)
     if ([IO.Path]::IsPathRooted($frontend)) { throw 'Le frontend et le projet doivent partager le même volume.' }
     $env:TAURI_CONFIG = @{ identifier=$identifier; build=@{ frontendDist=$frontend.Replace('\','/') } } | ConvertTo-Json -Compress
@@ -95,7 +101,8 @@ try {
         if ($FaceJobControls) { $launch.FaceJobControls = $true }
         if ($FaceJobActivity) { $launch.FaceJobActivity = $true }
         if ($FaceJobCombined) { $launch.FaceJobCombined = $true }
-        if ($FaceJobLowUsage -or $FaceJobActivity -or $FaceJobCombined) { $launch.FaceJobLowUsage = $true }
+        if ($FaceJobGpuUnavailable) { $launch.FaceJobGpuUnavailable = $true }
+        if ($FaceJobGpuUnavailable -or $FaceJobLowUsage -or $FaceJobActivity -or $FaceJobCombined) { $launch.FaceJobLowUsage = $true }
         if ($FaceJobScheduleClosing) { $launch.FaceJobScheduleClosing = $true }
         if ($FaceJobScheduleOpening -or $FaceJobCombined) { $launch.FaceJobScheduleOpening = $true }
         if ($FaceJobCombined -or $FaceJobSchedule -or $FaceJobSchedulePause -or $FaceJobScheduleOpening -or $FaceJobScheduleClosing) { $launch.FaceJobSchedule = $true }

@@ -10,6 +10,7 @@ param(
     [switch]$ScheduleSettings,
     [switch]$FaceJobControls,
     [switch]$FaceJobLowUsage,
+    [switch]$FaceJobGpuUnavailable,
     [switch]$FaceJobActivity,
     [switch]$FaceJobCombined,
     [switch]$FaceJobSchedule,
@@ -422,7 +423,7 @@ try {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-running-face-job')
     }
-    if ($FaceJobSchedule) {
+    if ($FaceJobSchedule -or $FaceJobGpuUnavailable) {
         $config = New-Item -ItemType Directory -Path (Join-Path $profile 'config') -Force
         $now = Get-Date
         $opening = $now.Date.AddDays(3).AddHours(9)
@@ -434,11 +435,12 @@ try {
             $closing = $now.Date.AddHours($now.Hour).AddMinutes($now.Minute + 2)
             $opening = $closing.AddMinutes(1)
         }
+        if ($FaceJobGpuUnavailable) { $opening = $now.AddMinutes(-2) }
         $start = $opening.ToString('HH:mm', [cultureinfo]::InvariantCulture)
         $end = $opening.AddHours(1).ToString('HH:mm', [cultureinfo]::InvariantCulture)
         $day = $opening.ToString('ddd', [cultureinfo]::InvariantCulture)
         $waitLabel = 'Hors créneau. Prochaine ouverture ' + $opening.ToString('dddd', [cultureinfo]'fr-FR') + " à $start."
-        $settings = @{ enabled = $true; windows = @(@{ day = $day; start = $start; end = $end }) }
+        $settings = @{ enabled = !$FaceJobGpuUnavailable; windows = @(@{ day = $day; start = $start; end = $end }) }
         if ($FaceJobScheduleClosing) {
             $settings.windows += @{
                 day = $now.ToString('ddd', [cultureinfo]::InvariantCulture)
@@ -610,12 +612,14 @@ try {
                         Set-Field (Named $app 'Seuil de suspension CPU (%)') '100'
                         Set-Field (Named $app 'Seuil de reprise CPU (%)') '95'
                         # Calibrer après la fermeture du sélecteur natif, qui peut réinitialiser l’inactivité.
-                        $idle = if ($FaceJobActivity -or $FaceJobCombined) { 22 } else { [GalleryWindows]::IdleSeconds() + 22 }
+                        $idle = if ($FaceJobGpuUnavailable) { [GalleryWindows]::IdleSeconds() + 600 } elseif ($FaceJobActivity -or $FaceJobCombined) { 22 } else { [GalleryWindows]::IdleSeconds() + 22 }
                         Set-Field (Named $app "Durée d’inactivité (secondes)") ([string]$idle)
                         Click-Control (Named $app 'Enregistrer les réglages')
                         $null = Named $app 'Réglages enregistrés.'
                         $idleLabel = "En attente de la durée d’inactivité réglée dans Performances."
-                        if (!$FaceJobCombined) { $waitLabel = $idleLabel }
+                        if ($FaceJobGpuUnavailable) {
+                            $waitLabel = 'Mesure de charge GPU indisponible. Vous pouvez choisir les plages horaires dans Performances.'
+                        } elseif (!$FaceJobCombined) { $waitLabel = $idleLabel }
                     }
                     Click-Control (Named $app 'Importer le dossier photos-recette')
                     Click-Control (Named $app 'Indexation')
@@ -650,7 +654,23 @@ try {
                                 throw "Motif de pause ISS inattendu : $($iss.Current.Name)"
                             }
                         }
-                        if ($FaceJobCombined) {
+                        if ($FaceJobGpuUnavailable) {
+                            Write-Output "PID $($process.Id) · deux cartes en attente à zéro tentative. $waitLabel"
+                            Click-Control (Named $app 'Paramètres')
+                            $null = Named $app 'Performances'
+                            $hours = Get-Pattern (Named $app 'Limiter les analyses de visages aux plages horaires') ([Windows.Automation.TogglePattern]::Pattern)
+                            $low = Get-Pattern (Named $app 'Attendre une faible utilisation du poste') ([Windows.Automation.TogglePattern]::Pattern)
+                            $hours.Toggle()
+                            $low.Toggle()
+                            Click-Control (Named $app 'Enregistrer les réglages')
+                            $null = Named $app 'Réglages enregistrés.'
+                            $saved = (Get-Content -Raw (Join-Path $config 'settings.json') | ConvertFrom-Json).backgroundSchedule
+                            if (!$saved.enabled -or $saved.lowUsage.enabled -or $saved.windows.Count -ne 1 -or
+                                $saved.windows[0].day -ne $day -or $saved.windows[0].start -ne $start -or $saved.windows[0].end -ne $end) {
+                                throw 'Le profil doit retenir uniquement les horaires avec le créneau ouvert prévu.'
+                            }
+                            Click-Control (Named $app 'Indexation')
+                        } elseif ($FaceJobCombined) {
                             while ([GalleryWindows]::IdleSeconds() -lt $idle) {
                                 if ((Get-Date) -ge $opening) { throw "Repos hors créneau non observé." }
                                 Start-Sleep -Milliseconds 200
@@ -722,6 +742,8 @@ try {
                         if ($FaceJobSchedulePause) {
                             if ($done['S69-31739.jpg'].published -ne $finished.published) { throw 'Publication Apollo remplacée.' }
                             Write-Output "PID $($process.Id) · Apollo publiée, ISS à zéro tentative en pause puis publiée sur reprise manuelle."
+                        } elseif ($FaceJobGpuUnavailable) {
+                            Write-Output "PID $($process.Id) · mode horaire enregistré, une tentative et une publication par photo."
                         } elseif ($FaceJobLowUsage) {
                             Write-Output "PID $($process.Id) · deux publications automatiques après inactivité, une tentative par photo."
                         } elseif ($FaceJobScheduleOpening) {
