@@ -1588,6 +1588,91 @@ fn publishes_a_new_model_version_without_overwriting_corrections_or_other_analys
 }
 
 #[test]
+fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    writer
+        .write(|tx| {
+            add_photo(tx, "p1")?;
+            add_photo(tx, "p2")
+        })
+        .unwrap();
+    let first = reader.photo_details("p1").unwrap().unwrap().files.remove(0);
+    let second = reader.photo_details("p2").unwrap().unwrap().files.remove(0);
+    let analysis = Analysis {
+        analysis_id: "faces-1".into(),
+        content_id: "c1".into(),
+        kind: "faces".into(),
+        model_id: "yunet".into(),
+        model_version: "2023mar".into(),
+        payload_json: r#"{"faces":[{"x":0.1,"y":0.2,"width":0.3,"height":0.4,"score":0.9},
+                                  {"x":0.5,"y":0.2,"width":0.3,"height":0.4,"score":0.8}]}"#
+            .into(),
+    };
+    let regions = |reader: &mut CatalogReader, file: &str, revision: i64| {
+        reader
+            .snapshot(|db| {
+                let mut query = db.prepare(
+                    "SELECT face_id, x FROM face_regions
+                WHERE file_id = ?1 AND file_revision = ?2 ORDER BY detection_index",
+                )?;
+                let rows = query.query_map((file, revision), |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?))
+                })?;
+                rows.collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .unwrap()
+    };
+    writer
+        .apply_changes(&[CatalogChange::PublishAnalysis {
+            file: &first,
+            analysis: &analysis,
+        }])
+        .unwrap();
+    let initial = regions(&mut reader, &first.file_id, 1);
+    assert_eq!(initial.iter().map(|r| r.1).collect::<Vec<_>>(), [0.1, 0.5]);
+    assert_ne!(initial[0].0, initial[1].0);
+    let retry = Analysis {
+        analysis_id: "retry".into(),
+        payload_json: r#"{"faces":[]}"#.into(),
+        ..analysis
+    };
+    for file in [&first, &second] {
+        writer
+            .apply_changes(&[CatalogChange::PublishAnalysis {
+                file,
+                analysis: &retry,
+            }])
+            .unwrap();
+    }
+    assert_eq!(regions(&mut reader, &first.file_id, 1), initial);
+    let shared = regions(&mut reader, &second.file_id, 1);
+    assert_eq!(shared.iter().map(|r| r.1).collect::<Vec<_>>(), [0.1, 0.5]);
+    assert!(shared
+        .iter()
+        .all(|r| initial.iter().all(|other| other.0 != r.0)));
+    writer
+        .apply_changes(&[CatalogChange::ReviseFile {
+            file_id: &first.file_id,
+            expected_revision: 1,
+            new_revision: 2,
+            content_id: "c1",
+        }])
+        .unwrap();
+    assert!(matches!(
+        writer.apply_changes(&[CatalogChange::PublishAnalysis {
+            file: &first,
+            analysis: &retry,
+        }]),
+        Err(rusqlite::Error::QueryReturnedNoRows)
+    ));
+    assert!(regions(&mut reader, &first.file_id, 2).is_empty());
+    assert_eq!(regions(&mut reader, &first.file_id, 1), initial);
+}
+
+#[test]
 fn rejects_late_analysis_for_a_revised_file_even_if_content_is_shared() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();

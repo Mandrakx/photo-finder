@@ -264,6 +264,34 @@ pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Resu
                 |_| Ok(()),
             )?;
             insert_analysis(connection, analysis, true)?;
+            if analysis.kind == "faces"
+                && analysis.model_id == "yunet"
+                && analysis.model_version == "2023mar"
+            {
+                // Une publication concurrente peut avoir rempli le cache en premier.
+                // Matérialiser les cadres du résultat conservé pour ce fichier.
+                connection.execute(
+                    "INSERT INTO main.face_regions
+                        (photo_id, file_id, file_revision, content_id, model_id, model_version,
+                         detection_index, x, y, width, height, score)
+                     SELECT f.photo_id, f.file_id, f.file_revision, f.content_id,
+                            a.model_id, a.model_version, box.key, box.value ->> '$.x',
+                            box.value ->> '$.y', box.value ->> '$.width',
+                            box.value ->> '$.height', box.value ->> '$.score'
+                     FROM main.files f JOIN main.analyses a USING (content_id)
+                     JOIN json_each(a.payload_json, '$.faces') box
+                     WHERE f.file_id = ?1 AND a.kind = ?2 AND a.model_id = ?3
+                         AND a.model_version = ?4
+                     ON CONFLICT (photo_id, file_id, file_revision, content_id, model_id,
+                                  model_version, detection_index) DO NOTHING",
+                    params![
+                        file.file_id,
+                        analysis.kind,
+                        analysis.model_id,
+                        analysis.model_version
+                    ],
+                )?;
+            }
         }
         CatalogChange::AddCorrection(correction) => {
             connection.execute(
