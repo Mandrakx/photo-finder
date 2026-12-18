@@ -3,6 +3,7 @@ import { viewerImage, viewerPan } from '../viewer-image';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import type { FaceDetection, FaceDetections } from '../face-detection';
 import type { ObjectDetection, ObjectRegions } from '../object-regions';
+import { analysisErrorDetails } from '../analysis-error';
 import { ActionButton } from './ActionButton';
 import { PhotoMetadata } from './PhotoMetadata';
 import { availabilityLabels, type PhotoSummary } from './VirtualPhotoGrid';
@@ -20,7 +21,8 @@ type PanelControls = {
 };
 
 type FaceState =
-  | { status: 'loading' | 'idle' | 'analyzing' | 'error' }
+  | { status: 'loading' | 'idle' | 'analyzing' }
+  | { status: 'error'; diagnostic?: ReturnType<typeof analysisErrorDetails> }
   | { status: 'ready'; faces: FaceDetections['faces'] };
 
 type ViewerProps = {
@@ -51,13 +53,13 @@ function ViewerContents({
   const [imageBox, setImageBox] = useState<{ url: string; width: number; height: number } | null>(null);
   const [objects, setObjects] = useState<ObjectRegions | null>();
   const [analyzing, setAnalyzing] = useState(false);
-  const [objectError, setObjectError] = useState(false);
+  const [objectError, setObjectError] = useState<ReturnType<typeof analysisErrorDetails>>();
   useEffect(() => {
     if (!objectDetection) return;
     let active = true;
     void objectDetection.read(photo.id).then(
       (result) => { if (active) setObjects(result); },
-      () => { if (active) setObjectError(true); },
+      (error) => { if (active) setObjectError(analysisErrorDetails(error)); },
     );
     return () => { active = false; };
   }, [objectDetection, photo.id]);
@@ -65,11 +67,11 @@ function ViewerContents({
   async function analyzeObjects() {
     if (!objectDetection) return;
     setAnalyzing(true);
-    setObjectError(false);
+    setObjectError(undefined);
     try {
       setObjects(await objectDetection.analyze(photo.id));
-    } catch {
-      setObjectError(true);
+    } catch (error) {
+      setObjectError(analysisErrorDetails(error));
     } finally {
       setAnalyzing(false);
     }
@@ -83,7 +85,7 @@ function ViewerContents({
       (result) => {
         if (active) setFaceState(result ? { status: 'ready', faces: result.faces } : { status: 'idle' });
       },
-      () => { if (active) setFaceState({ status: 'error' }); },
+      (error) => { if (active) setFaceState({ status: 'error', diagnostic: analysisErrorDetails(error) }); },
     );
     return () => { active = false; };
   }, [faceDetection, photo.id]);
@@ -95,8 +97,8 @@ function ViewerContents({
     try {
       const result = await faceDetection.analyze(photo.id);
       setFaceState({ status: 'ready', faces: result.faces });
-    } catch {
-      setFaceState({ status: 'error' });
+    } catch (error) {
+      setFaceState({ status: 'error', diagnostic: analysisErrorDetails(error) });
     }
   }
 
@@ -304,6 +306,7 @@ function ViewerContents({
               {analyzing ? 'Analyse des objets en cours…' : objectError ? 'Analyse des objets indisponible.'
                 : objects === undefined ? 'Lecture de l’analyse…' : objects === null ? 'Photo non analysée.'
                 : objects.regions.length === 0 ? 'Aucun objet détecté.' : ''}
+              {objectError && ` Code ${objectError.code} · diagnostic ${objectError.correlationId}.`}
               {objects?.regions.length && source?.kind !== 'preview' ? ' Aperçu indisponible pour les zones.' : null}
             </p>
             {objects && (
@@ -329,7 +332,11 @@ function ViewerContents({
                 Analyser les visages
               </ActionButton>
             )}
-            <p role="status" className="library-muted">{faceStatus}</p>
+            <p role="status" className="library-muted">
+              {faceStatus}
+              {faceState.status === 'error' && faceState.diagnostic
+                && ` Code ${faceState.diagnostic.code} · diagnostic ${faceState.diagnostic.correlationId}.`}
+            </p>
             {selectedFace !== undefined && visibleFaces[selectedFace] && (
               <p id="viewer-face-selection" role="status">Visage {selectedFace + 1} sélectionné · {confidence.format(visibleFaces[selectedFace].score)}</p>
             )}

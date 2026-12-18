@@ -38,6 +38,14 @@ impl PublicError {
             correlation_id: Uuid::new_v4().to_string(),
         }
     }
+
+    pub fn code(&self) -> &'static str {
+        self.code
+    }
+
+    pub fn correlation_id(&self) -> &str {
+        &self.correlation_id
+    }
 }
 
 #[cfg(test)]

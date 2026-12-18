@@ -6,6 +6,7 @@ use photo_finder_indexer::ScanReport;
 use serde_json::{json, Value};
 use source_access::{open_original, RootRegistry, SourceRef};
 use std::io;
+use std::io::Write;
 use std::num::NonZeroU16;
 use std::path::{Component, Path};
 use std::sync::{Arc, Mutex};
@@ -51,6 +52,46 @@ pub(crate) async fn with_library<T: Send + 'static>(
     })
     .await
     .map_err(|_| internal())?
+}
+
+async fn with_image_analysis<T: Send + 'static>(
+    window: WebviewWindow,
+    feature: &'static str,
+    task: impl FnOnce(&Arc<Library>) -> Result<T, PublicError> + Send + 'static,
+) -> Result<T, PublicError> {
+    let profile = window.path().app_local_data_dir().map_err(|_| internal())?;
+    let result = with_library(window, task).await;
+    if let Err(error) = &result {
+        record_analysis_error(&profile, feature, error);
+    }
+    result
+}
+
+fn record_analysis_error(profile: &Path, feature: &str, error: &PublicError) {
+    // Keep diagnostics in the application profile and omit photo identifiers,
+    // paths, and worker stderr, which may contain private data.
+    let path = profile.join("analysis-errors.log");
+    if let Ok(metadata) = path.metadata() {
+        if metadata.len() > 256 * 1024 {
+            let _ = std::fs::write(&path, "");
+        }
+    }
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        let _ = writeln!(
+            file,
+            "{timestamp}\t{feature}\t{}\t{}",
+            error.code(),
+            error.correlation_id()
+        );
+    }
 }
 
 #[tauri::command]
@@ -219,7 +260,10 @@ pub(crate) async fn photo_object_regions(
     if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }
-    with_library(window, move |library| library.object_regions(&photo_id)).await
+    with_image_analysis(window, "objects.read", move |library| {
+        library.object_regions(&photo_id)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -230,7 +274,10 @@ pub(crate) async fn analyze_photo_objects(
     if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }
-    with_library(window, move |library| library.analyze_objects(&photo_id)).await
+    with_image_analysis(window, "objects.analyze", move |library| {
+        library.analyze_objects(&photo_id)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -252,7 +299,10 @@ pub(crate) async fn photo_face_detections(
     if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }
-    with_library(window, move |library| library.face_detections(&photo_id)).await
+    with_image_analysis(window, "faces.read", move |library| {
+        library.face_detections(&photo_id)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -263,7 +313,10 @@ pub(crate) async fn analyze_photo_faces(
     if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }
-    with_library(window, move |library| library.analyze_faces(&photo_id)).await
+    with_image_analysis(window, "faces.analyze", move |library| {
+        library.analyze_faces(&photo_id)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -339,6 +392,22 @@ mod tests {
     use std::collections::BTreeSet;
     use std::path::PathBuf;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn image_analysis_diagnostics_log_only_safe_correlated_fields() {
+        let profile =
+            std::env::temp_dir().join(format!("photo-finder-diagnostics-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&profile).unwrap();
+        let error = PublicError::from_code("SOURCE_OFFLINE");
+        record_analysis_error(&profile, "objects.analyze", &error);
+
+        let log = std::fs::read_to_string(profile.join("analysis-errors.log")).unwrap();
+        assert!(log.contains("\tobjects.analyze\tSOURCE_OFFLINE\t"));
+        assert!(log.contains(error.correlation_id()));
+        assert!(!log.contains("photo_id"));
+        assert!(!log.contains("source path"));
+        std::fs::remove_dir_all(profile).unwrap();
+    }
 
     fn root() -> PathBuf {
         std::env::current_exe()
