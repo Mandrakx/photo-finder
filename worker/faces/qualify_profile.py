@@ -54,9 +54,11 @@ TENNIS_DIGEST = "7a4fe8e4d8e3b2e16fc9a8f45339930f6c20509105ebb8608305e1195501d67
 TENNIS_SCENE = {"joueur": (635, 165, 710, 248)}
 
 
-def detections(source, size, model):
+def detections(source, size, model, score_threshold=None):
     preview = source.resize((size, round(size * source.height / source.width)), Image.Resampling.LANCZOS)
     detector = PreviewDetector(model, "preview", preview)
+    if score_threshold is not None:
+        detector.detector.setScoreThreshold(score_threshold)
     item = BatchInput("profile", "preview", None)
     faces = detector.infer_batch(MODEL_ID, MODEL_VERSION, [item])["profile"]["faces"]
     for face in sorted(faces, key=lambda record: record["score"], reverse=True):
@@ -65,11 +67,11 @@ def detections(source, size, model):
         yield box, face
 
 
-def measure_scene(source, size, model, annotations):
+def measure_scene(source, size, model, annotations, score_threshold=None):
     remaining = dict(annotations)
     matched = {}
     false_positives = 0
-    for box, _ in detections(source, size, model):
+    for box, _ in detections(source, size, model, score_threshold):
         overlap, name = max(((iou(box, ref), name) for name, ref in remaining.items()), default=(0, None))
         if overlap >= 0.5:
             matched[name] = round(overlap, 3)
@@ -108,7 +110,11 @@ def main():
     modes.add_argument("--wedding-scene", action="store_true", help="Mesurer les quatre visages en contexte")
     modes.add_argument("--beach-scene", action="store_true", help="Mesurer les deux petits visages sur la plage")
     modes.add_argument("--tennis-scene", action="store_true", help="Mesurer le visage du joueur de tennis")
+    parser.add_argument("--compare-scores", action="store_true",
+                        help="Comparer les seuils YuNet de 0,90 et 0,75 sur la scène annotée")
     args = parser.parse_args()
+    if args.compare_scores and not (args.wedding_scene or args.beach_scene or args.tennis_scene):
+        parser.error("--compare-scores exige une scène entière annotée")
     before = manifest(args.samples)
     name, digest, box, visible = "camera.png", DIGEST, FACE, VISIBLE
     annotations = None
@@ -128,13 +134,16 @@ def main():
         source = source.crop(WEDDING_CROP)
     widths = (384, 512, source.width) if args.beach_scene or args.tennis_scene else (384, 512)
     for size in widths:
-        if annotations is not None:
-            result = measure_scene(source, size, args.model, annotations)
-        else:
-            result = measure(source, size, args.model, box, visible)
-        if manifest(args.samples) != before:
-            raise RuntimeError(f"Manifeste modifié après la passe à {size} px")
-        print(json.dumps(result))
+        for threshold in (0.90, 0.75) if args.compare_scores else (None,):
+            if annotations is not None:
+                result = measure_scene(source, size, args.model, annotations, threshold)
+            else:
+                result = measure(source, size, args.model, box, visible)
+            if threshold is not None:
+                result["score_threshold"] = threshold
+            if manifest(args.samples) != before:
+                raise RuntimeError(f"Manifeste modifié après la passe à {size} px")
+            print(json.dumps(result))
 
 
 if __name__ == "__main__":

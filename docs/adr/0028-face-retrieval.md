@@ -17,6 +17,8 @@ Complément à [ADR-0008](0008-face-recognition.md) pour le premier parcours loc
 
 ### 1. Détecter, afficher et nommer avant la fin du calcul
 
+Sur les trois scènes annotées de U03-K, abaisser le seuil de score YuNet CPU de 0,90 à 0,75 récupère l’officiante du mariage à 384 px, le visage au premier plan sur la plage à 384 et 512 px et le joueur de tennis à 1 024 px. À cette dernière largeur, la plage compte aussi une fausse détection supplémentaire. Le choix du seuil applicatif reste ouvert et demande une validation sur des événements indépendants, dont des scènes sans visage.
+
 Rust prépare un aperçu orienté d’analyse, indépendant de la miniature de galerie. Le worker Python conserve ses sessions en mémoire. Commencer sur CPU avec OpenCV, YuNet, les cinq repères et l’alignement de SFace. Comparer deux résolutions compatibles avec le modèle choisi sur les mêmes groupes, y compris les photos sans première détection. La [fiche YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) signale une plage de tailles limitée. Évaluer une seconde passe à plus haute résolution ou par tuiles avec suppression des doublons si les petits visages sont manqués. Aligner depuis le meilleur aperçu disponible.
 
 Retourner d’abord les cadres dans le repère orienté. Distinguer « en attente », « aucun visage », « analyse incomplète » et « erreur ». Autoriser la sélection et la création d’une personne même si l’empreinte manque. Expliquer « identification enregistrée, autre portrait nécessaire » si la qualité est insuffisante. Prévoir le rattrapage des photos déjà importées, les nouveaux imports et la priorité à la photo ouverte. Afficher photos traitées/total, visages détectés, empreintes utilisables, erreurs et reprise.
