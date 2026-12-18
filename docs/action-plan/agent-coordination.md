@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-Q | A0 | ea96b7a | runtime-check · worker/faces/qualify_profile.py, suivi U03 et target/plan-unique/u03-q* | 2026-12-18 19:15 UTC | 6 000 | DONE · réservé à 19:08 UTC après AI-008, QA-001 et U03-P, libéré à 19:10 UTC après rejeu des quatre mesures de f0fa950 sur main |
 | U03-P | A0 | 663f990 | runtime-check · worker/faces/qualify_negatives.py, suivi U03 et target/plan-unique/u03-p* | 2026-12-18 19:11 UTC | 6 000 | DONE · réservé à 19:05 UTC après AI-008, QA-001 et U03-O, libéré à 19:07 UTC après rejeu des huit mesures de 3944401 et des 36 passes U03-L sur main |
 | U03-O | A0 | 1bd4a1e | runtime-check · docs/action-plan/u03-o-calibration.md et suivi U03 | 2026-12-18 19:09 UTC | 6 000 | DONE · réservé à 19:02 UTC après AI-008, QA-001 et U03-N, libéré à 19:04 UTC après rejeu des 44 mesures de 697ccc0 sur main |
 | U03-N | A0 | 3219eaf | runtime-check · worker/faces/qualify_profile.py et suivi U03 | 2026-12-18 19:06 UTC | 6 000 | DONE · réservé à 18:59 UTC après AI-008, QA-001 et U03-M, libéré à 19:00 UTC après rejeu des six mesures de 337ed7b sur main |
