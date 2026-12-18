@@ -687,6 +687,84 @@ fn seed_face_webview_catalog() {
     assert_eq!(before, source_manifest(&source));
 }
 
+/// Recette U03-S : interruption entre deux publications dans un album déjà importé.
+#[test]
+#[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]
+fn resumes_imported_face_copies_after_reopen() {
+    let copies = PathBuf::from(std::env::var_os("PHOTO_FINDER_U03_COPIES").unwrap());
+    let fixture = Fixture::with_image(&fs::read(copies.join("S69-31739.jpg")).unwrap());
+    fs::copy(
+        copies.join("iss045e019776.jpg"),
+        fixture.source.join("movie.jpg"),
+    )
+    .unwrap();
+    let before = source_manifest(&fixture.source);
+    let library = Library::open(&fixture.profile).unwrap();
+    let imported = library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    assert_eq!(imported.created, 2);
+    let indexed = |library: &Library| {
+        library
+            .reader()
+            .unwrap()
+            .indexed_files("album", fixture.source.to_str().unwrap())
+            .unwrap()
+    };
+    let files = indexed(&library);
+    assert_eq!(files.len(), 2);
+    let portrait = &files
+        .iter()
+        .find(|f| f.file.relative_path == "fixture.jpg")
+        .unwrap()
+        .file
+        .photo_id;
+    let pending = |library: &Library| {
+        let current = indexed(library);
+        assert_eq!(current.len(), 2);
+        current
+            .into_iter()
+            .filter_map(|entry| {
+                let id = entry.file.photo_id;
+                library
+                    .face_detections(&id)
+                    .unwrap_or_else(|e| panic!("{}", e.code()))
+                    .is_none()
+                    .then_some(id)
+            })
+            .collect::<Vec<_>>()
+    };
+    let analyze = |library: &Library, id: &str| {
+        serde_json::to_value(
+            library
+                .analyze_faces(id)
+                .unwrap_or_else(|e| panic!("{}", e.code())),
+        )
+        .unwrap()
+    };
+    assert_eq!(pending(&library).len(), 2);
+    let first = analyze(&library, portrait);
+    assert_eq!(first["faces"].as_array().unwrap().len(), 3);
+    assert_eq!(source_manifest(&fixture.source), before);
+    drop(library);
+
+    let library = Library::open(&fixture.profile).unwrap();
+    let remaining = pending(&library);
+    assert_eq!(remaining.len(), 1);
+    assert_ne!(&remaining[0], portrait);
+    analyze(&library, &remaining[0]);
+    drop(library);
+
+    let library = Library::open(&fixture.profile).unwrap();
+    assert!(pending(&library).is_empty());
+    let stored = library
+        .face_detections(portrait)
+        .unwrap_or_else(|e| panic!("{}", e.code()))
+        .unwrap();
+    assert_eq!(serde_json::to_value(stored).unwrap(), first);
+    assert_eq!(source_manifest(&fixture.source), before);
+}
+
 #[test]
 fn viewer_reads_the_same_face_ids_after_analysis_and_reopen() {
     use photo_finder_catalog::{Analysis, CatalogChange};
