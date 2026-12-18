@@ -432,19 +432,35 @@ try {
                         $null = Named $app 'Mettre en pause'
                         $jobs = Read-FaceJobs
                         $iss = Find-Control $app $elementType::AutomationIdProperty "job-$($jobs['iss045e019776.jpg'].job_id)"
-                        $apollo = Find-Control $app $elementType::AutomationIdProperty "job-$($jobs['S69-31739.jpg'].job_id)"
                         Click-Control (Named $iss 'Mettre en pause')
                         $null = Named $iss 'Reprendre'
+                        Click-Control (Named $app 'Photothèque')
+                        $tile = Named (Named $app 'Photos') 'iss045e019776.jpg'
+                        $selection = Get-Pattern $tile ([Windows.Automation.TogglePattern]::Pattern)
+                        if ($selection.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { $selection.Toggle() }
+                        Click-Control (Named $app 'Ouvrir la visionneuse')
+                        $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
+                        $null = Named $viewer 'iss045e019776.jpg'
                         Remove-Item -LiteralPath $gate.FullName
                         $timer = [Diagnostics.Stopwatch]::StartNew()
-                        while ($apollo.Current.Name -notmatch 'Terminé\s*1 / 1 réussis · 0 en erreur') {
-                            if ($timer.Elapsed.TotalSeconds -ge 60) { throw "Apollo : $($apollo.Current.Name)" }
-                            Start-Sleep -Milliseconds 200
+                        do {
+                            Start-Sleep -Milliseconds 500
+                            $paused = Read-FaceJobs
+                        } until ($paused['S69-31739.jpg'].state -eq 'completed' -or $timer.Elapsed.TotalSeconds -ge 60)
+                        if ($null -eq $paused['S69-31739.jpg'].published -or $null -ne $paused['iss045e019776.jpg'].published) {
+                            throw 'Seule la publication du résultat Apollo était attendue pendant la pause ISS.'
+                        }
+                        $null = Named $viewer 'iss045e019776.jpg'
+                        Click-Control (Named $viewer 'Fermer')
+                        Click-Control (Named $app 'Indexation')
+                        $apollo = Find-Control $app $elementType::AutomationIdProperty "job-$($jobs['S69-31739.jpg'].job_id)"
+                        $iss = Find-Control $app $elementType::AutomationIdProperty "job-$($jobs['iss045e019776.jpg'].job_id)"
+                        if ($apollo.Current.Name -notmatch 'Terminé\s*1 / 1 réussis · 0 en erreur') {
+                            throw "Apollo : $($apollo.Current.Name)"
                         }
                         if ($iss.Current.Name -notmatch 'En pause\s*0 / 1 réussis · 0 en erreur') {
                             throw "Pause ISS à 0/1 attendue : $($iss.Current.Name)"
                         }
-                        $paused = Read-FaceJobs
                         if ($paused['iss045e019776.jpg'].state -ne 'paused' -or
                             $paused['iss045e019776.jpg'].attempts -ne 0 -or
                             $paused['S69-31739.jpg'].attempts -ne 1) { throw 'Tentatives inattendues avant reprise.' }
