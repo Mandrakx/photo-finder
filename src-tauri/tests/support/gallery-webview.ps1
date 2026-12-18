@@ -11,6 +11,7 @@ param(
     [switch]$FaceJobControls,
     [switch]$FaceJobSchedule,
     [switch]$FaceJobSchedulePause,
+    [switch]$FaceJobScheduleOpening,
     [switch]$FaceJobNavigation,
     [switch]$FaceJobViewerClose,
     [string]$FaceReference,
@@ -319,10 +320,16 @@ try {
     }
     if ($FaceJobSchedule) {
         $config = New-Item -ItemType Directory -Path (Join-Path $profile 'config') -Force
-        $opening = (Get-Date).AddDays(3)
+        $now = Get-Date
+        $opening = $now.Date.AddDays(3).AddHours(9)
+        if ($FaceJobScheduleOpening) {
+            $opening = $now.Date.AddHours($now.Hour).AddMinutes($now.Minute + 2)
+        }
+        $start = $opening.ToString('HH:mm', [cultureinfo]::InvariantCulture)
+        $end = $opening.AddHours(1).ToString('HH:mm', [cultureinfo]::InvariantCulture)
         $day = $opening.ToString('ddd', [cultureinfo]::InvariantCulture)
-        $waitLabel = 'Hors créneau. Prochaine ouverture ' + $opening.ToString('dddd', [cultureinfo]'fr-FR') + ' à 09:00.'
-        $settings = @{ enabled = $true; windows = @(@{ day = $day; start = '09:00'; end = '10:00' }) }
+        $waitLabel = 'Hors créneau. Prochaine ouverture ' + $opening.ToString('dddd', [cultureinfo]'fr-FR') + " à $start."
+        $settings = @{ enabled = $true; windows = @(@{ day = $day; start = $start; end = $end }) }
         @{ version = 1; backgroundSchedule = $settings } | ConvertTo-Json -Depth 5 |
             Set-Content -LiteralPath (Join-Path $config 'settings.json')
     }
@@ -472,7 +479,7 @@ try {
                                 throw "Travail déjà engagé hors créneau pour $($job.relative_path)."
                             }
                         }
-                        if ($FaceJobSchedulePause) {
+                        if ($FaceJobSchedulePause -or $FaceJobScheduleOpening) {
                             foreach ($job in $queued.Values) {
                                 $card = Find-Control $app $elementType::AutomationIdProperty "job-$($job.job_id)"
                                 $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -481,6 +488,8 @@ try {
                                     Start-Sleep -Milliseconds 200
                                 }
                             }
+                        }
+                        if ($FaceJobSchedulePause) {
                             $issCardId = "job-$($queued['iss045e019776.jpg'].job_id)"
                             $iss = Find-Control $app $elementType::AutomationIdProperty $issCardId
                             Click-Control (Named $iss 'Mettre en pause')
@@ -489,14 +498,29 @@ try {
                                 throw "Motif de pause ISS inattendu : $($iss.Current.Name)"
                             }
                         }
-                        Click-Control (Named $app 'Paramètres')
-                        $checkbox = Named $app 'Limiter les analyses de visages aux plages horaires'
-                        $toggle = Get-Pattern $checkbox ([Windows.Automation.TogglePattern]::Pattern)
-                        if ($toggle.Current.ToggleState -ne 'On') { throw 'Restriction horaire attendue.' }
-                        $toggle.Toggle()
-                        Click-Control (Named $app 'Enregistrer les horaires')
-                        $null = Named $app 'Horaires enregistrés.'
-                        Click-Control (Named $app 'Indexation')
+                        if ($FaceJobScheduleOpening) {
+                            if ((Get-Date) -ge $opening) { throw "Les cartes doivent être observées avant l’ouverture." }
+                            Write-Output "PID $($process.Id) · deux travaux en attente, ouverture prévue à $start."
+                            while ((Get-Date) -lt $opening) {
+                                foreach ($job in $queued.Values) {
+                                    $card = Find-Control $app $elementType::AutomationIdProperty "job-$($job.job_id)"
+                                    $label = $card.Current.Name
+                                    if ((Get-Date) -lt $opening -and !$label.Contains($waitLabel)) {
+                                        throw "Motif disparu avant l’ouverture : $label"
+                                    }
+                                }
+                                Start-Sleep -Milliseconds 200
+                            }
+                        } else {
+                            Click-Control (Named $app 'Paramètres')
+                            $checkbox = Named $app 'Limiter les analyses de visages aux plages horaires'
+                            $toggle = Get-Pattern $checkbox ([Windows.Automation.TogglePattern]::Pattern)
+                            if ($toggle.Current.ToggleState -ne 'On') { throw 'Restriction horaire attendue.' }
+                            $toggle.Toggle()
+                            Click-Control (Named $app 'Enregistrer les horaires')
+                            $null = Named $app 'Horaires enregistrés.'
+                            Click-Control (Named $app 'Indexation')
+                        }
                         if ($FaceJobSchedulePause) {
                             $apollo = Find-Control $app $elementType::AutomationIdProperty "job-$($queued['S69-31739.jpg'].job_id)"
                             $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -529,6 +553,8 @@ try {
                         if ($FaceJobSchedulePause) {
                             if ($done['S69-31739.jpg'].published -ne $finished.published) { throw 'Publication Apollo remplacée.' }
                             Write-Output "PID $($process.Id) · Apollo publiée, ISS à zéro tentative en pause puis publiée sur reprise manuelle."
+                        } elseif ($FaceJobScheduleOpening) {
+                            Write-Output "PID $($process.Id) · Apollo et ISS publiées une fois à l’ouverture du créneau, Indexation toujours affichée."
                         } else {
                             Write-Output "PID $($process.Id) · Apollo et ISS, de zéro à une tentative après enregistrement."
                         }

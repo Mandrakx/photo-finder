@@ -8,6 +8,7 @@ param(
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobControls,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobSchedule,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobSchedulePause,
+    [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobScheduleOpening,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobNavigation,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobViewerClose,
     [Parameter(Mandatory, ParameterSetName='Schedule')][switch]$ScheduleSettings,
@@ -22,7 +23,7 @@ param(
     [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
-if (@($FaceJobNavigation, $FaceJobViewerClose, $FaceJobControls, $FaceJobSchedule, $FaceJobSchedulePause).Where({ $_ }).Count -gt 1) {
+if (@($FaceJobNavigation, $FaceJobViewerClose, $FaceJobControls, $FaceJobSchedule, $FaceJobSchedulePause, $FaceJobScheduleOpening).Where({ $_ }).Count -gt 1) {
     throw 'Choisir une seule recette de travaux faciaux.'
 }
 # Build a unique native application identifier, so both launches share only this test's catalog.
@@ -88,7 +89,8 @@ try {
         if ($FaceJobNavigation) { $launch.FaceJobNavigation = $true }
         if ($FaceJobViewerClose) { $launch.FaceJobViewerClose = $true }
         if ($FaceJobControls) { $launch.FaceJobControls = $true }
-        if ($FaceJobSchedule -or $FaceJobSchedulePause) { $launch.FaceJobSchedule = $true }
+        if ($FaceJobScheduleOpening) { $launch.FaceJobScheduleOpening = $true }
+        if ($FaceJobSchedule -or $FaceJobSchedulePause -or $FaceJobScheduleOpening) { $launch.FaceJobSchedule = $true }
         if ($FaceJobSchedulePause) { $launch.FaceJobSchedulePause = $true }
     }
 } finally { $env:TAURI_CONFIG = $previousConfig }
