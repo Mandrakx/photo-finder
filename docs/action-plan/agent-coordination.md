@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-BG | A0 | 1c78c05 | runtime-check · planning/tests.rs, suivi U03 | 2026-12-18 23:12 UTC | 5 000 | IN_PROGRESS · réservé à 23:03 UTC après BF, mesures synthétiques |
 | U03-BF | A0 | 8ac9b02 | runtime-check · tests d’admission dans planning/tests.rs, recette GPU dans src-tauri/tests, suivi U03 · RTX exclusive | 2026-12-18 23:08 UTC | 6 000 | DONE · réservé à 22:59 UTC après BE, libéré à 23:01 UTC après rejeu de 1ce267b sur main |
 | U03-BE | A0 | 8ea6f1b | runtime-check · collecteur Windows, ordonnanceur, dépendances Cargo, recette GPU, suivi U03 · RTX exclusive | 2026-12-18 23:06 UTC | 8 000 | DONE · réservé à 22:51 UTC après BD, libéré à 22:57 UTC après rejeu de e18af84 sur main |
 | U03-BD | A0 | 4388069 | runtime-check · recette de mesure RTX 3090 dans src-tauri/tests, GPU exclusif, suivi U03 | 2026-12-18 22:54 UTC | 6 000 | DONE · réservé à 22:47 UTC après BC, libéré à 22:50 UTC après rejeu de 574af4f sur main |
