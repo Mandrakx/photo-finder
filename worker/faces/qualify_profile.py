@@ -64,6 +64,21 @@ RECEPTION_SCENE = {
     "arriere_plan_profil": (927, 208, 978, 279),
 }
 
+# Rassemblement nocturne (1024 × 683). Annotations à vue avant inférence.
+# Malgré le flou, le front, la joue et le menton délimitent ces trois visages.
+NIGHT_FILE = "e44cac73a1409fc5.jpg"
+NIGHT_DIGEST = "01b411eea7c30cdd8a2a70a91ba8bd59c1367608779345defe1496a6c7bffd07"
+NIGHT_SCENE = {
+    "profil_gauche": (35, 380, 97, 441),
+    "profil_pres_des_etincelles": (428, 546, 458, 584),
+    "visage_flou_droit": (762, 515, 837, 599),
+}
+# Zones indécidables : bord gauche tronqué, tête de trois quarts dos,
+# silhouettes lointaines et tête brouillée au centre bas. Une détection
+# centrée dans ces zones est rapportée à part.
+NIGHT_IGNORE = ((0, 226, 19, 347), (104, 351, 200, 465),
+                (205, 335, 1024, 501), (478, 506, 558, 605))
+
 
 def detections(source, size, model, score_threshold=None):
     preview = source.resize((size, round(size * source.height / source.width)), Image.Resampling.LANCZOS)
@@ -78,18 +93,26 @@ def detections(source, size, model, score_threshold=None):
         yield box, face
 
 
-def measure_scene(source, size, model, annotations, score_threshold=None):
+def measure_scene(source, size, model, annotations, score_threshold=None, ignore_regions=()):
     remaining = dict(annotations)
     matched = {}
     false_positives = 0
+    ignored = 0
     for box, _ in detections(source, size, model, score_threshold):
         overlap, name = max(((iou(box, ref), name) for name, ref in remaining.items()), default=(0, None))
         if overlap >= 0.5:
             matched[name] = round(overlap, 3)
             del remaining[name]
         else:
-            false_positives += 1
-    return dict(width=size, matched_iou=matched, missed=list(remaining), false_positives=false_positives)
+            cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+            if any(l <= cx < r and t <= cy < b for l, t, r, b in ignore_regions):
+                ignored += 1
+            else:
+                false_positives += 1
+    result = dict(width=size, matched_iou=matched, missed=list(remaining), false_positives=false_positives)
+    if ignore_regions:
+        result["ignored"] = ignored
+    return result
 
 
 def measure(source, size, model, reference_box, visible):
@@ -122,10 +145,12 @@ def main():
     modes.add_argument("--beach-scene", action="store_true", help="Mesurer les deux petits visages sur la plage")
     modes.add_argument("--tennis-scene", action="store_true", help="Mesurer le visage du joueur de tennis")
     modes.add_argument("--reception-scene", action="store_true", help="Mesurer quatre visages en salle sombre")
+    modes.add_argument("--night-scene", action="store_true", help="Mesurer trois visages au rassemblement nocturne")
     parser.add_argument("--compare-scores", action="store_true",
                         help="Comparer les seuils YuNet de 0,90 et 0,75 sur la scène annotée")
     args = parser.parse_args()
-    if args.compare_scores and not (args.wedding_scene or args.beach_scene or args.tennis_scene or args.reception_scene):
+    if args.compare_scores and not (args.wedding_scene or args.beach_scene or args.tennis_scene
+                                    or args.reception_scene or args.night_scene):
         parser.error("--compare-scores exige une scène entière annotée")
     before = manifest(args.samples)
     name, digest, box, visible = "camera.png", DIGEST, FACE, VISIBLE
@@ -140,17 +165,20 @@ def main():
         name, digest, annotations = TENNIS_FILE, TENNIS_DIGEST, TENNIS_SCENE
     elif args.reception_scene:
         name, digest, annotations = RECEPTION_FILE, RECEPTION_DIGEST, RECEPTION_SCENE
+    elif args.night_scene:
+        name, digest, annotations = NIGHT_FILE, NIGHT_DIGEST, NIGHT_SCENE
     if before[name][2] != digest:
         raise ValueError("Copie différente de celle annotée")
     with Image.open(args.samples / name) as image:
         source = image.convert("RGB")
     if args.wedding:
         source = source.crop(WEDDING_CROP)
-    widths = (384, 512, source.width) if args.beach_scene or args.tennis_scene or args.reception_scene else (384, 512)
+    widths = (384, 512, source.width) if annotations and not args.wedding_scene else (384, 512)
     for size in widths:
         for threshold in (0.90, 0.75) if args.compare_scores else (None,):
             if annotations is not None:
-                result = measure_scene(source, size, args.model, annotations, threshold)
+                result = measure_scene(source, size, args.model, annotations, threshold,
+                                       NIGHT_IGNORE if args.night_scene else ())
             else:
                 result = measure(source, size, args.model, box, visible)
             if threshold is not None:
