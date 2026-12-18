@@ -180,6 +180,45 @@ impl CatalogWriter {
         self.write(|tx| confirm_face_person(tx, photo_id, face_id, person_id))
     }
 
+    /// Corrige explicitement l'identité affichée sur un cadre du fichier principal courant.
+    pub fn reassign_face_person(
+        &mut self,
+        photo_id: &str,
+        face_id: &str,
+        previous_person_id: &str,
+        new_person_id: &str,
+    ) -> Result<()> {
+        self.write(|tx| {
+            let removed = tx.execute(
+                "DELETE FROM main.confirmed_face_people WHERE face_id = ?1 AND person_id = ?2",
+                (face_id, previous_person_id),
+            )?;
+            if removed != 1 || previous_person_id == new_person_id {
+                return Err(rusqlite::Error::QueryReturnedNoRows);
+            }
+            // Vérifie la révision du fichier et actualise la révision des annotations.
+            confirm_face_person(tx, photo_id, face_id, new_person_id)?;
+            tx.execute(
+                "DELETE FROM main.rejected_face_people WHERE face_id = ?1 AND person_id = ?2",
+                (face_id, new_person_id),
+            )?;
+            tx.execute(
+                "INSERT INTO main.rejected_face_people (face_id, person_id) VALUES (?1, ?2)",
+                (face_id, previous_person_id),
+            )?;
+            tx.execute(
+                "DELETE FROM main.photo_people WHERE photo_id = ?1 AND person_id = ?2
+                 AND NOT EXISTS (SELECT 1 FROM main.legacy_photo_people
+                                 WHERE photo_id = ?1 AND person_id = ?2)
+                 AND NOT EXISTS (SELECT 1 FROM main.confirmed_face_people c
+                                 JOIN main.face_regions r USING (face_id)
+                                 WHERE r.photo_id = ?1 AND c.person_id = ?2)",
+                (photo_id, previous_person_id),
+            )?;
+            Ok(())
+        })
+    }
+
     /// Crée une identité distincte, même en cas d’homonymie, et la confirme sur le cadre.
     pub fn create_person_for_face(
         &mut self,

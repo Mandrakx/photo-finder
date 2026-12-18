@@ -24,6 +24,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0013_face_regions.sql"),
     include_str!("../migrations/0014_backfill_cached_face_regions.sql"),
     include_str!("../migrations/0015_face_confirmation.sql"),
+    include_str!("../migrations/0016_rejected_face_people.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 

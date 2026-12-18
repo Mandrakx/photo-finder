@@ -1676,6 +1676,89 @@ fn confirms_two_faces_for_distinct_people_with_the_same_name() {
 }
 
 #[test]
+fn corrects_only_the_selected_face_and_keeps_justified_search_links() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    writer
+        .write(|tx| {
+            add_photo(tx, "p1")?;
+            tx.execute_batch(
+                "INSERT INTO people VALUES ('a','Camille'), ('b','Paul'), ('c','Lou');
+             INSERT INTO face_regions
+               (face_id, photo_id, file_id, file_revision, content_id, model_id,
+                model_version, detection_index, x, y, width, height, score) VALUES
+               ('left','p1','p1',1,'c1','yunet','v1',0,0.1,0.2,0.3,0.4,0.9),
+               ('right','p1','p1',1,'c1','yunet','v1',1,0.6,0.2,0.3,0.4,0.9);",
+            )
+        })
+        .unwrap();
+    writer.confirm_face_person("p1", "left", "a").unwrap();
+    writer.confirm_face_person("p1", "right", "b").unwrap();
+    assert!(writer
+        .reassign_face_person("p1", "right", "b", "missing")
+        .is_err());
+    writer
+        .reassign_face_person("p1", "right", "b", "c")
+        .unwrap();
+    assert!(writer
+        .reassign_face_person("p1", "right", "b", "a")
+        .is_err());
+    let limit = NonZeroU16::new(10).unwrap();
+    for name in ["Camille", "Lou"] {
+        let hits = reader.search_text(name, limit).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].photo_id, "p1");
+        assert_eq!(hits[0].annotation_revision, 4);
+    }
+    assert!(reader.search_text("Paul", limit).unwrap().is_empty());
+    // Deux cadres justifient maintenant Camille. Un lien historique justifie aussi Lou.
+    writer
+        .write(|tx| {
+            tx.execute("INSERT INTO legacy_photo_people VALUES ('p1','c')", [])?;
+            Ok(())
+        })
+        .unwrap();
+    writer
+        .reassign_face_person("p1", "right", "c", "a")
+        .unwrap();
+    writer
+        .reassign_face_person("p1", "right", "a", "b")
+        .unwrap();
+    for name in ["Camille", "Paul", "Lou"] {
+        assert_eq!(reader.search_text(name, limit).unwrap().len(), 1);
+    }
+    drop(writer);
+    drop(reader);
+    let db = Connection::open_with_flags(
+        directory.join("catalogue-synthetique.sqlite3"),
+        OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .unwrap();
+    for (table, expected) in [
+        ("confirmed_face_people", vec![("left", "a"), ("right", "b")]),
+        ("rejected_face_people", vec![("right", "a"), ("right", "c")]),
+    ] {
+        let mut stmt = db
+            .prepare(&format!(
+                "SELECT face_id, person_id FROM {table} ORDER BY face_id, person_id"
+            ))
+            .unwrap();
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<(String, String)>>>()
+            .unwrap();
+        let pairs: Vec<_> = rows
+            .iter()
+            .map(|(face, person)| (face.as_str(), person.as_str()))
+            .collect();
+        assert_eq!(pairs, expected);
+    }
+}
+
+#[test]
 fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
