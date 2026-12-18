@@ -222,10 +222,11 @@ pub(crate) async fn save_background_schedule(
     window: WebviewWindow,
     enabled: bool,
     windows: Option<Vec<photo_finder::library::ScheduleWindow>>,
+    low_usage: Option<photo_finder::library::LowUsageSettings>,
 ) -> Result<photo_finder::library::ScheduleSettings, PublicError> {
     with_library(window, move |library| {
         library
-            .save_background_schedule(enabled, windows)
+            .save_background_settings(enabled, windows, low_usage)
             .map_err(io_error)
     })
     .await

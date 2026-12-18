@@ -785,6 +785,91 @@ fn face_copies_fixture() -> Fixture {
     fixture
 }
 
+/// U03-AY : le consommateur utilise la politique du profil avec une charge CPU simulée.
+#[test]
+#[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]
+fn face_low_usage_defers_second_batch_after_activity() {
+    use crate::background_policy::{BackgroundDecision, ComputeBackend, UsageSample};
+    use crate::worker::scheduler::{BackgroundDispatcher, BatchWait};
+    use photo_finder_catalog::JobState;
+    use std::time::Instant;
+
+    let fixture = face_copies_fixture();
+    let before = source_manifest(&fixture.source);
+    let library = Library::open(&fixture.profile).unwrap();
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let settings = serde_json::json!({"enabled": true, "idleSeconds": 5, "cpuResume": 20,
+                                      "cpuSuspend": 40, "gpuResume": 10, "gpuSuspend": 30});
+    library
+        .save_background_settings(false, None, Some(serde_json::from_value(settings).unwrap()))
+        .unwrap();
+    drop(library);
+    let library = Library::open(&fixture.profile).unwrap();
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    library.enqueue_imported_face_jobs(&wake).unwrap();
+    let jobs = |state| {
+        library
+            .reader()
+            .unwrap()
+            .jobs_by_state(state, None, std::num::NonZeroU16::MAX)
+            .unwrap()
+    };
+    let start = Instant::now();
+    let mut step = 0;
+    let mut completed = Vec::new();
+    library
+        .dispatch_profile_face_jobs_with_sampler(
+            dispatcher,
+            || chrono::Local::now().naive_local(),
+            |job| {
+                assert_eq!(job.attempts, 1);
+                if job.checkpoint.state == JobState::Completed {
+                    completed.push(job.spec.job_id.clone());
+                    if completed.len() == 2 {
+                        wake.stop();
+                    }
+                }
+            },
+            |_, policy, local| {
+                // Les observations 0..4 admettent le premier lot. Une interaction et
+                // une forte charge à 5 s imposent une nouvelle période de repos.
+                assert!(step <= 16);
+                if step >= 5 {
+                    let pending = jobs(JobState::Queued);
+                    assert_eq!(pending.len(), 1);
+                    assert_eq!(pending[0].attempts, 0);
+                    assert_eq!(count(&mut library.reader().unwrap(), "analyses"), 1);
+                }
+                let now = start + Duration::from_secs(step);
+                let idle = if step >= 5 { step - 5 } else { 60 + step };
+                policy.observe(
+                    now,
+                    UsageSample {
+                        idle_for: Some(Duration::from_secs(idle)),
+                        cpu_percent: Some(if (5..=10).contains(&step) { 90 } else { 10 }),
+                        gpu_percent: None,
+                    },
+                );
+                let decision = policy.evaluate(now, local, ComputeBackend::Cpu);
+                let allowed = matches!(decision, BackgroundDecision::Allowed);
+                assert_eq!(allowed, matches!(step, 4 | 16));
+                step += 1;
+                wake.notify();
+                (!allowed).then_some(BatchWait::Policy(decision))
+            },
+        )
+        .unwrap();
+    assert_eq!(step, 17);
+    assert_eq!(completed.len(), 2);
+    assert_ne!(completed[0], completed[1]);
+    assert_eq!(jobs(JobState::Completed).len(), 2);
+    assert_eq!(count(&mut library.reader().unwrap(), "analyses"), 2);
+    assert_eq!(source_manifest(&fixture.source), before);
+}
+
 /// U03-AW : une fermeture horaire laisse finir le lot engagé et diffère le suivant.
 #[test]
 #[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]

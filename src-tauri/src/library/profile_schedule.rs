@@ -1,10 +1,11 @@
-use crate::background_policy::BackgroundPolicy;
+use crate::background_policy::{BackgroundPolicy, LoadThresholds, LowUsage};
 use crate::background_schedule::{WeeklySchedule, WeeklyWindow};
 use chrono::NaiveTime;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{self, Write};
 use std::path::Path;
+use std::time::Duration;
 
 #[derive(Serialize)]
 pub struct FaceScheduleWait {
@@ -17,6 +18,38 @@ pub struct FaceScheduleWait {
 pub struct ScheduleSettings {
     pub enabled: bool,
     pub windows: Vec<ScheduleWindow>,
+    #[serde(default, rename = "lowUsage", skip_serializing_if = "Option::is_none")]
+    pub low_usage: Option<LowUsageSettings>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LowUsageSettings {
+    enabled: bool,
+    idle_seconds: u32,
+    cpu_resume: u8,
+    cpu_suspend: u8,
+    gpu_resume: u8,
+    gpu_suspend: u8,
+}
+
+impl LowUsageSettings {
+    fn policy(&self) -> io::Result<LowUsage> {
+        let invalid = |_| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Réglage de faible utilisation invalide.",
+            )
+        };
+        LowUsage::new(
+            Duration::from_secs(u64::from(self.idle_seconds)),
+            Duration::from_secs(4),
+            Duration::from_secs(5),
+            LoadThresholds::new(self.cpu_resume, self.cpu_suspend).map_err(invalid)?,
+            LoadThresholds::new(self.gpu_resume, self.gpu_suspend).map_err(invalid)?,
+        )
+        .map_err(invalid)
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -45,11 +78,15 @@ impl ScheduleSettings {
     }
 
     pub(crate) fn policy(&self) -> io::Result<BackgroundPolicy> {
-        if self.enabled {
-            Ok(BackgroundPolicy::Hours(self.schedule()?))
-        } else {
-            Ok(BackgroundPolicy::Disabled)
-        }
+        let usage = self.low_usage.as_ref().filter(|settings| settings.enabled);
+        Ok(match (self.enabled, usage) {
+            (false, None) => BackgroundPolicy::Disabled,
+            (true, None) => BackgroundPolicy::Hours(self.schedule()?),
+            (false, Some(settings)) => BackgroundPolicy::LowUsage(settings.policy()?),
+            (true, Some(settings)) => {
+                BackgroundPolicy::HoursAndLowUsage(self.schedule()?, settings.policy()?)
+            }
+        })
     }
 }
 
@@ -92,6 +129,15 @@ impl crate::library::Library {
         enabled: bool,
         windows: Option<Vec<ScheduleWindow>>,
     ) -> io::Result<ScheduleSettings> {
+        self.save_background_settings(enabled, windows, None)
+    }
+
+    pub fn save_background_settings(
+        &self,
+        enabled: bool,
+        windows: Option<Vec<ScheduleWindow>>,
+        low_usage: Option<LowUsageSettings>,
+    ) -> io::Result<ScheduleSettings> {
         let registry = self
             .registry
             .lock()
@@ -106,6 +152,11 @@ impl crate::library::Library {
         }
         saved.enabled = enabled;
         let section = &mut doc["backgroundSchedule"];
+        if let Some(usage) = low_usage {
+            usage.policy()?;
+            section["lowUsage"] = json!(usage);
+            saved.low_usage = Some(usage);
+        }
         section["enabled"] = json!(enabled);
         section["windows"] = json!(saved.windows);
         let config = self.profile.join("config");
@@ -136,6 +187,50 @@ mod tests {
     use super::*;
     use crate::library::tests::{extract, source_manifest, Fixture};
     use crate::library::Library;
+
+    #[test]
+    fn legacy_schedule_edits_preserve_low_usage_and_reject_invalid_thresholds() {
+        let f = Fixture::new();
+        let library = Library::open(&f.profile).unwrap();
+        let usage = json!({"enabled": true, "idleSeconds": 5, "cpuResume": 20, "cpuSuspend": 40,
+                           "gpuResume": 10, "gpuSuspend": 30});
+        let windows = json!([{"day":"Mon","start":"22:00","end":"07:00"}]);
+        library
+            .save_background_settings(
+                true,
+                Some(serde_json::from_value(windows).unwrap()),
+                Some(serde_json::from_value(usage.clone()).unwrap()),
+            )
+            .unwrap();
+        assert!(matches!(
+            BackgroundPolicy::from_profile(&f.profile).unwrap(),
+            BackgroundPolicy::HoursAndLowUsage(_, _)
+        ));
+        let path = f.profile.join("config/settings.json");
+        let before = std::fs::read(&path).unwrap();
+        for (field, value) in [("cpuSuspend", 20), ("idleSeconds", 0), ("gpuSuspend", 101)] {
+            let mut invalid = usage.clone();
+            invalid[field] = json!(value);
+            let result = library.save_background_settings(
+                false,
+                None,
+                Some(serde_json::from_value(invalid).unwrap()),
+            );
+            assert_eq!(result.err().unwrap().kind(), io::ErrorKind::InvalidInput);
+            assert_eq!(std::fs::read(&path).unwrap(), before);
+        }
+        library.save_background_schedule(false, None).unwrap();
+        drop(library);
+        let reopened = Library::open(&f.profile).unwrap();
+        assert_eq!(
+            json!(reopened.background_schedule().unwrap().low_usage),
+            usage
+        );
+        assert!(matches!(
+            BackgroundPolicy::from_profile(&f.profile).unwrap(),
+            BackgroundPolicy::LowUsage(_)
+        ));
+    }
 
     #[test]
     fn saves_face_schedule_and_preserves_last_valid_preferences() {

@@ -225,8 +225,27 @@ impl Library {
         local_now: impl FnMut() -> NaiveDateTime,
         publish: impl FnMut(&StoredJob),
     ) -> io::Result<()> {
+        self.dispatch_profile_face_jobs_with_sampler(
+            dispatcher,
+            local_now,
+            publish,
+            RestSampler::wait_for_cpu,
+        )
+    }
+
+    pub(super) fn dispatch_profile_face_jobs_with_sampler(
+        &self,
+        dispatcher: BackgroundDispatcher,
+        local_now: impl FnMut() -> NaiveDateTime,
+        publish: impl FnMut(&StoredJob),
+        mut sample: impl FnMut(
+            &mut RestSampler,
+            &mut BackgroundPolicy,
+            NaiveDateTime,
+        ) -> Option<BatchWait>,
+    ) -> io::Result<()> {
         self.dispatch_face_jobs_with_admission(dispatcher, local_now, publish, |model, now| {
-            self.with_face_policy(|policy| model.wait_for_cpu(policy, now))
+            self.with_face_policy(|policy| sample(model, policy, now))
         })
     }
 

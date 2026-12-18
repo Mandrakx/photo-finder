@@ -2,7 +2,7 @@
 mod background_jobs;
 mod image_analysis;
 pub(crate) mod profile_schedule;
-pub use profile_schedule::{FaceScheduleWait, ScheduleSettings, ScheduleWindow};
+pub use profile_schedule::{FaceScheduleWait, LowUsageSettings, ScheduleSettings, ScheduleWindow};
 mod thumbnail_cache;
 use catalog_storage::{CatalogStorage, LogicalFile};
 use photo_finder_catalog::{
