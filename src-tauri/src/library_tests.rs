@@ -509,6 +509,76 @@ fn unsafe_cache_location_keeps_memory_rendering_and_existing_file_intact() {
     );
 }
 
+/// Chemin relatif, taille, date, lecture seule et empreinte de chaque entrée, dossiers compris.
+fn source_manifest(root: &Path) -> Vec<(PathBuf, u64, SystemTime, bool, blake3::Hash)> {
+    let mut entries = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        for entry in fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            let metadata = fs::metadata(&path).unwrap();
+            let hash = if metadata.is_dir() {
+                pending.push(path.clone());
+                blake3::hash(b"")
+            } else {
+                blake3::hash(&fs::read(&path).unwrap())
+            };
+            entries.push((
+                path.strip_prefix(root).unwrap().to_path_buf(),
+                metadata.len(),
+                metadata.modified().unwrap(),
+                metadata.permissions().readonly(),
+                hash,
+            ));
+        }
+    }
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    entries
+}
+
+/// SEC-011 : le manifeste des copies reste identique après import, rendu, analyse et corrections.
+#[test]
+fn sec011_source_manifest_is_unchanged_by_every_user_flow() {
+    let image = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");
+    let f = Fixture::with_image(image);
+    fs::create_dir(f.source.join("sous-dossier")).unwrap();
+    fs::write(f.source.join("sous-dossier").join("copie.jpg"), image).unwrap();
+    let before = source_manifest(&f.source);
+
+    let library = Library::open(&f.profile).unwrap();
+    library
+        .import_with("one", &f.source, &f.identity, extract)
+        .unwrap();
+    let mut reader = library.reader().unwrap();
+    let photo = reader
+        .indexed_files("one", f.source.to_str().unwrap())
+        .unwrap()
+        .pop()
+        .unwrap()
+        .file
+        .photo_id;
+    library.thumbnail(&photo).unwrap();
+    library.preview(&photo).unwrap();
+    // Sans worker-runtime à côté du binaire de test, l'analyse échoue après la lecture de l'original.
+    // L'inférence réelle est couverte par les recettes ignorées de worker/windows.rs.
+    let _ = library.analyze_objects(&photo);
+    let _ = library.analyze_faces(&photo);
+    let details = reader.gallery_photo_details(&photo).unwrap().unwrap();
+    let tagged = library
+        .edit_personal_tag(&photo, details.annotation_revision, "Rivière", true)
+        .unwrap();
+    library
+        .set_personal_text(&photo, tagged.annotation_revision, "Note")
+        .unwrap();
+    library
+        .import_with("one", &f.source, &f.identity, extract)
+        .unwrap();
+    drop(reader);
+    drop(library);
+
+    assert_eq!(source_manifest(&f.source), before);
+}
+
 impl Library {
     /// Indexe les deux copies immuables de la recette dans un profil de test neuf.
     pub(crate) fn image_analysis_test_catalog(
