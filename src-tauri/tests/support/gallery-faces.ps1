@@ -90,10 +90,11 @@ function Check-FaceAlbum([int]$pass) {
     }
 
     Click-Control (Named $app 'Personnes')
+    if ($pass -eq 2) { Confirm-LaterFaceProposal }
     $null = Named $app 'Aucune proposition à vérifier.'
     Click-Control (Named $app 'Photothèque')
     Check-AmbiguousFace
-    $expected = [ordered]@{ img1 = 'Camille'; img6 = 'Dominique'; img13 = 'Dominique' }
+    $expected = [ordered]@{ img1 = 'Camille'; img6 = 'Dominique'; img13 = 'Dominique'; nouvelle = 'Dominique' }
     foreach ($stem in $expected.Keys) {
         $viewer = Open-FaceFixture $stem 'png'
         (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
@@ -102,6 +103,24 @@ function Check-FaceAlbum([int]$pass) {
         Click-Control (Named $viewer 'Fermer')
         Write-Output "PID $($process.Id) · $stem.png · visage 1 associé à $($expected[$stem])."
     }
+}
+
+function Confirm-LaterFaceProposal {
+    $label = 'Dominique · nouvelle.png · Visage 1'
+    $condition = [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $label)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while (!$app.FindFirst($scope, $condition) -and $timer.Elapsed.TotalSeconds -lt 90) {
+        Click-Control (Named $app 'Actualiser les propositions')
+        Start-Sleep -Seconds 1
+    }
+    Click-Control (Named $app $label)
+    $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
+    $null = Named $viewer 'nouvelle.png'
+    Click-Control (Named $viewer 'Confirmer Dominique')
+    $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+    $null = Named $status 'Dominique'
+    Click-Control (Named $viewer 'Fermer')
+    Write-Output "PID $($process.Id) · proposition Dominique confirmée sur le nouvel import."
 }
 
 function Get-FaceBounds($viewer, [double]$aspect) {
