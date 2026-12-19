@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-Y | A0 | dc9c397 | diag-004 · jobs catalogue, image_analysis, gallery, library_tests et suivi U06 ; copies et runtime SRC-002, CPU | 2026-12-19 07:10 UTC | 10 000 | DONE · réservé à 06:53 UTC après U06-X, intégré en 9c7c357 et libéré à 06:58 UTC |
 | U06-X | A0 | e18816d | diag-004 · catalogue jobs, library et worker, gallery et main Tauri, src/{object-regions,main,components/PhotoViewer}, recettes library_tests et qualify-gallery-webview/support/gallery-{faces,webview}, suivi U06 | 2026-12-19 06:55 UTC | 10 000 | DONE · réservé à 06:39 UTC après U06-W, vérifié sur main en 6aa20fb et libéré à 06:51 UTC |
 | U06-W | A0 | bc61099 | diag-004 · library_tests.rs, revue des producteurs dans plan-visages, suivi U06 | 2026-12-19 06:43 UTC | 6 000 | DONE · réservé à 06:34 UTC après U05-E et U06-V, validé sur main en 5f452bf et libéré à 06:36 UTC |
 | U06-V | A0 | 31d814b | diag-004 · FaceReview, notification galerie, recette WebView et suivi | 2026-12-19 06:40 UTC | 10 000 | DONE · réservé après U06-U à 06:24 UTC, validé sur main en 1692cf0 et libéré à 06:32 UTC |
