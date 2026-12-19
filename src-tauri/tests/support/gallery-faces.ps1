@@ -427,7 +427,48 @@ function Check-FaceReferences([int]$pass) {
     Click-Control (Named $viewer 'Fermer')
 }
 
+function Check-AmbiguousMask([int]$pass) {
+    $viewer = Open-FaceFixture 'visage-groupe'
+    $priorLabel = 'Zone masquée 1 · yunet fixture-v0'
+    if ($pass -eq 1) {
+        Click-Control (Named $viewer 'Analyser les visages')
+        $null = Named $viewer '2 visages détectés.' 60
+    } else {
+        if ($pass -eq 2) {
+            $null = Named $viewer 'Visages non analysés.'
+            Click-Control (Named $viewer 'Analyser les visages')
+            $null = Named $viewer '2 visages détectés.' 60
+            $boxes = Get-FaceBounds $viewer 2
+            (Get-Pattern (Named $viewer $priorLabel) ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+            $old = (Named $viewer 'Ancienne zone masquée').Current.BoundingRectangle
+            foreach ($box in $boxes) {
+                if (!$old.Contains(($box.Left + $box.Width / 2), ($box.Top + $box.Height / 2))) {
+                    throw "Le centre du candidat est hors du masquage historique."
+                }
+            }
+            $right = 1..2 | Sort-Object { (Named $viewer "Visage $_").Current.BoundingRectangle.Left } | Select-Object -Last 1
+            (Get-Pattern (Named $viewer "Visage $right") ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+            Click-Control (Named $viewer "Appliquer l’ancien masquage au visage $right")
+        }
+        $null = Named $viewer '1 visage détecté.' 60
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            $remaining = (Named $viewer 'Visage 1').Current.BoundingRectangle
+            $image = (Find-Control $viewer $elementType::ControlTypeProperty ([Windows.Automation.ControlType]::Image)).Current.BoundingRectangle
+            if (!$remaining.IsEmpty -and !$image.IsEmpty -and [Math]::Abs(($remaining.Left-$image.Left)/$image.Width-.18) -le .08) { break }
+            if ($timer.Elapsed.TotalSeconds -gt 5) { throw "Visage gauche attendu ($remaining sur $image)." }
+            Start-Sleep -Milliseconds 100
+        } while ($true)
+        if ($viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $priorLabel))) {
+            throw 'Le masquage résolu reste en attente.'
+        }
+        "Passage $pass · choix du cadre droit conservé, cadre gauche visible."
+    }
+    Click-Control (Named $viewer 'Fermer')
+}
+
 function Check-ManualFace([int]$pass) {
+    Check-AmbiguousMask $pass
     $viewer = Open-FaceFixture 'visage-vide'
     if ($pass -eq 1) {
         Click-Control (Named $viewer 'Analyser les visages')

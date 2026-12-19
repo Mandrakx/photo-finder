@@ -3053,6 +3053,26 @@ fn manual_face_uses_the_displayed_revision_and_keeps_automatic_regions() {
 }
 
 #[test]
+fn one_historical_mask_can_only_be_applied_once_per_generation() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    seed_group_faces(&mut writer, &[("left", "group", None), ("right", "group", None)], None);
+    writer.write(|tx| tx.execute(
+        "INSERT INTO face_regions VALUES
+         ('old','group','group',1,'group','yunet','prior',0,0.1,0.2,0.8,0.4,0.9)", [],
+    )).unwrap();
+    assert!(writer.hide_unconfirmed_face("group", "old").unwrap());
+    assert!(writer.hide_face_with_prior_mask("group", "right", Some("old")).unwrap());
+    assert!(!writer.hide_face_with_prior_mask("group", "left", Some("old")).unwrap());
+    let remaining: String = reader.snapshot(|db| db.query_row(
+        "SELECT face_id FROM visible_face_regions WHERE photo_id='group'", [], |row| row.get(0),
+    )).unwrap();
+    assert_eq!(remaining, "left");
+}
+
+#[test]
 fn hiding_a_detection_excludes_it_from_matching_and_grouping() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();

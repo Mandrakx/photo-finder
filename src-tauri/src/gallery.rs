@@ -790,9 +790,10 @@ pub(crate) async fn hide_unconfirmed_face(
     window: WebviewWindow,
     photo_id: String,
     face_id: String,
+    prior_face_id: Option<String>,
 ) -> Result<(), PublicError> {
     with_library(window, move |library| {
-        library.hide_unconfirmed_face(&photo_id, &face_id)
+        library.hide_unconfirmed_face(&photo_id, &face_id, prior_face_id.as_deref())
     })
     .await
 }

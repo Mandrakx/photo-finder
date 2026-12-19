@@ -859,6 +859,21 @@ fn prepare_prior_webview_face_generation() {
         )
     }).unwrap();
     assert!(writer.hide_unconfirmed_face(&photo_id, &face_id).unwrap());
+    // Une ancienne zone large recouvre les deux détections du groupe.
+    let (group, mask): (String, String) = writer.write(|tx| tx.query_row(
+        "INSERT INTO face_regions
+         (photo_id,file_id,file_revision,content_id,model_id,model_version,detection_index,x,y,width,height,score)
+         SELECT photo_id,file_id,file_revision,content_id,'yunet','fixture-v0',0,0.12,0.08,0.82,0.74,0.8
+         FROM files WHERE source_id='fixtures' AND relative_path='visage-groupe.jpg'
+         RETURNING photo_id,face_id", [], |row| Ok((row.get(0)?, row.get(1)?)),
+    )).unwrap();
+    assert!(writer.hide_unconfirmed_face(&group, &mask).unwrap());
+    // Le prochain lancement doit refaire l’inférence sur le groupe.
+    let expired = writer.write(|tx| tx.execute(
+        "DELETE FROM analyses WHERE kind='faces' AND model_id='yunet' AND model_version='2023mar'
+         AND content_id=(SELECT content_id FROM files WHERE photo_id=?1)", [&group],
+    )).unwrap();
+    assert_eq!(expired, 1);
     assert_eq!(source_manifest(&source), before);
 }
 

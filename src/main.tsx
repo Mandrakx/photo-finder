@@ -54,7 +54,7 @@ const faceDetection: FaceDetection = {
   analyze: (photoId) => invoke('analyze_photo_faces', { photoId }),
   personOptions: () => invoke('face_person_options'),
   add: (photoId, fileId, revision, bounds) => invoke('add_manual_face', { photoId, fileId, revision, bounds }),
-  hide: (photoId, faceId) => invoke('hide_unconfirmed_face', { photoId, faceId }),
+  hide: (photoId, faceId, priorFaceId) => invoke('hide_unconfirmed_face', { photoId, faceId, priorFaceId }),
   assignPerson: (photoId, faceId, choice) => invoke('assign_face_person', { photoId, faceId, choice }),
 };
 const indexingTransport: IndexingTransport = {

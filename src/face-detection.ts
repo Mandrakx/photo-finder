@@ -32,6 +32,6 @@ export type FaceDetection = {
   analyze: (photoId: string) => Promise<FaceDetections>;
   personOptions: () => Promise<PersonOption[]>;
   add: (photoId: string, fileId: string, revision: number, bounds: FaceBounds) => Promise<string>;
-  hide: (photoId: string, faceId: string) => Promise<void>;
+  hide: (photoId: string, faceId: string, priorFaceId?: string) => Promise<void>;
   assignPerson: (photoId: string, faceId: string, choice: FacePersonChoice) => Promise<string>;
 };

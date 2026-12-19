@@ -199,13 +199,15 @@ function ViewerContents({
     return () => { active = false; };
   }, [faceDetection, photo.id]);
 
-  async function hideFace(faceId: string) {
+  async function hideFace(faceId: string, priorFaceId?: string) {
     if (!faceDetection || hidingFace) return;
     setHidingFace(true);
     try {
-      await faceDetection.hide(photo.id, faceId);
+      await faceDetection.hide(photo.id, faceId, priorFaceId);
       setFaceState(current => current.status === 'ready'
-        ? { ...current, faces: current.faces.filter(face => face.face_id !== faceId) } : current);
+        ? { ...current, faces: current.faces.filter(face => face.face_id !== faceId),
+            prior_masks: current.prior_masks.filter(mask => mask.face_id !== priorFaceId) } : current);
+      if (priorFaceId) setReviewMaskId(undefined);
       selectFace(current => current === faceId ? undefined : current);
     } catch (error) {
       setFaceState({ status: 'error', diagnostic: analysisErrorDetails(error) });
@@ -550,6 +552,12 @@ function ViewerContents({
                 Visage {selectedFace + 1} sélectionné · {visibleFaces[selectedFace].score === undefined ? 'Cadre manuel' : confidence.format(visibleFaces[selectedFace].score)}
                 {visibleFaces[selectedFace].confirmed_person && <> · <span>{visibleFaces[selectedFace].confirmed_person.display_name}</span></>}
               </p>
+            )}
+            {faceDetection && reviewMask && selectedFace >= 0 && visibleFaces[selectedFace].score !== undefined
+              && !visibleFaces[selectedFace].confirmed_person && (
+              <ActionButton disabled={hidingFace} onClick={() => void hideFace(visibleFaces[selectedFace].face_id, reviewMask.face_id)}>
+                Appliquer l’ancien masquage au visage {selectedFace + 1}
+              </ActionButton>
             )}
             {faceDetection && selectedFace >= 0 && !visibleFaces[selectedFace].confirmed_person && (
               <ActionButton disabled={hidingFace} onClick={() => { void hideFace(visibleFaces[selectedFace].face_id); }}>
