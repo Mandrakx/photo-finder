@@ -383,9 +383,29 @@ function Check-FaceGalleryResults([string]$name, [string[]]$expected) {
     throw "Recherche $name : vignettes [$($actual -join ', ')], contrôles [$($controls -join ', ')]."
 }
 
-function Read-FaceAssignments([string]$filename) {
+# The application VFS stores the WAL as catalog-*.wal. Inspect a stable pair
+# in the test directory using the filenames expected by stock SQLite.
+function Copy-FaceCatalogSnapshot {
     $catalog = @(Get-ChildItem -LiteralPath $profile -Filter 'catalog-*.sqlite3' -File)
     if ($catalog.Count -ne 1) { throw 'Catalogue de recette ambigu.' }
+    $db = $catalog[0].FullName
+    $wal = [IO.Path]::ChangeExtension($db, '.wal')
+    $snapshot = Join-Path $base ([guid]::NewGuid().ToString('N') + '.sqlite3')
+    foreach ($attempt in 1..5) {
+        $before = (Get-FileHash -LiteralPath $db,$wal).Hash
+        [IO.File]::Copy($db, $snapshot, $true)
+        [IO.File]::Copy($wal, "$snapshot-wal", $true)
+        $copied = (Get-FileHash -LiteralPath $snapshot,"$snapshot-wal").Hash
+        $after = (Get-FileHash -LiteralPath $db,$wal).Hash
+        if (($before -join ',') -eq ($copied -join ',') -and ($before -join ',') -eq ($after -join ',')) {
+            return $snapshot
+        }
+    }
+    throw 'Catalogue de recette en cours de modification.'
+}
+
+function Read-FaceAssignments([string]$filename) {
+    $snapshot = Copy-FaceCatalogSnapshot
     $python = Join-Path (Split-Path $AppExecutable) 'worker-runtime/python.exe'
     $rows = @'
 import json, pathlib, sqlite3, sys
@@ -399,14 +419,13 @@ rows = db.execute("""
     WHERE f.relative_path = ? ORDER BY r.detection_index
 """, (sys.argv[2],))
 print(json.dumps([dict(row) for row in rows]))
-'@ | & $python - $catalog[0].FullName $filename
+'@ | & $python - $snapshot $filename
     if ($LASTEXITCODE) { throw 'Lecture des confirmations impossible.' }
     $rows | ConvertFrom-Json
 }
 
 function Check-FaceNameIndex {
-    $catalog = @(Get-ChildItem -LiteralPath $profile -Filter 'catalog-*.sqlite3' -File)
-    if ($catalog.Count -ne 1) { throw 'Catalogue de recette ambigu.' }
+    $snapshot = Copy-FaceCatalogSnapshot
     $python = Join-Path (Split-Path $AppExecutable) 'worker-runtime/python.exe'
     @'
 import pathlib, sqlite3, sys
@@ -427,6 +446,6 @@ for name, expected in [
     if paths != expected:
         sys.exit(f"{name}: {paths!r} != {expected!r}")
     print(f"FTS {name}: {', '.join(paths)}")
-'@ | & $python - $catalog[0].FullName
+'@ | & $python - $snapshot
     if ($LASTEXITCODE) { throw "Recherche des identités confirmées en échec dans l’index plein texte." }
 }
