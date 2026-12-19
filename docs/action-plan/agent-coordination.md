@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-R | A0 | 85044da | diag-004 · migrations catalogue, recette de migration et suivi U06 | 2026-12-19 06:17 UTC | 6 000 | DONE · réservé après U06-P/Q à 06:05 UTC, validé sur main en 5eda3b7 et libéré à 06:07 UTC |
 | U06-Q | A0 | 5debc0e | diag-004 · crates/catalog/src/repository.rs, connections/tests.rs et suivi U06 | 2026-12-19 06:12 UTC | 6 000 | DONE · réservé à 06:00 UTC après U06-P, vérifié sur main en 856d5c3, libéré à 06:03 UTC |
 | U06-P | A0 | e537d70 | diag-004 · repository.rs, connections/tests.rs, catalogue CPU et suivi U06 | 2026-12-19 06:12 UTC | 8 000 | DONE · après CAT-008 et U06-O, réservé à 05:56 UTC, producteur vérifié sur main en 3fe0b27, chemins libérés |
 | U06-O | A0 | 0309acf | diag-004 · library_tests.rs, recette SFace et suivi | 2026-12-19 06:01 UTC | 8 000 | DONE · réservé à 05:51 UTC après U04-G et U06-M, recette et suite validées sur main en bec9334, chemins libérés à 05:54 UTC |
