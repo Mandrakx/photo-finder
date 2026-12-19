@@ -1,4 +1,4 @@
-"""Mesurer à chaud le parcours CPU sur la copie annotée du groupe Apollo."""
+"""Mesurer à chaud le parcours YuNet et SFace sur la copie annotée du groupe Apollo."""
 
 import argparse
 import hashlib
@@ -15,10 +15,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from faces.qualify_profile import APOLLO_DIGEST, APOLLO_FILE, APOLLO_SCENE
 from faces.qualify_resolution import manifest
-from faces.qualify_sface_backends import align_apollo
+from faces.qualify_sface_backends import align_apollo, prepare_ort_encoder
 
 
-def measure(source, yunet, sface, profile):
+def measure(source, yunet, sface, profile, cuda=False):
     registry = json.loads((Path(__file__).resolve().parents[2] / "crates/models/registry.json").read_text())
     for name, version, path in [("yunet", "2023mar", yunet), ("sface", "2021dec", sface)]:
         entry = next(m for m in registry if (m["model"], m["version"]) == (name, version))
@@ -27,6 +27,9 @@ def measure(source, yunet, sface, profile):
 
     detector = cv2.FaceDetectorYN.create(str(yunet), "", (320, 320), score_threshold=0.9)
     recognizer = cv2.FaceRecognizerSF.create(str(sface), "")
+    encode = recognizer.feature
+    references = None
+    lowest_cosine = 1.0
     timings = []
     for run in range(21):
         output = profile / f"apollo-{run}.npz"
@@ -39,7 +42,11 @@ def measure(source, yunet, sface, profile):
         detected = perf_counter()
         crops = align_apollo(pixels, rows, recognizer)
         aligned = perf_counter()
-        vectors = {name: recognizer.feature(crop).copy() for name, crop in crops.items()}
+        if run == 0 and cuda:
+            reference_vectors = np.vstack([recognizer.feature(crop).copy() for crop in crops.values()]).astype(np.float64)
+            references = reference_vectors / np.linalg.norm(reference_vectors, axis=1, keepdims=True)
+            encode = prepare_ort_encoder(sface, "CUDAExecutionProvider", profile, next(iter(crops.values())))
+        vectors = {name: encode(crop).copy() for name, crop in crops.items()}
         encoded = perf_counter()
         np.savez(output, **vectors)
         saved = perf_counter()
@@ -50,13 +57,21 @@ def measure(source, yunet, sface, profile):
                 if vector.shape != (1, 128) or not np.isfinite(vector).all() or not vector.any():
                     raise ValueError(f"Empreinte invalide pour {name}")
                 np.testing.assert_array_equal(archive[name], vector)
+        if cuda:
+            candidates = np.vstack(list(vectors.values())).astype(np.float64)
+            agreement = (candidates / np.linalg.norm(candidates, axis=1, keepdims=True)) @ references.T
+            cosine = float(agreement.diagonal().min())
+            if cosine < 0.9999 or not np.array_equal(agreement.argmax(axis=1), np.arange(len(crops))):
+                raise ValueError(f"Empreintes CUDA différentes des références OpenCV : {cosine}")
+            lowest_cosine = min(lowest_cosine, cosine)
         if run:
             timings.append((decoded - start, detected - decoded, aligned - detected, encoded - aligned,
                             saved - encoded, saved - start))
 
     stages = ("read_decode", "detect", "match_align", "encode", "write", "total")
     milliseconds = {name: round(1000 * median(times), 3) for name, times in zip(stages, zip(*timings))}
-    return dict(opencv=cv2.__version__, timed_passes=len(timings), faces_per_photo=len(APOLLO_SCENE),
+    return dict(sface_backend="cuda" if cuda else "opencv-cpu", min_cpu_cosine=lowest_cosine if cuda else None,
+                opencv=cv2.__version__, timed_passes=len(timings), faces_per_photo=len(APOLLO_SCENE),
                 median_ms=milliseconds, photos_per_second=len(timings) / sum(t[-1] for t in timings))
 
 
@@ -64,13 +79,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("samples", "yunet", "sface"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--cuda", action="store_true", help="Encoder avec ONNX Runtime CUDA et comparer à OpenCV CPU")
     args = parser.parse_args()
     before = manifest(args.samples)
     if before[APOLLO_FILE][2] != APOLLO_DIGEST:
         raise ValueError("Copie Apollo différente de celle annotée")
     try:
         with TemporaryDirectory() as profile:
-            result = measure(args.samples / APOLLO_FILE, args.yunet, args.sface, Path(profile))
+            result = measure(args.samples / APOLLO_FILE, args.yunet, args.sface, Path(profile), args.cuda)
     finally:
         if manifest(args.samples) != before:
             raise RuntimeError("Manifeste des copies modifié")

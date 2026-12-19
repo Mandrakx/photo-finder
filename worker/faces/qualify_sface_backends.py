@@ -66,20 +66,7 @@ def portrait_crop(samples, cpu):
     return {"portrait": cpu.alignCrop(pixels, row)}
 
 
-def qualify(samples, model_path, expected, profile, yunet=None):
-    registry = Path(__file__).resolve().parents[2] / "crates/models/registry.json"
-    model = next(m for m in json.loads(registry.read_text()) if (m["model"], m["version"]) == ("sface", "2021dec"))
-    if hashlib.sha256(model_path.read_bytes()).hexdigest() != model["sha256"]:
-        raise ValueError("Poids SFace différents du registre")
-
-    cpu = cv2.FaceRecognizerSF.create(str(model_path), "")
-    regions = apollo_crops(samples, yunet, cpu) if yunet else portrait_crop(samples, cpu)
-    crops = list(regions.values())
-    reference, cpu_ms = measure(cpu.feature, crops)
-
-    cuda = "CUDAExecutionProvider"
-    available = ort.get_available_providers()
-    provider = cuda if cuda in available else "CPUExecutionProvider"
+def prepare_ort_encoder(model_path, provider, profile, sample_crop):
     options = ort.SessionOptions()
     options.log_severity_level = 3
     options.enable_profiling = True
@@ -94,7 +81,7 @@ def qualify(samples, model_path, expected, profile, yunet=None):
         blob = cv2.dnn.blobFromImage(crop, swapRB=True)
         return session.run(["fc1"], {"data": blob})[0]
 
-    encode(crops[0])
+    encode(sample_crop)
     trace = json.loads(Path(session.end_profiling()).read_text())
     convolutions = {e["args"]["provider"] for e in trace if "Conv" in e.get("args", {}).get("op_name", "")
                     and "provider" in e["args"]}
@@ -106,6 +93,24 @@ def qualify(samples, model_path, expected, profile, yunet=None):
     session.disable_fallback()
     if session.get_providers()[0] != provider:
         raise RuntimeError(f"Fournisseur absent pour le chronométrage : {provider}")
+    return encode
+
+
+def qualify(samples, model_path, expected, profile, yunet=None):
+    registry = Path(__file__).resolve().parents[2] / "crates/models/registry.json"
+    model = next(m for m in json.loads(registry.read_text()) if (m["model"], m["version"]) == ("sface", "2021dec"))
+    if hashlib.sha256(model_path.read_bytes()).hexdigest() != model["sha256"]:
+        raise ValueError("Poids SFace différents du registre")
+
+    cpu = cv2.FaceRecognizerSF.create(str(model_path), "")
+    regions = apollo_crops(samples, yunet, cpu) if yunet else portrait_crop(samples, cpu)
+    crops = list(regions.values())
+    reference, cpu_ms = measure(cpu.feature, crops)
+
+    cuda = "CUDAExecutionProvider"
+    available = ort.get_available_providers()
+    provider = cuda if cuda in available else "CPUExecutionProvider"
+    encode = prepare_ort_encoder(model_path, provider, profile, crops[0])
     candidate, ort_ms = measure(encode, crops)
     agreement = (reference / np.linalg.norm(reference, axis=1, keepdims=True)) @ (
         candidate / np.linalg.norm(candidate, axis=1, keepdims=True)).T
