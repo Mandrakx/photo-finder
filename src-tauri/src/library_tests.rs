@@ -94,6 +94,8 @@ fn upgrades_v11_profile_once_and_preserves_person_links() {
         assert_eq!(version, photo_finder_catalog::SCHEMA_VERSION);
         db.execute_batch(
             "BEGIN;
+            DROP VIEW visible_face_regions;
+            DROP TABLE hidden_face_regions;
             DROP TABLE face_match_scores;
             DROP TABLE unknown_face_group_result;
             DROP TABLE unknown_group_progress;
