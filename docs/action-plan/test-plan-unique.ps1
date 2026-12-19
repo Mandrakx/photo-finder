@@ -1,0 +1,76 @@
+#Requires -Version 7.0
+# Dépôt synthétique et doublure locale du CLI, sans requête au modèle.
+$ErrorActionPreference = 'Stop'
+function Assert-Equal($actual,$expected) {
+    if ($actual -ne $expected) { throw "Attendu [$expected], obtenu [$actual]" }
+}
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ("photo-finder-plan-" + [guid]::NewGuid())
+$docs = New-Item -ItemType Directory -Path "$fixture/docs/action-plan" -Force
+$bin = New-Item -ItemType Directory -Path "$fixture/bin" -Force
+$npm = New-Item -ItemType Directory -Path "$bin/node_modules/@openai/codex/bin" -Force
+Copy-Item "$PSScriptRoot/lancer-plan-unique.ps1","$PSScriptRoot/contexte-lot.ps1","$PSScriptRoot/controler-lot.ps1" $docs
+1..12 | ForEach-Object { '- [ ] **U{0:D2} — Résultat synthétique**' -f $_ } | Set-Content "$docs/plan-action-unique.md"
+'' | Set-Content "$docs/agent-coordination.md","$docs/implementation-plan.md"
+'target/' | Set-Content "$fixture/.gitignore"
+$launcher = "$docs/lancer-plan-unique.ps1"
+$check = "$docs/controler-lot.ps1"
+$originalPath = $env:PATH
+$node = (Get-Command node.exe).Source
+$git = (Get-Command git.exe).Source
+New-Item -ItemType File -Path "$bin/codex.cmd" | Out-Null
+@"
+const fs = require('fs');
+const args = process.argv.slice(2);
+const prompt = fs.readFileSync(0,'utf8');
+if (!args.includes('--json') || !args.includes('gpt-6.2-sol') || !prompt.includes('Résultat synthétique')) process.exit(12);
+const report = args[args.indexOf('--output-last-message')+1];
+const path = require('path');
+const dir = path.dirname(report);
+const file = path.join(dir,'calls');
+const n = fs.existsSync(file) ? Number(fs.readFileSync(file))+1 : 1;
+fs.writeFileSync(file,String(n));
+if (n === 1) {console.log(JSON.stringify({type:'turn.failed',error:{message:'503 temporarily unavailable'}}));process.exit(1);}
+console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:100,cached_input_tokens:70,output_tokens:8}}));
+if (n === 5) process.exit(0);
+if (n === 6) { console.error('invalid credentials'); process.exit(1); }
+if (n === 7) { fs.writeFileSync(report,'BLOCAGE_EXTERNE\nRessource absente'); process.exit(0); }
+fs.writeFileSync(report,n === 2 ? 'DIAGNOSTIC_REQUIS\nTest T, diff D, hypothèse H.' : 'EFFORT_SUIVANT=low');
+if(n === 4) fs.writeFileSync(path.join(dir,'pause'),'pause');
+"@ | Set-Content "$npm/codex.js"
+Push-Location $fixture
+try {
+    # Le PATH de la recette ne doit jamais résoudre un vrai client Codex.
+    $env:PATH = "$bin;$(Split-Path $git);$(Split-Path $node);$env:SystemRoot/system32"
+    if (Get-Command codex.exe -ErrorAction SilentlyContinue) { throw 'Fixture non isolée du CLI réel.' }
+    git init -q
+    git add .
+    git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm initial
+    if ($LASTEXITCODE) { throw 'Initialisation Git de la fixture impossible.' }
+    & $launcher -Pause
+    & $launcher
+    Assert-Equal (Test-Path target/plan-unique/calls) $false
+    & $launcher -Reprendre
+    $rows = @(Get-Content target/plan-unique/mesures.jsonl | ConvertFrom-Json)
+    Assert-Equal ($rows.effort -join ',') 'medium,medium,high,low'
+    Assert-Equal $rows[2].usage.cache 70
+    Assert-Equal $rows[0].usage $null
+    & $launcher
+    Assert-Equal (Get-Content target/plan-unique/calls) '4'
+    try { & $launcher -Reprendre -Effort medium; throw 'Rapport manquant accepté.' }
+    catch { if ($_.Exception.Message -notmatch 'passation manquante') { throw } }
+    try { & $launcher; throw 'Erreur permanente ignorée.' }
+    catch { if ($_.Exception.Message -notmatch 'invalid credentials') { throw } }
+    try { & $launcher; throw 'Blocage externe ignoré.' }
+    catch { if ($_.Exception.Message -notmatch 'Blocage sur U01') { throw } }
+    Assert-Equal (Get-Content target/plan-unique/calls) '7'
+    $params = @{Phase='Integration';Commande=$node;Arguments=@('-e','console.log(42)');ContexteStable='fixture-v1'}
+    $first = & $check @params
+    $cached = & $check @params
+    if ($first -notmatch '^Succès \(' -or $cached -notmatch 'réutilisé') { throw 'Preuve absente.' }
+    if ((& $check @params -Rejouer) -match 'réutilisé') { throw 'Rejeu omis.' }
+    'modifié' | Add-Content "$docs/implementation-plan.md"
+    if ((& $check @params) -match 'réutilisé') { throw 'Preuve périmée réutilisée.' }
+    try { & $check -Phase Cible -Commande $node -Arguments @('-e','process.exit(7)'); throw 'Échec ignoré.' }
+    catch { if ($_.Exception.Message -notmatch 'Échec 7') { throw } }
+    Write-Output "Recette réussie · $fixture"
+} finally { $env:PATH=$originalPath; Pop-Location }

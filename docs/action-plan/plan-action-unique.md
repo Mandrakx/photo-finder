@@ -4,13 +4,25 @@
 
 ## Exécution et suivi
 
-**Consignes pour chaque session, y compris lors d’une reprise.** Le lanceur appelle Codex directement avec le fournisseur OpenAI, le modèle `gpt-6.2-sol` et l’effort de raisonnement `medium`. Pour une écriture Git dans un worktree dont le répertoire administratif est protégé, utiliser dès le premier essai l’approbation prévue pour la commande Git précise. Garder les verrous et les permissions en place. Pour les recettes pytest du plan, utiliser `-p no:cacheprovider` afin d’éviter les écritures dans les caches inaccessibles. Le lot à livrer est le prochain critère observable, avec les mesures complémentaires et les vérifications déjà prévues pour ce critère.
+**Consignes pour chaque session, y compris lors d’une reprise.** Le lanceur appelle Codex directement avec le fournisseur OpenAI, le modèle `gpt-6.2-sol` et un effort initial `medium`. Pour une écriture Git dans un worktree dont le répertoire administratif est protégé, utiliser dès le premier essai l’approbation prévue pour la commande Git précise. Garder les verrous et les permissions en place. Pour les recettes pytest du plan, utiliser `-p no:cacheprovider` afin d’éviter les écritures dans les caches inaccessibles. Le lot à livrer est le prochain critère observable, avec les mesures complémentaires et les vérifications déjà prévues pour ce critère.
 
 Depuis la racine du dépôt, dans PowerShell 7, lancer une fois
 
 ```powershell
 pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1
 ```
+
+Pour demander une pause depuis une seconde console, appeler le même script avec `-Pause`. Le lot en cours termine sa passation. La pause persiste dans `target/plan-unique/pause` jusqu’à un lancement avec `-Reprendre`. L’option `-Simulation` affiche le prochain lot et ses preuves sans lancer Codex. L’effort automatique suit la passation du lot précédent du même jalon (`EFFORT_SUIVANT=low` pour une modification bornée, sinon `medium`). Un `DIAGNOSTIC_REQUIS` documenté ouvre une session `high`. Un second diagnostic consécutif arrête la boucle. Pour imposer un niveau pendant toute l’exécution, utiliser par exemple `-Effort medium`.
+
+Le lanceur enregistre une ligne par tentative dans `target/plan-unique/mesures.jsonl`, avec objectif, révisions, résultats validés, effort et tokens d’entrée, de cache et de sortie signalés par Codex. Le cache est inclus dans l’entrée. Une consommation indisponible est représentée par `null`. Un échec transitoire reconnu permet une seule relance. Un rapport manquant, un blocage externe ou une autre erreur d’exécution arrête le lanceur avec le chemin du journal.
+
+Depuis le checkout à vérifier, passer chaque commande native de test au script de contrôle. Exemple pour la suite catalogue à l’intégration :
+
+```powershell
+& .\docs\action-plan\controler-lot.ps1 -Phase Integration -Commande cargo -Arguments @('test','--locked','--offline','-p','photo-finder-catalog')
+```
+
+Le contrôle écrit le journal complet dans `target/plan-unique/controles`. La réutilisation demande un checkout propre et un `-ContexteStable` explicite identifiant les versions de la chaîne d’outils, la configuration, les dépendances, les modèles et les entrées externes de la recette. En cas de doute, omettre ce paramètre. Le script compare également l’arbre Git, la commande, le répertoire et la phase. Utiliser `-Rejouer` si une seconde exécution fait partie du critère de validation.
 
 Après chaque session, `target/plan-unique/sessions.log` donne le code de sortie de Codex, l’état du rapport et les chemins des journaux stdout et stderr. Le lanceur affiche ce bilan dès la fin du processus enfant. Une modification du script PowerShell prend effet au lancement suivant. Les nouvelles sessions du lanceur déjà ouvert peuvent appliquer les consignes en relisant ce plan.
 

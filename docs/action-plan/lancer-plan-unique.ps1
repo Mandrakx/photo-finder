@@ -1,6 +1,11 @@
 #Requires -Version 7.0
-[CmdletBinding()]
-param([switch]$Simulation)
+[CmdletBinding(DefaultParameterSetName='Execution')]
+param(
+    [Parameter(ParameterSetName='Simulation')][switch]$Simulation,
+    [Parameter(Mandatory,ParameterSetName='Pause')][switch]$Pause,
+    [Parameter(ParameterSetName='Execution')][switch]$Reprendre,
+    [ValidateSet('auto','low','medium','high')][string]$Effort = 'auto'
+)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -43,8 +48,19 @@ function Get-ValidatedResults([string]$Id) {
     }
 }
 
+. (Join-Path $PSScriptRoot 'contexte-lot.ps1')
+$logs = Join-Path $repo 'target/plan-unique'
+$pauseFile = Join-Path $logs 'pause'
+if ($Pause) {
+    [void][IO.Directory]::CreateDirectory($logs)
+    [IO.File]::WriteAllText($pauseFile,'Pause demandée')
+    Write-Output 'Pause enregistrée. Le lot en cours peut terminer.'
+    return
+}
 if ($Simulation) {
-    (Get-Pending).Line
+    $pending = @(Get-Pending)
+    $pending.Line
+    if ($pending.Count) { Get-LotBrief $pending[0].Matches[0].Groups['id'].Value }
     return
 }
 if (!(Get-Pending)) { return }
@@ -64,24 +80,34 @@ if ($codex) {
     }
 }
 $model = 'gpt-6.2-sol'
-$effort = 'medium'
-$logs = Join-Path $repo 'target/plan-unique'
+$niveau = if ($Effort -eq 'auto') { 'medium' } else { $Effort }
 $coord = Join-Path $repo 'target/priorites'
 [void][IO.Directory]::CreateDirectory($logs)
 [void][IO.Directory]::CreateDirectory($coord)
 $lock = [IO.File]::Open((Join-Path $coord 'session.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
 try {
+    if ($Reprendre -and (Test-Path -LiteralPath $pauseFile)) { Remove-Item -LiteralPath $pauseFile }
+    $retry = 0
+    $diagnostic = $false
     $initial = @(Get-CompletedActions)
     $nextMinute = 1
     $stagnations = 0
     while ($pending = @(Get-Pending)) {
+        if (Test-Path -LiteralPath $pauseFile) { Write-Output 'Plan en pause. Reprise avec -Reprendre.'; break }
         $id = $pending[0].Matches[0].Groups['id'].Value
         $before = @(Get-ValidatedResults $id)
         $report = Join-Path $logs ("{0}-{1}-{2}.md" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'), $PID, $id)
+        $brief = Get-LotBrief $id
         $mission = @"
-Tu es A0. Livre le prochain résultat observable de $id défini dans docs/action-plan/plan-action-unique.md. Lis sa version courante dans le checkout de lancement avant les anciens rapports. Groupe dans cette session les changements et contrôles nécessaires à ce résultat. Applique la politique de vérification du plan : tests ciblés pendant le développement, suite complète applicable une fois à l’intégration. N'exécute pas de lanceur imbriqué. Respecte AGENTS.md, les réservations, les prérequis, le budget et l'échéance par tâche. Les originaux restent en lecture seule.
-Reprends les commits et worktrees existants avant de créer une branche. Relis le dernier rapport de $id dans target/plan-unique si présent. Conserve les changements indépendants. Intègre le résultat vérifié localement sur la branche principale. Consigne les preuves et le point de reprise sous la case de $id dans le plan du checkout de lancement. Coche cette case uniquement si toute sa recette est validée. Enregistre le suivi avec le résultat. En cas d'erreur récupérable, corrige et poursuis.
-Si le jalon porte des critères numérotés, coche et intègre chaque critère après sa recette. Un commit de suivi seul ne suffit pas. Si une dépendance externe empêche tout progrès sur ce jalon, termine par la ligne BLOCAGE_EXTERNE suivie sur la ligne suivante de la cause précise et du point de reprise. À la fin du lot, consigne le critère atteint ou la difficulté restante.
+Tu es A0. Livre le résultat observable ci-dessous en une session, de la modification aux tests et à l’intégration locale sur main. Respecte AGENTS.md, les prérequis, le budget et les réservations. Reprends le worktree existant. Sources photo strictement en lecture seule. Pas de lanceur imbriqué.
+Objectif courant (prioritaire sur les anciennes passations) : $($brief.objectif)
+Prérequis des fiches citées : $($brief.prerequis)
+Révision : $($brief.revision)
+Dernières preuves du jalon : $($brief.preuves)
+Réservations actives : $($brief.reservations)
+Dernière passation : $($brief.passation)
+Consulte les sections utiles du plan, des dépendances et des exigences. Groupe les modifications et mesures du même résultat. Utilise "$PSScriptRoot/controler-lot.ps1" pour exécuter les commandes de test depuis le checkout concerné (-Phase Cible, Integration ou Recette, -Commande et -Arguments). Pendant le développement, cible le comportement changé et corrige les tests rouges ici. À l’intégration, exécute une fois la suite applicable et la recette explicite, y compris les tests ignorés requis. Si les entrées externes et l’environnement sont entièrement identifiés, passe leur signature à -ContexteStable. Utilise -Rejouer pour les répétitions exigées. Lis le détail du journal seulement si nécessaire.
+Intègre le produit et les preuves, consigne SHA, résultat, limites et point de reprise dans le plan et libère la réservation. Coche seulement après validation. Rapport bref. Si un prérequis externe empêche tout progrès, termine avec BLOCAGE_EXTERNE sur une ligne puis sa cause et la reprise. Si une correction ciblée échoue encore et qu’un diagnostic complexe est nécessaire, termine avec DIAGNOSTIC_REQUIS sur une ligne puis le test, le diff et les hypothèses éliminées. Pour le prochain lot du même jalon, indique EFFORT_SUIVANT=low sur une ligne seulement pour une modification locale bornée avec test connu, ou EFFORT_SUIVANT=medium pour les changements transversaux.
 "@
         $startInfo = [Diagnostics.ProcessStartInfo]::new($executable)
         $startInfo.WorkingDirectory = $repo
@@ -92,8 +118,8 @@ Si le jalon porte des critères numérotés, coche et intègre chaque critère a
         $startInfo.RedirectStandardError = $true
         $startInfo.StandardInputEncoding = $OutputEncoding
         $startInfo.Environment['PYTEST_ADDOPTS'] = ($env:PYTEST_ADDOPTS + ' -p no:cacheprovider').Trim()
-        foreach ($arg in ($codexPrefix + @('exec','--model',$model,'-c','model_provider="openai"',
-            '-c',"model_reasoning_effort=`"$effort`"",'--approve-for-me','--cd',$repo,'--output-last-message',$report,'-'))) {
+        foreach ($arg in ($codexPrefix + @('exec','--json','--model',$model,'-c','model_provider="openai"',
+            '-c',"model_reasoning_effort=`"$niveau`"",'--approve-for-me','--cd',$repo,'--output-last-message',$report,'-'))) {
             $startInfo.ArgumentList.Add($arg)
         }
         $process = $null
@@ -132,20 +158,50 @@ Si le jalon porte des critères numérotés, coche et intègre chaque critère a
         $reportState = if (![IO.File]::Exists($report)) { 'absent' }
             elseif ([string]::IsNullOrWhiteSpace([IO.File]::ReadAllText($report))) { 'vide' }
             else { 'présent' }
-        $summary = "$id · Codex $model $effort · code $exitCode · rapport $reportState ($report) · stdout $outPath · stderr $errPath"
+        $summary = "$id · Codex $model $niveau · code $exitCode · rapport $reportState ($report) · stdout $outPath · stderr $errPath"
         Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $summary" -Encoding utf8
-        if ($exitCode -ne 0 -or $reportState -ne 'présent') { Write-Warning $summary }
-        else { Write-Output $summary }
-        if ($reportState -eq 'présent' -and
-            (Select-String -Quiet -LiteralPath $report -Pattern '^BLOCAGE_EXTERNE\s*$')) {
-            throw "Blocage sur $id. Voir $report. La même commande reprendra ce jalon."
+        $events = Get-SessionEvents $outPath
+        $after = @(Get-ValidatedResults $id)
+        $newResults = @($after | Where-Object { $_ -notin $before })
+        $committedPlan = & git -C $repo show HEAD:docs/action-plan/plan-action-unique.md
+        if ($LASTEXITCODE) { throw 'Impossible de vérifier le jalon intégré.' }
+        if ($committedPlan -match "^- \[x\] \*\*$id —") { $newResults += $id }
+        $entry = [ordered]@{ session=[IO.Path]::GetFileNameWithoutExtension($report); jalon=$id
+            objectif=$brief.objectif; depart=$brief.revision; fin=(& git -C $repo rev-parse --short HEAD)
+            modele=$model; effort=$niveau; code=$exitCode; rapport=$reportState; valides=$newResults
+            usage=$events.usage }
+        Add-Content -LiteralPath (Join-Path $logs 'mesures.jsonl') -Value ($entry | ConvertTo-Json -Compress -Depth 4)
+        if ($exitCode -ne 0) {
+            $reason = if ($events.erreur) { $events.erreur } else { (Get-Content -LiteralPath $errPath -Tail 8) -join ' ' }
+            if ($retry -eq 0 -and $reason -match '(?i)\b(429|502|503|504)\b|connection reset|stream disconnected|temporarily unavailable') {
+                $retry++
+                Write-Warning "$summary · incident transitoire, une nouvelle tentative"
+                Start-Sleep -Seconds 2
+                continue
+            }
+            throw "$summary · $reason"
+        }
+        if ($reportState -ne 'présent') { throw "$summary · passation manquante" }
+        Write-Output $summary
+        $result = Get-Content -LiteralPath $report -Raw
+        if ($result -match '(?m)^BLOCAGE_EXTERNE\s*$') { throw "Blocage sur $id. Voir $report." }
+        $retry = 0
+        if ($result -match '(?m)^DIAGNOSTIC_REQUIS\s*$') {
+            if ($diagnostic -or $Effort -ne 'auto') { throw "Diagnostic à reprendre sur $id. Voir $report." }
+            $diagnostic = $true
+            $niveau = 'high'
+            continue
+        }
+        $diagnostic = $false
+        if ($Effort -eq 'auto') {
+            $niveau = if ($result -match '(?m)^EFFORT_SUIVANT=low\s*$') { 'low' } else { 'medium' }
         }
         $remaining = @(Get-Pending)
         if (!$remaining.Count -or $remaining[0].Matches[0].Groups['id'].Value -ne $id) {
             $stagnations = 0
+            if ($Effort -eq 'auto') { $niveau = 'medium' }
             continue
         }
-        $newResults = @(Get-ValidatedResults $id | Where-Object { $_ -notin $before })
         if ($newResults.Count) {
             $stagnations = 0
         } elseif (++$stagnations -ge 3) {
