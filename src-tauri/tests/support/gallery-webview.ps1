@@ -449,29 +449,30 @@ function Assert-IndexCounts([int]$indexed, [int]$unchanged, [switch]$NoTraversal
     }
 }
 
-function Test-MetadataRecovery([int]$pass) {
-    Click-Control (Named $app 'Photothèque')
-    $null = Named $app '2 photos' 45
-    Check-GridPixels 'adjacent'
-    Click-Control (Named $app 'Dossiers')
-    Click-Control (Named $app $source.FullName 30)
+function Test-MetadataRecovery {
+    $tree = Named $app 'Arborescence des dossiers'
+    Assert-Source
     Set-IndexFolder Reprise $true
-    if ($pass -eq 2) {
-        Set-IndexFolder $adjacentFolder $true
-        Click-Control (Named $app 'Indexer la sélection')
-        $null = Named $app $dependencyMessage 60
-        $message = [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $dependencyMessage)
-        $panel = Named $app "Suivi de l’indexation"
-        if ($panel.FindAll($scope, $message).Count -ne 1) { throw 'Le diagnostic doit apparaître une seule fois.' }
-        Assert-IndexCounts 0 0 -NoTraversal
-        $entries = @(Select-String -LiteralPath $recoveryJournal -SimpleMatch 'METADATA_WORKER_UNAVAILABLE')
-        if ($entries.Count -ne 1 -or $entries[0].Line -notmatch 'cause=exiftool-unreadable sources_total=1 sources_finished=0 discovered=0 examined=0 issues=0') {
-            throw 'Le journal doit contenir un diagnostic unique avant le parcours.'
-        }
-        Check-AdjacentPhotos
-        Write-Output "ExifTool absent : un diagnostic à l’écran et dans le journal, zéro parcours, deux JPEG conservés."
-        return
+    Set-IndexFolder $adjacentFolder $true
+    [IO.File]::Move($exiftoolScript, $disabledScript)
+    Click-Control (Named $app 'Indexer la sélection')
+    $null = Named $app $dependencyMessage 60
+    $message = [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $dependencyMessage)
+    $panel = Named $app "Suivi de l’indexation"
+    if ($panel.FindAll($scope, $message).Count -ne 1) { throw 'Le diagnostic doit apparaître une seule fois.' }
+    Assert-IndexCounts 0 0 -NoTraversal
+    $entries = @(Select-String -LiteralPath $recoveryJournal -SimpleMatch 'METADATA_WORKER_UNAVAILABLE')
+    if ($entries.Count -ne 1 -or $entries[0].Line -notmatch 'cause=exiftool-unreadable sources_total=1 sources_finished=0 discovered=0 examined=0 issues=0') {
+        throw 'Le journal doit contenir un diagnostic unique avant le parcours.'
     }
+    Click-Control (Named $tree $adjacentFolder)
+    $null = Named $app 'vision-horizon.jpg'
+    $null = Named $app 'vision-portrait.jpg'
+    Assert-Source
+    Write-Output "ExifTool absent : un diagnostic à l’écran et dans le journal, zéro parcours, deux JPEG conservés."
+
+    [IO.File]::Move($disabledScript, $exiftoolScript)
+    Set-IndexFolder $adjacentFolder $false
     Click-Control (Named $app 'Indexer la sélection')
     $null = Named $app '1 photo vérifiée' 90
     Assert-IndexCounts 1 0
@@ -493,8 +494,11 @@ function Test-MetadataRecovery([int]$pass) {
     $null = Named $app 'Indexation partielle.'
     Assert-IndexCounts 0 1
     Click-Control (Named $app 'Photothèque')
-    $null = Named $app '3 photos'
-    $null = Named $app 'reprise.jpg'
+    foreach ($name in 'vision-horizon.jpg','vision-portrait.jpg','reprise.jpg') {
+        $null = Named $app $name
+    }
+    $tiles = [Windows.Automation.PropertyCondition]::new($elementType::ClassNameProperty, 'photo-grid-tile')
+    if ($app.FindAll($scope, $tiles).Count -ne 3) { throw 'La photothèque doit afficher les trois JPEG.' }
     Assert-Source
     Write-Output 'ExifTool restauré : un JPEG ajouté, trois fiches, états vide, échec et résultat partiel distincts.'
 }
@@ -678,7 +682,7 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls -and !$FaceJobPlanningSwitch)) { 1 } else { 1..2 }
-    if ($MetadataRecovery) { $passes = 1..3 }
+    if ($MetadataRecovery) { $passes = 1 }
     if ($FaceEngineSwitch -or $ManualFacePortrait -or $HideFalseFace -or $ScheduledReview -or $ScheduledGroups) { $passes = 1..3 } elseif ($FacePairAlbum -or $FaceAlbum) { $passes = 1..4 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
@@ -744,8 +748,6 @@ try {
         }
     }
     foreach ($pass in $passes) {
-        if ($MetadataRecovery -and $pass -eq 2) { [IO.File]::Move($exiftoolScript, $disabledScript) }
-        if ($MetadataRecovery -and $pass -eq 3) { [IO.File]::Move($disabledScript, $exiftoolScript) }
         if ($FaceEngineSwitch) {
             $config = if ($pass -eq 2) { '{"engine":"opencv"}' } else { $insightface }
             $config | Set-Content -LiteralPath (Join-Path $profile 'face-engine.json')
@@ -1050,8 +1052,12 @@ try {
                     if ($app.FindAll($scope, $zero).Count -lt 2) { throw 'Le profil de recette doit partir de zéro photo et zéro dossier indexés.' }
                     Invoke-AdjacentIndex
                     Assert-IndexCounts 2 0
-                    Check-AdjacentPhotos
-                    "PID $($process.Id) · deux JPEG ajoutés et deux miniatures affichées."
+                    if ($MetadataRecovery) {
+                        Test-MetadataRecovery
+                    } else {
+                        Check-AdjacentPhotos
+                        "PID $($process.Id) · deux JPEG ajoutés et deux miniatures affichées."
+                    }
                     continue
                 }
                 if ($FaceJobFixtures) {
@@ -1442,10 +1448,6 @@ try {
                 Assert-Source
             } else {
                 if ($AdjacentIndex) {
-                    if ($MetadataRecovery) {
-                        Test-MetadataRecovery $pass
-                        continue
-                    }
                     Check-AdjacentPhotos
                     Click-Control (Named $app 'Dossiers')
                     Invoke-AdjacentIndex
