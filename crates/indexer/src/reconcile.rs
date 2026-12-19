@@ -122,6 +122,7 @@ pub fn reconcile_scoped_source(
         .map(|old| old.size as u64)
         .collect();
     let mut incoming = HashMap::new();
+    let mut unreadable_sizes = HashSet::new();
     for item in inventory.values_mut() {
         let same_revision = by_path.get(item.key.as_str()).is_some_and(|old| {
             old.size == item.size as i64
@@ -135,11 +136,13 @@ pub fn reconcile_scoped_source(
                     item.preliminary = Some(hash.blake3);
                     *incoming.entry(hash.blake3).or_insert(0usize) += 1;
                 }
-                Err(_) => report.issues += 1,
+                Err(_) => {
+                    report.issues += 1;
+                    unreadable_sizes.insert(item.size);
+                }
             }
         }
     }
-    let complete = report.issues == 0;
     let mut missing_keys: HashSet<_> = missing
         .iter()
         .map(|f| f.file.location_key.as_str())
@@ -173,20 +176,14 @@ pub fn reconcile_scoped_source(
                 .get(&hash)
                 .map(Vec::as_slice)
                 .unwrap_or_default();
-            if candidates
-                .iter()
-                .any(|f| missing_keys.contains(f.file.location_key.as_str()))
-                && !complete
-            {
-                report.issues += 1;
-                continue;
-            }
             if let [only] = candidates {
-                if complete
-                    && missing_keys.contains(only.file.location_key.as_str())
+                if missing_keys.contains(only.file.location_key.as_str())
                     && incoming[&hash] == 1
                     && !unknown_sizes.contains(&item.size)
                 {
+                    if unreadable_sizes.contains(&item.size) {
+                        continue;
+                    }
                     let old_ref = SourceRef::from_path(root.join(&only.file.relative_path))?;
                     if !matches!(open_original(&old_ref),Err(e) if e.kind()==io::ErrorKind::NotFound)
                     {
@@ -238,7 +235,10 @@ pub fn reconcile_scoped_source(
             &mut report,
             &mut indexed_folders,
         )?;
-        on_commit(&report);
+        if !on_commit(&report) {
+            report.interrupted = true;
+            return Ok(report);
+        }
     }
     if report.issues == 0 {
         let mut count = 0;
@@ -374,15 +374,21 @@ fn flush(
     report: &mut ScanReport,
     indexed_folders: &mut HashSet<String>,
 ) -> io::Result<()> {
-    let (updates, _guards): (Vec<_>, Vec<_>) =
+    let (mut updates, _guards): (Vec<_>, Vec<_>) =
         pending.drain(..).map(|p| (p.update, p._guard)).unzip();
-    for item in &updates {
+    updates.retain(|item| {
         if let Some(old) = item.previous.filter(|old| old.location_key != item.key) {
-            let from = SourceRef::from_path(Path::new(root).join(&old.relative_path))?;
-            if !matches!(open_original(&from), Err(e) if e.kind() == io::ErrorKind::NotFound) {
-                return Err(changed());
+            let check = SourceRef::from_path(Path::new(root).join(&old.relative_path))
+                .and_then(|from| open_original(&from));
+            if !matches!(check, Err(e) if e.kind() == io::ErrorKind::NotFound) {
+                report.issues += 1;
+                return false;
             }
         }
+        true
+    });
+    if updates.is_empty() {
+        return Ok(());
     }
     writer
         .publish_index_batch(source_id, root, &updates)

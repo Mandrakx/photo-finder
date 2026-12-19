@@ -74,7 +74,11 @@ impl<F: FnMut(&Path) -> bool> Iterator for PhotoSelection<'_, F> {
 
     fn next(&mut self) -> Option<Self::Item> {
         loop {
-            match self.inventory.next_visiting(&mut self.visit_directory)? {
+            match self
+                .inventory
+                .next_selecting(&mut self.visit_directory, |name| {
+                    PhotoFormat::from_path(name).is_some()
+                })? {
                 InventoryEntry::Incomplete {
                     relative_path,
                     reason,

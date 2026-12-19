@@ -225,7 +225,7 @@ fn ambiguous_move_keeps_old_photo_and_creates_distinct_locations() {
 }
 
 #[test]
-fn incomplete_inventory_does_not_infer_absence_or_move_a_previous_photo() {
+fn unrelated_read_issue_allows_verified_move_without_reporting_total_absences() {
     let mut f = fixture(&[("actuel.jpg", 20), ("illisible.jpg", 254)]);
     let first = f.scan(extract);
     assert_eq!((first.created, first.issues, first.missing), (1, 1, None));
@@ -238,9 +238,14 @@ fn incomplete_inventory_does_not_infer_absence_or_move_a_previous_photo() {
             location_key: "HISTORIQUE.JPG",
         }])
         .unwrap();
-    let next = f.scan(|_, _, _| panic!("déplacement incertain"));
-    assert_eq!((next.created, next.moved, next.missing), (0, 0, None));
-    assert_eq!(f.files()[0].file.relative_path, "historique.jpg");
+    let next = f.scan(extract);
+    assert_eq!(
+        (next.created, next.moved, next.issues, next.missing),
+        (0, 1, 1, None)
+    );
+    let current = &f.files()[0].file;
+    assert_eq!(current.relative_path, "actuel.jpg");
+    assert_eq!(current.photo_id, old.photo_id);
     assert!(reconcile_source(
         &f.registry,
         "autre",
