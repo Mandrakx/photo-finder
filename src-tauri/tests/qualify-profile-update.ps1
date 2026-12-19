@@ -36,7 +36,6 @@ $local = [Environment]::GetFolderPath('LocalApplicationData')
 $prefix = 'io.github.mandrakx.recette.'
 $profile = Join-Path $local "$prefix$Case"
 $emptyCase = "vide-$([guid]::NewGuid().ToString('N'))"
-$empty = Join-Path $local "$prefix$emptyCase"
 $fixtureRoot = (Resolve-Path -LiteralPath $Fixture).Path
 $sources = Join-Path $fixtureRoot 'sources'
 $expected = Get-Content -LiteralPath (Join-Path $fixtureRoot 'expected.json') -Raw | ConvertFrom-Json
@@ -176,8 +175,19 @@ function Test-ProfileWindow([string]$stage, [string]$exe, [string]$name, [switch
                 if ($window) { throw 'Fermeture propre de Photo Finder impossible.' }
             }
         }
+        $pidRecette = $process.Id
         $process.Dispose()
         if ((Get-Manifest) -cne $before) { throw 'Manifeste des sources modifié.' }
+    }
+    if (!$Original) {
+        $root = Join-Path $local "$prefix$name"
+        $log = Get-Content -LiteralPath (Join-Path $root 'logs/photo-finder.log')
+        $signature = "pid=$pidRecette APP_PROFILE identifier=$prefix$name root=$root"
+        if (!($log | Select-String -SimpleMatch $signature -Quiet) -or
+            !($log | Select-String -SimpleMatch "pid=$pidRecette APP_EXIT_CLEAN" -Quiet)) {
+            throw 'Démarrage et fermeture absents du journal du profil.'
+        }
+        $signature
     }
 }
 
@@ -190,13 +200,4 @@ Test-ProfileWindow 'Référence' $Reference $Case -Original
 Test-ProfileWindow 'Mise à jour' $Candidate $Case
 Test-ProfileWindow 'Redémarrage' $Candidate $Case
 Test-ProfileWindow 'Profil neuf' $Candidate $emptyCase -Empty
-foreach ($item in @(@{root=$profile; name=$Case; count=2}, @{root=$empty; name=$emptyCase; count=1})) {
-    $log = Get-Content -LiteralPath (Join-Path $item.root 'logs/photo-finder.log')
-    $signature = "APP_PROFILE identifier=$prefix$($item.name) root=$($item.root)"
-    $profiles = @($log | Select-String -SimpleMatch $signature | Select-Object -Last $item.count)
-    if ($profiles.Count -ne $item.count -or @($log | Select-String -SimpleMatch 'APP_EXIT_CLEAN').Count -lt $item.count) {
-        throw 'Démarrage et fermeture absents du journal du profil.'
-    }
-    $profiles.Line
-}
 "Manifeste stable : $before"
