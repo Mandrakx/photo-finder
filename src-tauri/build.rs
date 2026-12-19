@@ -1,4 +1,4 @@
-use std::{env, path::PathBuf, process::Command};
+use std::{env, fs, path::PathBuf, process::Command};
 
 fn main() {
     tauri_build::build();
@@ -46,6 +46,20 @@ fn prepare_face_runtime() {
     let mut command = Command::new("pwsh");
     command.args(["-NoProfile", "-NonInteractive", "-File"]);
     if runtime.exists() {
+        // Une sortie Cargo réutilisée doit embarquer les modules faciaux du checkout courant.
+        for module in [
+            "worker/faces/stdio_detector.py",
+            "worker/faces/stdio_encoder.py",
+        ] {
+            let destination = runtime.join(module);
+            println!("cargo:rerun-if-changed={}", destination.display());
+            let source = fs::read(repo.join(module)).expect("Lecture du module facial du dépôt");
+            if fs::read(&destination).ok().as_deref() != Some(source.as_slice()) {
+                let staged = destination.with_extension("py.tmp");
+                fs::write(&staged, &source).expect("Préparation du module facial");
+                fs::rename(staged, destination).expect("Mise à jour du module facial embarqué");
+            }
+        }
         command
             .arg(repo.join("src-tauri/tests/qualify-image-runtime.ps1"))
             .arg("-RuntimeRoot")
