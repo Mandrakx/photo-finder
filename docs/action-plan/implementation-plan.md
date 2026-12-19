@@ -938,6 +938,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0028](../adr/0028-face-retrieval.md), [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Recharger un index facial dédié. Mesurer la recherche exacte par blocs sur vecteurs compatibles, filtres inclus. Tester la reconstruction et les résultats au-delà des vingt premiers. Évaluer USearch/HNSW si nécessaire pour les groupes ou la latence, avec rappel comparé à l’exact. Le chantier sémantique SRC-004 reste indépendant.
   - Revue U06-AE — U04-N (`a5e4b1f`) retrouve les mêmes 22 propositions ordonnées après reconstruction de l’index SQLite et réouverture. Le témoin et le vecteur d’une ancienne génération sont exclus. La latence et la mémoire à l’échelle de la photothèque restent à mesurer.
+  - Mesure U06-AG (`1d1479d`) — 60 000 photos synthétiques, première proposition lue en 681 ms, 53 999 scores en 30,136 s, pic SQLite de 5 161 392 octets. Conditions et limites sous U06 dans le plan unique.
 
 ### FAC-006
 
