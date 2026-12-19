@@ -1,0 +1,74 @@
+[
+  {
+    "file": "obama.jpg",
+    "sha256": "0930e3aa8cae5920329c0c8cbc6a2ab70f47b0e67b432875beaa95cbf7e741f6",
+    "partition": "calibration",
+    "event": "obama-seated-official-portrait",
+    "faces": [
+      {
+        "person": "barack-obama",
+        "role": "reference",
+        "box": [
+          350,
+          68,
+          617,
+          435
+        ]
+      }
+    ]
+  },
+  {
+    "file": "biden.jpg",
+    "sha256": "3c17508bb91554c637a2eabddfae790e5bb1caba93130814fc2ac50be9760c4c",
+    "partition": "calibration",
+    "event": "biden-standing-portrait",
+    "faces": [
+      {
+        "person": "joe-biden",
+        "role": "reference",
+        "box": [
+          400,
+          130,
+          720,
+          590
+        ]
+      }
+    ]
+  },
+  {
+    "file": "obama2.jpg",
+    "sha256": "a7efcc907375274796f39646510704aa86672d59f6d5469d69af3c85590976a6",
+    "partition": "calibration",
+    "event": "obama-lectern-address",
+    "faces": [
+      {
+        "person": "barack-obama",
+        "role": "query",
+        "box": [
+          199,
+          213,
+          520,
+          675
+        ]
+      }
+    ]
+  },
+  {
+    "file": "lin-manuel-miranda.png",
+    "sha256": "1f29c132951d7741431b32aaaf569d79a11bc690b04b843f12b7e306f080599a",
+    "partition": "calibration",
+    "event": "miranda-handheld-microphone",
+    "faces": [
+      {
+        "person": "lin-manuel-miranda",
+        "role": "query",
+        "box": [
+          228,
+          104,
+          550,
+          480
+        ]
+      }
+    ]
+  }
+]
