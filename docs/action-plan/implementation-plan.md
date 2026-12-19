@@ -982,7 +982,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [FAC-009](#fac-009)
   - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Une zone tracée à la main peut être liée à une personne sans modifier le fichier.
-  - Preuve — À renseigner.
+  - Preuve U06-AM — Sur le petit portrait manqué par YuNet, le tracé puis la création d’Ariane rendent la copie recherchable immédiatement. Cadre, nom et recherche vérifiés au redémarrage, manifeste des copies identique. Le prérequis FAC-009 reste ouvert. [Recette et limites sous U06](plan-action-unique.md).
 
 ### FAC-011
 
