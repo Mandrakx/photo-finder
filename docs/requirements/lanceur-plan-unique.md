@@ -1,0 +1,133 @@
+# Spécification du lanceur du plan d’action unique
+
+**Périmètre.** Outil de développement de Photo Finder sous Windows. Le lanceur conduit le plan U01 à U12, un lot à la fois, depuis la sélection du prochain résultat jusqu’au rapport de l’agent. Cette spécification décrit la version de référence `4856a10`. Elle complète les 76 exigences produit. [Plan piloté](../action-plan/plan-action-unique.md) · [Lanceur PowerShell](../action-plan/lancer-plan-unique.ps1)
+
+## 1. Responsabilités et prérequis
+
+| Acteur | Responsabilité |
+|---|---|
+| Opérateur | Choisir le checkout de lancement, démarrer, simuler, demander une pause ou reprendre. Fournir PowerShell 7+, Git, un client Codex compatible et un accès OpenAI autorisé au modèle. |
+| Lanceur | Lire le plan, sélectionner un lot, préparer la mission, exécuter Codex, conserver les flux, mesurer les résultats intégrés et décider de la suite. |
+| Agent A0 | Vérifier les prérequis, le budget et les réservations, reprendre le worktree pertinent, implémenter et vérifier le résultat, intégrer localement sur `main`, mettre à jour les preuves et libérer la réservation. |
+| Contrôleur de tests | Exécuter la commande native choisie par A0 dans le checkout à vérifier, conserver les preuves et décider si un succès antérieur peut être réutilisé. |
+
+La racine du dépôt est calculée depuis l’emplacement du lanceur. Le plan, le registre et les fiches doivent être disponibles à leurs chemins versionnés. Les tests emploient des données synthétiques ou des copies isolées. Les originaux et leurs dossiers restent en lecture seule, y compris pour les métadonnées et les fichiers annexes. [Règles de contribution](../../AGENTS.md) · [Immutabilité des originaux](11-non-functional/original-files-immutability.md) · [Contrat fichiers](12-interfaces/filesystem-access-contract.md)
+
+## 2. Interface opérateur
+
+Depuis la racine du checkout, dans PowerShell 7 :
+
+```powershell
+$lanceur = '.\docs\action-plan\lancer-plan-unique.ps1'
+& $lanceur -Simulation
+```
+
+| Appel | Effet attendu |
+|---|---|
+| `& $lanceur` | Démarre au premier jalon ouvert. Une pause déjà enregistrée empêche le départ d’un lot. |
+| `& $lanceur -Simulation` | Affiche les lignes de tous les jalons ouverts puis le contexte du premier. Termine avant la résolution du CLI, la création des journaux et la prise du verrou. |
+| `& $lanceur -Pause` | Depuis une autre console, crée ou réécrit le marqueur persistant `target/plan-unique/pause`, même si le lanceur est arrêté. Une mission déjà engagée termine son exécution. |
+| `& $lanceur -Reprendre` | Pour un plan ouvert, prend le verrou, retire le marqueur s’il existe et relit le premier jalon ouvert. Les résultats Git et les rapports précédents servent de point de reprise. |
+| `& $lanceur -Effort medium` | Fixe l’effort pour cette exécution. Valeurs admises : `auto` (défaut), `low`, `medium`, `high`. Compatible avec `-Reprendre`. |
+
+Simulation, demande de pause et reprise sont des modes distincts. Un plan intégralement coché termine l’appel d’exécution avant la création d’une session. Pendant une exécution, le lanceur détient un accès exclusif à `target/priorites/session.lock`. Une seconde exécution dans le même checkout échoue à la prise du verrou. Un fichier de verrou déjà présent peut être rouvert après libération. Le marqueur de pause est consulté avant chaque nouvelle mission, y compris une relance. La pause prend donc effet à la frontière du lot. Les compteurs de stagnation, de relance et de diagnostic sont propres à chaque invocation.
+
+## 3. Sélection du lot et préparation de la mission
+
+Le fichier de travail doit contenir exactement une ligne de jalon pour chaque identifiant de U01 à U12, dans cet ordre. Le format reconnu commence par `- [ ] **U06 —` pour un jalon ouvert et `- [x] **U06 —` pour un jalon clos. Un ordre invalide, une omission ou un doublon interrompt la lecture. Le premier jalon ouvert détermine la section à examiner. La section finit au prochain jalon ou titre de niveau deux.
+
+| Champ du contexte | Source et règle |
+|---|---|
+| Objectif | Premier critère numéroté ouvert de la section, sous la forme `  - [ ] **U06.1**`. À défaut, ligne du jalon. L’objectif actuel prime sur une ancienne passation. |
+| Prérequis | Identifiants de fiches cités explicitement dans le jalon et l’objectif. Pour chaque en-tête correspondant du plan d’implémentation, première ligne « Prérequis — » trouvée parmi les douze lignes suivantes, avant la prochaine fiche. A0 vérifie les dépendances applicables. |
+| Révision et preuves | SHA court de `HEAD` et deux dernières lignes de la section commençant par deux espaces, un tiret, un espace et du texte en gras. |
+| Réservations | Lignes du registre de travail portant `IN_PROGRESS`, tous jalons confondus. |
+| Passation | Dernier rapport non vide du même jalon, par ordre décroissant de nom. Dix dernières lignes, réduites aux 3 000 derniers caractères si nécessaire, avec le nom du rapport en cas de troncature. |
+
+Chaque session doit grouper les modifications, tests et mesures nécessaires à un résultat observable. La mission demande une intégration locale, un rapport bref avec SHA, preuves, limites et point de reprise, et la validation d’un critère avant de le cocher. A0 consulte les sections complémentaires nécessaires et évite les lanceurs imbriqués. Le budget de la tâche relève de la coordination. Le lanceur mesure les tokens et le temps écoulé sans imposer de plafond de tokens ni de durée maximale. [Construction du contexte](../action-plan/contexte-lot.ps1) · [Fiches d’implémentation](../action-plan/implementation-plan.md) · [Registre](../action-plan/agent-coordination.md)
+
+## 4. Exécution de Codex et choix de l’effort
+
+Le lanceur appelle Codex directement avec le fournisseur `openai` et le modèle `gpt-6.2-sol`. Il recherche d’abord `codex.exe`. Pour une installation npm, il localise `codex.cmd`, puis exécute `node_modules/@openai/codex/bin/codex.js` avec le `node.exe` adjacent ou celui du PATH. Edgee ne participe pas à cette chaîne.
+
+```text
+codex exec --json --model gpt-6.2-sol -c model_provider="openai" -c model_reasoning_effort="<effort>" --approve-for-me --cd <racine> --output-last-message <rapport.md> -
+```
+
+Les arguments sont transmis séparément. La mission est écrite en UTF-8 sur l’entrée standard puis le flux est fermé. Le processus enfant travaille à la racine du dépôt. Ses sorties standard et d’erreur sont collectées séparément et vidées avant la lecture du rapport. Le lanceur conserve les options pytest héritées et y ajoute `-p no:cacheprovider`. Pendant l’attente, il affiche environ chaque minute le temps écoulé et le nombre d’identifiants d’actions nouvellement intégrés en `DONE` depuis le démarrage.
+
+En mode automatique, une nouvelle exécution commence en `medium`. Une ligne autonome `EFFORT_SUIVANT=low` demande `low` pour le prochain lot du même jalon lorsqu’une modification est bornée et son test connu. Un rapport ordinaire sans cette directive, y compris avec `EFFORT_SUIVANT=medium`, conduit à `medium`. Le passage normal au jalon suivant rétablit `medium`. Un diagnostic documenté peut ouvrir une session en `high` selon les règles ci-dessous. En mode fixe, l’effort choisi s’applique à tous les lots.
+
+## 5. Rapport, erreurs et décision de poursuite
+
+Les marqueurs du rapport sont reconnus sur une ligne autonome. Après la fin du processus et la collecte des flux, le lanceur journalise son code, l’état du rapport et les résultats Git. Il applique les décisions suivantes dans cet ordre.
+
+| Situation | Décision |
+|---|---|
+| Code de sortie non nul | Lire la dernière erreur structurée reconnue sur stdout, ou à défaut les huit dernières lignes de stderr. Une mention de `429`, `502`, `503`, `504`, `connection reset`, `stream disconnected` ou `temporarily unavailable` autorise une seule relance après deux secondes. Au second échec consécutif, ou pour une autre cause, lever une erreur avec les chemins des journaux. |
+| Code zéro et rapport absent, vide ou composé d’espaces | Arrêter pour passation manquante. |
+| `BLOCAGE_EXTERNE` | Arrêter et indiquer le rapport. A0 y consigne la dépendance manquante et la première action de reprise. |
+| `DIAGNOSTIC_REQUIS` | A0 documente le test qui échoue, le diff et les hypothèses éliminées. En mode automatique, demander une session `high`. Un second diagnostic consécutif arrête la boucle. En mode fixe, le premier diagnostic arrête la boucle pour reprise explicite. |
+| Rapport ordinaire, jalon suivant différent ou plan terminé | Remettre le compteur de stagnation à zéro. Poursuivre au prochain jalon ou terminer. |
+| Même jalon, nouveau résultat intégré | Remettre le compteur de stagnation à zéro et préparer le lot suivant. |
+| Même jalon, aucun nouveau résultat intégré | Incrémenter le compteur. Arrêter à la troisième session ordinaire consécutive dans cet état. |
+
+La sélection du travail lit le checkout courant. **La mesure du progrès lit les documents intégrés dans Git à `HEAD`.** Pour un jalon à critères numérotés, elle compare les critères cochés avant et après le lot. Pour un jalon sans critères numérotés, elle compare les actions `Uxx-…` du registre intégrées en `DONE`. Elle ajoute l’identifiant du jalon si sa case est cochée à la révision finale. Une simple affirmation dans le rapport ne suffit pas pour compter une validation. Une erreur de préparation (plan illisible, Git, CLI absent, verrou occupé) peut intervenir avant la création des mesures de session. À la sortie, le lanceur libère les flux et le verrou détenus. Si son nettoyage rencontre un enfant encore actif, il en termine l’arbre de processus.
+
+## 6. Exécution des contrôles et réutilisation des preuves
+
+Le contrôleur s’appelle depuis le checkout à vérifier. A0 choisit le test ciblé pendant la modification, puis la suite applicable à l’intégration et la recette utilisateur explicite, y compris un test ignoré par défaut si le critère l’exige. [Contrôleur PowerShell](../action-plan/controler-lot.ps1)
+
+```powershell
+& .\docs\action-plan\controler-lot.ps1 -Phase Integration -Commande cargo -Arguments @('test','--locked','--offline','-p','photo-finder-catalog')
+```
+
+| Paramètre | Contrat |
+|---|---|
+| `-Phase` | Obligatoire. `Cible`, `Integration` ou `Recette`. |
+| `-Commande`, `-Arguments` | Exécutable natif obligatoire et tableau d’arguments facultatif, vide par défaut. Le répertoire courant est conservé. |
+| `-ContexteStable` | Signature fournie par l’appelant lorsque les dépendances, modèles, entrées externes et conditions de recette sont identifiés. Omettre la signature lorsque ces éléments peuvent varier. |
+| `-Rejouer` | Force l’exécution, y compris pour une recette qui exige une répétition. Une preuve existante pour la clé est invalidée avant le rejeu. |
+
+Le contrôleur redirige l’ensemble des sorties vers un journal local. Le code zéro produit un résumé de succès. Un autre code restitue les seize dernières lignes puis lève une erreur avec la phase, la révision et le chemin du journal. Chaque exécution achevée écrit aussi un enregistrement JSON avec révision, répertoire, commande, arguments, contexte, phase, code et chemin du journal.
+
+Une preuve peut être réutilisée uniquement avec un contexte stable explicite, un checkout propre (fichiers non suivis compris), une preuve de succès correspondante et son journal encore présent. La clé SHA-256 couvre l’arbre Git, le répertoire courant, la phase, le chemin et la date de modification de l’exécutable, les arguments ordonnés, le contexte et les variables d’environnement triées par nom. Les fichiers ignorés, poids de modèles ou entrées externes relèvent de la signature fournie. Après succès, le contrôleur recalcule la clé et publie la preuve par renommage si elle reste identique. Un contrôle échoué conserve son diagnostic. Il ne publie aucune preuve de succès.
+
+## 7. Fichiers et interprétation des mesures
+
+Les chemins ci-dessous sont relatifs à la racine du checkout de lancement. Les journaux du contrôleur appartiennent au checkout où le test s’exécute.
+
+| Chemin | Contenu et utilisation |
+|---|---|
+| `target/priorites/session.lock` | Verrou exclusif détenu pendant l’exécution. |
+| `target/plan-unique/pause` | Signal persistant entre deux invocations. |
+| `target/plan-unique/<session>.md` | Dernier message de Codex. L’identifiant de session associe l’horodatage local `yyyyMMdd-HHmmss-fff`, le PID du lanceur et le jalon. |
+| `target/plan-unique/<session>.stdout.log` et `.stderr.log` | Événements JSONL du CLI et diagnostics bruts dans deux fichiers du même lot. |
+| `target/plan-unique/sessions.log` | Résumé horodaté en UTC : jalon, modèle, effort, code, état du rapport et chemins associés. |
+| `target/plan-unique/mesures.jsonl` | Un objet par tentative arrivée à l’étape de mesure, y compris une tentative qui doit être relancée. |
+| `target/plan-unique/controles/` | Journaux `<phase>-<GUID>.log`, métadonnées `.log.json` et preuves réutilisables `<clé>.json`. |
+
+| Champs de `mesures.jsonl` | Signification |
+|---|---|
+| `session`, `jalon`, `objectif` | Identifiant local du lot, jalon sélectionné et texte de l’objectif. |
+| `depart`, `fin`, `valides` | SHA courts initial et final, tableau des identifiants validés selon la section 5. |
+| `modele`, `effort`, `code`, `rapport` | Paramètres effectifs, code du processus et état du rapport parmi `absent`, `vide`, `présent`. |
+| `usage` | Somme des usages des événements `turn.completed` reconnus : `input`, `cache`, `sortie`. Valeur `null` lorsqu’aucun événement exploitable ne fournit l’usage. |
+
+Pour un bilan, additionner `input + sortie` sur les tentatives mesurées. Le cache est inclus dans `input` : les entrées hors cache valent `input - cache`. Compter séparément les tentatives à usage inconnu et les relances. Le montant facturé nécessite d’autres données. Les lignes JSON non reconnues ou illisibles sont ignorées pour cette agrégation et restent consultables dans stdout.
+
+## 8. Critères d’acceptation et couverture
+
+La recette locale s’exécute avec `pwsh -NoProfile -File .\docs\action-plan\test-plan-unique.ps1`. Elle utilise Git, Node.js, un dépôt temporaire et une doublure Codex. La simulation du dépôt réel permet de relire l’objectif et la passation courants. [Recette automatisée](../action-plan/test-plan-unique.ps1)
+
+| Scénario | Résultat observable | Couverture de référence |
+|---|---|---|
+| Pause avant démarrage, pause entre deux lots et reprise | Aucun départ pendant la pause. La reprise autorise le lot suivant. | Recette automatisée |
+| Incident 503, diagnostic puis lot simple | Une relance. Les efforts des quatre tentatives sont `medium, medium, high, low`. | Recette automatisée |
+| Rapport manquant, identifiants invalides ou blocage externe | Arrêt avec le motif correspondant. | Recette automatisée |
+| Événement d’usage présent ou absent | Cache mesuré pour la tentative renseignée et `usage: null` pour la tentative sans mesure. | Recette automatisée |
+| Contrôle inchangé, rejeu, modification du checkout, commande en échec | Réutilisation, exécution forcée, nouvelle exécution sur arbre modifié, restitution du code d’échec. | Recette automatisée |
+| Ordre invalide, douze jalons terminés, verrou déjà détenu | Respectivement erreur de plan, sortie sans session et refus d’une deuxième exécution. | Contrat à vérifier sur dépôt synthétique |
+| Critère coché seulement dans le checkout, puis intégré | La sélection suit le fichier courant. La mesure de validation suit la révision intégrée. | Contrat à vérifier sur dépôt synthétique |
+| Trois lots ordinaires sans résultat intégré, deux diagnostics consécutifs, diagnostic à effort fixe | Arrêt avec le motif propre à chaque cas. | Contrat à vérifier sur dépôt synthétique |
+| Appel réel au fournisseur | Le CLI authentifié peut exécuter le modèle avec l’effort demandé. | Dépend de l’installation et de l’accès de l’opérateur |

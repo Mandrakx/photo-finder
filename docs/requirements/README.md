@@ -5,6 +5,10 @@
 Les 76 fiches ont des identifiants stables. MUST est impératif, SHOULD est prioritaire, COULD est optionnel et WON’T V1 est différé. Les cases des critères décrivent les vérifications à effectuer. Le plan mesure la réalisation. [REQ-SEC-001](11-non-functional/original-files-immutability.md) est impérative dans toutes les versions.
 
 
+## Outillage de développement
+
+- [Spécification du lanceur du plan d’action unique](lanceur-plan-unique.md)
+
 ## Produit
 
 - [REQ-PRD-001 — Une photothèque personnelle sous Windows](00-product/product-vision.md)
