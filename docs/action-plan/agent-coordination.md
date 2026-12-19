@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-CF | A0 | f150e8f | runtime-check · annotations Kelly, copies et recette target/plan-unique/u03-cf*, suivi U03.2, CPU | 2026-12-19 01:26 UTC | 6 000 | DONE · réservé à 01:12 UTC après CE, libéré à 01:14 UTC après vérification de 0890043 sur main |
 | U03-CE | A0 | f6df3a7 | runtime-check · annotations navy_test_annotations.json, copies et recette target/plan-unique/u03-ce*, suivi U03.2, CPU | 2026-12-19 01:24 UTC | 6 000 | DONE · réservé après CD à 01:09 UTC, libéré à 01:10 UTC après rejeu de ac339bd sur main |
 | U03-CD | A0 | 85f458a | runtime-check · annotations de calibration et recette sous worker/faces, copies et preuves target/plan-unique/u03-cd*, suivi U03.2, CPU | 2026-12-19 01:20 UTC | 8 000 | DONE · réservé à 01:05 UTC après CC, libéré à 01:07 UTC après rejeu de 288a2ac sur main |
 | U03-CC | A0 | 78060ab | runtime-check · annotations du témoin inconnu sous worker/faces, copies et recette target/plan-unique/u03-cc*, suivi U03.2, CPU | 2026-12-19 01:12 UTC | 6 000 | DONE · après CB, libéré à 01:03 UTC après rejeu de ac7f806 sur main |
