@@ -7,6 +7,7 @@ param(
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
     [switch]$HideFalseFace,
+    [switch]$FaceEngineSwitch,
     [string]$ManualFacePortrait,
     [string]$FaceAlbum,
     [string]$FacePairAlbum,
@@ -206,7 +207,9 @@ if ($ScheduledObjectsRoot) {
     }
 } elseif ($FaceFixtures) {
     foreach ($name in 'visage-groupe.jpg','visage-vide.jpg','visage-illisible.jpg') {
-        $fixture = Join-Path $FaceFixtures $name
+        $fixture = if ($FaceEngineSwitch -and $name -eq 'visage-groupe.jpg') {
+            Join-Path $Project 'src-tauri/tests/fixtures/scrfd-two-cells.jpg'
+        } else { Join-Path $FaceFixtures $name }
         Assert-DirectPath $fixture
         if ($ManualFacePortrait -and $name -eq 'visage-vide.jpg') {
             # Insérer un petit portrait au centre du témoin synthétique avant le manifeste.
@@ -316,14 +319,29 @@ function Submit-Search([string]$text, [string]$exact, [string]$expected) {
 if ($FacePairAlbum -or $FaceFixtures -or $FaceAlbum -or $ScheduledObjectsRoot) {
     . (Join-Path $PSScriptRoot 'gallery-faces.ps1')
     $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
+    $previousEngine = $env:PHOTO_FINDER_WEBVIEW_FACE_ENGINE
     try {
         $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
+        $env:PHOTO_FINDER_WEBVIEW_FACE_ENGINE = $null
+        if ($FaceEngineSwitch) {
+            $runtime = Join-Path (Split-Path $exe) 'worker-runtime'
+            $script:scrfdVersion = (Get-FileHash -LiteralPath (Join-Path $runtime 'scrfd/model.onnx')).Hash.ToLowerInvariant()
+            $insightface = @{
+                engine='insightface'
+                scrfd_sha256=$script:scrfdVersion
+                arcface_sha256=(Get-FileHash -LiteralPath (Join-Path $runtime 'arcface/model.onnx')).Hash.ToLowerInvariant()
+            } | ConvertTo-Json -Compress
+            $env:PHOTO_FINDER_WEBVIEW_FACE_ENGINE = $insightface
+        }
         cargo test --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --lib library::tests::seed_face_webview_catalog -- --ignored --exact
         if ($LASTEXITCODE -or !(Test-Path -LiteralPath $profile -PathType Container)) {
             throw 'Préchargement du catalogue de recette Visages en échec.'
         }
         Assert-Source
-    } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
+    } finally {
+        $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase
+        $env:PHOTO_FINDER_WEBVIEW_FACE_ENGINE = $previousEngine
+    }
 }
 function Check-Gallery {
     Check-FilteredViewer
@@ -519,7 +537,7 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls -and !$FaceJobPlanningSwitch)) { 1 } else { 1..2 }
-    if ($ManualFacePortrait -or $HideFalseFace -or $ScheduledReview -or $ScheduledGroups) { $passes = 1..3 } elseif ($FacePairAlbum -or $FaceAlbum) { $passes = 1..4 }
+    if ($FaceEngineSwitch -or $ManualFacePortrait -or $HideFalseFace -or $ScheduledReview -or $ScheduledGroups) { $passes = 1..3 } elseif ($FacePairAlbum -or $FaceAlbum) { $passes = 1..4 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
@@ -584,6 +602,10 @@ try {
         }
     }
     foreach ($pass in $passes) {
+        if ($FaceEngineSwitch) {
+            $config = if ($pass -eq 2) { '{"engine":"opencv"}' } else { $insightface }
+            $config | Set-Content -LiteralPath (Join-Path $profile 'face-engine.json')
+        }
         if (($ManualFacePortrait -or $HideFalseFace) -and $pass -eq 2) {
             $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
             try {
@@ -830,6 +852,7 @@ try {
                     Check-FaceOmission $FaceOmission
                     continue
                 }
+                if ($FaceEngineSwitch) { Check-FaceEngineSwitch $pass; continue }
                 if ($ManualFacePortrait) { Check-ManualFace $pass; continue }
                 if ($HideFalseFace) { Check-HiddenFace $pass } else { Check-Faces $pass }
                 continue

@@ -816,15 +816,21 @@ fn seed_face_webview_catalog() {
         use crate::worker::scheduler::BackgroundDispatcher;
         use photo_finder_catalog::JobState;
         let wake = BackgroundDispatcher::default().waker();
-        library.enqueue_imported_face_jobs(&wake).unwrap();
-        let jobs = library
-            .reader()
-            .unwrap()
-            .jobs_by_state(JobState::Queued, None, std::num::NonZeroU16::MAX)
-            .unwrap();
-        assert_eq!(jobs.len(), expected.len());
-        for job in jobs {
-            library.pause_face_job(&job.spec.job_id).unwrap().unwrap();
+        let switch_config = std::env::var("PHOTO_FINDER_WEBVIEW_FACE_ENGINE").ok();
+        for config in std::iter::once(None).chain(switch_config.as_deref().map(Some)) {
+            if let Some(config) = config {
+                fs::write(profile.join("face-engine.json"), config).unwrap();
+            }
+            library.enqueue_imported_face_jobs(&wake).unwrap();
+            let jobs = library
+                .reader()
+                .unwrap()
+                .jobs_by_state(JobState::Queued, None, std::num::NonZeroU16::MAX)
+                .unwrap();
+            assert_eq!(jobs.len(), expected.len());
+            for job in jobs {
+                library.pause_face_job(&job.spec.job_id).unwrap().unwrap();
+            }
         }
     }
     drop(library);

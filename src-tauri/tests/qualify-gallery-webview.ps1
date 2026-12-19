@@ -36,6 +36,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='InstalledFaces')][string]$ReleaseTargetDirectory,
     [Parameter(ParameterSetName='Faces')][string]$ManualFacePortrait,
     [Parameter(ParameterSetName='Faces')][switch]$HideFalseFace,
+    [Parameter(ParameterSetName='Faces')][string]$FaceEngineRuntime,
     [Parameter(ParameterSetName='Faces')][string]$FaceReference,
     [Parameter(ParameterSetName='Faces')][ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
@@ -83,13 +84,24 @@ try {
         }
         $launch = @{ AppExecutable = $binary; FaceAlbum = $FaceAlbum; GroupSelection = $GroupSelection; ScheduledReview = $ScheduledReview; ScheduledGroups = $ScheduledGroups }
     } elseif ($FaceFixtures) {
+        $exe = $binary
         $runtime = Join-Path (Split-Path $binary) 'worker-runtime'
+        if ($FaceEngineRuntime) {
+            $runtime = (Resolve-Path -LiteralPath $FaceEngineRuntime).Path
+            if ((Split-Path $runtime -Leaf) -ne 'worker-runtime') {
+                throw 'Le runtime facial qualifié doit se nommer worker-runtime.'
+            }
+            # La copie du runtime perd les droits utilisés par le worker Windows.
+            $exe = Join-Path (Split-Path $runtime) "photo-finder-$case.exe"
+            [IO.File]::Copy($binary, $exe, $false)
+        }
         if (!(Test-Path -LiteralPath (Join-Path $runtime 'python.exe') -PathType Leaf)) {
             throw "Python embarqué absent à côté du binaire Cargo : $runtime"
         }
-        $launch = @{ AppExecutable = $binary; FaceFixtures = $FaceFixtures }
+        $launch = @{ AppExecutable = $exe; FaceFixtures = $FaceFixtures }
         if ($ManualFacePortrait) { $launch.ManualFacePortrait = (Resolve-Path -LiteralPath $ManualFacePortrait).Path }
         if ($HideFalseFace) { $launch.HideFalseFace = $true }
+        if ($FaceEngineRuntime) { $launch.FaceEngineSwitch = $true }
         if ($FaceReference) { $launch.FaceReference = $FaceReference }
         if ($FaceOmission) {
             # Run the negative case in a fresh installation. Preserve the Cargo build for normal launches.
