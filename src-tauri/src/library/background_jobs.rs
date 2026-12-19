@@ -8,6 +8,11 @@ use photo_finder_catalog::{
 };
 use std::{io, num::NonZeroU16};
 
+pub(super) enum BackgroundWork {
+    Job(StoredJob),
+    GroupUnknownFaces,
+}
+
 #[derive(Clone)]
 pub(super) struct DispatchedWait {
     job_id: String,
@@ -196,13 +201,16 @@ impl Library {
         dispatcher: BackgroundDispatcher,
         operation: &str,
         local_now: impl FnMut() -> NaiveDateTime,
-        batch: impl FnMut(NaiveDateTime, StoredJob) -> io::Result<DispatchStep>,
+        mut batch: impl FnMut(NaiveDateTime, StoredJob) -> io::Result<DispatchStep>,
     ) -> io::Result<()> {
         self.dispatch_selected_jobs(
             dispatcher,
             local_now,
-            |reader| self.select_job(reader, operation),
-            batch,
+            |reader| Ok(self.select_job(reader, operation)?.map(BackgroundWork::Job)),
+            |now, work| match work {
+                BackgroundWork::Job(job) => batch(now, job),
+                BackgroundWork::GroupUnknownFaces => unreachable!(),
+            },
         )
     }
 
@@ -225,8 +233,8 @@ impl Library {
         local_now: impl FnMut() -> NaiveDateTime,
         mut select: impl FnMut(
             &mut photo_finder_catalog::CatalogReader,
-        ) -> rusqlite::Result<Option<StoredJob>>,
-        mut batch: impl FnMut(NaiveDateTime, StoredJob) -> io::Result<DispatchStep>,
+        ) -> rusqlite::Result<Option<BackgroundWork>>,
+        mut batch: impl FnMut(NaiveDateTime, BackgroundWork) -> io::Result<DispatchStep>,
     ) -> io::Result<()> {
         let _consumer = self
             .background_consumer
@@ -243,13 +251,15 @@ impl Library {
                 *self.dispatched_wait.lock().unwrap() = None;
                 return Ok(DispatchStep::Idle);
             };
-            let job_id = job.spec.job_id.clone();
-            let sequence = job.sequence;
+            let checkpoint = match &job {
+                BackgroundWork::Job(job) => Some((job.spec.job_id.clone(), job.sequence)),
+                BackgroundWork::GroupUnknownFaces => None,
+            };
             let step = batch(now, job)?;
             *self.dispatched_wait.lock().unwrap() = match step {
                 DispatchStep::Waiting(BatchWait::Policy(BackgroundDecision::WaitForLowUsage(
                     reason,
-                ))) => Some(DispatchedWait {
+                ))) => checkpoint.map(|(job_id, sequence)| DispatchedWait {
                     job_id,
                     sequence,
                     reason,
@@ -330,7 +340,7 @@ assert product.is_cuda and (product == 1024).all().item()
         )
     }
 
-    fn write_background_jobs<T>(
+    pub(super) fn write_background_jobs<T>(
         &self,
         write: impl FnOnce(&mut CatalogWriter) -> rusqlite::Result<T>,
     ) -> io::Result<T> {

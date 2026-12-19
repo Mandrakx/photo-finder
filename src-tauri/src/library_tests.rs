@@ -1070,6 +1070,128 @@ fn face_schedule_closes_during_first_batch() {
     assert_eq!(source_manifest(&fixture.source), before);
 }
 
+#[test]
+fn unknown_groups_resume_between_admitted_face_batches() {
+    use crate::worker::scheduler::{BackgroundDispatcher, BatchWait};
+    use std::cell::Cell;
+
+    let fixture = Fixture::new();
+    let setup = RootRegistry::new(&[], &[]).unwrap();
+    let root = setup.writable_root(&fixture.source).unwrap();
+    create_output(&root, "second.jpg")
+        .unwrap()
+        .write_all(&[255, 216, 255, 224, 2])
+        .unwrap();
+    let before = source_manifest(&fixture.source);
+    let library = Library::open(&fixture.profile).unwrap();
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let files = library
+        .reader()
+        .unwrap()
+        .indexed_files("album", fixture.source.to_str().unwrap())
+        .unwrap();
+    assert_eq!(files.len(), 2);
+    let ids: Vec<_> = (0..129).map(|i| format!("id{i:03}")).collect();
+    let mut writer = CatalogWriter::configure(library.storage.open_writer().unwrap()).unwrap();
+    writer
+        .write(|tx| {
+            for (index, id) in ids.iter().enumerate() {
+                let file = &files[usize::from(index == 128)].file;
+                tx.execute(
+                    "INSERT INTO face_regions VALUES
+                (?1,?2,?3,?4,?5,'yunet','2023mar',?6,0.1,0.1,0.2,0.2,0.9)",
+                    (
+                        id,
+                        &file.photo_id,
+                        &file.file_id,
+                        file.revision,
+                        &file.content_id,
+                        index,
+                    ),
+                )?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    for index in [0, 128] {
+        writer
+            .store_sface_embedding(&ids[index], &[1.0; 128])
+            .unwrap();
+    }
+    drop(writer);
+    let expected = library.reader().unwrap().unknown_face_groups(&ids).unwrap();
+    assert_eq!(expected[0], ["id000", "id128"]);
+
+    let run = |lib: &Library, admitted: usize| {
+        let dispatcher = BackgroundDispatcher::default();
+        let wake = dispatcher.waker();
+        let attempts = Cell::new(0);
+        let mut ticks = 0;
+        lib.dispatch_profile_face_jobs_with_sampler(
+            dispatcher,
+            || {
+                ticks += 1;
+                assert!(ticks <= admitted + 1);
+                // Réveils déterministes, y compris si aucun travail n'est sélectionné.
+                if ticks == admitted + 1 {
+                    wake.stop();
+                } else {
+                    wake.notify();
+                }
+                chrono::Local::now().naive_local()
+            },
+            |_| panic!("unexpected inference"),
+            |_, _, _| {
+                let attempt = attempts.get();
+                attempts.set(attempt + 1);
+                // Refuser le dernier passage pour contrôler la frontière du bloc.
+                (attempt == admitted).then_some(BatchWait::WorkerBusy)
+            },
+        )
+        .unwrap();
+        assert_eq!(attempts.get(), admitted + 1);
+    };
+    let cursor = |lib: &Library| {
+        lib.reader()
+            .unwrap()
+            .snapshot(|tx| {
+                tx.query_row(
+                    "SELECT left_page,right_page FROM unknown_group_progress",
+                    [],
+                    |row| Ok((row.get::<_, usize>(0)?, row.get::<_, usize>(1)?)),
+                )
+            })
+            .unwrap()
+    };
+    run(&library, 1);
+    assert_eq!(cursor(&library), (0, 1));
+    assert_eq!(
+        library
+            .reader()
+            .unwrap()
+            .completed_unknown_face_groups()
+            .unwrap(),
+        None
+    );
+    drop(library);
+
+    let library = Library::open(&fixture.profile).unwrap();
+    assert_eq!(cursor(&library), (0, 1));
+    run(&library, 2);
+    assert_eq!(cursor(&library), (2, 2));
+    assert_eq!(
+        library
+            .reader()
+            .unwrap()
+            .completed_unknown_face_groups()
+            .unwrap(),
+        Some(expected)
+    );
+    assert_eq!(source_manifest(&fixture.source), before);
+}
+
 /// U04.1 : un cadre par admission, point de reprise persistant entre deux ouvertures.
 #[test]
 #[ignore = "copie de groupe dans PHOTO_FINDER_U04_GROUP et runtime YuNet/SFace adjacent"]

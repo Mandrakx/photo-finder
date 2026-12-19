@@ -109,7 +109,7 @@ impl Library {
         let mut writer =
             CatalogWriter::configure(self.storage.open_writer().map_err(|_| internal())?)
                 .map_err(|_| internal())?;
-        match choice {
+        let person = match choice {
             FacePersonChoice::Existing { person_id } => writer
                 .confirm_face_person(photo_id, face_id, &person_id)
                 .map(|()| person_id),
@@ -131,7 +131,11 @@ impl Library {
                 PublicError::from_code("INVALID_REQUEST")
             }
             _ => internal(),
-        })
+        })?;
+        if let Some(wake) = &self.face_import_wake {
+            wake.notify();
+        }
+        Ok(person)
     }
 
     fn read_faces(
@@ -299,15 +303,23 @@ impl Library {
         mut publish: impl FnMut(&StoredJob),
         mut admission: impl FnMut(&mut RestSampler, NaiveDateTime) -> io::Result<Option<BatchWait>>,
     ) -> io::Result<()> {
+        use super::background_jobs::BackgroundWork;
         self.dispatch_selected_jobs(
             dispatcher,
             local_now,
-            |reader| match self.select_job(reader, worker::FACES.kind)? {
-                Some(job) => Ok(Some(job)),
-                None if worker::has_sface_runtime() => reader.next_background_job("sface"),
-                None => Ok(None),
+            |reader| {
+                let mut job = self.select_job(reader, worker::FACES.kind)?;
+                if job.is_none() && worker::has_sface_runtime() {
+                    job = reader.next_background_job("sface")?;
+                }
+                if let Some(job) = job {
+                    return Ok(Some(BackgroundWork::Job(job)));
+                }
+                Ok(reader
+                    .has_unknown_faces()?
+                    .then_some(BackgroundWork::GroupUnknownFaces))
             },
-            |now, job| {
+            |now, work| {
                 let mut model = match self.image_analysis.try_lock() {
                     Ok(model) => model,
                     Err(std::sync::TryLockError::WouldBlock) => {
@@ -320,6 +332,17 @@ impl Library {
                 if let Some(wait) = admission(&mut model, now)? {
                     return Ok(DispatchStep::Waiting(wait));
                 }
+                let BackgroundWork::Job(job) = work else {
+                    let complete = self
+                        .write_background_jobs(CatalogWriter::advance_unknown_face_groups)?
+                        .is_some();
+                    *model = RestSampler::default();
+                    return Ok(if complete {
+                        DispatchStep::Idle
+                    } else {
+                        DispatchStep::NextBatch
+                    });
+                };
                 let spec = worker::FACES;
                 let encoding = job.spec.operation == "sface";
                 if !encoding

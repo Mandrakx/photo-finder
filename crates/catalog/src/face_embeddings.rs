@@ -195,6 +195,28 @@ impl CatalogReader {
         self.snapshot(|db| pending_regions(db, file))
     }
 
+    /// None tant que le résultat publié ne correspond pas aux entrées courantes.
+    pub fn completed_unknown_face_groups(&mut self) -> Result<Option<Vec<Vec<String>>>> {
+        self.snapshot(|db| {
+            let (ids, signature) = grouping_inputs(db)?;
+            if ids.is_empty() {
+                return Ok(Some(Vec::new()));
+            }
+            published_groups(db, &signature)
+        })
+    }
+
+    pub fn has_unknown_faces(&mut self) -> Result<bool> {
+        self.snapshot(|db| {
+            db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM current_face_regions r WHERE NOT EXISTS
+             (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id))",
+                [],
+                |row| row.get(0),
+            )
+        })
+    }
+
     /// Proposition expérimentale CK pour un cadre. Le catalogue ne confirme jamais ce résultat.
     pub fn sface_candidate(&mut self, face_id: &str) -> Result<Option<String>> {
         self.snapshot(|tx| Ok(candidate_person(tx, face_id)?.map(|person| person.person_id)))
@@ -319,12 +341,23 @@ fn grouping_inputs(db: &Connection) -> Result<(Vec<String>, Vec<u8>)> {
     Ok((ids, hash.finalize().to_vec()))
 }
 
+fn published_groups(db: &Connection, signature: &[u8]) -> Result<Option<Vec<Vec<String>>>> {
+    let json: Option<String> = db.query_row(
+        "SELECT groups_json FROM unknown_face_group_result WHERE singleton=1 AND input_signature=?1",
+        [signature], |r| r.get(0)).optional()?;
+    json.map(|s| serde_json::from_str(&s).map_err(|_| rusqlite::Error::InvalidQuery))
+        .transpose()
+}
+
 impl CatalogWriter {
     /// Traite au plus un couple de pages. Le curseur et le voisinage sont
     /// validés ensemble. Some contient le résultat complet de la génération courante.
     pub fn advance_unknown_face_groups(&mut self) -> Result<Option<Vec<Vec<String>>>> {
         self.write(|db| {
             let (ids, signature) = grouping_inputs(db)?;
+            if let Some(groups) = published_groups(db, &signature)? {
+                return Ok(Some(groups));
+            }
             let pages = group_pages(&ids)?;
             let saved = db
                 .query_row(
@@ -364,7 +397,17 @@ impl CatalogWriter {
                     (&signature, left, right, json),
                 )?;
             }
-            Ok((left == pages.len()).then(|| finish_groups(neighbors)))
+            if left < pages.len() {
+                return Ok(None);
+            }
+            let groups = finish_groups(neighbors);
+            let json = serde_json::to_string(&groups).map_err(|_| rusqlite::Error::InvalidQuery)?;
+            db.execute(
+                "INSERT OR REPLACE INTO unknown_face_group_result
+                        (singleton,input_signature,groups_json) VALUES (1,?1,?2)",
+                (&signature, json),
+            )?;
+            Ok(Some(groups))
         })
     }
 }
