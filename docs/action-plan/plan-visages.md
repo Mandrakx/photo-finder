@@ -62,6 +62,8 @@ Dans `library/image_analysis.rs`, le répartiteur facial consulte la politique d
 
 Le regroupement avance par curseur, sans identifiant de tâche dans `dispatch_selected_jobs` pour afficher son motif d’attente. Les commandes de galerie pour les objets et l’encodage SigLIP passent par `interactive_model` puis directement par l’inférence. Ce verrou sérialise les modèles sans appliquer la politique du profil. La recette matricielle CUDA qualifie un second calcul intensif du pilote. Le raccordement des opérations de galerie reste ouvert au titre d’AI-011.
 
+Depuis U06-X (`6aa20fb`), la visionneuse soumet RT-DETR à la file persistante. Le répartiteur applique la politique correspondant au fournisseur configuré (CPU ou DirectML). La recette sur DirectML couvre les horaires et la publication après attente. La commande d’encodage SigLIP reste à raccorder. [Preuves U06](plan-action-unique.md).
+
 ## Ordre de livraison
 
 Les numéros donnent l’ordre de livraison de ce scénario. Les identifiants renvoient aux tâches V1 existantes. Les étapes 1 à 5 passent avant les objets, descriptions et travaux de distribution. L’audit des licences reste en pause.
