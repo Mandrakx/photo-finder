@@ -17,6 +17,8 @@ def load_tokenizer(path):
     from tokenizers import Tokenizer
 
     tokenizer = Tokenizer.from_file(str(path))
+    # Le graphe est fixe et SRC-003 exige de signaler le dépassement.
+    tokenizer.no_truncation()
     tokenizer.enable_padding(length=SEQUENCE_LENGTH, pad_id=tokenizer.token_to_id("<pad>"),
                              pad_token="<pad>")
     return tokenizer
@@ -34,7 +36,10 @@ def encode_text(phrase, session, tokenizer, model_id, revision):
     """Renvoie {vector, model_id, revision, key}; session = InferenceSession (ou factice)."""
     ids = np.asarray([tokenizer.encode(phrase).ids], dtype=np.int64)
     if ids.shape != (1, SEQUENCE_LENGTH):
-        raise TextLengthError(f"tokenisation de forme {ids.shape}, attendu (1, {SEQUENCE_LENGTH})")
+        raise TextLengthError(
+            f"{ids.shape[1]} jetons après remplissage, attendu {SEQUENCE_LENGTH} "
+            "(jetons spéciaux compris)"
+        )
     vector = np.asarray(session.run(["embedding"], {"input_ids": ids})[0][0], dtype=np.float32)
     norm = np.linalg.norm(vector)
     if not np.isfinite(norm) or norm == 0:
