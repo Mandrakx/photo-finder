@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from faces.qualify_resolution import iou, manifest
 
 
-def encode_faces(photo, pixels, detector, sface):
+def encode_faces(photo, pixels, detector, sface, encode):
     detector.setInputSize(pixels.shape[1::-1])
     _, rows = detector.detect(pixels)
     detections = []
@@ -36,7 +36,7 @@ def encode_faces(photo, pixels, detector, sface):
         index = matches[0]
         used.add(index)
         crop = sface.alignCrop(pixels, detections[index][1])
-        feature = sface.feature(crop)
+        feature = encode(crop)
         if feature.shape != (1, 128) or not np.isfinite(feature).all() or not feature.any():
             raise ValueError("Empreinte SFace inexploitable")
         if face["role"] not in ("reference", "query"):
@@ -45,7 +45,7 @@ def encode_faces(photo, pixels, detector, sface):
                    embedding=feature[0].tolist())
 
 
-def prepare(photos, copies, yunet, sface):
+def prepare(photos, copies, yunet, sface, *, cuda_profile=None):
     registry = json.loads((Path(__file__).resolve().parents[2] / "crates/models/registry.json").read_text())
     for name, version, path in (("yunet", "2023mar", yunet), ("sface", "2021dec", sface)):
         entry = next(m for m in registry if (m["model"], m["version"]) == (name, version))
@@ -53,6 +53,12 @@ def prepare(photos, copies, yunet, sface):
             raise ValueError(f"Poids différents du registre pour {name}")
     detector = cv2.FaceDetectorYN.create(str(yunet), "", (320, 320), score_threshold=0.9)
     recognizer = cv2.FaceRecognizerSF.create(str(sface), "")
+    encode = recognizer.feature
+    if cuda_profile is not None:
+        from faces.qualify_sface_backends import prepare_ort_encoder
+
+        sample = np.zeros((112, 112, 3), dtype=np.uint8)
+        encode = prepare_ort_encoder(sface, "CUDAExecutionProvider", cuda_profile, sample)
     result = dict(calibration=[], test=[])
     seen = set()
     before = manifest(copies)
@@ -68,7 +74,7 @@ def prepare(photos, copies, yunet, sface):
             pixels = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
             if pixels is None:
                 raise ValueError(f"Copie illisible : {name}")
-            result[photo["partition"]].extend(encode_faces(photo, pixels, detector, recognizer))
+            result[photo["partition"]].extend(encode_faces(photo, pixels, detector, recognizer, encode))
     finally:
         if manifest(copies) != before:
             raise RuntimeError("Manifeste des copies modifié")

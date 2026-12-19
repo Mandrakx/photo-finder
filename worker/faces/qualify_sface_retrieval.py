@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 
-def rank(rows):
+def rank_identities(rows):
     references = {}
     queries = []
     for row in rows:
@@ -29,15 +29,23 @@ def rank(rows):
             raise ValueError("Rôle inconnu")
     if len(references) < 2:
         raise ValueError("Deux identités de référence sont nécessaires")
-    ranked = []
     for person, vector in queries:
         if vector is None:
-            ranked.append((person in references, False, None, None))
+            yield person, person in references, []
             continue
         scores = sorted(((max(np.dot(ref, vector) for ref in refs), identity)
                          for identity, refs in references.items()), reverse=True)
+        yield person, person in references, scores
+
+
+def rank(rows):
+    ranked = []
+    for person, known, scores in rank_identities(rows):
+        if not scores:
+            ranked.append((known, False, None, None))
+            continue
         best, candidate = scores[0]
-        ranked.append((person in references, person == candidate, float(best), float(best - scores[1][0])))
+        ranked.append((known, person == candidate, float(best), float(best - scores[1][0])))
     if {known for known, *_ in ranked} != {False, True}:
         raise ValueError("Requêtes connues et inconnues nécessaires")
     return ranked
