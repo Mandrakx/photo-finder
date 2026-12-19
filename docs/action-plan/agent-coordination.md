@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U04-F | A0 | 40460c3 | runtime-check · répartiteur et worker Rust, recette CPU, suivi U04.1 | 2026-12-19 02:40 UTC | 8 000 | DONE · U04-B à E intégrés, a40ffd1 et be3de41 vérifiés sur main, libéré à 02:34 UTC |
 | U04-E | A0 | ba29a69 | runtime-check · migration catalogue et test, preuve target/plan-unique/u04-e*, suivi U04.1 | 2026-12-19 02:36 UTC | 8 000 | DONE · libéré après validation de cb052b1 sur main à 02:24 UTC |
 | U04-D | A0 | 4d3d0a5 | runtime-check · crates/catalog, recette CPU target/plan-unique/u04-d*, suivi U04.1 | 2026-12-19 02:31 UTC | 8 000 | DONE · réservé après U04-C, libéré à 02:19 UTC après validation de 841df74 sur main |
 | U04-A | A0 | c9057b0 | runtime-check · catalogue (migration, accès aux empreintes), recette CPU target/plan-unique/u04-a*, suivi U04.1 | 2026-12-19 02:15 UTC | 8 000 | DONE · réservé après U03-CP, libéré à 02:04 UTC après validation de 0a92d90 sur main |
