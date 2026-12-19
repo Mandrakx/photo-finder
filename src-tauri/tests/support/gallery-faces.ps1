@@ -712,11 +712,20 @@ function Check-Faces([int]$pass) {
     $fullscreenButton = Named $viewer 'Plein écran'
     $fullscreen = Get-Pattern $fullscreenButton ([Windows.Automation.TogglePattern]::Pattern)
     foreach ($expected in [Windows.Automation.ToggleState]::On, [Windows.Automation.ToggleState]::Off) {
-        $fullscreenButton.SetFocus()
-        Send-ViewerKey ' '
+        if ([GalleryWindows]::GetForegroundWindow() -ne $app.Current.NativeWindowHandle) {
+            throw 'Souris hors de la fenêtre de recette.'
+        }
+        $buttonBounds = $fullscreenButton.Current.BoundingRectangle
+        $x = [int]($buttonBounds.Left + $buttonBounds.Width / 2)
+        $y = [int]($buttonBounds.Top + $buttonBounds.Height / 2)
+        [GalleryWindows]::Drag($x, $y, $x, $y)
         $timer = [Diagnostics.Stopwatch]::StartNew()
         while ($fullscreen.Current.ToggleState -ne $expected) {
-            if ($timer.Elapsed.TotalSeconds -ge 5) { throw "Plein écran : état $expected non atteint." }
+            if ($timer.Elapsed.TotalSeconds -ge 5) {
+                $message = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
+                    $elementType::NameProperty, 'Le plein écran système est indisponible.'))
+                throw "Plein écran : état $expected non atteint. Message UI : $($message.Current.Name)"
+            }
             Start-Sleep -Milliseconds 100
         }
         $bounds = Get-FaceBounds $viewer 2
