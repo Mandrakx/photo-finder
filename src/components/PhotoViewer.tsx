@@ -300,7 +300,7 @@ function ViewerContents({
 
   const stage = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLImageElement>(null);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; trigger: HTMLElement } | null>(null);
   const lastPointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const zoom = zoomLevels[zoomIndex];
   const readPreview = photo.availability === 'available' && loadPreview;
@@ -423,7 +423,9 @@ function ViewerContents({
 
   function closeContextMenu() {
     setContextMenu(null);
-    stage.current?.focus({ preventScroll: true });
+    const trigger = contextMenu?.trigger;
+    const target = trigger?.isConnected ? trigger : stage.current;
+    target?.focus({ preventScroll: true });
   }
 
   function useShortcut(event: KeyboardEvent) {
@@ -479,20 +481,22 @@ function ViewerContents({
         data-drawing={drawing}
         data-pannable={!drawing && zoom > 1 && source !== null}
         onContextMenu={(event) => {
-          if (event.target !== image.current &&
-            !(event.target instanceof Element && event.target.closest('.viewer-face-region'))) return;
+          const face = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.viewer-face-region') : null;
+          if (event.target !== image.current && !face) return;
           event.preventDefault();
-          setContextMenu({ x: event.clientX, y: event.clientY });
+          setContextMenu({ x: event.clientX, y: event.clientY, trigger: face ?? event.currentTarget });
         }}
         onKeyDown={(event) => {
           if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
-          const rect = image.current?.getBoundingClientRect();
+          const trigger = event.target instanceof HTMLButtonElement ? event.target : event.currentTarget;
+          const rect = (trigger === event.currentTarget ? image.current : trigger)?.getBoundingClientRect();
           if (!rect) return;
           event.preventDefault();
           const frame = event.currentTarget.getBoundingClientRect();
           setContextMenu({
             x: Math.max(0, rect.left, frame.left),
             y: Math.max(0, rect.top, frame.top),
+            trigger,
           });
         }}
         onPointerDown={(event) => {
@@ -727,7 +731,9 @@ function ViewerContents({
           Les flèches gauche et droite changent de photo. Les touches + et − modifient le zoom, et 0 le réinitialise. Maintenez Maj et utilisez les flèches pour déplacer l’image. Sur la photo, Maj+F10 ouvre les actions. Échap ferme le menu ou la visionneuse.
         </p>
       </div>
-      {source && contextMenu && <ViewerContextMenu {...contextMenu} onClose={closeContextMenu} />}
+      {source && contextMenu && (
+        <ViewerContextMenu x={contextMenu.x} y={contextMenu.y} onClose={closeContextMenu} />
+      )}
     </div>
   );
 }

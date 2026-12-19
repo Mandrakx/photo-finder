@@ -17,11 +17,18 @@ function mountViewer({ createRoot, createElement, flushSync, PhotoViewer }) {
   const photos = ["Photo synthétique A", "Photo synthétique B"].map((title, index) => ({
     id: String(index), title, availability: "available", previewUrl: image,
   }));
+  const faceDetection = {
+    read: async () => ({
+      file_id: "synthetic", revision: 1, prior_masks: [], prior_confirmations: [],
+      faces: [{ face_id: "synthetic-face", x: 0.3, y: 0.3, width: 0.2, height: 0.2, confirmed_person: null }],
+    }),
+  };
   function render(index) {
     flushSync(() => root.render(createElement(PhotoViewer, {
       photo: photos[index],
       index,
       count: photos.length,
+      faceDetection,
       onStep: (delta) => render(Math.max(0, Math.min(index + delta, photos.length - 1))),
       onClose: () => root.render(null),
     })));
@@ -176,6 +183,52 @@ test("VC-01 dans Chromium sans fenêtre", {
     await page.keyboard.press("Tab");
     await menu.waitFor({ state: "hidden" });
     assert.equal(await isFocused(page.getByRole("button", { name: "Suivante" })), true);
+
+    const imageBox = await image.boundingBox();
+    const stageBox = await stage.boundingBox();
+    await page.mouse.click(
+      Math.min(imageBox.x + imageBox.width, stageBox.x + stageBox.width) - 2,
+      Math.min(imageBox.y + imageBox.height, stageBox.y + stageBox.height) - 2,
+      { button: "right" },
+    );
+    await menu.waitFor();
+    await page.setViewportSize({ width: 350, height: 360 });
+    await page.waitForFunction(() => {
+      const bounds = document.querySelector('[role="menu"]').getBoundingClientRect();
+      return bounds.left >= 8 && bounds.top >= 8 && bounds.right <= innerWidth - 8 && bounds.bottom <= innerHeight - 8;
+    });
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(await image.evaluate(element => element.style.transform), transform);
+    await page.setViewportSize({ width: 520, height: 540 });
+
+    await page.getByRole("button", { name: "Visages", exact: true }).click();
+    const face = page.getByRole("button", { name: "Visage 1", exact: true });
+    await face.focus();
+    const faceBox = await face.boundingBox();
+    const faceStage = await stage.boundingBox();
+    const viewport = page.viewportSize();
+    const faceTransform = await image.evaluate(element => element.style.transform);
+    await page.keyboard.press("Shift+F10");
+    await menu.waitFor();
+    assert.equal(await isFocused(items.first()), true);
+    const anchoredMenu = await menu.boundingBox();
+    const expectedX = Math.min(Math.max(8, faceStage.x, faceBox.x), viewport.width - anchoredMenu.width - 8);
+    const expectedY = Math.min(Math.max(8, faceStage.y, faceBox.y), viewport.height - anchoredMenu.height - 8);
+    assert.ok(Math.abs(anchoredMenu.x - expectedX) < 1 && Math.abs(anchoredMenu.y - expectedY) < 1,
+      "Le menu ouvert au clavier doit partir du coin du cadre visible, dans les limites de la fenêtre.");
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(await isFocused(face), true, "Échap doit rendre le focus au cadre invoqué au clavier.");
+    assert.equal(await face.getAttribute("aria-pressed"), "false");
+
+    await face.click({ button: "right" });
+    await menu.waitFor();
+    await page.mouse.click(2, 2);
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(await isFocused(face), true, "Le clic extérieur doit rendre le focus au cadre invoqué à la souris.");
+    assert.equal(await face.getAttribute("aria-pressed"), "false");
+    assert.equal(await image.evaluate(element => element.style.transform), faceTransform);
 
     await stage.focus();
     await page.keyboard.press("ContextMenu");
