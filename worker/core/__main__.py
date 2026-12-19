@@ -23,6 +23,8 @@ def main() -> int:
                        help="Encoder aussi un aperçu JPEG reçu sur stdin")
     model.add_argument("--yunet-preview", nargs=2, metavar=("JETON", "OCTETS"),
                        help="Détecter les visages d'un aperçu JPEG reçu sur stdin (CPU)")
+    model.add_argument("--scrfd-preview", nargs=2, metavar=("JETON", "OCTETS"),
+                       help="Détecter les visages avec le modèle SCRFD local (CPU)")
     model.add_argument("--sface-preview", nargs=2, metavar=("JETON", "OCTETS"),
                        help="Encoder les cadres YuNet d'un aperçu JPEG reçu sur stdin (CPU)")
     model.add_argument("--arcface-preview", nargs=2, metavar=("JETON", "OCTETS"),
@@ -32,6 +34,7 @@ def main() -> int:
         "--rt-detr-preview": args.rt_detr_preview,
         "--siglip2-preview": args.siglip2_preview,
         "--yunet-preview": args.yunet_preview,
+        "--scrfd-preview": args.scrfd_preview,
         "--sface-preview": args.sface_preview,
         "--arcface-preview": args.arcface_preview,
     }
@@ -62,6 +65,16 @@ def main() -> int:
                 if error.name not in ("faces", "faces.stdio_arcface"):
                     raise
                 print("Module ArcFace facultatif absent du runtime.", file=sys.stderr)
+                return 2
+            return serve_preview(token, size)
+
+        if args.scrfd_preview:
+            try:
+                from faces.stdio_scrfd import serve_preview
+            except ModuleNotFoundError as error:
+                if error.name not in ("faces", "faces.stdio_scrfd"):
+                    raise
+                print("Module SCRFD facultatif absent du runtime.", file=sys.stderr)
                 return 2
             return serve_preview(token, size)
 
