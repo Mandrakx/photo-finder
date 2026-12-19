@@ -62,11 +62,39 @@ if (n === 7) { fs.writeFileSync(report,'BLOCAGE_EXTERNE\nRessource absente'); pr
 fs.writeFileSync(report,n === 2 ? 'DIAGNOSTIC_REQUIS\nTest T, diff D, hypothèse H.' : 'EFFORT_SUIVANT=low');
 if(n === 4) fs.writeFileSync(path.join(dir,'pause'),'pause');
 "@ | Set-Content "$npm/codex.js"
+# Doublure Claude, ajoutée au PATH seulement après le test du client absent.
+$binClaude = New-Item -ItemType Directory -Path "$fixture/bin-claude" -Force
+$claudeJs = New-Item -ItemType Directory -Path "$binClaude/node_modules/@anthropic-ai/claude-code" -Force
+New-Item -ItemType File -Path "$binClaude/claude.cmd" | Out-Null
+@'
+const fs = require('fs');
+const path = require('path');
+const args = process.argv.slice(2);
+const prompt = fs.readFileSync(0, 'utf8');
+const logs = path.dirname(process.env.PHOTO_FINDER_PLAN_ARRET);
+fs.writeFileSync(path.join(logs, 'claude-args.json'), JSON.stringify(args));
+if (!prompt.includes('Résultat synthétique')) process.exit(12);
+const mode = process.env.PLAN_TEST_CLAUDE || '';
+if (mode === 'arret') {
+  fs.writeFileSync(path.join(logs, 'claude-en-cours'), String(process.pid));
+  setInterval(() => {}, 1000);
+  return;
+}
+if (mode === 'erreur') {
+  console.log(JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true,
+    result: 'API Error: 404 model not found: ' + args[args.indexOf('--model') + 1] }));
+  process.exit(1);
+}
+console.log(JSON.stringify({ type: 'system', subtype: 'init' }));
+console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Rapport Claude\nEFFORT_SUIVANT=low',
+  usage: { input_tokens: 10, cache_read_input_tokens: 90, cache_creation_input_tokens: 5, output_tokens: 7 } }));
+fs.writeFileSync(path.join(logs, 'pause'), 'pause');
+'@ | Set-Content "$claudeJs/cli.js"
 Push-Location $fixture
 try {
     # Le PATH de la recette ne doit jamais résoudre un vrai client Codex.
     $env:PATH = "$bin;$(Split-Path $git);$(Split-Path $node);$env:SystemRoot/system32"
-    if (Get-Command codex.exe -ErrorAction SilentlyContinue) { throw 'Fixture non isolée du CLI réel.' }
+    if (Get-Command codex.exe,claude.exe -ErrorAction SilentlyContinue) { throw 'Fixture non isolée des CLI réels.' }
     git init -q -b main
     git add .
     git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm initial
@@ -176,5 +204,42 @@ try {
     Assert-Equal @(Get-Content target/plan-unique/mesures.jsonl).Count $count
     git checkout -q -- $planFile
     Remove-Item Env:PLAN_TEST_SCENARIO
+
+    # Moteur Claude : client absent, valeurs par défaut, rapport, erreur explicite, arrêt et reprise.
+    $codexCalls = Get-Content target/plan-unique/calls
+    Assert-LauncherError 'Client Claude introuvable' @{ Reprendre=$true; Moteur='claude' }
+    $env:PATH = "$binClaude;$env:PATH"
+    & $launcher -Reprendre -Moteur claude
+    Assert-Equal ((Get-Content target/plan-unique/claude-args.json | ConvertFrom-Json) -join ' ') '-p --output-format stream-json --verbose --model claude-sonnet-5-5 --effort medium --permission-mode auto'
+    $row = Get-NewMeasures $count
+    Assert-Equal "$($row.moteur) $($row.modele) $($row.effort) $($row.rapport)" 'claude claude-sonnet-5-5 medium présent'
+    Assert-Equal "$($row.usage.input) $($row.usage.cache) $($row.usage.sortie)" '105 90 7'
+    if ((Get-Content "target/plan-unique/$($row.session).md" -Raw) -notmatch '(?m)^EFFORT_SUIVANT=low$') { throw 'Rapport Claude non collecté.' }
+    if ((Get-Content target/plan-unique/sessions.log -Tail 1) -notmatch 'Claude claude-sonnet-5-5 medium') { throw 'Moteur absent du journal.' }
+    $count += 1
+    $env:PLAN_TEST_CLAUDE = 'erreur'
+    Assert-LauncherError 'Claude claude-absent medium .*model not found: claude-absent' @{ Reprendre=$true; Moteur='claude'; Modele='claude-absent' }
+    $count += 1
+    Assert-Equal (Get-Content target/plan-unique/calls) $codexCalls
+    $env:PLAN_TEST_CLAUDE = 'arret'
+    $child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-File',$launcher,'-Reprendre','-Moteur','claude') -WorkingDirectory $fixture -PassThru -WindowStyle Hidden
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(20)
+        while (!(Test-Path target/plan-unique/claude-en-cours) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 100 }
+        if (!(Test-Path target/plan-unique/claude-en-cours)) { throw 'La session Claude ne démarre pas.' }
+        $claudePid = [int](Get-Content target/plan-unique/claude-en-cours)
+        & $launcher -Arreter
+        if (!$child.WaitForExit(10000)) { throw "Le lanceur Claude ne s'est pas arrêté." }
+        if (Get-Process -Id $claudePid -ErrorAction SilentlyContinue) { throw 'Le client Claude est encore actif.' }
+        $snapshot = & $launcher -Etat -Json | ConvertFrom-Json
+        Assert-Equal "$($snapshot.etat) $($snapshot.moteur) $($snapshot.lots.U02.etat)" 'arretee claude interrompu'
+    } finally {
+        if (!$child.HasExited) { $child.Kill($true); $child.WaitForExit() }
+    }
+    Remove-Item -LiteralPath target/plan-unique/arret
+    $env:PLAN_TEST_CLAUDE = ''
+    & $launcher -Reprendre -Moteur claude
+    $row = @(Get-NewMeasures $count)[-1]
+    Assert-Equal "$($row.moteur) $($row.jalon) $($row.rapport)" 'claude U02 présent'
     Write-Output "Recette réussie · $fixture"
-} finally { $env:PATH=$originalPath; Remove-Item Env:PLAN_TEST_SCENARIO -ErrorAction SilentlyContinue; Pop-Location }
+} finally { $env:PATH=$originalPath; Remove-Item Env:PLAN_TEST_SCENARIO,Env:PLAN_TEST_CLAUDE -ErrorAction SilentlyContinue; Pop-Location }

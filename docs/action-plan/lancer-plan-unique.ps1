@@ -13,7 +13,9 @@ param(
     [Parameter(ParameterSetName='Execution')][switch]$Reprendre,
     [Parameter(ParameterSetName='Simulation')]
     [Parameter(ParameterSetName='Execution')][switch]$Parallele,
-    [ValidateSet('auto','low','medium','high')][string]$Effort = 'auto'
+    [ValidateSet('auto','low','medium','high')][string]$Effort = 'auto',
+    [ValidateSet('codex','claude')][string]$Moteur = 'codex',
+    [string]$Modele
 )
 
 $ErrorActionPreference = 'Stop'
@@ -67,7 +69,7 @@ if ($Etat) {
     $snapshot = Get-PlanStatus
     if ($Json) { $snapshot | ConvertTo-Json -Depth 16 }
     else {
-        "Lanceur : $($snapshot.etat) · $($snapshot.actualise) · $($snapshot.revision)"
+        "Lanceur : $($snapshot.etat) · $($snapshot.moteur) $($snapshot.modele) · $($snapshot.actualise) · $($snapshot.revision)"
         if ($snapshot.motif) { $snapshot.motif }
         foreach ($lot in $snapshot.lots.Values) { "$($lot.id) · $($lot.phase) · $($lot.etat) · $($lot.objectif) · $($lot.worktree)" }
         foreach ($item in $snapshot.attente) { "$($item.Id) · en attente · $($item.Objective)" }
@@ -115,22 +117,29 @@ if (!(Get-Pending)) { return }
 # La mesure du progrès lit HEAD : elle n'a de sens que sur la branche où A0 intègre.
 $branche = & git -C $repo branch --show-current
 if ($branche -ne 'main') { throw "Lancer depuis le checkout de main (branche actuelle : '$branche')." }
-$codex = Get-Command codex.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-$codexPrefix = @()
-if ($codex) {
-    $executable = $codex.Source
+$engine = @{
+    codex = @{ Nom='Codex'; Exe='codex.exe'; Shim='codex.cmd'; Js='node_modules/@openai/codex/bin/codex.js'; Modele='gpt-6.2-sol' }
+    claude = @{ Nom='Claude'; Exe='claude.exe'; Shim='claude.cmd'; Js='node_modules/@anthropic-ai/claude-code/cli.js'; Modele='claude-sonnet-5-5' }
+}[$Moteur]
+$cli = Get-Command $engine.Exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$cliPrefix = @()
+if ($cli) {
+    $executable = $cli.Source
 } else {
     # L’installation npm fournit un shim .cmd. Appeler son point d’entrée avec Node
     # conserve les arguments distincts et les trois flux redirigés du processus.
-    $shim = Get-Command codex.cmd -CommandType Application -ErrorAction Stop | Select-Object -First 1
-    $npmDir = Split-Path $shim.Source
-    $codexPrefix = @((Get-Item (Join-Path $npmDir 'node_modules/@openai/codex/bin/codex.js')).FullName)
-    $executable = Join-Path $npmDir 'node.exe'
+    $shim = Get-Command $engine.Shim -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $entry = if ($shim) { Join-Path (Split-Path $shim.Source) $engine.Js }
+    if (!$entry -or !(Test-Path -LiteralPath $entry)) {
+        throw "Client $($engine.Nom) introuvable : $($engine.Exe) ou $($engine.Shim) avec $($engine.Js) attendu dans le PATH. Aucun autre moteur n'est utilisé à sa place."
+    }
+    $cliPrefix = @((Get-Item -LiteralPath $entry).FullName)
+    $executable = Join-Path (Split-Path $shim.Source) 'node.exe'
     if (!(Test-Path -LiteralPath $executable)) {
         $executable = (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     }
 }
-$model = 'gpt-6.2-sol'
+$model = if ($Modele) { $Modele } else { $engine.Modele }
 $niveau = if ($Effort -eq 'auto') { 'medium' } else { $Effort }
 function New-PlanStartInfo([string]$Directory, [string]$Report, [string]$Level) {
     $info = [Diagnostics.ProcessStartInfo]::new($executable)
@@ -142,10 +151,14 @@ function New-PlanStartInfo([string]$Directory, [string]$Report, [string]$Level) 
     $info.RedirectStandardError = $true
     $info.StandardInputEncoding = $OutputEncoding
     $info.Environment['PYTEST_ADDOPTS'] = ($env:PYTEST_ADDOPTS + ' -p no:cacheprovider').Trim()
-    foreach ($arg in ($codexPrefix + @('exec','--json','--model',$model,'-c','model_provider="openai"',
-        '-c',"model_reasoning_effort=`"$Level`"",'--approve-for-me','--cd',$Directory,'--output-last-message',$Report,'-'))) {
-        $info.ArgumentList.Add($arg)
+    $arguments = if ($Moteur -eq 'claude') {
+        # Le rapport est extrait de l'événement result par Write-AgentReport.
+        @('-p','--output-format','stream-json','--verbose','--model',$model,'--effort',$Level,'--permission-mode','auto')
+    } else {
+        @('exec','--json','--model',$model,'-c','model_provider="openai"','-c',"model_reasoning_effort=`"$Level`"",
+            '--approve-for-me','--cd',$Directory,'--output-last-message',$Report,'-')
     }
+    foreach ($arg in ($cliPrefix + $arguments)) { $info.ArgumentList.Add($arg) }
     $info
 }
 $coord = Join-Path $repo 'target/priorites'
@@ -158,7 +171,7 @@ $planState = $null
 try {
     if (Test-PlanStop) { throw "Arrêt précédent ou demandé : vérifier les worktrees et intégrations interrompus, puis retirer explicitement $stopFile avant reprise." }
     $runId = [guid]::NewGuid().ToString('N')
-    $planState = [ordered]@{ version=1; id=$runId; pid=$PID; demarragePid=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
+    $planState = [ordered]@{ version=1; id=$runId; moteur=$Moteur; modele=$model; pid=$PID; demarragePid=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
         etat='en_cours'; revision=(& git -C $repo rev-parse HEAD); lots=[ordered]@{}; valides=@(); erreur=$null
         historique=(Join-Path $logs "executions/$runId") }
     Publish-PlanState 'demarrage'
@@ -258,7 +271,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
                     Publish-PlanState
                 }
             } until ($exited)
-            # Codex peut finir de lui-même juste après la demande : le lot reste interrompu, pas évalué.
+            # L'agent peut finir de lui-même juste après la demande : le lot reste interrompu, pas évalué.
             if (Test-PlanStop) { throw "Arrêt demandé pendant $id. Travaux et journaux conservés : $report" }
             [Threading.Tasks.Task]::WhenAll($stdout, $stderr).GetAwaiter().GetResult() | Out-Null
             $exitCode = $process.ExitCode
@@ -273,8 +286,9 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
             if ($outputLog) { $outputLog.Dispose() }
             if ($errorLog) { $errorLog.Dispose() }
         }
+        Write-AgentReport $outPath $report
         $reportState = Get-ReportState $report
-        $summary = "$id · Codex $model $niveau · code $exitCode · rapport $reportState ($report) · stdout $outPath · stderr $errPath"
+        $summary = "$id · $($engine.Nom) $model $niveau · code $exitCode · rapport $reportState ($report) · stdout $outPath · stderr $errPath"
         Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $summary" -Encoding utf8
         $events = Get-SessionEvents $outPath
         $after = @(Get-ValidatedResults $id)
@@ -285,7 +299,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         if ($committedPlan -match "^- \[x\] \*\*$id\b") { $newResults += $id }
         $entry = [ordered]@{ session=[IO.Path]::GetFileNameWithoutExtension($report); phase=$phase; jalon=$id
             objectif=$brief.objectif; depart=$brief.revision; fin=(& git -C $repo rev-parse --short HEAD)
-            modele=$model; effort=$niveau; code=$exitCode; rapport=$reportState; valides=$newResults
+            moteur=$Moteur; modele=$model; effort=$niveau; code=$exitCode; rapport=$reportState; valides=$newResults
             usage=$events.usage }
         Add-Content -LiteralPath (Join-Path $logs 'mesures.jsonl') -Value ($entry | ConvertTo-Json -Compress -Depth 4)
         $planState.revision = $entry.fin
@@ -296,7 +310,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         Publish-PlanState 'session terminee'
         if ($exitCode -ne 0) {
             $reason = if ($events.erreur) { $events.erreur } else { (Get-Content -LiteralPath $errPath -Tail 8) -join ' ' }
-            if ($retry -eq 0 -and $reason -match '(?i)\b(429|502|503|504)\b|connection reset|stream disconnected|temporarily unavailable') {
+            if ($retry -eq 0 -and $reason -match '(?i)\b(429|502|503|504|529)\b|overloaded|connection reset|stream disconnected|temporarily unavailable') {
                 $retry++
                 $planState.erreur = @{lot=$lotId; phase=$phase; code=$exitCode; motif=$reason; decision='relance'; stdout=$outPath; stderr=$errPath; rapport=$report}
                 Publish-PlanState 'incident transitoire'
@@ -306,7 +320,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
             }
             throw "$summary · $reason"
         }
-        if ($reportState -ne 'présent') { throw "$summary · passation manquante" }
+        if ($reportState -ne 'présent') { throw "$summary · passation manquante $($events.erreur)".TrimEnd() }
         Write-Output $summary
         $result = Get-Content -LiteralPath $report -Raw
         if ($result -match '(?m)^BLOCAGE_EXTERNE\s*$') { throw "Blocage sur $id. Voir $report." }

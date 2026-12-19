@@ -8,8 +8,8 @@ La section 9 décrit le pilotage ajouté par PLAN-EXEC-PILOTAGE.
 
 | Acteur | Responsabilité |
 |---|---|
-| Opérateur | Choisir le checkout de lancement, démarrer, simuler, demander une pause ou reprendre. Lancer depuis le checkout de la branche `main`, où A0 intègre. Fournir PowerShell 7.2+, Git, un client Codex compatible et un accès OpenAI autorisé au modèle. |
-| Lanceur | Lire le plan, sélectionner un lot, préparer la mission, exécuter Codex, conserver les flux, mesurer les résultats intégrés et décider de la suite. |
+| Opérateur | Choisir le checkout de lancement, démarrer, simuler, demander une pause ou reprendre. Lancer depuis le checkout de la branche `main`, où A0 intègre. Fournir PowerShell 7.2+, Git, le client du moteur choisi (Codex avec un accès OpenAI, ou Claude Code avec un accès Anthropic) autorisé au modèle. |
+| Lanceur | Lire le plan, sélectionner un lot, préparer la mission, exécuter le moteur d’agent choisi (Codex ou Claude), conserver les flux, mesurer les résultats intégrés et décider de la suite. |
 | Agent A0 | Vérifier les prérequis, le budget et les réservations, reprendre le worktree pertinent, implémenter et vérifier le résultat, intégrer localement sur `main`, mettre à jour les preuves et libérer la réservation. |
 | Contrôleur de tests | Exécuter la commande native choisie par A0 dans le checkout à vérifier, conserver les preuves et décider si un succès antérieur peut être réutilisé. |
 
@@ -32,6 +32,8 @@ $lanceur = '.\docs\action-plan\lancer-plan-unique.ps1'
 | `& $lanceur -Arreter` | Demande l'interruption des processus enfants en cours. Les worktrees et les journaux sont conservés. Le marqueur `target/plan-unique/arret` bloque la reprise jusqu'à son retrait explicite après inspection des travaux. |
 | `& $lanceur -Reprendre` | Pour un plan ouvert, prend le verrou, retire le marqueur s’il existe et relit le premier jalon ouvert. Les résultats Git et les rapports précédents servent de point de reprise. |
 | `& $lanceur -Effort medium` | Fixe l’effort pour cette exécution. Valeurs admises : `auto` (défaut), `low`, `medium`, `high`. Compatible avec `-Reprendre`. |
+| `& $lanceur -Moteur claude` | Choisit le moteur d’agent : `codex` (défaut) ou `claude`. Il s’applique aux préparations parallèles comme à la session A0, et se combine avec `-Reprendre`, `-Parallele`, `-Effort` et `-Modele`. |
+| `& $lanceur -Modele <nom>` | Remplace le modèle par défaut du moteur : `gpt-6.2-sol` pour Codex, `claude-sonnet-5-5` (Sonnet 5.5) pour Claude. |
 
 Simulation, demande de pause et reprise sont des modes distincts. Un plan intégralement coché termine l’appel d’exécution avant la création d’une session. Pendant une exécution, le lanceur détient un accès exclusif à `target/priorites/session.lock`. Une exécution hors de la branche `main` est refusée avant la prise du verrou. Une seconde exécution dans le même checkout échoue à la prise du verrou avec un message qui le signale. Un fichier de verrou déjà présent peut être rouvert après libération. Le marqueur de pause est consulté avant chaque nouvelle mission, y compris une relance. La pause prend donc effet à la frontière du lot. Les compteurs de stagnation, de relance et de diagnostic sont propres à chaque invocation.
 
@@ -58,15 +60,23 @@ Le fichier de travail doit contenir exactement une ligne de jalon pour chaque id
 
 Chaque session doit grouper les modifications, tests et mesures nécessaires à un résultat observable. La mission demande une intégration locale, un rapport bref avec SHA, preuves, limites et point de reprise, et la validation d’un critère avant de le cocher. A0 consulte les sections complémentaires nécessaires et évite les lanceurs imbriqués. Le budget de la tâche relève de la coordination. Le lanceur mesure les tokens et le temps écoulé sans imposer de plafond de tokens ni de durée maximale. [Construction du contexte](../action-plan/contexte-lot.ps1) · [Fiches d’implémentation](../action-plan/implementation-plan.md) · [Registre](../action-plan/agent-coordination.md)
 
-## 4. Exécution de Codex et choix de l’effort
+## 4. Exécution du moteur d’agent et choix de l’effort
 
-Le lanceur appelle Codex directement avec le fournisseur `openai` et le modèle `gpt-6.2-sol`. Il recherche d’abord `codex.exe`. Pour une installation npm, il localise `codex.cmd`, puis exécute `node_modules/@openai/codex/bin/codex.js` avec le `node.exe` adjacent ou celui du PATH. Edgee ne participe pas à cette chaîne.
+Le lanceur appelle directement le client du moteur choisi. Il recherche d’abord l’exécutable natif (`codex.exe` ou `claude.exe`). Pour une installation npm, il localise le shim (`codex.cmd` ou `claude.cmd`), puis exécute son point d’entrée (`node_modules/@openai/codex/bin/codex.js` ou `node_modules/@anthropic-ai/claude-code/cli.js`) avec le `node.exe` adjacent ou celui du PATH. Un client introuvable produit une erreur qui le nomme, avant la prise du verrou. Le lanceur ne bascule jamais vers l’autre moteur. Edgee ne participe pas à cette chaîne.
+
+Codex utilise le fournisseur `openai` et écrit lui-même le rapport :
 
 ```text
 codex exec --json --model gpt-6.2-sol -c model_provider="openai" -c model_reasoning_effort="<effort>" --approve-for-me --cd <racine> --output-last-message <rapport.md> -
 ```
 
-Les arguments sont transmis séparément. La mission est écrite en UTF-8 sur l’entrée standard puis le flux est fermé. Le processus enfant travaille à la racine du dépôt. Ses sorties standard et d’erreur sont collectées séparément et vidées avant la lecture du rapport. Le lanceur conserve les options pytest héritées et y ajoute `-p no:cacheprovider`. Pendant l’attente, il affiche environ chaque minute le temps écoulé et le nombre de résultats validés depuis le début du lot, selon la mesure de la section 5.
+Claude Code n’a pas d’option équivalente à `--output-last-message`. Le lanceur écrit le rapport avec le texte de l’événement final `result` de stdout. Si cet événement signale une erreur (`is_error`), son texte devient le motif d’échec. Le mode de permission `auto` donne l’autonomie demandée à l’agent, et chaque appel d’outil reste soumis au classifieur de Claude Code.
+
+```text
+claude -p --output-format stream-json --verbose --model claude-sonnet-5-5 --effort <effort> --permission-mode auto
+```
+
+Les arguments sont transmis séparément. La mission est écrite en UTF-8 sur l’entrée standard puis le flux est fermé. Le processus enfant travaille à la racine du dépôt, ou dans le worktree de sa préparation. Ses sorties standard et d’erreur sont collectées séparément et vidées avant la lecture du rapport. Le lanceur conserve les options pytest héritées et y ajoute `-p no:cacheprovider`. Pendant l’attente, il affiche environ chaque minute le temps écoulé et le nombre de résultats validés depuis le début du lot, selon la mesure de la section 5.
 
 En mode automatique, une nouvelle exécution commence en `medium`. Une ligne autonome `EFFORT_SUIVANT=low` demande `low` pour le prochain lot du même jalon lorsqu’une modification est bornée et son test connu. Un rapport ordinaire sans cette directive, y compris avec `EFFORT_SUIVANT=medium`, conduit à `medium`. Le passage normal au jalon suivant rétablit `medium`. Un diagnostic documenté peut ouvrir une session en `high` selon les règles ci-dessous. En mode fixe, l’effort choisi s’applique à tous les lots.
 
@@ -76,7 +86,7 @@ Les marqueurs du rapport sont reconnus sur une ligne autonome. Après la fin du 
 
 | Situation | Décision |
 |---|---|
-| Code de sortie non nul | Lire la dernière erreur structurée reconnue sur stdout, ou à défaut les huit dernières lignes de stderr. Une mention de `429`, `502`, `503`, `504`, `connection reset`, `stream disconnected` ou `temporarily unavailable` autorise une seule relance après deux secondes. Au second échec consécutif, ou pour une autre cause, lever une erreur avec les chemins des journaux. |
+| Code de sortie non nul | Lire la dernière erreur structurée reconnue sur stdout, ou à défaut les huit dernières lignes de stderr. Une mention de `429`, `502`, `503`, `504`, `529`, `overloaded`, `connection reset`, `stream disconnected` ou `temporarily unavailable` autorise une seule relance après deux secondes. Au second échec consécutif, ou pour une autre cause, lever une erreur avec les chemins des journaux. |
 | Code zéro et rapport absent, vide ou composé d’espaces | Arrêter pour passation manquante. |
 | `BLOCAGE_EXTERNE` | Arrêter et indiquer le rapport. A0 y consigne la dépendance manquante et la première action de reprise. |
 | `DIAGNOSTIC_REQUIS` | A0 documente le test qui échoue, le diff et les hypothèses éliminées. En mode automatique, demander une session `high`. Un second diagnostic consécutif arrête la boucle. En mode fixe, le premier diagnostic arrête la boucle pour reprise explicite. |
@@ -113,9 +123,9 @@ Les chemins ci-dessous sont relatifs à la racine du checkout de lancement. Les 
 |---|---|
 | `target/priorites/session.lock` | Verrou exclusif détenu pendant l’exécution. |
 | `target/plan-unique/pause` | Signal persistant entre deux invocations. |
-| `target/plan-unique/<session>.md` | Dernier message de Codex. L’identifiant de session associe l’horodatage local `yyyyMMdd-HHmmss-fff`, le PID du lanceur et le jalon. |
+| `target/plan-unique/<session>.md` | Dernier message de l’agent. L’identifiant de session associe l’horodatage local `yyyyMMdd-HHmmss-fff`, le PID du lanceur et le jalon. |
 | `target/plan-unique/<session>.stdout.log` et `.stderr.log` | Événements JSONL du CLI et diagnostics bruts dans deux fichiers du même lot. |
-| `target/plan-unique/sessions.log` | Résumé horodaté en UTC : jalon, modèle, effort, code, état du rapport et chemins associés. |
+| `target/plan-unique/sessions.log` | Résumé horodaté en UTC : jalon, moteur, modèle, effort, code, état du rapport et chemins associés. |
 | `target/plan-unique/mesures.jsonl` | Un objet par tentative arrivée à l’étape de mesure, y compris une tentative qui doit être relancée. |
 | `target/plan-unique/controles/` | Journaux `<phase>-<GUID>.log`, métadonnées `.log.json` et preuves réutilisables `<clé>.json`. |
 
@@ -124,14 +134,14 @@ Les chemins ci-dessous sont relatifs à la racine du checkout de lancement. Les 
 | `session`, `phase`, `jalon`, `objectif` | Identifiant local du lot, phase (`preparation`, `realisation_integration` ou `revue_integration`), jalon sélectionné et texte de l’objectif. |
 | `lot`, `statut` | Préparations seulement : critère préparé et statut final du lot. Leur `valides` reste vide ; seule A0 valide. |
 | `depart`, `fin`, `valides` | SHA courts initial et final, tableau des identifiants validés selon la section 5. |
-| `modele`, `effort`, `code`, `rapport` | Paramètres effectifs, code du processus et état du rapport parmi `absent`, `vide`, `présent`. |
-| `usage` | Somme des usages des événements `turn.completed` reconnus : `input`, `cache`, `sortie`. Valeur `null` lorsqu’aucun événement exploitable ne fournit l’usage. |
+| `moteur`, `modele`, `effort`, `code`, `rapport` | Moteur (`codex` ou `claude`) et paramètres effectifs, code du processus et état du rapport parmi `absent`, `vide`, `présent`. |
+| `usage` | Somme des usages des événements `turn.completed` reconnus : `input`, `cache`, `sortie`. Pour Claude, l’événement `result` : `input` additionne les entrées, les lectures et les écritures de cache, et `cache` reprend les lectures. Valeur `null` lorsqu’aucun événement exploitable ne fournit l’usage. |
 
 Pour un bilan, additionner `input + sortie` sur les tentatives mesurées. Le cache est inclus dans `input` : les entrées hors cache valent `input - cache`. Compter séparément les tentatives à usage inconnu et les relances. Le montant facturé nécessite d’autres données. Les lignes JSON non reconnues ou illisibles sont ignorées pour cette agrégation et restent consultables dans stdout.
 
 ## 8. Critères d’acceptation et couverture
 
-La recette locale s’exécute avec `pwsh -NoProfile -File .\docs\action-plan\test-plan-unique.ps1`. Elle utilise Git, Node.js, un dépôt temporaire et une doublure Codex. La simulation du dépôt réel permet de relire l’objectif et la passation courants. [Recette automatisée](../action-plan/test-plan-unique.ps1)
+La recette locale s’exécute avec `pwsh -NoProfile -File .\docs\action-plan\test-plan-unique.ps1`. Elle utilise Git, Node.js, un dépôt temporaire et des doublures Codex et Claude. La simulation du dépôt réel permet de relire l’objectif et la passation courants. [Recette automatisée](../action-plan/test-plan-unique.ps1)
 
 La [recette parallèle](../action-plan/test-plan-parallele.ps1) vérifie la simulation, la sélection des lots, le chevauchement effectif des processus, le repli séquentiel lorsqu’un prérequis manque, le répertoire Cargo par emplacement, le refus d’un commit hors réservation transmis à A0, la mesure des trois préparations et l’intégration en séquence par la doublure A0.
 
@@ -145,6 +155,8 @@ La [recette parallèle](../action-plan/test-plan-parallele.ps1) vérifie la simu
 | Ordre invalide, douze jalons terminés, verrou déjà détenu, branche autre que `main` | Respectivement erreur de plan, sortie sans session, refus d’une deuxième exécution et refus avant le verrou. | Recette automatisée |
 | Critère coché seulement dans le checkout, puis intégré | La sélection suit le fichier courant. La mesure de validation suit la révision intégrée. | Recette automatisée |
 | Trois lots ordinaires sans résultat intégré, deux diagnostics consécutifs, diagnostic à effort fixe | Arrêt avec le motif propre à chaque cas. | Recette automatisée |
+| Moteur Claude : client absent, valeurs par défaut, modèle refusé, arrêt et reprise | Erreur nommant le client, sans appel à Codex. Mission transmise avec `claude-sonnet-5-5` et `medium`. Rapport et usage collectés depuis `result`. Erreur du modèle restituée. Lot interrompu puis repris. | Recette automatisée |
+| Vague parallèle avec chaque moteur | Mêmes propositions, rejets, mesures et intégration A0 avec Codex puis Claude. | Recette parallèle |
 | Appel réel au fournisseur | Le CLI authentifié peut exécuter le modèle avec l’effort demandé. | Dépend de l’installation et de l’accès de l’opérateur |
 
 ## 9. Consultation et pilotage pendant l’exécution
@@ -202,3 +214,11 @@ L’état courant se trouve dans `target/plan-unique/etat.json`. Le champ `histo
 | Consultation depuis Codex et Claude, et commande PowerShell directe | Les mêmes données structurées et décisions sont accessibles sans dépendance au fournisseur. |
 | Arrêt pendant une préparation parallèle, une session A0 et un contrôle | Accusé immédiat, fin des enfants et du lanceur, verrou libéré, travaux et journaux conservés, lots interrompus non validés et état de reprise consultable. |
 | Arrêt pendant une intégration, puis reprise | L’intégration inachevée est signalée ; aucune réinitialisation ou reprise automatique susceptible d’écraser le travail. |
+
+## Évolution réalisée : choix du moteur d’agent
+
+Exigence réalisée : voir les sections 2 (paramètres `-Moteur` et `-Modele`), 4 (exécution), 7 (champ `moteur`) et 8 (recettes).
+
+- L’opérateur peut sélectionner Codex ou Claude par un argument de ligne de commande. Le lanceur exécute les missions avec le moteur choisi, en séquentiel comme en parallèle, y compris pour la revue A0, et conserve les mêmes fonctions de suivi, de pause, d’arrêt et de reprise.
+- Sans choix explicite de modèle ou d’effort, utiliser `gpt-6.2-sol` avec l’effort `medium` pour Codex et Sonnet 5.5 avec l’effort `medium` pour Claude. Le moteur, le modèle et l’effort effectivement utilisés sont visibles dans les journaux. Si le client ou le modèle choisi est indisponible, afficher une erreur explicite sans basculer silencieusement vers l’autre moteur.
+- Vérifier les deux choix avec des clients de test : transmission de la mission, valeurs par défaut, collecte du rapport et des erreurs, arrêt et reprise. Vérifier également qu’un moteur indisponible produit un diagnostic exploitable.

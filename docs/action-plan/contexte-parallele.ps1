@@ -107,10 +107,10 @@ function Add-PlanPreparationMeasure($Run, [string]$Base, [string]$Level, $Code) 
     $entry = [ordered]@{ session=[IO.Path]::GetFileNameWithoutExtension($Run.Report); phase='preparation'
         jalon=$Run.Lot.Id.Split('.')[0]; lot=$Run.Lot.Id; objectif=$Run.Lot.Objective
         depart=(& git -C $repo rev-parse --short $Base); fin=(& git -C $Run.Tree rev-parse --short HEAD)
-        modele=$model; effort=$Level; code=$Code; rapport=$reportState; statut=$status; valides=@()
+        moteur=$Moteur; modele=$model; effort=$Level; code=$Code; rapport=$reportState; statut=$status; valides=@()
         usage=(Get-SessionEvents $outPath).usage }
     Add-Content -LiteralPath (Join-Path $logs 'mesures.jsonl') -Value ($entry | ConvertTo-Json -Compress -Depth 4)
-    Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Encoding utf8 -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $($Run.Lot.Id) · préparation terminée · code $Code · rapport $reportState · statut $status · worktree $($Run.Tree)"
+    Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Encoding utf8 -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $($Run.Lot.Id) · préparation terminée · $($engine.Nom) $model $Level · code $Code · rapport $reportState · statut $status · worktree $($Run.Tree)"
 }
 
 function Invoke-PlanParallelBatch($Batch, [string]$Level) {
@@ -184,6 +184,9 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
                         throw 'Budget de 30 min atteint.'
                     }
                     $run.Streams.GetAwaiter().GetResult() | Out-Null
+                    # Fermer les journaux pour lire le rapport Claude depuis stdout.
+                    $run.Out.Dispose(); $run.Err.Dispose()
+                    Write-AgentReport ([IO.Path]::ChangeExtension($run.Report, '.stdout.log')) $run.Report
                     $run.Candidate = Get-PlanCandidate $run $base
                     Set-PlanLot $run.Lot.Id 'preparation' 'proposition'
                 } catch {
