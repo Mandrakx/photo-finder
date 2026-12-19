@@ -85,3 +85,23 @@ for n in (60000, 180000, 500000):
         assert scores[top].max() > 0.999
     print(n, m.nbytes/2**20, np.percentile(times[10:], [50, 95]))
 ```
+
+## Décision de qualification SFace du 19 décembre 2026 (U03-CP)
+
+Pour le premier parcours U04, retenir SFace 2021dec sur CPU comme encodeur expérimental de propositions « À vérifier ». Seule la confirmation humaine établit l’identité. Le réglage CK permet de tester ce parcours. Les mesures écartent son adoption comme réglage de qualité validé pour le pilote.
+
+Sur les copies de calibration CK, trois identités de référence donnent quatre propositions correctes sur cinq occurrences connues et aucune proposition sur quatre vues inconnues. YuNet manque la cinquième occurrence. Avant le test, le seuil cosinus a été figé à 0,6926433019820208 et la marge entre les deux meilleures personnes à 0,509485483506866. En mono-identité, seul le seuil absolu s’applique.
+
+| Test et références | Occurrences connues retrouvées | Propositions sur inconnus | Erreurs d’identité sur connus |
+|---|---:|---:|---:|
+| CL, six personnes, une référence chacune | 4/12 | 0/7 | 0 |
+| CN, mêmes photos que CL, deuxième référence réservée puis retirée des requêtes dans les deux configurations | 4/11 puis 9/11 | 0/7 dans les deux cas | 0 |
+| CO, quatre autres personnes à des âges différents, une puis deux références prévues par personne | 1/8 puis 1/8 | 0/8 dans les deux cas | 0 |
+
+Sur CL, les douze connus arrivent premiers. Les huit abstentions viennent de la marge. Sur CO, toutes les requêtes ont été détectées, mais une première référence manque. Même avec la galerie enrichie, cinq connus échouent aux deux limites et deux à la seule marge. Le gain de CN se concentre sur la personne enrichie. Ces séries ne justifient pas de généraliser la cible de 80 % de rappel. Pour le démarrage avec une seule personne, CM retrouve 6/12 connus sur CL, avec zéro proposition sur 102 paires négatives réutilisant les mêmes photos.
+
+Le témoin historique Mark Kelly est écarté au seuil CD de 0,7436547226662471. Avec le seuil CK, son score CPU de 0,720455 et sa marge de 0,531921 produiraient une fausse proposition pour Scott Kelly. Cette paire illustre le risque derrière les petits dénominateurs de CL et CO. Les mesures disponibles ne valident ni la précision cible de 98 % ni le maximum de 1 % de propositions sur inconnus.
+
+Les décisions concordent entre OpenCV CPU et RTX 3090 à poids identiques. Pour trois visages sur une même copie Apollo, la médiane de vingt passages à chaud, du décodage à l’écriture, atteint 46,214 ms sur CPU et 24,574 ms sur CUDA, transferts inclus. Le pic de RAM mesuré séparément atteint respectivement 624,2 et 1 133,4 Mio. Après les passages, le processus CUDA occupe 325,5 Mio de mémoire GPU dédiée. Le pilote choisit le CPU en l’absence de CUDA et, avec la limite de charge de 75 %, à 90 % de charge au démarrage. Sous charge, les trois empreintes de repli reproduisent exactement le témoin CPU. Ces mesures concernent le pilote local, hors catalogue et affichage.
+
+Pour U04.1, conserver la version des empreintes et le réglage CK lors de la comparaison exacte sur CPU. Évaluer toute recalibration sur des personnes et événements de test inédits. La recette applicative et la clôture V1 de FAC-003 restent suivies dans leurs fiches. Les protocoles, commits et noms des rapports de calibration, de test et de coût figurent sous U03 dans le [plan d’action](../action-plan/plan-action-unique.md).
