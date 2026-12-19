@@ -1,0 +1,14 @@
+[
+  {
+    "file": "s66-46955.jpg",
+    "sha256": "fcb880a2a4e60d7ac32e995ccf5214e4be351b6076b0c21188b121b82267e363",
+    "partition": "test",
+    "event": "gemini12-prime-and-backup-crew-september-1966",
+    "faces": [
+      {"person": "buzz-aldrin", "role": "query", "box": [327, 327, 399, 430]},
+      {"person": "james-lovell", "role": "query", "box": [605, 305, 679, 416]},
+      {"person": "eugene-cernan", "role": "query", "box": [434, 159, 507, 262]},
+      {"person": "gordon-cooper", "role": "query", "box": [671, 185, 744, 292]}
+    ]
+  }
+]
