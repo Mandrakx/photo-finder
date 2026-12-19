@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| PM-VIGNETTES | A0 | `06aced6` | post-mortem-defilement-vignettes-2026-12-19.md et ligne de coordination | 2026-12-19 18:00 UTC | 6 000 | DONE · diagnostic hors plan, 4 tests Node réussis, simulation rejouée et liens vérifiés, rendu WebView2 à mesurer |
 | PLAN-EXEC-PREFLIGHT | A0 | `c2a3bc8` | lanceur, spécification et recette séquentielle du lanceur | 2026-12-19 17:00 UTC | 8 000 | DONE · revue statique, contrôle de démarrage tous modes et annonce des critères intégrés ; recettes non exécutées selon la consigne de session |
 | PLAN-EXEC-MODELES | A0 | `61c8992` | `.worktrees/plan-exec-modeles` · lanceur, recette du lanceur et spécification | 2026-12-19 16:25 UTC | 8 000 | DONE · recette PowerShell sur dépôt synthétique, simulation U06.2 et sonde Python/OpenCV sur graphes synthétiques réussies. Aucun original utilisé. Réservation libérée. |
 | U06.2 | A0 | `2cf54d7` | `.worktrees/u06.10` · pilotes WebView2 Visages, copies isolées et suivi FAC-011 | 2026-12-19 17:25 UTC | 10 000 | DONE · recette sur poids entraînés `buffalo_l` validée sur main à `21d7508`. Réservation libérée. FAC-002 reste ouverte. |
