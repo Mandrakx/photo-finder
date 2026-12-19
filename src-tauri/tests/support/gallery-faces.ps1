@@ -709,23 +709,23 @@ function Check-Faces([int]$pass) {
     $null = Named $viewer '2 visages détectés.' 60
     $bounds = Get-FaceBounds $viewer 2
     # WebView2 requiert une activation utilisateur pour entrer en plein écran.
-    $fullscreenButton = Named $viewer 'Plein écran'
-    $fullscreen = Get-Pattern $fullscreenButton ([Windows.Automation.TogglePattern]::Pattern)
     foreach ($expected in [Windows.Automation.ToggleState]::On, [Windows.Automation.ToggleState]::Off) {
-        if ([GalleryWindows]::GetForegroundWindow() -ne $app.Current.NativeWindowHandle) {
-            throw 'Souris hors de la fenêtre de recette.'
+        $fullscreenButton = Named $viewer 'Plein écran'
+        $fullscreen = Get-Pattern $fullscreenButton ([Windows.Automation.TogglePattern]::Pattern)
+        if ($expected -eq [Windows.Automation.ToggleState]::On) {
+            if ([GalleryWindows]::GetForegroundWindow() -ne $app.Current.NativeWindowHandle) {
+                throw 'Souris hors de la fenêtre de recette.'
+            }
+            $buttonBounds = $fullscreenButton.Current.BoundingRectangle
+            $x = [int]($buttonBounds.Left + $buttonBounds.Width / 2)
+            $y = [int]($buttonBounds.Top + $buttonBounds.Height / 2)
+            [GalleryWindows]::Drag($x, $y, $x, $y)
+        } else {
+            $fullscreen.Toggle()
         }
-        $buttonBounds = $fullscreenButton.Current.BoundingRectangle
-        $x = [int]($buttonBounds.Left + $buttonBounds.Width / 2)
-        $y = [int]($buttonBounds.Top + $buttonBounds.Height / 2)
-        [GalleryWindows]::Drag($x, $y, $x, $y)
         $timer = [Diagnostics.Stopwatch]::StartNew()
         while ($fullscreen.Current.ToggleState -ne $expected) {
-            if ($timer.Elapsed.TotalSeconds -ge 5) {
-                $message = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
-                    $elementType::NameProperty, 'Le plein écran système est indisponible.'))
-                throw "Plein écran : état $expected non atteint. Message UI : $($message.Current.Name)"
-            }
+            if ($timer.Elapsed.TotalSeconds -ge 5) { throw "Plein écran : état $expected non atteint." }
             Start-Sleep -Milliseconds 100
         }
         $bounds = Get-FaceBounds $viewer 2
