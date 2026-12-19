@@ -12,6 +12,8 @@ Depuis la racine du dépôt, dans PowerShell 7, lancer une fois
 pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1
 ```
 
+Après chaque session, `target/plan-unique/sessions.log` donne le code de sortie d’Edgee, l’état du rapport et les chemins des journaux stdout et stderr. Le lanceur affiche ce bilan dès la fin du processus enfant. Une modification du script PowerShell prend effet au lancement suivant. Les nouvelles sessions du lanceur déjà ouvert peuvent appliquer les consignes en relisant ce plan.
+
 Le lanceur suit les cases U01 à U12. L’unité de travail est un résultat observable du jalon. Dans une même session, A0 réserve les chemins puis groupe les changements du catalogue, du moteur et de la visionneuse nécessaires à ce résultat. Avant de coder, comparer le critère ouvert aux preuves déjà intégrées. Si elles suffisent, les référencer et passer au critère suivant. À la fin du lot, consigner en une entrée le SHA, le résultat, les limites et le prochain critère. Cocher après revue. Les fiches V1 et leur registre restent les références pour la clôture complète.
 
 **Politique de vérification.** Pendant le développement, exécuter les tests ciblés sur le comportement modifié. À l’intégration du lot, exécuter une fois la suite complète applicable et la recette utilisateur concernée. Réutiliser une exécution réussie si l’arbre Git, la configuration, les dépendances, les modèles et les entrées sont identiques. Rejouer les contrôles affectés après un conflit, une correction, un changement d’environnement ou lorsqu’un critère exige explicitement une seconde exécution (par exemple un redémarrage). Noter la différence testée. Un nouveau rapport, commit de suivi ou rejeu identique ne constitue pas un résultat produit supplémentaire.

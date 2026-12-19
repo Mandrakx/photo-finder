@@ -75,14 +75,19 @@ Si le jalon porte des critères numérotés, coche et intègre chaque critère a
         $startInfo.RedirectStandardOutput = $true
         $startInfo.RedirectStandardError = $true
         $startInfo.StandardInputEncoding = $OutputEncoding
+        $startInfo.Environment['PYTEST_ADDOPTS'] = ($env:PYTEST_ADDOPTS + ' -p no:cacheprovider').Trim()
         foreach ($arg in @('launch','codex','exec','--approve-for-me','--cd',$repo,'--output-last-message',$report,'-')) {
             $startInfo.ArgumentList.Add($arg)
         }
         $process = $null
-        $errorLog = [IO.File]::Create([IO.Path]::ChangeExtension($report, '.stderr.log'))
+        $outPath = [IO.Path]::ChangeExtension($report, '.stdout.log')
+        $errPath = [IO.Path]::ChangeExtension($report, '.stderr.log')
+        $outputLog = $errorLog = $null
         try {
+            $outputLog = [IO.File]::Create($outPath)
+            $errorLog = [IO.File]::Create($errPath)
             $process = [Diagnostics.Process]::Start($startInfo)
-            $stdout = $process.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
+            $stdout = $process.StandardOutput.BaseStream.CopyToAsync($outputLog)
             $stderr = $process.StandardError.BaseStream.CopyToAsync($errorLog)
             $process.StandardInput.WriteLine($mission)
             $process.StandardInput.Close()
@@ -104,9 +109,17 @@ Si le jalon porte des critères numérotés, coche et intègre chaque critère a
                 if (!$process.HasExited) { $process.Kill($true); $process.WaitForExit() }
                 $process.Dispose()
             }
-            $errorLog.Dispose()
+            if ($outputLog) { $outputLog.Dispose() }
+            if ($errorLog) { $errorLog.Dispose() }
         }
-        if ((Test-Path -LiteralPath $report) -and
+        $reportState = if (![IO.File]::Exists($report)) { 'absent' }
+            elseif ([string]::IsNullOrWhiteSpace([IO.File]::ReadAllText($report))) { 'vide' }
+            else { 'présent' }
+        $summary = "$id · Edgee $exitCode · rapport $reportState ($report) · stdout $outPath · stderr $errPath"
+        Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $summary" -Encoding utf8
+        if ($exitCode -ne 0 -or $reportState -ne 'présent') { Write-Warning $summary }
+        else { Write-Output $summary }
+        if ($reportState -eq 'présent' -and
             (Select-String -Quiet -LiteralPath $report -Pattern '^BLOCAGE_EXTERNE\s*$')) {
             throw "Blocage sur $id. Voir $report. La même commande reprendra ce jalon."
         }
