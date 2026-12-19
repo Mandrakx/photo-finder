@@ -482,7 +482,19 @@ function ViewerContents({
         data-pannable={!drawing && zoom > 1 && source !== null}
         onContextMenu={(event) => {
           const face = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.viewer-face-region') : null;
-          if (event.target !== image.current && !face) return;
+          if (event.target !== image.current && !face) {
+            const photoImage = image.current;
+            if (event.target !== event.currentTarget || !photoImage?.naturalWidth) return;
+
+            // A context event delivered to the stage still belongs to the photo inside its visible bounds.
+            const { clientX, clientY } = event;
+            const photoBounds = photoImage.getBoundingClientRect();
+            const stageBounds = event.currentTarget.getBoundingClientRect();
+            if (clientX < Math.max(photoBounds.left, stageBounds.left) ||
+              clientX >= Math.min(photoBounds.right, stageBounds.right) ||
+              clientY < Math.max(photoBounds.top, stageBounds.top) ||
+              clientY >= Math.min(photoBounds.bottom, stageBounds.bottom)) return;
+          }
           event.preventDefault();
           setContextMenu({ x: event.clientX, y: event.clientY, trigger: face ?? event.currentTarget });
         }}

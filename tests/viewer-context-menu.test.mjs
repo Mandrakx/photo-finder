@@ -138,6 +138,20 @@ test("VC-01 dans Chromium sans fenêtre", {
         assert.equal(await isFocused(stage), true);
         assert.equal(await image.evaluate(element => element.style.transform), transform);
       }
+
+      // Rejoue la remise de l’événement à la zone plutôt qu’à l’image en plein écran.
+      const [x, y] = points.at(-1);
+      const handled = await stage.evaluate((element, [clientX, clientY]) => !element.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX, clientY }),
+      ), [x, y]);
+      assert.equal(handled, true, `${mode} doit traiter le clic reçu par la zone au-dessus de l’image`);
+      await menu.waitFor();
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "hidden" });
+      assert.equal(await isFocused(stage), true);
+      assert.equal(await image.isVisible(), true);
+      assert.equal(await image.evaluate(element => element.style.transform), transform);
+
       await page.keyboard.press("Shift+F10");
       await menu.waitFor();
       await page.keyboard.press("Escape");
