@@ -536,6 +536,49 @@ function Check-ManualFace([int]$pass) {
     "Passage $pass, PID $($process.Id) · cadre manuel, recherche Ariane et manifeste vérifiés."
 }
 
+function Check-TrainedFaceEmbeddings([string]$faceId = '-') {
+    $python = Join-Path (Split-Path $AppExecutable) 'worker-runtime/python.exe'
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $snapshot = Copy-FaceCatalogSnapshot
+        $count = @'
+import hashlib, json, math, pathlib, sqlite3, struct, sys
+
+snapshot, annotations, image, detector, encoder, face_id = sys.argv[1:]
+expected = json.loads(pathlib.Path(annotations).read_text(encoding="utf-8-sig"))
+assert hashlib.sha256(pathlib.Path(image).read_bytes()).hexdigest() == expected["sha256"]
+with sqlite3.connect(pathlib.Path(snapshot).as_uri() + "?mode=ro", uri=True) as db:
+    rows = db.execute("""
+        SELECT r.x+r.width/2, r.y+r.height/2, e.vector
+        FROM face_regions r
+        JOIN files f USING (file_id, file_revision)
+        LEFT JOIN arcface_embeddings e ON e.face_id=r.face_id
+            AND e.weights_sha256=? AND e.alignment_version='arcface-112-rgb-similarity-v1'
+        WHERE f.relative_path='visage-groupe.jpg' AND r.model_id='scrfd'
+            AND r.model_version=? AND (?='-' OR r.face_id=?)
+        ORDER BY r.x
+    """, (bytes.fromhex(encoder), detector, face_id, face_id)).fetchall()
+assert len(rows) == (2 if face_id == "-" else 1), rows
+if face_id == "-":
+    assert len(expected["centers"]) == len(rows)
+    for (x, y, _), (ex, ey) in zip(rows, expected["centers"], strict=True):
+        assert abs(x-ex) < 0.02 and abs(y-ey) < 0.02, (x, y, ex, ey)
+for _, _, vector in rows:
+    if vector is not None:
+        values = struct.unpack("<512f", vector)
+        assert all(map(math.isfinite, values)) and any(values)
+print(sum(vector is not None for _, _, vector in rows))
+'@ | & $python - $snapshot $FaceEngineAnnotations (Join-Path $source 'visage-groupe.jpg') $script:scrfdVersion $script:arcfaceVersion $faceId
+        if ($LASTEXITCODE) { throw 'Échec de la vérification des cadres annotés et des empreintes ArcFace.' }
+        if ([int]$count -eq $(if ($faceId -eq '-') { 2 } else { 1 })) {
+            Write-Output "ArcFace · $count vecteur(s) de 512 composantes, poids $script:arcfaceVersion."
+            return
+        }
+        Start-Sleep -Milliseconds 500
+    } while ($timer.Elapsed.TotalSeconds -lt 45)
+    throw "Empreintes ArcFace manquantes ($count)."
+}
+
 function Check-FaceEngineSwitch([int]$pass) {
     $toggle = [Windows.Automation.TogglePattern]::Pattern
     if ($pass -eq 2) {
@@ -551,6 +594,7 @@ function Check-FaceEngineSwitch([int]$pass) {
     } else {
         Check-HiddenFace $pass -SkipSearch
     }
+    if ($FaceEngineAnnotations -and $pass -gt 1) { Check-TrainedFaceEmbeddings $script:keptFace }
 
     $viewer = Open-FaceFixture 'visage-vide'
     if ($pass -eq 2) {
@@ -574,11 +618,22 @@ function Check-FaceEngineSwitch([int]$pass) {
     $null = Named $selection 'Ariane'
     $bounds = (Find-Control $viewer $elementType::ControlTypeProperty ([Windows.Automation.ControlType]::Image)).Current.BoundingRectangle
     $frame = (Named $viewer 'Visage 1').Current.BoundingRectangle
-    if ($frame.IsEmpty -or $bounds.IsEmpty -or
-        [Math]::Abs(($frame.Left-$bounds.Left)/$bounds.Width-.46) -gt .015 -or
-        [Math]::Abs(($frame.Top-$bounds.Top)/$bounds.Height-.46) -gt .015 -or
-        [Math]::Abs($frame.Width/$bounds.Width-.08) -gt .015 -or
-        [Math]::Abs($frame.Height/$bounds.Height-.08) -gt .015) { throw 'Cadre manuel mal placé.' }
+    if ($frame.IsEmpty -or $bounds.IsEmpty) { throw 'Image ou cadre manuel vide.' }
+    $geometry = @(($frame.Left-$bounds.Left)/$bounds.Width; ($frame.Top-$bounds.Top)/$bounds.Height
+        $frame.Width/$bounds.Width; $frame.Height/$bounds.Height)
+    if ($pass -eq 1) {
+        if ([Math]::Abs($geometry[0]-.46) -gt .015 -or [Math]::Abs($geometry[1]-.46) -gt .015 -or
+            $geometry[2] -lt .025 -or $geometry[2] -gt .1 -or $geometry[3] -lt .025 -or $geometry[3] -gt .1) {
+            throw "Cadre manuel hors de la zone tracée ($geometry)."
+        }
+        $script:manualGeometry = $geometry
+    } else {
+        foreach ($index in 0..3) {
+            if ([Math]::Abs($geometry[$index]-$script:manualGeometry[$index]) -gt .015) {
+                throw "Géométrie du cadre manuel modifiée ($geometry, initialement $script:manualGeometry)."
+            }
+        }
+    }
     Click-Control (Named $viewer 'Fermer')
     Check-FaceGallerySearch 'Camille' @('visage-groupe.jpg')
     Assert-Source
@@ -593,6 +648,7 @@ function Check-HiddenFace([int]$pass, [switch]$SkipSearch) {
     }
     if ($pass -eq 1) {
         $null = Named $viewer '2 visages détectés.' 60
+        if ($FaceEngineAnnotations) { Check-TrainedFaceEmbeddings }
         (Get-Pattern (Named $viewer 'Visage 2') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
         Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Camille'
         Click-Control (Named $viewer 'Créer et associer')

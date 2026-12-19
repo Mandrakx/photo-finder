@@ -8,6 +8,7 @@ param(
     [string]$FaceFixtures,
     [switch]$HideFalseFace,
     [switch]$FaceEngineSwitch,
+    [string]$FaceEngineAnnotations,
     [string]$ManualFacePortrait,
     [string]$FaceAlbum,
     [string]$FacePairAlbum,
@@ -207,7 +208,7 @@ if ($ScheduledObjectsRoot) {
     }
 } elseif ($FaceFixtures) {
     foreach ($name in 'visage-groupe.jpg','visage-vide.jpg','visage-illisible.jpg') {
-        $fixture = if ($FaceEngineSwitch -and $name -eq 'visage-groupe.jpg') {
+        $fixture = if ($FaceEngineSwitch -and !$FaceEngineAnnotations -and $name -eq 'visage-groupe.jpg') {
             Join-Path $Project 'src-tauri/tests/fixtures/scrfd-two-cells.jpg'
         } else { Join-Path $FaceFixtures $name }
         Assert-DirectPath $fixture
@@ -326,10 +327,11 @@ if ($FacePairAlbum -or $FaceFixtures -or $FaceAlbum -or $ScheduledObjectsRoot) {
         if ($FaceEngineSwitch) {
             $runtime = Join-Path (Split-Path $exe) 'worker-runtime'
             $script:scrfdVersion = (Get-FileHash -LiteralPath (Join-Path $runtime 'scrfd/model.onnx')).Hash.ToLowerInvariant()
+            $script:arcfaceVersion = (Get-FileHash -LiteralPath (Join-Path $runtime 'arcface/model.onnx')).Hash.ToLowerInvariant()
             $insightface = @{
                 engine='insightface'
                 scrfd_sha256=$script:scrfdVersion
-                arcface_sha256=(Get-FileHash -LiteralPath (Join-Path $runtime 'arcface/model.onnx')).Hash.ToLowerInvariant()
+                arcface_sha256=$script:arcfaceVersion
             } | ConvertTo-Json -Compress
             $env:PHOTO_FINDER_WEBVIEW_FACE_ENGINE = $insightface
         }

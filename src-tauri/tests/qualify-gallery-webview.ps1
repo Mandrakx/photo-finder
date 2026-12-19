@@ -37,11 +37,15 @@ param(
     [Parameter(ParameterSetName='Faces')][string]$ManualFacePortrait,
     [Parameter(ParameterSetName='Faces')][switch]$HideFalseFace,
     [Parameter(ParameterSetName='Faces')][string]$FaceEngineRuntime,
+    [Parameter(ParameterSetName='Faces')][string]$FaceEngineAnnotations,
     [Parameter(ParameterSetName='Faces')][string]$FaceReference,
     [Parameter(ParameterSetName='Faces')][ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
+if ($FaceEngineAnnotations -and !$FaceEngineRuntime) {
+    throw 'La recette annotée requiert un runtime facial.'
+}
 if (@($FaceJobPlanningSwitch, $FaceJobRunNow, $FaceJobGpuUnavailable, $FaceJobNavigation, $FaceJobViewerClose, $FaceJobControls, $FaceJobLowUsage, $FaceJobActivity, $FaceJobCombined, $FaceJobSchedule, $FaceJobSchedulePause, $FaceJobScheduleOpening, $FaceJobScheduleClosing).Where({ $_ }).Count -gt 1) {
     throw 'Choisir une seule recette de travaux faciaux.'
 }
@@ -102,6 +106,9 @@ try {
         if ($ManualFacePortrait) { $launch.ManualFacePortrait = (Resolve-Path -LiteralPath $ManualFacePortrait).Path }
         if ($HideFalseFace) { $launch.HideFalseFace = $true }
         if ($FaceEngineRuntime) { $launch.FaceEngineSwitch = $true }
+        if ($FaceEngineAnnotations) {
+            $launch.FaceEngineAnnotations = (Resolve-Path -LiteralPath $FaceEngineAnnotations).Path
+        }
         if ($FaceReference) { $launch.FaceReference = $FaceReference }
         if ($FaceOmission) {
             # Run the negative case in a fresh installation. Preserve the Cargo build for normal launches.
