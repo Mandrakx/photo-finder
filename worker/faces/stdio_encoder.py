@@ -28,6 +28,15 @@ def read_regions(source):
     return regions
 
 
+def aligned_crop(encoder, pixels, points):
+    import numpy as np
+
+    # alignCrop lit les cinq repères à partir de la cinquième colonne YuNet.
+    row = np.zeros(15, dtype=np.float32)
+    row[4:14] = (points * pixels.shape[1::-1]).ravel()
+    return encoder.alignCrop(pixels, row)
+
+
 class PreviewEncoder:
     models = (("sface", "2021dec"),)
     devices = ("cpu",)
@@ -58,10 +67,7 @@ class PreviewEncoder:
         points = np.asarray(self.regions[item.item_id])
         if points.shape != (5, 2) or points.dtype.kind not in "iuf" or not np.isfinite(points).all():
             return {item.item_id: ItemFailure.INVALID}
-        # alignCrop lit les cinq repères à partir de la cinquième colonne YuNet.
-        row = np.zeros(15, dtype=np.float32)
-        row[4:14] = (points * self.pixels.shape[1::-1]).ravel()
-        crop = self.encoder.alignCrop(self.pixels, row)
+        crop = aligned_crop(self.encoder, self.pixels, points)
         vector = self.encoder.feature(crop)
         if vector.shape != (1, 128) or not np.isfinite(vector).all() or not vector.any():
             return {item.item_id: ItemFailure.INTERNAL}

@@ -708,6 +708,16 @@ function Check-Faces([int]$pass) {
     }
     $null = Named $viewer '2 visages détectés.' 60
     $bounds = Get-FaceBounds $viewer 2
+    $fullscreen = Get-Pattern (Named $viewer 'Plein écran') ([Windows.Automation.TogglePattern]::Pattern)
+    foreach ($expected in [Windows.Automation.ToggleState]::On, [Windows.Automation.ToggleState]::Off) {
+        $fullscreen.Toggle()
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ($fullscreen.Current.ToggleState -ne $expected) {
+            if ($timer.Elapsed.TotalSeconds -ge 5) { throw "Plein écran : état $expected non atteint." }
+            Start-Sleep -Milliseconds 100
+        }
+        $bounds = Get-FaceBounds $viewer 2
+    }
     $first = Named $viewer 'Visage 1'
     $faceSelection = Get-Pattern $first ([Windows.Automation.TogglePattern]::Pattern)
     $faceSelection.Toggle()
@@ -814,7 +824,7 @@ function Check-Faces([int]$pass) {
     }
 
     Assert-Source
-    "Passage $pass : orientation EXIF, deux cadres sélectionnables et alignés au zoom, absence et échec distincts, copies intactes."
+    "Passage $pass : orientation EXIF, deux cadres sélectionnables et alignés en plein écran et au zoom, absence et échec distincts, copies intactes."
 }
 
 function Check-SecondFaceCorrection([string]$name, [string]$personId) {
