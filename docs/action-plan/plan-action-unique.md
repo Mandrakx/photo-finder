@@ -47,13 +47,22 @@ Le contrôle écrit le journal complet dans `target/plan-unique/controles`. La r
 
 Après chaque session, `target/plan-unique/sessions.log` donne le code de sortie de Codex, l’état du rapport et les chemins des journaux stdout et stderr. Le lanceur affiche ce bilan dès la fin du processus enfant. Une modification du script PowerShell prend effet au lancement suivant. Les nouvelles sessions du lanceur déjà ouvert peuvent appliquer les consignes en relisant ce plan.
 
-Le lanceur suit les cases U01 à U12. L’unité de travail est un résultat observable du jalon. Dans une même session, A0 réserve les chemins puis groupe les changements du catalogue, du moteur et de la visionneuse nécessaires à ce résultat. Avant de coder, comparer le critère ouvert aux preuves déjà intégrées. Si elles suffisent, les référencer et passer au critère suivant. À la fin du lot, consigner en une entrée le SHA, le résultat, les limites et le prochain critère. Cocher après revue. Les fiches V1 et leur registre restent les références pour la clôture complète.
+Le lanceur suit les cases U00 à U12. L’unité de travail est un résultat observable du jalon. Dans une même session, A0 réserve les chemins puis groupe les changements du catalogue, du moteur et de la visionneuse nécessaires à ce résultat. Avant de coder, comparer le critère ouvert aux preuves déjà intégrées. Si elles suffisent, les référencer et passer au critère suivant. À la fin du lot, consigner en une entrée le SHA, le résultat, les limites et le prochain critère. Cocher après revue. Les fiches V1 et leur registre restent les références pour la clôture complète.
 
 **Politique de vérification.** Pendant le développement, exécuter les tests ciblés sur le comportement modifié. À l’intégration du lot, exécuter une fois la suite complète applicable et la recette utilisateur concernée. Réutiliser une exécution réussie si l’arbre Git, la configuration, les dépendances, les modèles et les entrées sont identiques. Rejouer les contrôles affectés après un conflit, une correction, un changement d’environnement ou lorsqu’un critère exige explicitement une seconde exécution (par exemple un redémarrage). Noter la différence testée. Un nouveau rapport, commit de suivi ou rejeu identique ne constitue pas un résultat produit supplémentaire.
 
 **Reprise du 19 décembre après U06.2.** La recette WebView2 avec les poids entraînés `buffalo_l` qualifie la bascule et la conservation des corrections sur copies annotées. La clôture de FAC-011 attend FAC-002. Reprendre le jalon à U06.3 après validation de FAC-006 et FAC-011.
 
 Le même appel reprend au premier jalon ouvert après un arrêt. Un blocage externe durable doit indiquer la dépendance manquante et les travaux déjà intégrés. Les sources photo restent en lecture seule. Utiliser des copies isolées ou des données synthétiques, un profil d’essai et un manifeste avant/après. Aucun envoi distant.
+
+## P0 · Corriger les bugs prioritaires
+
+Le lanceur traite U00 avant les autres jalons. Inscrire ici les corrections prioritaires après triage et ajouter leurs critères au dossier d’incident. Quand tous les critères sont validés, clore U00 pour reprendre les jalons produit.
+
+- [ ] **U00 — Corriger les bugs prioritaires signalés.** Restaurer un lancement avec le profil attendu et une indexation utilisable depuis un environnement neuf. [Post-mortem](post-mortem-profil-indexation-2026-12-19.md) · [Plan correctif](plan-action-profil-indexation.md)
+  - [ ] **U00.1** Rendre le profil courant identifiable et fournir deux modes de lancement explicites. Prouver sur copie de catalogue la conservation des dossiers et des photos lors de la mise à jour et du redémarrage.
+  - [ ] **U00.2** Préparer et vérifier Perl et ExifTool à côté du binaire de recette. Indexer un dossier de copies dans un profil neuf, afficher les photos et vérifier leur persistance après réouverture.
+  - [ ] **U00.3** Signaler la dépendance indisponible une seule fois avant le parcours des fichiers. Vérifier la reprise après remise en état et l’intégrité des copies.
 
 ## P0 · Rendre la détection et l’identification utilisables
 

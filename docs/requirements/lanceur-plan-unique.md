@@ -65,7 +65,7 @@ Dans `worker-runtime/modeles-recette.json`, renseigner une entrée `scrfd` et un
 
 ## 3. Sélection du lot et préparation de la mission
 
-Le fichier de travail doit contenir exactement une ligne de jalon pour chaque identifiant de U01 à U12, dans cet ordre. Le format reconnu commence par `- [ ] **U06 —` pour un jalon ouvert et `- [x] **U06 —` pour un jalon clos. Un ordre invalide, une omission ou un doublon interrompt la lecture. Le premier jalon ouvert détermine la section à examiner. La section finit au prochain jalon ou titre de niveau deux.
+Le fichier de travail peut commencer par U00, suivi d’exactement une ligne de jalon pour chaque identifiant de U01 à U12, dans cet ordre. Le format reconnu commence par `- [ ] **U06 —` pour un jalon ouvert et `- [x] **U06 —` pour un jalon clos. Un ordre invalide, une omission d’un jalon obligatoire ou un doublon interrompt la lecture. Le premier jalon ouvert détermine la section à examiner. U00 est réservé aux corrections prioritaires et passe avant les jalons produit en simulation comme en exécution. La section finit au prochain jalon ou titre de niveau deux.
 
 | Champ du contexte | Source et règle |
 |---|---|
