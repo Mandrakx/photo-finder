@@ -445,20 +445,18 @@ pub(crate) async fn index_folders(
         .ok_or_else(|| PublicError::from_code("INTERNAL_ERROR"))
 }
 
-fn index_root(
-    library: &Library,
-    known: &[Source],
-    picked: &Source,
+fn source_scopes<'a>(
+    known: &'a [Source],
+    picked: &'a Source,
     rules: &[(PathBuf, bool)],
-    mut progress: impl FnMut(&ScanReport),
-) -> Result<ScanReport, PublicError> {
+) -> io::Result<Vec<(&'a Source, FolderScope)>> {
     let base = &picked.1;
     let scopes = rules
         .iter()
         .map(|(path, yes)| (path.to_string_lossy().into_owned(), *yes));
-    let requested = FolderScope::new(scopes).map_err(io_error)?;
+    let requested = FolderScope::new(scopes)?;
     if !requested.visits(Path::new("")) {
-        return Err(io_error(io::ErrorKind::InvalidInput.into()));
+        return Err(io::ErrorKind::InvalidInput.into());
     }
     let owner = known
         .iter()
@@ -471,8 +469,9 @@ fn index_root(
             .iter()
             .filter(|s| s.0 != owner.0 && strip_dir(&s.1, base).is_some()),
     );
-    let mut total = ScanReport::default();
-    for (root_id, root, identity) in &parts {
+    let mut scoped_sources = Vec::new();
+    for &source in &parts {
+        let (_, root, _) = source;
         let from_base = strip_dir(root, base);
         let mut effective = BTreeMap::new();
         if let Some(folder) = &from_base {
@@ -492,10 +491,24 @@ fn index_root(
             effective.retain(|path, _| strip_dir(Path::new(path), &child).is_none());
             effective.insert(child.to_string_lossy().into_owned(), false);
         }
-        let scope = FolderScope::new(effective).map_err(io_error)?;
-        if !scope.visits(Path::new("")) {
-            continue;
+        let scope = FolderScope::new(effective)?;
+        if scope.visits(Path::new("")) {
+            scoped_sources.push((source, scope));
         }
+    }
+    Ok(scoped_sources)
+}
+
+fn index_root(
+    library: &Library,
+    known: &[Source],
+    picked: &Source,
+    rules: &[(PathBuf, bool)],
+    mut progress: impl FnMut(&ScanReport),
+) -> Result<ScanReport, PublicError> {
+    let scopes = source_scopes(known, picked, rules).map_err(io_error)?;
+    let mut total = ScanReport::default();
+    for ((root_id, root, identity), scope) in scopes {
         let report = library
             .import_observed(root_id, root, identity, Some(&scope), |current| {
                 let mut snapshot = total.clone();
@@ -606,6 +619,52 @@ fn internal_folder(_: impl std::fmt::Display) -> PublicError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nested_source_scopes_respect_child_exclusion_and_reinclusion() {
+        let parent = PathBuf::from("Photos");
+        let child = parent.join("Voyages/Italie");
+        let known = [
+            ("parent".into(), parent.clone(), vec![1]),
+            ("child".into(), child.clone(), vec![2]),
+        ];
+        let rules = [
+            (PathBuf::new(), true),
+            (PathBuf::from("Voyages/Italie/Archives"), false),
+            (PathBuf::from("Voyages/Italie/Archives/Selection"), true),
+        ];
+
+        let scopes = source_scopes(&known, &known[0], &rules).unwrap();
+        let [(parent_source, parent_scope), (child_source, child_scope)] = scopes.as_slice() else {
+            panic!("expected one scope per source");
+        };
+        assert_eq!(*parent_source, &known[0]);
+        assert_eq!(*child_source, &known[1]);
+        assert!(!parent_scope.visits(Path::new("Voyages/Italie")));
+        assert!(child_scope.visits(Path::new("Archives")));
+        assert!(!child_scope.visits(Path::new("Archives/HorsSelection")));
+
+        for (folder, expected) in [
+            (parent.clone(), Some("parent")),
+            (parent.join("Voyages"), Some("parent")),
+            (parent.join("Voyages/Espagne"), Some("parent")),
+            (child.clone(), Some("child")),
+            (child.join("Rome"), Some("child")),
+            (child.join("Archives"), None),
+            (child.join("Archives/HorsSelection"), None),
+            (child.join("Archives/Selection"), Some("child")),
+        ] {
+            let owners: Vec<_> = scopes
+                .iter()
+                .filter_map(|((id, root, _), scope)| {
+                    let local = strip_dir(&folder, root)?;
+                    scope.includes_folder(&local).then_some(id.as_str())
+                })
+                .collect();
+            assert_eq!(owners.as_slice(), expected.as_slice(), "{folder:?}");
+        }
+    }
+
     #[test]
     fn coverage_rolls_up_missing_photos_without_penalizing_indexed_siblings() {
         let mut result = BTreeMap::new();
