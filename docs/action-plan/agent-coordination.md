@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-AD | A0 | 8f85152 | diag-004 · worker/faces/stdio_detector et tests, Tauri build.rs, worker/faces, library_tests et pilote gallery-faces, suivi U06 | 2026-12-19 07:38 UTC | 8 000 | DONE · réservé à 07:23 UTC après FAC-002 et U06-AC, intégré en 2ca877b et 6e38f39, libéré à 07:30 UTC |
 | U06-AC | A0 | 2c8a285 | diag-004 · worker/faces/measure_sface_blur.py, ADR-0028, copies CK/CL en lecture, suivi U06 | 2026-12-19 07:32 UTC | 6 000 | DONE · réservé à 07:17 UTC après FAC-002 et U06-AB, intégré en 6e70fa7, libéré à 07:21 UTC |
 | U06-AB | A0 | e5b2361 | diag-004 · worker/faces (préparation et recette qualité), ADR-0028, copies CK/CL en lecture, suivi U06 | 2026-12-19 07:28 UTC | 6 000 | DONE · réservé à 07:13 UTC après AA, CK et CL, vérifié sur main en 2c8a285, libéré à 07:16 UTC |
 | U06-AA | A0 | 15506a9 | diag-004 · worker/faces/measure_face_quality.py, copies OBJ-005-B en lecture, suivi U06 | 2026-12-19 07:24 UTC | 8 000 | DONE · réservé à 07:09 UTC après revue U03.1, U03-CP et U02-Z, intégré en a9ae5bf, recette CPU vérifiée et chemins libérés à 07:12 UTC |
