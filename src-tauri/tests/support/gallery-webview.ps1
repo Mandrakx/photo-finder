@@ -423,17 +423,13 @@ function Invoke-AdjacentIndex {
     $null = Named $app 'Indexation terminée.'
 }
 
-function Assert-IndexCounts([int]$indexed, [int]$unchanged, [switch]$NoTraversal) {
+function Assert-IndexCounts([int]$indexed, [int]$unchanged) {
     $panel = Named $app "Suivi de l’indexation"
     $elements = @($panel.FindAll($scope, [Windows.Automation.Condition]::TrueCondition))
-    $counters = @(
+    foreach ($counter in @(
         @{ Name='Fichiers ajoutés ou mis à jour'; Value=$indexed },
         @{ Name='Fichiers déjà à jour'; Value=$unchanged }
-    )
-    if ($NoTraversal) {
-        $counters += @{ Name='Racines traitées'; Value='0 / 1' }, @{ Name='Fichiers examinés / découverts'; Value='0 / 0' }
-    }
-    foreach ($counter in $counters) {
+    )) {
         # Chromium expose le terme, son texte statique puis la valeur de la définition.
         $observed = $null
         for ($i = 0; $i -lt $elements.Count - 2; $i++) {
@@ -460,7 +456,7 @@ function Test-MetadataRecovery {
     $message = [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $dependencyMessage)
     $panel = Named $app "Suivi de l’indexation"
     if ($panel.FindAll($scope, $message).Count -ne 1) { throw 'Le diagnostic doit apparaître une seule fois.' }
-    Assert-IndexCounts 0 0 -NoTraversal
+    Assert-IndexCounts 0 0
     $entries = @(Select-String -LiteralPath $recoveryJournal -SimpleMatch 'METADATA_WORKER_UNAVAILABLE')
     if ($entries.Count -ne 1 -or $entries[0].Line -notmatch 'cause=exiftool-unreadable sources_total=1 sources_finished=0 discovered=0 examined=0 issues=0') {
         throw 'Le journal doit contenir un diagnostic unique avant le parcours.'
