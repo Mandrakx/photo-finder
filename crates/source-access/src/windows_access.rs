@@ -19,15 +19,18 @@ use windows_sys::Win32::Foundation::{
     OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, STATUS_FILE_IS_A_DIRECTORY, UNICODE_STRING,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, GetDriveTypeW,
-    GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
-    GetVolumeInformationByHandleW, BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ACCESS_RIGHTS,
-    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_REPARSE_POINT,
-    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_EXTD_DIR_INFO, FILE_ID_INFO,
-    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_TRAVERSE,
-    SYNCHRONIZE, VOLUME_NAME_GUID,
+    FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, FileRemoteProtocolInfo,
+    GetDriveTypeW, GetFileInformationByHandle, GetFileInformationByHandleEx,
+    GetFinalPathNameByHandleW, GetVolumeInformationByHandleW, BY_HANDLE_FILE_INFORMATION, DELETE,
+    FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL,
+    FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    FILE_ID_EXTD_DIR_INFO, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES,
+    FILE_REMOTE_PROTOCOL_INFO, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_TRAVERSE, SYNCHRONIZE,
+    VOLUME_NAME_GUID,
 };
-use windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED;
+use windows_sys::Win32::System::WindowsProgramming::{
+    DRIVE_FIXED, REMOTE_PROTOCOL_INFO_FLAG_OFFLINE,
+};
 
 use crate::windows_names::is_simple_name;
 
@@ -64,6 +67,40 @@ impl DirectoryChain {
 
     pub(crate) fn open_for_inventory(path: &Path) -> io::Result<Self> {
         Self::open_with_leaf_access(path, FILE_LIST_DIRECTORY)
+    }
+
+    pub(crate) fn open_smb(share: &str, components: &[String]) -> io::Result<Self> {
+        let handle = OpenOptions::new()
+            .access_mode(FILE_READ_ATTRIBUTES | FILE_TRAVERSE | SYNCHRONIZE)
+            .share_mode(FILE_SHARE_READ)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(share)?;
+        let mut directories = vec![directory(handle, share)?];
+        check_smb(&directories[0].handle)?;
+        for component in components {
+            let parent = directories.last().ok_or_else(unproven)?;
+            let handle = open_relative(
+                &parent.handle,
+                OsStr::new(component),
+                FILE_READ_ATTRIBUTES | FILE_TRAVERSE,
+                FILE_OPEN,
+                FILE_DIRECTORY_FILE,
+            )?;
+            let child = directory(handle, share)?;
+            check_smb(&child.handle)?;
+            if child.serial != parent.serial {
+                return Err(unproven());
+            }
+            directories.push(child);
+        }
+        if directories[0].serial == 0 {
+            return Err(unproven());
+        }
+        Ok(Self { directories })
+    }
+
+    pub(crate) fn volume_file_identity(&self) -> (u64, [u8; 16]) {
+        (self.leaf().serial, self.leaf().identity.file)
     }
 
     fn open_with_leaf_access(path: &Path, leaf_access: FILE_ACCESS_RIGHTS) -> io::Result<Self> {
@@ -498,6 +535,35 @@ fn check_filesystem(root: &File) -> io::Result<()> {
         .ok_or_else(unproven)?;
     let name = String::from_utf16_lossy(&filesystem[..length]);
     if !matches!(name.as_str(), "NTFS" | "ReFS") {
+        return Err(unproven());
+    }
+    Ok(())
+}
+
+fn check_smb(handle: &File) -> io::Result<()> {
+    const WNNC_NET_SMB: u32 = 0x0002_0000;
+    // The Windows protocol query rejects an output buffer with insufficient alignment.
+    #[repr(C, align(16))]
+    struct ProtocolBuffer(FILE_REMOTE_PROTOCOL_INFO);
+    let mut buffer = ProtocolBuffer(FILE_REMOTE_PROTOCOL_INFO::default());
+    let info = &mut buffer.0;
+    // SAFETY: the live directory handle and sized output buffer match FileRemoteProtocolInfo.
+    let success = unsafe {
+        GetFileInformationByHandleEx(
+            handle.as_raw_handle(),
+            FileRemoteProtocolInfo,
+            (info as *mut FILE_REMOTE_PROTOCOL_INFO).cast(),
+            size_of::<FILE_REMOTE_PROTOCOL_INFO>() as u32,
+        )
+    };
+    if success == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if info.StructureSize < 20
+        || info.Protocol != WNNC_NET_SMB
+        || info.ProtocolMajorVersion < 2
+        || info.Flags & REMOTE_PROTOCOL_INFO_FLAG_OFFLINE != 0
+    {
         return Err(unproven());
     }
     Ok(())

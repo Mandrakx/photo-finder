@@ -7,6 +7,7 @@ mod application_file;
 mod catalog_files;
 mod destination;
 mod inventory;
+mod network;
 mod original;
 pub use original::{open_catalog_original, verify_catalog_root};
 mod root_registry;
@@ -17,6 +18,7 @@ pub use application_file::ApplicationRoot;
 pub use catalog_files::{CatalogFile, CatalogFiles};
 pub use destination::{check_output_destination, check_source_registration};
 pub use inventory::{InventoryEntry, SourceInventory};
+pub use network::{NetworkPath, SmbRoot, SmbRootIdentity};
 pub use original::{open_original, OriginalReader, SourceRef};
 pub use root_registry::{
     create_output, LocalSourceRegistration, OutputFile, RootRegistry, WritableRoot,
