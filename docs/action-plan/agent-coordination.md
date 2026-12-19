@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| PLAN-EXEC-PREFLIGHT | A0 | `c2a3bc8` | lanceur, spécification et recette séquentielle du lanceur | 2026-12-19 17:00 UTC | 8 000 | DONE · revue statique, contrôle de démarrage tous modes et annonce des critères intégrés ; recettes non exécutées selon la consigne de session |
 | PLAN-EXEC-MODELES | A0 | `61c8992` | `.worktrees/plan-exec-modeles` · lanceur, recette du lanceur et spécification | 2026-12-19 16:25 UTC | 8 000 | DONE · recette PowerShell sur dépôt synthétique, simulation U06.2 et sonde Python/OpenCV sur graphes synthétiques réussies. Aucun original utilisé. Réservation libérée. |
 | U06.2 | A0 | `38b8206` | `.worktrees/u06.10`, branche `task/u06.2` · préchargement catalogue de recette, pilotes WebView2 Visages et suivi FAC-011 | 2026-12-19 16:15 UTC | 10 000 | BLOCKED · recette WebView2 synthétique intégrée en `de3bfa7` et validée sur main. Poids entraînés autorisés à fournir. Réservation libérée à 15:57 UTC. FAC-002 reste ouverte. |
 | U06.1 | A0 | `d0a06c6` | `.worktrees/u06.10`, branche `task/u06.1` · file et publication catalogue, producteur et consommateur Tauri, recette et suivi | 2026-12-19 16:04 UTC | 10 000 | DONE · réservé à 15:34 UTC après U06.10 et U06-AX, intégré en `3d8bb44` et libéré à 15:42 UTC après la suite et les quatre recettes Windows. FAC-002 reste requise pour clôturer FAC-011. |

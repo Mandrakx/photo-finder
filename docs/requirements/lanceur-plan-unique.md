@@ -27,7 +27,7 @@ $lanceur = '.\docs\action-plan\lancer-plan-unique.ps1'
 | Appel | Effet attendu |
 |---|---|
 | `& $lanceur` | Démarre au premier jalon ouvert. Une pause déjà enregistrée empêche le départ d’un lot. |
-| `& $lanceur -Simulation` | Affiche les lignes de tous les jalons ouverts puis le contexte du premier. Termine avant la résolution du CLI, la création des journaux et la prise du verrou. |
+| `& $lanceur -Simulation` | Affiche les lignes de tous les jalons ouverts puis le contexte du premier. Termine avant le lancement du client, la création des journaux et la prise du verrou. |
 | `& $lanceur -Pause` | Depuis une autre console, crée ou réécrit le marqueur persistant `target/plan-unique/pause`, même si le lanceur est arrêté. Une mission déjà engagée termine son exécution. |
 | `& $lanceur -Arreter` | Demande l'interruption des processus enfants en cours. Les worktrees et les journaux sont conservés. Le marqueur `target/plan-unique/arret` bloque la reprise jusqu'à son retrait explicite après inspection des travaux. |
 | `& $lanceur -Reprendre` | Pour un plan ouvert, prend le verrou, retire le marqueur s’il existe et relit le premier jalon ouvert. Les résultats Git et les rapports précédents servent de point de reprise. |
@@ -37,6 +37,8 @@ $lanceur = '.\docs\action-plan\lancer-plan-unique.ps1'
 | `& $lanceur -Simulation -RuntimeModeles <chemin>` | Vérifie les modèles du prochain lot lorsqu’il s’agit de U06.2. Le même chemin peut être fourni au démarrage ou à la reprise. |
 
 Simulation, demande de pause et reprise sont des modes distincts. Un plan intégralement coché termine l’appel d’exécution avant la création d’une session. Pendant une exécution, le lanceur détient un accès exclusif à `target/priorites/session.lock`. Une exécution hors de la branche `main` est refusée avant la prise du verrou. Une seconde exécution dans le même checkout échoue à la prise du verrou avec un message qui le signale. Un fichier de verrou déjà présent peut être rouvert après libération. Le marqueur de pause est consulté avant chaque nouvelle mission, y compris une relance. La pause prend donc effet à la frontière du lot. Les compteurs de stagnation, de relance et de diagnostic sont propres à chaque invocation.
+
+À chaque invocation, avant de traiter son mode (`-Etat`, `-Demande`, `-Avis`, `-Pause`, `-Arreter`, `-Simulation` ou exécution), le lanceur affiche un contrôle rapide dans la console. Il signale la branche et l’état du checkout, la disponibilité du moteur choisi, le verrou et les marqueurs pause/arrêt, puis le prochain jalon et le repli séquentiel éventuel. Pour U06.2, il vérifie rapidement la présence des fichiers et la structure du manifeste ; la vérification des empreintes et la sonde Python/OpenCV restent avant la mission. Ces diagnostics n’empêchent pas le mode demandé. L’accès au compte et au modèle distant est vérifié par le client au lancement. Après chaque session réussie, la console annonce séparément chaque critère nouvellement validé dans Git ; si rien n’a été validé, elle le signale aussi.
 
 ### Modèles requis pour U06.2
 
@@ -58,6 +60,7 @@ Dans `worker-runtime/modeles-recette.json`, renseigner une entrée `scrfd` et un
 - Pour proposer un résultat à A0, il faut un rapport exploitable et un worktree propre avec un seul commit, directement issu de la base commune. Le lanceur contrôle les chemins du diff et écarte les changements hors réservation. Il interrompt la vague si le checkout de départ a changé en cours de préparation. Les préparations écartées sont transmises à A0 avec leur motif, leur worktree et leur rapport, pour revue seulement.
 - Une seule session A0 reçoit les propositions et les examine dans l’ordre du plan. Elle recontrôle le diff et les recouvrements avec les changements déjà intégrés avant chaque application, puis passe les tests et la recette concernés. Elle seule intègre et coche un résultat. Le lanceur préserve les worktrees et leurs journaux, y compris en cas d’échec. La pause s’applique après la vague et sa revue. Si une invocation s’arrête avant l’intégration, les branches restent disponibles pour revue.
 - La console affiche le démarrage et le résultat de chaque préparation. Tant qu’un lot tourne, elle récapitule environ toutes les 30 secondes le temps écoulé et l’état de chaque lot. Les événements émis par Codex sont lisibles dans les journaux pendant l’exécution.
+- Le contrôle rapide de démarrage et l’annonce des critères validés dans la console s’appliquent à tous les modes du lanceur.
 
 ## 3. Sélection du lot et préparation de la mission
 

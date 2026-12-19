@@ -67,7 +67,7 @@ $logs = Join-Path $repo 'target/plan-unique'
 $modelRuntime = if ($RuntimeModeles) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($RuntimeModeles) }
     else { Join-Path $logs 'modeles-u06.2/worker-runtime' }
 
-function Get-ModelPrerequisiteErrors([string]$LotId) {
+function Get-ModelPrerequisiteErrors([string]$LotId, [switch]$Rapide) {
     if ($LotId -ne 'U06.2') { return }
     if ((Split-Path $modelRuntime -Leaf) -ne 'worker-runtime') {
         'Le répertoire du runtime doit se nommer worker-runtime.'
@@ -99,6 +99,11 @@ function Get-ModelPrerequisiteErrors([string]$LotId) {
                 "Entrée $kind incomplète dans modeles-recette.json (sha256, provenance, usage)."
                 continue
             }
+            if ($Rapide) {
+                $modelPath = Join-Path $modelRuntime "$kind/model.onnx"
+                if ((Get-Item -LiteralPath $modelPath).Length -le 0) { "Modèle $kind vide : $kind/model.onnx." }
+                continue
+            }
             $actual = (Get-FileHash -LiteralPath (Join-Path $modelRuntime "$kind/model.onnx") -ErrorAction Stop).Hash
             $fixture = Join-Path $repo "worker/faces/fixtures/${kind}_rgb_probe.onnx"
             if ((Test-Path -LiteralPath $fixture -PathType Leaf) -and $actual -eq (Get-FileHash -LiteralPath $fixture).Hash) {
@@ -109,6 +114,8 @@ function Get-ModelPrerequisiteErrors([string]$LotId) {
         }
     )
     if ($errors.Count) { return $errors }
+
+    if ($Rapide) { return }
 
     $probe = @'
 import sys
@@ -140,6 +147,74 @@ with Image.new("RGB", (112, 112), (63, 117, 153)) as image:
 $pauseFile = Join-Path $logs 'pause'
 $stopFile = Join-Path $logs 'arret'
 . (Join-Path $PSScriptRoot 'pilotage-plan-unique.ps1')
+
+function Show-StartupDiagnostics([string]$ModeName) {
+    Write-Host "Contrôle rapide · mode $ModeName · moteur $Moteur · PowerShell $($PSVersionTable.PSVersion)"
+    try {
+        $branch = & git -C $repo branch --show-current 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            if ($branch -eq 'main') { Write-Host '[OK] Branche main.' }
+            else { Write-Host "[À VÉRIFIER] Branche '$branch' ; l’exécution du plan exige main." }
+        } else { Write-Host '[À VÉRIFIER] Git ne permet pas de lire la branche.' }
+
+        $changes = @(& git -C $repo status --porcelain --untracked-files=normal 2>$null)
+        if ($LASTEXITCODE -eq 0) {
+            if ($changes.Count) { Write-Host "[À VÉRIFIER] Checkout avec $($changes.Count) changement(s) ; les vagues parallèles exigent un checkout propre." }
+            else { Write-Host '[OK] Checkout propre.' }
+        } else { Write-Host '[À VÉRIFIER] État du checkout indisponible.' }
+    } catch { Write-Host "[À VÉRIFIER] Contrôle Git incomplet : $($_.Exception.Message)" }
+
+    $engine = @{
+        codex = @{ Nom='Codex'; Exe='codex.exe'; Shim='codex.cmd'; Js='node_modules/@openai/codex/bin/codex.js'; Modele='gpt-6.2-sol' }
+        claude = @{ Nom='Claude'; Exe='claude.exe'; Shim='claude.cmd'; Js='node_modules/@anthropic-ai/claude-code/cli.js'; Modele='claude-sonnet-5-5' }
+    }[$Moteur]
+    $cli = Get-Command $engine.Exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $shim = if (!$cli) { Get-Command $engine.Shim -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    $entry = if ($shim) { Join-Path (Split-Path $shim.Source) $engine.Js }
+    if ($cli -or ($entry -and (Test-Path -LiteralPath $entry) -and
+            ((Test-Path -LiteralPath (Join-Path (Split-Path $shim.Source) 'node.exe')) -or
+             (Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue)))) {
+        Write-Host "[OK] Client $($engine.Nom) détecté. L’accès au compte et au modèle sera vérifié par le client au lancement."
+    } else { Write-Host "[BLOQUANT POUR EXÉCUTION] Client $($engine.Nom) ou son installation Node introuvable." }
+
+    $lockPath = Join-Path $repo 'target/priorites/session.lock'
+    if (Test-Path -LiteralPath $lockPath -PathType Leaf) {
+        try {
+            $probeLock = [IO.File]::Open($lockPath, 'Open', 'Read', 'None')
+            $probeLock.Dispose()
+            Write-Host '[OK] Verrou libre (un fichier de verrou existe).'
+        } catch [IO.IOException] { Write-Host '[BLOQUANT POUR EXÉCUTION] Une session détient le verrou du lanceur.' }
+        catch { Write-Host "[À VÉRIFIER] État du verrou indisponible : $($_.Exception.Message)" }
+    } else { Write-Host '[OK] Aucun verrou de session.' }
+    if (Test-Path -LiteralPath $stopFile) { Write-Host '[BLOQUANT POUR EXÉCUTION] Un marqueur d’arrêt demande une inspection avant reprise.' }
+    elseif (Test-Path -LiteralPath $pauseFile) {
+        if ($Reprendre) { Write-Host '[INFO] Une pause est enregistrée ; -Reprendre la retirera avant le prochain lot.' }
+        else { Write-Host '[INFO] Une pause est enregistrée ; reprendre avec -Reprendre pour lancer un lot.' }
+    }
+    else { Write-Host '[OK] Aucun marqueur pause ou arrêt.' }
+
+    try {
+        $pending = @(Get-Pending)
+        if (!$pending.Count) { Write-Host '[INFO] Tous les jalons du plan sont cochés.'; return }
+        $id = $pending[0].Matches[0].Groups['id'].Value
+        $brief = Get-LotBrief $id
+        Write-Host "[INFO] Prochain jalon : $id · $($brief.objectif)"
+        if ($Parallele) {
+            $batch = @(Get-PlanParallelBatch $id 3)
+            if ($batch.Count) { Write-Host "[INFO] Lots parallèles proposés : $($batch.Id -join ', ')." }
+            else { Write-Host '[INFO] Aucun groupe parallèle compatible ; le lanceur traitera le lot en séquence.' }
+        }
+        if ($brief.id -eq 'U06.2') {
+            $issues = @(Get-ModelPrerequisiteErrors $brief.id -Rapide)
+            if ($issues.Count) { Write-Host "[BLOQUANT POUR U06.2] $($issues -join ' ')" }
+            else { Write-Host "[INFO] Fichiers non vides et structure du manifeste U06.2 présents ; empreintes et sonde Python/OpenCV seront vérifiées avant le lot." }
+        }
+    } catch { Write-Host "[À VÉRIFIER] Lecture du prochain lot incomplète : $($_.Exception.Message)" }
+}
+
+try { Show-StartupDiagnostics $PSCmdlet.ParameterSetName }
+catch { Write-Host "[À VÉRIFIER] Contrôle rapide interrompu sans bloquer le mode demandé : $($_.Exception.Message)" }
+
 if ($Etat) {
     $snapshot = Get-PlanStatus
     if ($Json) { $snapshot | ConvertTo-Json -Depth 16 }
@@ -415,6 +490,11 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         Write-Output $summary
         $result = Get-Content -LiteralPath $report -Raw
         if ($result -match '(?m)^BLOCAGE_EXTERNE\s*$') { throw "Blocage sur $id. Voir $report." }
+        if ($newResults.Count) {
+            foreach ($validated in $newResults) { Write-Host "Tâche terminée et intégrée : $validated" }
+        } else {
+            Write-Host "Session terminée pour $lotId ; aucun nouveau résultat n’est validé dans Git."
+        }
         $retry = 0
         if ($result -match '(?m)^DIAGNOSTIC_REQUIS\s*$') {
             if ($diagnostic -or $Effort -ne 'auto') { throw "Diagnostic à reprendre sur $id. Voir $report." }
