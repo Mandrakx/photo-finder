@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U04-A | A0 | c9057b0 | runtime-check · catalogue (migration, accès aux empreintes), recette CPU target/plan-unique/u04-a*, suivi U04.1 | 2026-12-19 02:15 UTC | 8 000 | DONE · réservé après U03-CP, libéré à 02:04 UTC après validation de 0a92d90 sur main |
 | U03-CP | A0 | 2b88ccd | runtime-check · ADR-0028, registre et plan U03 | 2026-12-19 02:09 UTC | 6 000 | DONE · réservé à 01:56 UTC après CO, libéré à 01:58 UTC après revue et intégration de e1e4e44 |
 | U03-CO | A0 | 346daf3 | runtime-check · worker/faces/fgnet*, preuves target/plan-unique/u03-co*, suivi U03.2, RTX exclusive | 2026-12-19 02:08 UTC | 8 000 | DONE · réservé après CN à 01:53 UTC, libéré après validation de c9c9a32 sur main à 01:55 UTC |
 | U03-CN | A0 | dffdf79 | runtime-check · worker/faces/measure_second_reference.py, preuves target/plan-unique/u03-cn*, suivi U03.2, RTX exclusive | 2026-12-19 02:00 UTC | 6 000 | DONE · réservé après CM à 01:48 UTC, libéré après vérification de 52b3993 sur main à 01:50 UTC |
