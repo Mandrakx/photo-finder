@@ -66,6 +66,7 @@ fn main() -> tauri::Result<()> {
             gallery::resume_job,
             gallery::photo_details,
             gallery::photo_object_regions,
+            gallery::photo_object_state,
             gallery::analyze_photo_objects,
             gallery::encode_photo_image,
             gallery::photo_face_detections,

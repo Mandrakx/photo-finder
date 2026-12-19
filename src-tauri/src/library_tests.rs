@@ -742,6 +742,9 @@ fn seed_face_webview_catalog() {
     if source.join("P1.png").is_file() {
         expected = vec![Path::new("P1.png"), Path::new("P2.png"), Path::new("P3.png")];
     }
+    if source.join("formation.jpg").is_file() {
+        expected = vec![Path::new("empty-sky.jpg"), Path::new("formation.jpg")];
+    }
     assert_eq!(names, expected);
     let library = Library::open(&profile).unwrap();
     let identity = library
@@ -766,7 +769,7 @@ fn seed_face_webview_catalog() {
             )
             .unwrap();
     }
-    if source.join("visage-groupe.jpg").is_file() {
+    if source.join("visage-groupe.jpg").is_file() || source.join("formation.jpg").is_file() {
         // This fixture verifies first analysis by a viewer click. Keep the imported
         // jobs paused across both launches so the dispatcher cannot win the race.
         use crate::worker::scheduler::BackgroundDispatcher;
@@ -987,7 +990,8 @@ fn face_low_usage_defers_second_batch_after_activity() {
                     }
                 }
             },
-            |_, policy, local| {
+            |_, policy, local, backend| {
+                assert_eq!(backend, ComputeBackend::Cpu);
                 // Les observations 0..4 admettent le premier lot. Une interaction et
                 // une forte charge à 5 s imposent une nouvelle période de repos.
                 assert!(step <= 16);
@@ -1652,6 +1656,122 @@ fn proposes_known_person_from_application_previews() {
 #[ignore = "album de trois copies U04-A et runtime YuNet/SFace adjacent"]
 fn publishes_proposal_after_preencoded_confirmation() {
     check_scheduled_face_proposal(true);
+}
+
+#[test]
+#[ignore = "copies formation/ciel et runtime RT-DETR adjacent"]
+fn scheduled_objects_publish_after_opening() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::JobState;
+
+    let source = std::env::current_exe()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("source");
+    let before = source_manifest(&source);
+    let temp = tempfile::tempdir().unwrap();
+    let profile = temp.path().join("profile");
+    let (library, writer) = Library::image_analysis_test_catalog(&profile, &source);
+    drop(writer);
+    let files = library
+        .reader()
+        .unwrap()
+        .indexed_files("fixtures", source.to_str().unwrap())
+        .unwrap();
+    let windows = serde_json::json!([{"day":"Mon","start":"22:00","end":"07:00"}]);
+    library
+        .save_background_schedule(true, Some(serde_json::from_value(windows).unwrap()))
+        .unwrap();
+    drop(library);
+
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let library = Library::open_for_gallery(&profile, wake.clone(), |_| {}).unwrap();
+    for photo in &files {
+        library
+            .request_object_detection(&photo.file.photo_id)
+            .ok()
+            .unwrap();
+    }
+    drop(library);
+    let library = Library::open_for_gallery(&profile, wake.clone(), |_| {}).unwrap();
+    library
+        .request_object_detection(&files[0].file.photo_id)
+        .ok()
+        .unwrap();
+    let opening = chrono::NaiveDate::from_ymd_opt(2026, 12, 21)
+        .unwrap()
+        .and_hms_opt(22, 0, 0)
+        .unwrap();
+    let mut first = true;
+    let at_opening = std::cell::Cell::new(false);
+    let mut completed = 0;
+    library
+        .dispatch_profile_face_jobs(
+            dispatcher,
+            || {
+                if std::mem::take(&mut first) {
+                    return opening - chrono::TimeDelta::milliseconds(20);
+                }
+                if !at_opening.replace(true) {
+                    let jobs = library
+                        .reader()
+                        .unwrap()
+                        .unfinished_jobs(Some("objects"))
+                        .unwrap();
+                    assert_eq!(jobs.len(), 2);
+                    assert!(jobs
+                        .iter()
+                        .all(|job| job.attempts == 0 && job.checkpoint.state == JobState::Queued));
+                    for photo in &files {
+                        assert_eq!(
+                            library.object_job_state(&photo.file.photo_id).ok().unwrap(),
+                            Some("queued")
+                        );
+                        assert!(library
+                            .object_regions(&photo.file.photo_id)
+                            .ok()
+                            .unwrap()
+                            .is_none());
+                    }
+                }
+                opening
+            },
+            |job| {
+                assert!(at_opening.get());
+                assert_eq!(job.spec.operation, "objects");
+                assert_eq!(job.attempts, 1);
+                if job.checkpoint.state != JobState::Running {
+                    assert_eq!(job.checkpoint.state, JobState::Completed);
+                    completed += 1;
+                    if completed == 2 {
+                        wake.stop();
+                    }
+                }
+            },
+        )
+        .unwrap();
+    drop(library);
+    let library = Library::open(&profile).unwrap();
+    for photo in files {
+        let id = &photo.file.photo_id;
+        assert_eq!(
+            library.object_job_state(id).ok().unwrap(),
+            Some("completed")
+        );
+        let analysis =
+            serde_json::to_value(library.object_regions(id).ok().unwrap().unwrap()).unwrap();
+        let regions = analysis["regions"].as_array().unwrap();
+        let count = match photo.file.relative_path.as_str() {
+            "formation.jpg" => 2,
+            "empty-sky.jpg" => 0,
+            other => panic!("Copie inattendue {other}"),
+        };
+        assert_eq!(regions.len(), count);
+        assert!(regions.iter().all(|region| region["label_fr"] == "avion"));
+    }
+    assert_eq!(source_manifest(&source), before);
 }
 
 fn check_scheduled_face_proposal(preencoded: bool) {

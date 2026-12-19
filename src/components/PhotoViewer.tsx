@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { viewerImage, viewerPan } from '../viewer-image';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import type { FaceDetection, FaceDetections, FacePersonChoice, PersonOption } from '../face-detection';
-import type { ObjectDetection, ObjectRegions } from '../object-regions';
+import type { ObjectDetection, ObjectStatus } from '../object-regions';
 import errorCodes from '../../contracts/v1/error-codes.json';
 import { analysisErrorDetails } from '../analysis-error';
 import { ActionButton } from './ActionButton';
@@ -136,7 +136,10 @@ function ViewerContents({
   const [previewUrl, setPreviewUrl] = useState<string | null>();
   const [aspectRatio, setAspectRatio] = useState<number>();
   const [imageBox, setImageBox] = useState<{ url: string; width: number; height: number } | null>(null);
-  const [objects, setObjects] = useState<ObjectRegions | null>();
+  const [objectStatus, setObjectStatus] = useState<ObjectStatus>();
+  const [objectRevision, refreshObjects] = useState(0);
+  const objects = objectStatus?.analysis;
+  const objectPending = objectStatus?.state === 'queued' || objectStatus?.state === 'running' || objectStatus?.state === 'paused';
   const [analyzing, setAnalyzing] = useState(false);
   const [objectError, setObjectError] = useState<ReturnType<typeof analysisErrorDetails>>();
   const [hoveredRegion, setHoveredRegion] = useState<string>();
@@ -145,19 +148,30 @@ function ViewerContents({
   useEffect(() => {
     if (!objectDetection) return;
     let active = true;
-    void objectDetection.read(photo.id).then(
-      (result) => { if (active) setObjects(result); },
-      (error) => { if (active) setObjectError(analysisErrorDetails(error)); },
-    );
-    return () => { active = false; };
-  }, [objectDetection, photo.id]);
+    let request = 0;
+    let unsubscribe: (() => void) | undefined;
+    const refresh = () => {
+      const current = ++request;
+      void objectDetection.read(photo.id).then(
+        result => { if (active && current === request) { setObjectStatus(result); setObjectError(undefined); } },
+        error => { if (active && current === request) setObjectError(analysisErrorDetails(error)); },
+      );
+    };
+    void objectDetection.subscribe(refresh).then(stop => {
+      if (!active) return stop();
+      unsubscribe = stop;
+      refresh();
+    }, error => { if (active) setObjectError(analysisErrorDetails(error)); });
+    return () => { active = false; unsubscribe?.(); };
+  }, [objectDetection, photo.id, objectRevision]);
 
   async function analyzeObjects() {
     if (!objectDetection) return;
     setAnalyzing(true);
     setObjectError(undefined);
     try {
-      setObjects(await objectDetection.analyze(photo.id));
+      await objectDetection.analyze(photo.id);
+      refreshObjects(value => value + 1);
     } catch (error) {
       setObjectError(analysisErrorDetails(error));
     } finally {
@@ -396,12 +410,16 @@ function ViewerContents({
           personalText={personalText} regions={photo.regions} />}
         {panel === 'objects' && (
           <div className="grid gap-3 justify-items-start">
-            <ActionButton variant="primary" disabled={analyzing || (objects === undefined && !objectError) || photo.availability !== 'available'}
+            <ActionButton variant="primary" disabled={analyzing || objectPending || (objects === undefined && !objectError) || photo.availability !== 'available'}
               onClick={() => { void analyzeObjects(); }}>
               Analyser les objets
             </ActionButton>
             <p role="status" className="library-muted text-sm">
-              {analyzing ? 'Analyse des objets en cours…' : objectError ? 'Analyse des objets indisponible.'
+              {analyzing ? 'Envoi de la demande…' : objectError || objectStatus?.state === 'failed' ? 'Analyse des objets indisponible.'
+                : objectStatus?.state === 'queued' ? 'Analyse des objets en attente.'
+                : objectStatus?.state === 'running' ? 'Analyse des objets en cours…'
+                : objectStatus?.state === 'paused' ? 'Analyse des objets en pause.'
+                : objectStatus?.state === 'waiting_source' ? 'En attente de la source.'
                 : objects === undefined ? 'Lecture de l’analyse…' : objects === null ? 'Photo non analysée.'
                 : objects.regions.length === 0 ? 'Aucun objet détecté.' : ''}
               {objectError && ` Code ${objectError.code} · diagnostic ${objectError.correlationId}.`}

@@ -31,8 +31,42 @@ impl Library {
         photo_id: &str,
         wake: &BackgroundWake,
     ) -> Result<StoredJob, PublicError> {
+        self.enqueue_detector(photo_id, worker::FACES, "cpu", wake)
+    }
+
+    pub fn request_object_detection(&self, photo_id: &str) -> Result<(), PublicError> {
+        let wake = self.face_import_wake.as_ref().ok_or_else(internal)?;
+        let job =
+            self.enqueue_detector(photo_id, worker::OBJECTS, worker::object_provider()?, wake)?;
+        if matches!(
+            job.checkpoint.state,
+            JobState::Failed | JobState::WaitingSource
+        ) {
+            self.resume_face_job(&job.spec.job_id)
+                .map_err(|_| internal())?;
+        } else {
+            (self.publish_job)(&job);
+        }
+        Ok(())
+    }
+
+    pub fn object_job_state(&self, photo_id: &str) -> Result<Option<&'static str>, PublicError> {
         let file = self.analysis_source(photo_id)?.file;
-        let spec = worker::FACES;
+        self.reader()
+            .map_err(|_| internal())?
+            .object_job_state(&file)
+            .map(|state| state.map(JobState::as_str))
+            .map_err(|_| internal())
+    }
+
+    fn enqueue_detector(
+        &self,
+        photo_id: &str,
+        spec: worker::AnalysisSpec<'static>,
+        provider: &str,
+        wake: &BackgroundWake,
+    ) -> Result<StoredJob, PublicError> {
+        let file = self.analysis_source(photo_id)?.file;
         self.enqueue_background_job(
             &JobSpec {
                 job_id: uuid::Uuid::new_v4().to_string(),
@@ -40,7 +74,7 @@ impl Library {
                 operation: spec.kind.into(),
                 target_id: file.file_id,
                 target_revision: file.revision,
-                configuration: format!("{}/{}/cpu", spec.model, spec.model_version),
+                configuration: format!("{}/{}/{provider}", spec.model, spec.model_version),
             },
             wake,
         )
@@ -256,7 +290,7 @@ impl Library {
                 dispatcher,
                 local_now,
                 publish,
-                |_, policy, local| {
+                |_, policy, local, _| {
                     let now = std::time::Instant::now();
                     policy.observe(
                         now,
@@ -277,7 +311,7 @@ impl Library {
             dispatcher,
             local_now,
             publish,
-            RestSampler::wait_for_cpu,
+            RestSampler::wait_for_backend,
         )
     }
 
@@ -290,11 +324,17 @@ impl Library {
             &mut RestSampler,
             &mut BackgroundPolicy,
             NaiveDateTime,
+            ComputeBackend,
         ) -> Option<BatchWait>,
     ) -> io::Result<()> {
-        self.dispatch_face_jobs_with_admission(dispatcher, local_now, publish, |model, now| {
-            self.with_background_policy(|policy| sample(model, policy, now))
-        })
+        self.dispatch_face_jobs_with_admission(
+            dispatcher,
+            local_now,
+            publish,
+            |model, now, backend| {
+                self.with_background_policy(|policy| sample(model, policy, now, backend))
+            },
+        )
     }
 
     /// Réévalue l'admission avant chaque prise en charge, y compris après un réveil.
@@ -305,9 +345,12 @@ impl Library {
         local_now: impl FnMut() -> NaiveDateTime,
         publish: impl FnMut(&StoredJob),
     ) -> io::Result<()> {
-        self.dispatch_face_jobs_with_admission(dispatcher, local_now, publish, |model, now| {
-            Ok(model.wait_for_cpu(policy, now))
-        })
+        self.dispatch_face_jobs_with_admission(
+            dispatcher,
+            local_now,
+            publish,
+            |model, now, backend| Ok(model.wait_for_backend(policy, now, backend)),
+        )
     }
 
     fn dispatch_face_jobs_with_admission(
@@ -315,7 +358,11 @@ impl Library {
         dispatcher: BackgroundDispatcher,
         local_now: impl FnMut() -> NaiveDateTime,
         mut publish: impl FnMut(&StoredJob),
-        mut admission: impl FnMut(&mut RestSampler, NaiveDateTime) -> io::Result<Option<BatchWait>>,
+        mut admission: impl FnMut(
+            &mut RestSampler,
+            NaiveDateTime,
+            ComputeBackend,
+        ) -> io::Result<Option<BatchWait>>,
     ) -> io::Result<()> {
         use super::background_jobs::BackgroundWork;
         self.dispatch_selected_jobs(
@@ -323,6 +370,9 @@ impl Library {
             local_now,
             |reader| {
                 let mut job = self.select_job(reader, worker::FACES.kind)?;
+                if job.is_none() {
+                    job = reader.next_background_job(worker::OBJECTS.kind)?;
+                }
                 if job.is_none() && worker::has_sface_runtime() {
                     job = reader.next_background_job("sface")?;
                 }
@@ -348,7 +398,16 @@ impl Library {
                 };
                 let run_now = matches!(&work, BackgroundWork::Job(job) if job.run_now);
                 if !run_now {
-                    if let Some(wait) = admission(&mut model, now)? {
+                    let backend = match &work {
+                        BackgroundWork::Job(job)
+                            if job.spec.operation == worker::OBJECTS.kind
+                                && job.spec.configuration.ends_with("/DmlExecutionProvider") =>
+                        {
+                            ComputeBackend::Gpu
+                        }
+                        _ => ComputeBackend::Cpu,
+                    };
+                    if let Some(wait) = admission(&mut model, now, backend)? {
                         return Ok(DispatchStep::Waiting(wait));
                     }
                 }
@@ -366,7 +425,9 @@ impl Library {
                 let spec = worker::FACES;
                 let encoding = job.spec.operation == "sface";
                 let matching = job.spec.operation == "face-match";
-                if !encoding
+                let objects = job.spec.operation == worker::OBJECTS.kind;
+                if !objects
+                    && !encoding
                     && !matching
                     && (job.spec.operation != spec.kind
                         || job.spec.configuration
@@ -390,7 +451,7 @@ impl Library {
                 let finished = if encoding {
                     self.run_sface_batch(&running)?
                 } else {
-                    self.run_face_batch(&running)?
+                    self.run_detection_batch(&running, objects)?
                 };
                 publish(&finished);
                 Ok(DispatchStep::NextBatch)
@@ -493,7 +554,7 @@ impl Library {
     }
 
     /// Le consommateur détient le verrou du modèle pendant cette opération.
-    fn run_face_batch(&self, running: &StoredJob) -> io::Result<StoredJob> {
+    fn run_detection_batch(&self, running: &StoredJob, objects: bool) -> io::Result<StoredJob> {
         let location = self
             .reader()?
             .gallery_original_by_file(&running.spec.target_id)
@@ -506,8 +567,19 @@ impl Library {
             })
             .ok_or_else(|| PublicError::from_code("REVISION_CONFLICT"))
             .and_then(|item| {
-                self.face_analysis_for(item)
-                    .map(|analysis| (&item.file, analysis))
+                let analysis = if objects {
+                    let spec = worker::OBJECTS;
+                    let provider = worker::object_provider()?;
+                    if running.spec.configuration
+                        != format!("{}/{}/{provider}", spec.model, spec.model_version)
+                    {
+                        return Err(PublicError::from_code("VERSION_MISMATCH"));
+                    }
+                    self.object_analysis_for(item)?
+                } else {
+                    self.face_analysis_for(item)?
+                };
+                Ok((&item.file, analysis))
             });
         match outcome {
             Ok((file, analysis)) => self.store_job_checkpoint(
@@ -549,10 +621,7 @@ impl Library {
         let _model = self.interactive_model()?;
         let location = self.analysis_source(photo_id)?;
         let file = &location.file;
-        let analysis = self
-            .infer_image(&location, worker::OBJECTS)?
-            .into_object_analysis()
-            .map_err(worker::preview_worker_error)?;
+        let analysis = self.object_analysis_for(&location)?;
         self.publish_image_analysis(file, &analysis)?;
         // CAT-007 conserve un résultat déjà publié pour le même modèle et contenu.
         let stored = self
@@ -561,6 +630,16 @@ impl Library {
         let regions: Vec<IgnoredAny> =
             serde_json::from_str(&stored.payload_json).map_err(|_| internal())?;
         Ok(regions.len())
+    }
+
+    fn object_analysis_for(&self, location: &GalleryOriginal) -> Result<Analysis, PublicError> {
+        match self.stored_image_analysis(&location.file, worker::OBJECTS)? {
+            Some(stored) => Ok(stored),
+            None => self
+                .infer_image(location, worker::OBJECTS)?
+                .into_object_analysis()
+                .map_err(worker::preview_worker_error),
+        }
     }
 
     /// Encode le fichier principal avec SigLIP 2 et conserve un vecteur par contenu et modèle.

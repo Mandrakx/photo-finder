@@ -77,6 +77,20 @@ fn installed_runtime() -> Option<std::path::PathBuf> {
         .and_then(|path| path.parent().map(|p| p.join("worker-runtime")))
 }
 
+pub(crate) fn object_provider() -> Result<&'static str, PublicError> {
+    #[cfg(windows)]
+    if let Some(dir) = installed_runtime() {
+        let provider = std::fs::read_to_string(dir.join("provider.txt"))
+            .map_err(|_| PublicError::from_code("INTERNAL_ERROR"))?;
+        return match provider.trim() {
+            "CPUExecutionProvider" => Ok("CPUExecutionProvider"),
+            "DmlExecutionProvider" => Ok("DmlExecutionProvider"),
+            _ => Err(PublicError::from_code("VERSION_MISMATCH")),
+        };
+    }
+    Err(PublicError::from_code("INTERNAL_ERROR"))
+}
+
 /// Start RT-DETR for one or two UUIDs of JPEG previews already staged by the host.
 /// The worker receives only these tokens and accepts them for this session.
 #[cfg(windows)]

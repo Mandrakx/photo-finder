@@ -280,12 +280,12 @@ impl CatalogWriter {
         self.write(|tx| {
             let changed = tx.execute(
                 "UPDATE main.background_jobs SET state='paused', sequence=sequence+1
-                 WHERE job_id=?1 AND operation IN ('faces','sface') AND state IN ('queued','waiting_source')",
+                 WHERE job_id=?1 AND operation IN ('faces','sface','objects') AND state IN ('queued','waiting_source')",
                 [job_id],
             )?;
             Ok(load_job(tx, job_id)
                 .optional()?
-                .filter(|job| matches!(job.spec.operation.as_str(), "faces" | "sface"))
+                .filter(|job| matches!(job.spec.operation.as_str(), "faces" | "sface" | "objects"))
                 .map(|job| (job, changed == 1)))
         })
     }
@@ -297,7 +297,8 @@ impl CatalogWriter {
             let changed = tx.execute(
                 "UPDATE main.background_jobs SET state='queued', sequence=sequence+1,
                      failed=CASE WHEN state='failed' THEN 0 ELSE failed END
-                 WHERE job_id=?1 AND operation IN ('faces','sface') AND state IN ('paused','failed')",
+                 WHERE job_id=?1 AND operation IN ('faces','sface','objects')
+                   AND (state IN ('paused','failed') OR (operation='objects' AND state='waiting_source'))",
                 [job_id],
             )?;
             if changed == 0 {
@@ -320,6 +321,18 @@ impl CatalogWriter {
 }
 
 impl CatalogReader {
+    pub fn object_job_state(&mut self, file: &crate::FileLocation) -> Result<Option<JobState>> {
+        self.snapshot(|db| {
+            db.query_row(
+                "SELECT state FROM background_jobs WHERE source_id=?1 AND operation='objects'
+                 AND target_id=?2 AND target_revision=?3 ORDER BY rowid DESC LIMIT 1",
+                params![file.source_id, file.file_id, file.revision],
+                |row| row.get(0),
+            )
+            .optional()
+        })
+    }
+
     pub fn unfinished_face_jobs(&mut self) -> Result<Vec<StoredJob>> {
         self.unfinished_jobs(Some("faces"))
     }
@@ -425,7 +438,7 @@ impl CatalogReader {
 }
 
 pub(crate) fn insert_job(connection: &Connection, job: &JobSpec) -> Result<()> {
-    let (stage, total) = if job.operation == "faces" {
+    let (stage, total) = if matches!(job.operation.as_str(), "faces" | "objects") {
         (JobStage::Analysis, Some(1))
     } else {
         (JobStage::Discovery, None)

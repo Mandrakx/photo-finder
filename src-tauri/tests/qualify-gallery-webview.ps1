@@ -20,6 +20,7 @@ param(
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobViewerClose,
     [Parameter(Mandatory, ParameterSetName='Schedule')][switch]$ScheduleSettings,
     [Parameter(Mandatory, ParameterSetName='Cuda')][string]$CudaPython,
+    [Parameter(Mandatory, ParameterSetName='ScheduledObjects')][string]$ScheduledObjectsRoot,
     [string]$Project = (Split-Path (Split-Path $PSScriptRoot)),
     [string]$FrontendDist = (Join-Path $Project 'dist'),
     [Parameter(ParameterSetName='Gallery')][string]$SemanticQualificationRoot,
@@ -104,6 +105,10 @@ try {
         $exe = Join-Path $base 'photo-finder.exe'
         [IO.File]::Copy($binary, $exe, $false)
         $launch = @{ AppExecutable = $exe; RuntimeRoot = $RuntimeRoot; SemanticQualificationRoot = $SemanticQualificationRoot; FolderTree = $FolderTree }
+        if ($ScheduledObjectsRoot) {
+            $launch.ScheduledObjectsRoot = $ScheduledObjectsRoot
+            $launch.RuntimeRoot = Join-Path $ScheduledObjectsRoot 'worker-runtime'
+        }
         if ($CudaPython) { $launch.CudaPython = (Resolve-Path -LiteralPath $CudaPython).Path }
         if ($ScheduleSettings) { $launch.ScheduleSettings = $true }
         if ($FaceJobFixtures) { $launch.FaceJobFixtures = $FaceJobFixtures }

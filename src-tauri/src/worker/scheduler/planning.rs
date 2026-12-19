@@ -75,14 +75,6 @@ struct RestWindow {
 }
 
 impl RestSampler {
-    pub(crate) fn wait_for_cpu(
-        &mut self,
-        policy: &mut BackgroundPolicy,
-        local_now: NaiveDateTime,
-    ) -> Option<BatchWait> {
-        self.wait_for_backend(policy, local_now, ComputeBackend::Cpu)
-    }
-
     pub(crate) fn wait_for_backend(
         &mut self,
         policy: &mut BackgroundPolicy,

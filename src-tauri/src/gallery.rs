@@ -173,6 +173,9 @@ pub(crate) async fn with_library<T: Send + 'static>(
     tauri::async_runtime::spawn_blocking(move || {
         let app = window.app_handle().clone();
         let library = window.state::<Gallery>().library(&profile, move |job| {
+            if job.spec.operation == "objects" && app.emit("object_job_changed", ()).is_err() {
+                crate::diagnostics::record("OBJECT_JOB_EMIT_FAILED");
+            }
             if job.spec.operation == "face-match"
                 && matches!(
                     job.checkpoint.state,
@@ -554,15 +557,30 @@ pub(crate) async fn photo_object_regions(
 }
 
 #[tauri::command]
+pub(crate) async fn photo_object_state(
+    window: WebviewWindow,
+    photo_id: String,
+) -> Result<Value, PublicError> {
+    if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    with_image_analysis(window, "objects.read", move |library| {
+        let state = library.object_job_state(&photo_id)?;
+        Ok(json!({ "state": state, "analysis": library.object_regions(&photo_id)? }))
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn analyze_photo_objects(
     window: WebviewWindow,
     photo_id: String,
-) -> Result<usize, PublicError> {
+) -> Result<(), PublicError> {
     if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }
     with_image_analysis(window, "objects.analyze", move |library| {
-        library.analyze_objects(&photo_id)
+        library.request_object_detection(&photo_id)
     })
     .await
 }

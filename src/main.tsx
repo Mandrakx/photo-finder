@@ -11,7 +11,7 @@ import { StatusMessage } from './components/StatusMessage';
 import { createDetailLookup, type UpdatePersonalTag, type UpdatePersonalText } from './photo-details';
 import { createPhotoImageLoader } from './photo-image-loader';
 import type { FaceDetection } from './face-detection';
-import { createObjectDetection } from './object-regions';
+import type { ObjectDetection } from './object-regions';
 import type { SearchTransport } from './library-search';
 import { createIndexingMonitor, type IndexingTransport, type IndexingView } from './indexing-monitor';
 import './index.css';
@@ -44,10 +44,11 @@ function nativeImageLoader(command: 'photo_thumbnail' | 'photo_preview') {
 }
 const loadThumbnail = nativeImageLoader('photo_thumbnail');
 const loadPreview = nativeImageLoader('photo_preview');
-const objectDetection = createObjectDetection(
-  (photoId) => invoke('photo_object_regions', { photoId }),
-  (photoId) => invoke('analyze_photo_objects', { photoId }),
-);
+const objectDetection: ObjectDetection = {
+  read: (photoId) => invoke('photo_object_state', { photoId }),
+  analyze: (photoId) => invoke('analyze_photo_objects', { photoId }),
+  subscribe: (refresh) => listen('object_job_changed', refresh),
+};
 const faceDetection: FaceDetection = {
   read: (photoId) => invoke('photo_face_detections', { photoId }),
   analyze: (photoId) => invoke('analyze_photo_faces', { photoId }),

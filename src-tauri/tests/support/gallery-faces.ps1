@@ -1,5 +1,5 @@
 # The group is stored in portrait orientation with EXIF 6; its upright image is 2:1.
-function Open-FaceFixture([string]$stem, [string]$extension = 'jpg') {
+function Open-FaceFixture([string]$stem, [string]$extension = 'jpg', [string]$panelName = 'Visages') {
     $label = if ($stem -eq 'visage-illisible') { "Miniature indisponible $stem.jpg" } else { "$stem.$extension" }
     $tile = Named (Named $app 'Photos') $label
     [void][GalleryWindows]::SetForegroundWindow($app.Current.NativeWindowHandle)
@@ -10,7 +10,7 @@ function Open-FaceFixture([string]$stem, [string]$extension = 'jpg') {
     $null = Click-Control (Named $app 'Ouvrir la visionneuse')
     $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
     $null = Named $viewer "$stem.$extension"
-    $button = Named $viewer 'Visages'
+    $button = Named $viewer $panelName
     $panel = Get-Pattern $button ([Windows.Automation.TogglePattern]::Pattern)
     if ($panel.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { $panel.Toggle() }
     $viewer

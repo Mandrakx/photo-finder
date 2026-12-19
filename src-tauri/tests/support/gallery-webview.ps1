@@ -10,6 +10,7 @@ param(
     [string]$FacePairAlbum,
     [switch]$GroupSelection,
     [switch]$ScheduledReview,
+    [string]$ScheduledObjectsRoot,
     [string]$FaceJobFixtures,
     [string]$CudaPython,
     [switch]$ScheduleSettings,
@@ -142,7 +143,11 @@ if (!$FacePairAlbum -and !$FaceAlbum -and !$FaceFixtures -and !$ScheduleSettings
 }
 
 $source = New-Item -ItemType Directory -Path (Join-Path $base 'photos-recette')
-if ($FaceJobFixtures) {
+if ($ScheduledObjectsRoot) {
+    foreach ($name in 'formation.jpg','empty-sky.jpg') {
+        [IO.File]::Copy((Join-Path $ScheduledObjectsRoot "source/$name"), (Join-Path $source $name))
+    }
+} elseif ($FaceJobFixtures) {
     foreach ($name in 'S69-31739.jpg','iss045e019776.jpg') {
         [IO.File]::Copy((Resolve-Path -LiteralPath (Join-Path $FaceJobFixtures $name)).Path, (Join-Path $source $name), $false)
     }
@@ -279,7 +284,7 @@ function Submit-Search([string]$text, [string]$exact, [string]$expected) {
 . (Join-Path $PSScriptRoot 'gallery-viewer.ps1')
 . (Join-Path $PSScriptRoot 'gallery-tags.ps1')
 . (Join-Path $PSScriptRoot 'gallery-text.ps1')
-if ($FacePairAlbum -or $FaceFixtures -or $FaceAlbum) {
+if ($FacePairAlbum -or $FaceFixtures -or $FaceAlbum -or $ScheduledObjectsRoot) {
     . (Join-Path $PSScriptRoot 'gallery-faces.ps1')
     $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
     try {
@@ -550,7 +555,7 @@ try {
         }
     }
     foreach ($pass in $passes) {
-        if ($ScheduledReview -and $pass -eq 2) {
+        if (($ScheduledReview -and $pass -eq 2) -or ($ScheduledObjectsRoot -and $pass -eq 1)) {
             $now = Get-Date
             $opening = $now.Date.AddHours($now.Hour).AddMinutes($now.Minute + 2)
             $culture = [cultureinfo]::InvariantCulture
@@ -730,6 +735,32 @@ try {
                     throw 'Conditions de faible utilisation inattendues.'
                 }
                 Write-Output "PID $($process.Id) · passage $pass, horaires, inactivité et seuils vérifiés."
+                continue
+            }
+            if ($ScheduledObjectsRoot) {
+                $viewer = Open-FaceFixture 'formation' 'jpg' 'Objets détectés'
+                $python = Join-Path $runtime 'python.exe'
+                if ($pass -eq 1) {
+                    $null = Named $viewer 'Photo non analysée.'
+                    Click-Control (Named $viewer 'Analyser les objets')
+                    $null = Named $viewer 'Analyse des objets en attente.'
+                    $job = Read-JobRows $python "SELECT state, attempts FROM background_jobs WHERE operation='objects'"
+                    $analyses = Read-JobRows $python "SELECT count(*) AS n FROM analyses WHERE kind='objects'"
+                    if ($job.state -ne 'queued' -or $job.attempts -ne 0 -or $analyses.n -ne 0 -or (Get-Date) -ge $opening) {
+                        throw 'Attente hors créneau sans inférence attendue.'
+                    }
+                    Write-Output "PID $($process.Id) · demande en attente à $(Get-Date -Format HH:mm:ss), ouverture à $($opening.ToString('HH:mm'))."
+                }
+                $zones = Named $viewer 'Zones détectées' 150
+                $items = $zones.FindAll($scope, [Windows.Automation.PropertyCondition]::new(
+                    $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem))
+                if ($items.Count -ne 2 -or (Get-Date) -lt $opening) { throw 'Deux régions attendues après ouverture.' }
+                foreach ($item in $items) { $null = Named $item 'avion' }
+                $job = Read-JobRows $python "SELECT state, attempts, completed FROM background_jobs WHERE operation='objects'"
+                if ($job.state -ne 'completed' -or $job.attempts -ne 1 -or $job.completed -ne 1) {
+                    throw 'Une publication en une tentative attendue.'
+                }
+                Write-Output "PID $($process.Id) · deux avions visibles à $(Get-Date -Format HH:mm:ss.fff), une tentative."
                 continue
             }
             if ($ScheduledReview) {

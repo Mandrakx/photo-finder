@@ -12,24 +12,13 @@ export type ObjectRegions = {
   }[];
 };
 
-export type ObjectDetection = {
-  read: (photoId: string) => Promise<ObjectRegions | null>;
-  analyze: (photoId: string) => Promise<ObjectRegions | null>;
+export type ObjectStatus = {
+  analysis: ObjectRegions | null;
+  state: 'queued' | 'running' | 'completed' | 'failed' | 'waiting_source' | 'paused' | null;
 };
 
-export function createObjectDetection(
-  read: ObjectDetection['read'],
-  analyze: (photoId: string) => Promise<number>,
-): ObjectDetection {
-  const pending = new Map<string, Promise<ObjectRegions | null>>();
-  return {
-    read: (photoId) => pending.get(photoId) ?? read(photoId),
-    analyze: (photoId) => {
-      const current = pending.get(photoId);
-      if (current) return current;
-      const result = analyze(photoId).then(() => read(photoId)).finally(() => pending.delete(photoId));
-      pending.set(photoId, result);
-      return result;
-    },
-  };
-}
+export type ObjectDetection = {
+  read: (photoId: string) => Promise<ObjectStatus>;
+  analyze: (photoId: string) => Promise<void>;
+  subscribe: (refresh: () => void) => Promise<() => void>;
+};
