@@ -22,7 +22,7 @@
 
 **[AI-011](implementation-plan.md#ai-011) · P0 · À lancer en parallèle de FAC-001.** A3 réalise la politique de calcul, A8 les paramètres et A0 le raccordement. Appliquer [ADR-0034](../adr/0034-background-scheduling.md) avant de généraliser l’analyse de fond aux anciens albums. Le premier affichage sur une photo reste indépendant.
 
-- [ ] Ajouter dans Paramètres → Performances l’interrupteur « Planifier les calculs lourds ». Conserver les préférences désactivées et afficher la prochaine condition de reprise.
+- [x] Ajouter dans Paramètres → Performances l’interrupteur « Planifier les calculs lourds ». Conserver les préférences désactivées et afficher la prochaine condition de reprise.
 - [x] Implémenter les trois modes avec horloge et mesures de charge remplaçables en test. Permettre plusieurs plages hebdomadaires, les créneaux nocturnes et des seuils d’inactivité, de charge CPU et GPU.
 - [ ] Vérifier la règle avant le chargement du modèle et chaque lot, y compris les reprises sur CPU. Appliquer aux analyses faciales, aux autres modèles et aux calculs massifs hors worker. Finir le lot en cours puis rendre les ressources disponibles.
 - [ ] Distinguer « demande enregistrée », « en attente », « en cours » et « terminé ». Afficher le motif et permettre « Exécuter maintenant » pour une seule demande. Une pause manuelle garde la priorité.
@@ -44,7 +44,7 @@ Rejouer sur Windows avec des copies isolées, pour les visages et un second trai
 | Plage du lundi 22 h au mardi 7 h | Bornes, plusieurs plages et prochaine ouverture vérifiées par les tests de politique. U03-AV et AX couvrent l’ouverture et la fermeture sur la file YuNet. Reste à observer la nomination de Léa hors créneau et le report du rapprochement qui en découle. |
 | Faible utilisation | U03-BA et BB couvrent le repos puis le retour de l’activité sur CPU. U06-B observe sur RTX 3090 le motif GPU puis la publication. U06-C à G mesurent recherche, attente, calcul, suspension et restitution des ressources entre lots. |
 | Mode combiné et dérogation | U03-BC vérifie les deux conditions sur CPU. U06-H à J vérifient la dérogation sur YuNet et sur le calcul matriciel CUDA. Le travail voisin reste en attente, la pause manuelle et les réglages sont conservés. |
-| Modification pendant l’attente | U03-AS et U06-A/I vérifient la réévaluation et la pause. Performances expose deux activations indépendantes. L’interrupteur général qui conserve le mode choisi reste à livrer. |
+| Modification pendant l’attente | U03-AS et U06-A/I vérifient la réévaluation et la pause. U06-L vérifie sur un ancien profil combiné la levée des deux restrictions par l’interrupteur général, la conservation de la pause et le retour du motif horaire après redémarrage et réactivation. |
 | Veille, changement d’heure et redémarrage | Le test d’horloge revient sur une heure antérieure. U03-BN retrouve la pause et la publication précédente après redémarrage. Il reste à réunir saut d’heure et file persistante dans la recette de reprise après veille. |
 
 Les 18 tests de politique, horaires, réveil et préférences du journal `target/plan-unique/u06-k-policy.log` ont réussi. Les [preuves U06](plan-action-unique.md) identifient les journaux CPU et GPU. Le second traitement intensif qualifié est le calcul matriciel du pilote CUDA. La couverture des autres producteurs applicatifs reste à établir.
