@@ -25,12 +25,15 @@ def main() -> int:
                        help="Détecter les visages d'un aperçu JPEG reçu sur stdin (CPU)")
     model.add_argument("--sface-preview", nargs=2, metavar=("JETON", "OCTETS"),
                        help="Encoder les cadres YuNet d'un aperçu JPEG reçu sur stdin (CPU)")
+    model.add_argument("--arcface-preview", nargs=2, metavar=("JETON", "OCTETS"),
+                       help="Encoder les cadres d'un aperçu avec le modèle ArcFace local (CPU)")
     args = parser.parse_args()
     preview_options = {
         "--rt-detr-preview": args.rt_detr_preview,
         "--siglip2-preview": args.siglip2_preview,
         "--yunet-preview": args.yunet_preview,
         "--sface-preview": args.sface_preview,
+        "--arcface-preview": args.arcface_preview,
     }
     option = next((name for name, value in preview_options.items() if value), None)
     if option:
@@ -50,6 +53,16 @@ def main() -> int:
         if args.sface_preview:
             from faces.stdio_encoder import serve_preview
 
+            return serve_preview(token, size)
+
+        if args.arcface_preview:
+            try:
+                from faces.stdio_arcface import serve_preview
+            except ModuleNotFoundError as error:
+                if error.name not in ("faces", "faces.stdio_arcface"):
+                    raise
+                print("Module ArcFace facultatif absent du runtime.", file=sys.stderr)
+                return 2
             return serve_preview(token, size)
 
         if args.yunet_preview:
