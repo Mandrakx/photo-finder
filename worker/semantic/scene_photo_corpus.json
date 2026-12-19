@@ -310,5 +310,439 @@
       "expected": [],
       "observation": "Portrait extérieur en gros plan, visage maquillé"
     }
-  ]
+  ],
+  "u07_4": {
+    "calibration": [
+      {
+        "image_id": "7e4384888b77e075",
+        "sha256": "9d0e969cfcc3651426b1d79a3f373b2991564bb64b9f8820ad749303f8577eb1",
+        "expected": [
+          "beach"
+        ],
+        "observation": "Banc de sable blanc entre deux étendues de mer turquoise"
+      },
+      {
+        "image_id": "42f0f788afccb386",
+        "sha256": "4f85d32b0729ce3eda5cf6287def79279bc9ac51761aa401294b78f1f8e5cec5",
+        "expected": [
+          "beach",
+          "activity"
+        ],
+        "observation": "Personne pilotant un cerf-volant sur le sable en bord de mer"
+      },
+      {
+        "image_id": "056252771622aa78",
+        "sha256": "420e84098e4afe2c6f3e6a11651cb31abac8152ecce31645a8f0be9eb527fcd7",
+        "expected": [
+          "garden"
+        ],
+        "observation": "Jardin entretenu avec massifs et bancs en bois"
+      },
+      {
+        "image_id": "ae60932fd8935c33",
+        "sha256": "5b0db9bf7fc2a70e7b868533eea2ccbc3d792c3fa1de0a800b263aebe807f97a",
+        "expected": [
+          "building",
+          "garden"
+        ],
+        "observation": "Serre vitrée et plantations de jardin botanique"
+      },
+      {
+        "image_id": "af5cfd0de82825c9",
+        "sha256": "82d055788a1607234006ea3db6ec72208c64eb236ceef51c5cd61bcd30ab36d1",
+        "expected": [
+          "building"
+        ],
+        "observation": "Façades et tours à pignons vues de la rue"
+      },
+      {
+        "image_id": "473749ee9d8714d4",
+        "sha256": "66b56a71cb33ad8a70fbf0a518813823cab7656c3f2ab816ad7b6d5ef9c89610",
+        "expected": [
+          "building",
+          "countryside"
+        ],
+        "observation": "Hangar agricole avec bottes de foin dans un champ"
+      },
+      {
+        "image_id": "e534602bcbde5c64",
+        "sha256": "ed77af412c3171df598fd44cbd8d50bb9cdf18b9b2aadb9178d0575d5eb88d9b",
+        "expected": [
+          "meal"
+        ],
+        "observation": "Portion de lasagnes servie sur une assiette"
+      },
+      {
+        "image_id": "9dccf45b7dbfe493",
+        "sha256": "bd6361412a275137c3d69391c8242d4170e410fe29b618cd556c1c4bf2cbb578",
+        "expected": [
+          "meal"
+        ],
+        "observation": "Assiette de rouleaux de printemps"
+      },
+      {
+        "image_id": "0ca06a9280f4d1ae",
+        "sha256": "28dc21284b0fee2ff1bf8b16ce36280292d77cada4876c8b44d07ee6612a4a6b",
+        "expected": [
+          "event"
+        ],
+        "observation": "Portrait en pied de deux mariés en tenue de cérémonie"
+      },
+      {
+        "image_id": "a732a67d4fb0eef9",
+        "sha256": "ba43121b1803289975ce34ed5df6da776d28357996896bd74f608bc53361978d",
+        "expected": [
+          "event",
+          "activity"
+        ],
+        "observation": "Danseuses en costume pendant un défilé"
+      },
+      {
+        "image_id": "2bd2581bf980028b",
+        "sha256": "0c910dc7ba63f003ed8a1643c2e72864898337cc9ab27d36b91c647f643beb4e",
+        "expected": [
+          "activity"
+        ],
+        "observation": "Joueur de tennis en plein service"
+      },
+      {
+        "image_id": "a113ae5351daa7d6",
+        "sha256": "71419577f5b3f63f2b61a68e3baee1df129e86e117ea57ab3389ccb0fe198559",
+        "expected": [
+          "activity",
+          "lake"
+        ],
+        "observation": "Kayakiste avançant sur un plan d’eau bordé d’arbres"
+      },
+      {
+        "image_id": "b699b112311b992e",
+        "sha256": "93c3f1ddbc8b3f7b9d25835dec53c0633a9d498dddba96888043ebe3fe420327",
+        "expected": [
+          "city"
+        ],
+        "observation": "Boulevard urbain à voies multiples et immeubles"
+      },
+      {
+        "image_id": "7aef8ea403408bdc",
+        "sha256": "84e18dc6b3096e3661b0b4052ce5b3e7dda364dd5fd48fc5b25bdc5ae0111cb5",
+        "expected": [
+          "city"
+        ],
+        "observation": "Ligne de tours urbaines de nuit"
+      },
+      {
+        "image_id": "ce9effe4843c4867",
+        "sha256": "b94cc3aca7d9dceb4b9040a4b1620b32794793e08d9a729cb6ecb2c1eb25955d",
+        "expected": [
+          "countryside",
+          "landscape"
+        ],
+        "observation": "Tracteur au milieu d’un vaste champ labouré"
+      },
+      {
+        "image_id": "b31d18d2f848d651",
+        "sha256": "11244fcb199119326dad6a88f0f41a56bfdbed914620dc9b6c6fc0eced091c53",
+        "expected": [
+          "countryside",
+          "landscape"
+        ],
+        "observation": "Moulin au milieu d’une prairie ouverte"
+      },
+      {
+        "image_id": "ecc08e62c7949f89",
+        "sha256": "d5e9976be1f0366b74715c6fcc4c6a8de01b3ebbed318fdaea5026357d97a410",
+        "expected": [
+          "forest"
+        ],
+        "observation": "Torrent entre deux versants boisés"
+      },
+      {
+        "image_id": "f2fad33d142e46aa",
+        "sha256": "1b8f095686c3774e587033725e62bd6da504712f8e72768b2c00f4dcf11a9696",
+        "expected": [
+          "forest"
+        ],
+        "observation": "Sous-bois de feuillus sans feuilles"
+      },
+      {
+        "image_id": "3a6518dcfc8a4bd0",
+        "sha256": "ea0882ca8c23b60d7b818dc653aa2964ec331510004fabb4e1678b0031505322",
+        "expected": [
+          "forest",
+          "tropical_forest"
+        ],
+        "observation": "Sous-bois dense de palmes et de lianes"
+      },
+      {
+        "image_id": "1d00c398141bcb04",
+        "sha256": "ea82b63b8a16a409fce837a926ecd8d47b979323c836811d572272ad40119840",
+        "expected": [
+          "forest",
+          "tropical_forest"
+        ],
+        "observation": "Passerelle devant une végétation dense à grandes lianes"
+      },
+      {
+        "image_id": "c0316392ea0f9036",
+        "sha256": "3880ebb91dffe37dad3f6f69682718d39266bc82ebf85ce15fb5a0b5d205d69e",
+        "expected": [
+          "lake",
+          "landscape",
+          "mountain"
+        ],
+        "observation": "Lacs bleus dominés par le relief"
+      },
+      {
+        "image_id": "e2c01a998745f704",
+        "sha256": "fe9c660c32069fb5d9153b826975484542c6fad0f4026e651603a401ef41da3b",
+        "expected": [
+          "landscape",
+          "mountain"
+        ],
+        "observation": "Vue de cimes enneigées"
+      },
+      {
+        "image_id": "35875c388efcddf0",
+        "sha256": "8826cc59298ae7a375b35ea94dcc0c6920d05ff8c026905876d3ab7f7957c85c",
+        "expected": [],
+        "observation": "Arrière de voiture en gros plan"
+      },
+      {
+        "image_id": "971296ff17028502",
+        "sha256": "325b85b67fecdaa4615d32fd0b209b1e2967c01685c3211413870f39e4f187f1",
+        "expected": [],
+        "observation": "Vélo immobile cadré de profil"
+      },
+      {
+        "image_id": "7b186350226b9ee7",
+        "sha256": "b1a3170e6fb41edc25c99fafd931713c8f6a117b20de2430d981298f6578c091",
+        "expected": [],
+        "observation": "Intérieur sombre d’une galerie avec cloches"
+      },
+      {
+        "image_id": "030484a0c0f285f6",
+        "sha256": "c51fc2b4fc963b502fce6d9a7d75d840efd893b740a14ee6e3be054de09686b1",
+        "expected": [],
+        "observation": "Régime de fruits cadré sur le tronc"
+      }
+    ],
+    "validation": [
+      {
+        "image_id": "7e38a4ff5959f515",
+        "sha256": "00d402c799199c4bd2696de548a6e473bdb637c2b5de572e56e7feb8e431d25a",
+        "expected": [
+          "beach",
+          "activity"
+        ],
+        "observation": "Deux personnes nagent dans les vagues près du sable"
+      },
+      {
+        "image_id": "22aca783bb6470af",
+        "sha256": "b1062c7fce556720e22f379039c693ebc847c29444662cc9c8957dc4d72f3092",
+        "expected": [
+          "beach",
+          "landscape"
+        ],
+        "observation": "Vue large d’une plage à marée basse en noir et blanc"
+      },
+      {
+        "image_id": "003e1e6baff436f7",
+        "sha256": "b3d90d4ebb80d9cff85dc2866f18dc2f483154147eba9e3a28718149629975e4",
+        "expected": [
+          "garden"
+        ],
+        "observation": "Jardin de rocaille et bacs plantés"
+      },
+      {
+        "image_id": "8dbabb9342cf8f77",
+        "sha256": "76a84b196bc9bbbf8aa1419620230b431dad509621a1263c3238bd381d5f765d",
+        "expected": [
+          "garden"
+        ],
+        "observation": "Arbuste en fleurs dans un jardin aménagé avec clôture"
+      },
+      {
+        "image_id": "0ba9d2cc31b93d70",
+        "sha256": "3c15b5f69c8bbe60660203a994866ee443a07ff5e15bd74e03a4af9da3ae6b1c",
+        "expected": [
+          "building"
+        ],
+        "observation": "Façade d’un pub avec terrasse"
+      },
+      {
+        "image_id": "3632d975bd623167",
+        "sha256": "c5d0f6b847c8945c326cea08d2af002bf2b2e55179c979a841e92479f06950e8",
+        "expected": [
+          "countryside",
+          "building"
+        ],
+        "observation": "Grange isolée en bois au bord d’un champ"
+      },
+      {
+        "image_id": "0013e81caff9a7b2",
+        "sha256": "edc62f5dea6cf155ce10e6edc9345a92bb0a9a844a91c1129ba2b5910066284a",
+        "expected": [
+          "meal"
+        ],
+        "observation": "Plat servi au centre d’une assiette blanche"
+      },
+      {
+        "image_id": "0f27e0df96cffb89",
+        "sha256": "dff8402525c32355007bfd518a3e2b37d784adacba60b492d53d960ac0d9dccd",
+        "expected": [
+          "meal"
+        ],
+        "observation": "Garniture de poisson et légumes sur une galette servie"
+      },
+      {
+        "image_id": "fbde77a07ece0cc0",
+        "sha256": "70662dbb17d1bbf190d01da6df341d805693f71c54172b64fd9d197948eed534",
+        "expected": [
+          "event"
+        ],
+        "observation": "Cérémonie de mariage autour de deux personnes"
+      },
+      {
+        "image_id": "2c882bb77d83c849",
+        "sha256": "8791d1bc94fc1062de8b98856679b24d5de9f89386dd84d81e9f424a413bd7ca",
+        "expected": [
+          "activity",
+          "event"
+        ],
+        "observation": "Défilé de personnes dansant en uniforme"
+      },
+      {
+        "image_id": "fc9e682941f05f56",
+        "sha256": "37ebb1b4848830472007980c3515a304426e98ec4f89d62ffe0c63e0a756fde5",
+        "expected": [
+          "activity"
+        ],
+        "observation": "Cyclistes en piste"
+      },
+      {
+        "image_id": "58e285e081cd325a",
+        "sha256": "3e04c45b96d609de3b58927f8ba7c2a9e5f5e522267439bd32b36f82d3b76f51",
+        "expected": [
+          "activity"
+        ],
+        "observation": "Joueuse de tennis en mouvement derrière un filet"
+      },
+      {
+        "image_id": "5d9031ba0c9a35e5",
+        "sha256": "867a0a12ed861f90a5679facb163f8ef0f222d2598bddf192f44ee3245aff4a0",
+        "expected": [
+          "city",
+          "landscape",
+          "mountain"
+        ],
+        "observation": "Panorama d’une ville côtière avec reliefs montagneux"
+      },
+      {
+        "image_id": "ae733f15aef8d723",
+        "sha256": "d35583dd58dea22e8cafd7ebf2e3620b44bc8596a4308a3559a68378bf42e044",
+        "expected": [
+          "city"
+        ],
+        "observation": "Voies ferrées urbaines entre des immeubles"
+      },
+      {
+        "image_id": "f3295a8cbe84ac08",
+        "sha256": "253f10c6c5711ac5ee2a5a1b3b3cfe521377c87a91d23a38fd6928532c9341bd",
+        "expected": [
+          "countryside",
+          "landscape",
+          "mountain"
+        ],
+        "observation": "Champs dessinant une vallée au pied d’une montagne"
+      },
+      {
+        "image_id": "a78f2f8e8337f760",
+        "sha256": "767cd64e025e55ad845e4f8292750ccee98e806463422b7e2bd888f357632991",
+        "expected": [
+          "countryside",
+          "building"
+        ],
+        "observation": "Groupe de bâtiments de village au bord d’une écluse"
+      },
+      {
+        "image_id": "52eec65ddbd47cea",
+        "sha256": "d5cdf764ee1f6de374072c0c6d490e52f28848f5dcb65b9866fe5116db73d15f",
+        "expected": [
+          "forest",
+          "lake",
+          "landscape",
+          "mountain"
+        ],
+        "observation": "Lac bordé de conifères au pied de sommets rocheux"
+      },
+      {
+        "image_id": "e0f72227d84442d1",
+        "sha256": "80bd59c8ecf80a966d4244205c983a8f57b5c257b079050dde6380823c873144",
+        "expected": [
+          "forest"
+        ],
+        "observation": "Sous-bois vert avec troncs serrés"
+      },
+      {
+        "image_id": "3f552ebe5afa4382",
+        "sha256": "f06090b33b083f955952e47d984eb6dc6fc025eb17ea6d113b4d7780e7f13e5a",
+        "expected": [
+          "forest",
+          "tropical_forest"
+        ],
+        "observation": "Passerelle suspendue traversant un couvert végétal dense"
+      },
+      {
+        "image_id": "dd48911472fba6fb",
+        "sha256": "5ef14ca9ed3b4e783c51c93479e0c828143c0ae0523f3b070217191ba8385e75",
+        "expected": [
+          "forest",
+          "tropical_forest"
+        ],
+        "observation": "Grandes fougères arborescentes en sous-bois humide"
+      },
+      {
+        "image_id": "1224038415a60690",
+        "sha256": "9aa324e3e81e0beaf0c3ba19f9d37be9e69075043e4f16b1edcce36ea403d309",
+        "expected": [
+          "lake",
+          "landscape"
+        ],
+        "observation": "Plan d’eau intérieur et rive herbeuse plate"
+      },
+      {
+        "image_id": "59564d9ec0b3d601",
+        "sha256": "6a62b12f7b993ff6112963a80a46e45eab86a2f4b90c370b3f12c35735af8206",
+        "expected": [
+          "landscape",
+          "mountain"
+        ],
+        "observation": "Volcan isolé au coucher du soleil"
+      },
+      {
+        "image_id": "20a195132c2fa3fb",
+        "sha256": "6f16db463e779f04e7ab37db02c860f143b265944b33b36fa8493de24bb72b84",
+        "expected": [],
+        "observation": "Voiture blanche cadrée de près"
+      },
+      {
+        "image_id": "9fec617150aabb14",
+        "sha256": "e3684c21b092e29339dcd9dc15679ed19ee6b0c64a7013a2d50132122705ec5e",
+        "expected": [],
+        "observation": "Feuille tropicale cadrée de près"
+      },
+      {
+        "image_id": "e681429486a0ff64",
+        "sha256": "a9a842e65fa1e2393cd8a1d101e800107769dcbb646b19697cb97c264afcb8c7",
+        "expected": [],
+        "observation": "Rangée de vélos immobiles"
+      },
+      {
+        "image_id": "c97824a4a57a0966",
+        "sha256": "3008e842edc769fff23bc37b49692f48df1c5274d409056f7d4c47161aa0f58c",
+        "expected": [],
+        "observation": "Allée intérieure d’un marché couvert"
+      }
+    ]
+  }
 }

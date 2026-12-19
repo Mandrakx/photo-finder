@@ -74,6 +74,37 @@ def compare(reference):
     }
 
 
+def choose_global_threshold(views, categories):
+    def errors(step):
+        counts = evaluate(views, dict.fromkeys(categories, step / 100))["metrics"]
+        return counts["false_positives"], counts["omissions"], step
+
+    return min(range(-100, 101), key=errors) / 100
+
+
+def fit_formulations(calibration, categories):
+    """Compare les familles et règle les seuils sur la seule calibration."""
+    candidates = {}
+    for name, views in calibration.items():
+        methods = {
+            "global": dict.fromkeys(categories, choose_global_threshold(views, categories)),
+            "per_category": choose_thresholds(views, categories),
+        }
+        for method, thresholds in methods.items():
+            candidates[f"{name}/{method}"] = {
+                "formulation": name, "method": method, "thresholds": thresholds,
+                **evaluate(views, thresholds),
+            }
+
+    def rank(candidate):
+        metrics = candidate["metrics"]
+        return (metrics["false_positives"], metrics["omissions"], candidate["method"] != "global")
+
+    # À erreur égale, préférer le seuil global puis l’ordre de déclaration des formulations.
+    selected = min(candidates, key=lambda name: rank(candidates[name]))
+    return selected, candidates
+
+
 if __name__ == "__main__":
     reference = json.loads(REFERENCE.read_text(encoding="utf-8"))
     print(json.dumps(compare(reference), indent=2, allow_nan=False))

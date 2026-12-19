@@ -118,13 +118,18 @@ def worker_outputs(runtime, items, jpeg=None):
     return payloads
 
 
-def score_image(runtime, classifier, image):
+def image_payload(runtime, image):
     image.thumbnail((1600, 1600))
     buffer = BytesIO()
     image.save(buffer, format="JPEG", quality=85)
     jpeg = buffer.getvalue()
     payload = worker_outputs(runtime, [{"item_id": "image", "input_ref": str(uuid4())}], jpeg)["image"]
     key = invalidation_key(read_preview(BytesIO(jpeg)), MODEL_ID, REVISION)
+    return payload, key
+
+
+def score_image(runtime, classifier, image):
+    payload, key = image_payload(runtime, image)
     return classifier.classify(payload, expected_image_key=key, minimum_cosine=-1)
 
 

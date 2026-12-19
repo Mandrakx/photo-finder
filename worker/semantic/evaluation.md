@@ -289,6 +289,76 @@ Depuis `worker`, exécuter `python -X utf8 -B -m semantic.compare_scene_threshol
 
 A0 écarte ce jeu de seuils pour l’activation locale. Sur la validation, il récupère les trois activités et les deux repas omis à 0,08. Par rapport à 0,06, il introduit un faux positif et une omission supplémentaires. Trois témoins sur cinq reçoivent un libellé et le panorama rocheux reçoit encore « plage ». La suite consiste à comparer des formulations françaises sur la calibration, puis à figer le candidat avant de le tester sur de nouvelles copies annotées. La recette lit uniquement le rapport JSON. La publication des scènes et son invalidation applicative restent à vérifier.
 
+## U07.4 · Qualification CPU des scènes VIS-06 et OBJ-005
+
+La recette étend les huit catégories historiques à la ville, la forêt, la campagne, la forêt tropicale et le lac. Le vocabulaire d’essai `scenes-fr-vis06-v1` associe « jungle » à l’identifiant `tropical_forest` et déclare `forest` comme parent. L’annotation comporte les deux catégories quand la forêt tropicale constitue la scène. Les libellés attendus décrivent le décor visible. Le worker reçoit des aperçus JPEG et des phrases, puis restitue des identifiants de scène et des cosinus. Aucune coordonnée, aucun nom de ville et aucune identité ne sont produits. [VIS-06](../../docs/action-plan/recherche-visuelle.md) · [REQ-OBJ-002](../../docs/requirements/05-object-recognition/scene-classification.md) · [ADR-0031](../../docs/adr/0031-visual-tags-captions.md)
+
+Le manifeste U07.4 fixe deux lots de 26 copies Open Images annotées visuellement avant l’inférence. Chaque lot couvre les 13 catégories et inclut quatre témoins sans catégorie. Les fichiers proviennent de candidats inutilisés du lot OBJ-005-B et d’une sélection supplémentaire dans Open Images Validation. Les identifiants et les empreintes des JPEG sont distincts entre les deux lots et par rapport aux 40 copies mesurées dans OBJ-005-B. La sélection visuelle a privilégié la diversité des décors et les combinaisons ville + montagne et forêt + montagne en validation. Une seule annotation a servi de référence par vue. [Manifeste et observations](scene_photo_corpus.json)
+
+La calibration compare le vecteur de la phrase descriptive, celui de la formulation française alternative et leur moyenne renormalisée. Les trois familles reçoivent le même vecteur image par vue. Pour chacune, la grille au centième compare un seuil global à treize seuils par catégorie. À chaque ajustement, la préférence va au minimum de faux positifs, puis au minimum d’omissions, puis au seuil le plus bas. Le choix de la famille et de la méthode utilise les mêmes deux premiers critères. En cas d’égalité, il privilégie le seuil global puis l’ordre descriptive, alternative, moyenne. La validation applique uniquement la famille et les seuils ainsi figés. Une abstention signifie qu’aucun des 13 scores n’atteint son seuil.
+
+### Résultats
+
+| Lot | Formulation | Seuil | Vrais positifs | Faux positifs | Omissions | Abstentions | Témoins étiquetés |
+|---|---|---|---:|---:|---:|---:|---:|
+| Calibration | Descriptive | Global 0,10 | 1 | 0 | 33 | 25 | 0/4 |
+| Calibration | Descriptive | Par catégorie | 21 | 0 | 13 | 10 | 0/4 |
+| Calibration | Alternative | Global 0,10 | 5 | 0 | 29 | 21 | 0/4 |
+| Calibration | Alternative | Par catégorie | 17 | 0 | 17 | 10 | 0/4 |
+| Calibration | Moyenne | Global 0,09 | 9 | 0 | 25 | 17 | 0/4 |
+| Calibration | Moyenne | Par catégorie | 20 | 0 | 14 | 10 | 0/4 |
+| Validation | Descriptive | Par catégorie | 21 | 2 | 17 | 11 | 0/4 |
+
+| Catégorie | Seuil figé | Vrais positifs en validation | Faux positifs | Omissions |
+|---|---:|---:|---:|---:|
+| Paysage | 0,09 | 1 | 0 | 5 |
+| Plage | 0,04 | 2 | 1 | 0 |
+| Montagne | 0,06 | 3 | 0 | 1 |
+| Jardin | 0,07 | 1 | 0 | 1 |
+| Bâtiment | 0,07 | 1 | 0 | 2 |
+| Repas | 0,01 | 2 | 0 | 0 |
+| Événement | 0,08 | 0 | 0 | 2 |
+| Activité | 0,10 | 0 | 0 | 4 |
+| Ville | 0,08 | 1 | 0 | 1 |
+| Forêt | 0,05 | 3 | 0 | 1 |
+| Campagne | 0,03 | 3 | 0 | 0 |
+| Forêt tropicale | 0,04 | 2 | 1 | 0 |
+| Lac | 0,07 | 2 | 0 | 0 |
+
+**Aucun seuil n’est proposé pour l’activation.** La précision globale sur les suggestions vaut 21/23 (91,3 %) et le rappel 21/38 (55,3 %). Onze vues sur 26 restent sans suggestion, dont sept avec au moins une catégorie attendue. La rive d’un lac déclenche « plage » et un sous-bois déclenche à tort « forêt tropicale ». La forêt tropicale est retrouvée sur ses deux vues positives. La vue ville + montagne suscite une abstention complète et la vue forêt + montagne ne reçoit que « lac » et « montagne ». La vue rurale en montagne reçoit les trois libellés attendus. Les deux à six occurrences positives par catégorie sur ce lot limitent la portée des résultats, y compris pour les catégories sans erreur observée.
+
+### Recette
+
+Depuis la racine du worktree, copier le runtime SRC-001-AZ sous `target/u07.4/worker-runtime`, puis y copier les modules `worker/core/*.py`, les quatre modules `stdio_encoder.py`, `encode_images.py`, `encode_texts.py`, `vector_payload.py` et les contrats JSON de la révision testée, en conservant leur arborescence. Créer un dossier neuf pour les 52 copies du manifeste. Les requêtes suivantes téléchargent les JPEG publics identifiés, puis écrivent le rapport brut dans le profil de recette local.
+
+```powershell
+$runtime = (Resolve-Path target/u07.4/worker-runtime).Path
+$copies = (New-Item -ItemType Directory -Path target/u07.4/vis06-copies).FullName
+$corpus = Get-Content worker/semantic/scene_photo_corpus.json -Raw -Encoding utf8 | ConvertFrom-Json
+foreach ($sample in @($corpus.u07_4.calibration) + @($corpus.u07_4.validation)) {
+    $name = "$($sample.image_id).jpg"
+    Invoke-WebRequest "https://open-images-dataset.s3.amazonaws.com/validation/$name" -OutFile (Join-Path $copies $name)
+}
+$env:PHOTO_FINDER_SCENES_WORKER = (Resolve-Path worker).Path
+& "$runtime/python.exe" -I -B -S -u -c "import os,runpy,sys;sys.path.insert(0,os.environ['PHOTO_FINDER_SCENES_WORKER']);runpy.run_module('semantic.qualify_scene_photos',run_name='__main__')" --vis06 $copies > target/u07.4/vis06-results.json
+```
+
+Depuis la même racine, la suite ciblée rejoue également les scores archivés et charge les graphes réels pour les deux tests d’encodage.
+
+```powershell
+$env:SIGLIP2_TEXT_ONNX = Join-Path $runtime 'siglip2/input_ids.onnx'
+$env:SIGLIP2_VISION_ONNX = Join-Path $runtime 'siglip2/pixel_values.onnx'
+Push-Location worker
+python -B -m pytest -p no:cacheprovider semantic
+Pop-Location
+```
+
+Le worker embarqué CPython 3.12.10 utilise ONNX Runtime 1.23.0, les deux graphes FP32 et le tokenizer épinglés par SRC-001-AZ. Le script contrôle le manifeste des copies (noms, tailles, dates de modification et SHA-256) avant et après le traitement. Les lectures des JPEG se font en mémoire et l’aperçu est transmis par flux. Les écritures de recette sont dans le profil local du worktree. Aucun dossier source ni original de photothèque n’a été utilisé. [Rapport archivé, clé `u07_4`](scene_photo_results.json)
+
+Les 36 tests ciblés ont réussi, y compris les tests ONNX réels et le rejeu des scores historiques et U07.4. Les fichiers touchés sont le vocabulaire `scene_labels.py`, les recettes `qualify_scene_photos.py` et `qualify_scenes.py`, la comparaison `compare_scene_thresholds.py`, leurs tests `test_scene_labels.py` et `test_compare_scene_thresholds.py`, le manifeste `scene_photo_corpus.json`, les scores `scene_photo_results.json` et le présent rapport.
+
+La publication des tags, la recherche exacte et avec descendants ou alias, la conservation des corrections après réanalyse et l’invalidation après changement de génération restent à vérifier par A0 dans WebView2 lors du raccordement. La mesure de mémoire, de débit avec sessions persistantes et de concurrence sur l’hôte cible relève également de la recette A0. La vague U07.4 utilise uniquement le CPU, sans interface au premier plan.
+
 ## SRC-001-I · Notices de la copie Windows qualifiée
 
 Le 17 décembre 2026, `python -B worker/semantic/audit_windows_notices.py <racine-SRC-001-H>` a vérifié les SHA-256 des deux graphes ONNX, du tokenizer JSON et des cinq wheels. Le contrôle compare octet par octet les fichiers de licence et de mentions repérés par leur nom dans les wheels avec les fichiers installés dans `worker-runtime/packages`. La sortie JSON donne les chemins à conserver. Une liste vide signale une pièce à rechercher en amont.

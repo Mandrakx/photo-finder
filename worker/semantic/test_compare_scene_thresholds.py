@@ -1,6 +1,6 @@
 import json
 
-from semantic.compare_scene_thresholds import REFERENCE, compare
+from semantic.compare_scene_thresholds import REFERENCE, compare, evaluate, fit_formulations
 
 
 def test_archived_global_results_and_per_category_comparison():
@@ -31,3 +31,50 @@ def test_validation_annotations_do_not_set_thresholds():
     after = compare(reference)["per_category"]
     assert after["thresholds"] == before["thresholds"]
     assert after["validation"]["metrics"]["true_positives"] == 0
+
+
+def test_formulation_selection_and_thresholds_use_calibration_only():
+    calibration = {
+        "overlapping": {
+            "positive": {"expected": ["lake"], "cosines": {"lake": 0.06}},
+            "negative": {"expected": [], "cosines": {"lake": 0.09}},
+        },
+        "separated": {
+            "positive": {"expected": ["lake"], "cosines": {"lake": 0.08}},
+            "negative": {"expected": [], "cosines": {"lake": 0.04}},
+        },
+    }
+    selected, candidates = fit_formulations(calibration, ["lake"])
+    assert selected == "separated/global"
+    assert candidates["overlapping/global"]["metrics"]["omissions"] == 1
+    thresholds = candidates[selected]["thresholds"]
+    assert thresholds == {"lake": 0.05}
+
+    holdout = {
+        "unseen-positive": {"expected": ["lake"], "cosines": {"lake": 0.04}},
+        "unseen-negative": {"expected": [], "cosines": {"lake": 0.05}},
+    }
+    metrics = evaluate(holdout, thresholds)["metrics"]
+    assert metrics == {
+        "true_positives": 0, "false_positives": 1, "omissions": 1,
+        "abstentions": 1, "negative_views_with_labels": 1,
+    }
+
+
+def test_archived_vis06_selection_and_holdout_are_reproducible():
+    report = json.loads(REFERENCE.read_text(encoding="utf-8"))["u07_4"]
+    categories = [scene["id"] for scene in report["scenes"]]
+    calibration = report["calibration"]
+    selected, candidates = fit_formulations(calibration["views"], categories)
+    assert selected == report["selected"]
+    assert candidates == calibration["candidates"]
+
+    validation = report["validation"]
+    thresholds = candidates[selected]["thresholds"]
+    assert evaluate(validation["views"], thresholds) == {
+        "metrics": validation["metrics"], "categories": validation["categories"],
+    }
+    for view in validation["views"].values():
+        assert view["suggested"] == [
+            scene for scene, score in view["cosines"].items() if score >= thresholds[scene]
+        ]

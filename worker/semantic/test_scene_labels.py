@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from semantic.encode_texts import invalidation_key
-from semantic.scene_labels import VOCABULARY, SceneClassifier
+from semantic.scene_labels import VIS06_VOCABULARY, VOCABULARY, SceneClassifier
 from semantic.stdio_encoder import MODEL_ID, REVISION
 from semantic.vector_payload import DIMENSION, to_payload_json
 
@@ -72,3 +72,25 @@ def test_rejects_invalid_threshold(text_payloads, threshold):
         SceneClassifier(text_payloads).classify(
             payload(0, "content-1"), expected_image_key="content-1", minimum_cosine=threshold
         )
+
+
+def test_averages_and_renormalizes_formulations_for_extended_vocabulary():
+    forest = next(scene for scene in VIS06_VOCABULARY if scene.id == "tropical_forest")
+    formulations = {forest.id: (forest.prompt, "une forêt tropicale")}
+    text_payloads = {
+        prompt: payload(index, invalidation_key(prompt, MODEL_ID, REVISION))
+        for index, prompt in enumerate(formulations[forest.id])
+    }
+    classifier = SceneClassifier(text_payloads, vocabulary=(forest,), formulations=formulations)
+    scores = classifier.classify(
+        payload(0, "content"), expected_image_key="content", minimum_cosine=0.7,
+    )
+    (score,) = scores
+    assert score.scene.id == "tropical_forest"
+    assert score.scene.aliases == ("jungle",)
+    assert score.scene.parents == ("forest",)
+    assert score.cosine == pytest.approx(2 ** -0.5)
+
+    text_payloads["une forêt tropicale"] = text_payloads[forest.prompt]
+    with pytest.raises(ValueError, match="périmée"):
+        SceneClassifier(text_payloads, vocabulary=(forest,), formulations=formulations)

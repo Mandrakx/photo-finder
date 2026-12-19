@@ -792,5 +792,3070 @@
       "abstentions": 7,
       "negative_views_with_labels": 2
     }
+  },
+  "u07_4": {
+    "vocabulary": "scenes-fr-vis06-v1",
+    "scenes": [
+      {
+        "id": "landscape",
+        "label": "paysage",
+        "prompt": "une photographie d\u2019un vaste paysage naturel",
+        "aliases": [],
+        "parents": []
+      },
+      {
+        "id": "beach",
+        "label": "plage",
+        "prompt": "une plage de sable au bord de la mer",
+        "aliases": [],
+        "parents": []
+      },
+      {
+        "id": "mountain",
+        "label": "montagne",
+        "prompt": "un paysage de montagnes aux sommets et aux vall\u00e9es",
+        "aliases": [],
+        "parents": []
+      },
+      {
+        "id": "garden",
+        "label": "jardin",
+        "prompt": "un jardin am\u00e9nag\u00e9 avec de la v\u00e9g\u00e9tation et des fleurs",
+        "aliases": [],
+        "parents": []
+      },
+      {
+        "id": "building",
+        "label": "b\u00e2timent",
+        "prompt": "un b\u00e2timent photographi\u00e9 de l\u2019ext\u00e9rieur",
+        "aliases": [],
+        "parents": []
+      },
+      {
+        "id": "meal",
+        "label": "repas",
+        "prompt": "un repas servi dans des assiettes sur une table",
+        "aliases": [],
+        "parents": []
+      },
+      {
+        "id": "event",
+        "label": "\u00e9v\u00e9nement",
+        "prompt": "un \u00e9v\u00e9nement festif avec des personnes rassembl\u00e9es",
+        "aliases": [],
+        "parents": []
+      },
+      {
+        "id": "activity",
+        "label": "activit\u00e9",
+        "prompt": "des personnes en train de pratiquer une activit\u00e9 de loisir ou un sport",
+        "aliases": [],
+        "parents": []
+      },
+      {
+        "id": "city",
+        "label": "ville",
+        "prompt": "une vue urbaine avec des rues ou des immeubles",
+        "aliases": [],
+        "parents": []
+      },
+      {
+        "id": "forest",
+        "label": "for\u00eat",
+        "prompt": "une for\u00eat avec de nombreux arbres formant un sous-bois",
+        "aliases": [],
+        "parents": []
+      },
+      {
+        "id": "countryside",
+        "label": "campagne",
+        "prompt": "un paysage rural avec des champs ou des fermes",
+        "aliases": [],
+        "parents": []
+      },
+      {
+        "id": "tropical_forest",
+        "label": "for\u00eat tropicale",
+        "prompt": "une jungle dense avec lianes et feuillage tropical",
+        "aliases": [
+          "jungle"
+        ],
+        "parents": [
+          "forest"
+        ]
+      },
+      {
+        "id": "lake",
+        "label": "lac",
+        "prompt": "un lac entour\u00e9 de rives, vu depuis la terre",
+        "aliases": [],
+        "parents": []
+      }
+    ],
+    "model": {
+      "model": "siglip2",
+      "model_version": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+    },
+    "provider": "CPUExecutionProvider",
+    "artifacts": {
+      "pixel_values.onnx": "37ec3aebbc791f1d65022796719a1202a5d87a09f5f96b015079894947bc0615",
+      "input_ids.onnx": "7a12dde4eec97824d3063625fce30bbafd3479eddc28e6196fdbe8c2111a06b1",
+      "tokenizer.json": "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322"
+    },
+    "onnxruntime": "1.23.0",
+    "python": "3.12.10",
+    "formulations": {
+      "descriptive": {
+        "landscape": [
+          "une photographie d\u2019un vaste paysage naturel"
+        ],
+        "beach": [
+          "une plage de sable au bord de la mer"
+        ],
+        "mountain": [
+          "un paysage de montagnes aux sommets et aux vall\u00e9es"
+        ],
+        "garden": [
+          "un jardin am\u00e9nag\u00e9 avec de la v\u00e9g\u00e9tation et des fleurs"
+        ],
+        "building": [
+          "un b\u00e2timent photographi\u00e9 de l\u2019ext\u00e9rieur"
+        ],
+        "meal": [
+          "un repas servi dans des assiettes sur une table"
+        ],
+        "event": [
+          "un \u00e9v\u00e9nement festif avec des personnes rassembl\u00e9es"
+        ],
+        "activity": [
+          "des personnes en train de pratiquer une activit\u00e9 de loisir ou un sport"
+        ],
+        "city": [
+          "une vue urbaine avec des rues ou des immeubles"
+        ],
+        "forest": [
+          "une for\u00eat avec de nombreux arbres formant un sous-bois"
+        ],
+        "countryside": [
+          "un paysage rural avec des champs ou des fermes"
+        ],
+        "tropical_forest": [
+          "une jungle dense avec lianes et feuillage tropical"
+        ],
+        "lake": [
+          "un lac entour\u00e9 de rives, vu depuis la terre"
+        ]
+      },
+      "alternative": {
+        "landscape": [
+          "une vue panoramique de la nature"
+        ],
+        "beach": [
+          "le rivage de la mer avec du sable ou des galets"
+        ],
+        "mountain": [
+          "des sommets montagneux"
+        ],
+        "garden": [
+          "un jardin avec des plantations entretenues"
+        ],
+        "building": [
+          "une fa\u00e7ade ou un \u00e9difice vu de dehors"
+        ],
+        "meal": [
+          "un plat pr\u00e9par\u00e9 pr\u00eat \u00e0 manger"
+        ],
+        "event": [
+          "une f\u00eate, une c\u00e9r\u00e9monie ou un d\u00e9fil\u00e9"
+        ],
+        "activity": [
+          "une personne en mouvement qui fait du sport ou un loisir"
+        ],
+        "city": [
+          "un paysage de ville"
+        ],
+        "forest": [
+          "des bois avec des arbres serr\u00e9s"
+        ],
+        "countryside": [
+          "une vue de campagne avec pr\u00e9s, cultures ou village"
+        ],
+        "tropical_forest": [
+          "une for\u00eat tropicale avec des palmes et des foug\u00e8res"
+        ],
+        "lake": [
+          "une \u00e9tendue d\u2019eau int\u00e9rieure bord\u00e9e de terre"
+        ]
+      },
+      "mean": {
+        "landscape": [
+          "une photographie d\u2019un vaste paysage naturel",
+          "une vue panoramique de la nature"
+        ],
+        "beach": [
+          "une plage de sable au bord de la mer",
+          "le rivage de la mer avec du sable ou des galets"
+        ],
+        "mountain": [
+          "un paysage de montagnes aux sommets et aux vall\u00e9es",
+          "des sommets montagneux"
+        ],
+        "garden": [
+          "un jardin am\u00e9nag\u00e9 avec de la v\u00e9g\u00e9tation et des fleurs",
+          "un jardin avec des plantations entretenues"
+        ],
+        "building": [
+          "un b\u00e2timent photographi\u00e9 de l\u2019ext\u00e9rieur",
+          "une fa\u00e7ade ou un \u00e9difice vu de dehors"
+        ],
+        "meal": [
+          "un repas servi dans des assiettes sur une table",
+          "un plat pr\u00e9par\u00e9 pr\u00eat \u00e0 manger"
+        ],
+        "event": [
+          "un \u00e9v\u00e9nement festif avec des personnes rassembl\u00e9es",
+          "une f\u00eate, une c\u00e9r\u00e9monie ou un d\u00e9fil\u00e9"
+        ],
+        "activity": [
+          "des personnes en train de pratiquer une activit\u00e9 de loisir ou un sport",
+          "une personne en mouvement qui fait du sport ou un loisir"
+        ],
+        "city": [
+          "une vue urbaine avec des rues ou des immeubles",
+          "un paysage de ville"
+        ],
+        "forest": [
+          "une for\u00eat avec de nombreux arbres formant un sous-bois",
+          "des bois avec des arbres serr\u00e9s"
+        ],
+        "countryside": [
+          "un paysage rural avec des champs ou des fermes",
+          "une vue de campagne avec pr\u00e9s, cultures ou village"
+        ],
+        "tropical_forest": [
+          "une jungle dense avec lianes et feuillage tropical",
+          "une for\u00eat tropicale avec des palmes et des foug\u00e8res"
+        ],
+        "lake": [
+          "un lac entour\u00e9 de rives, vu depuis la terre",
+          "une \u00e9tendue d\u2019eau int\u00e9rieure bord\u00e9e de terre"
+        ]
+      }
+    },
+    "aggregation": "l2_normalized_mean_of_unit_vectors",
+    "selected": "descriptive/per_category",
+    "copy_manifest_unchanged": true,
+    "calibration": {
+      "candidates": {
+        "descriptive/global": {
+          "formulation": "descriptive",
+          "method": "global",
+          "thresholds": {
+            "landscape": 0.1,
+            "beach": 0.1,
+            "mountain": 0.1,
+            "garden": 0.1,
+            "building": 0.1,
+            "meal": 0.1,
+            "event": 0.1,
+            "activity": 0.1,
+            "city": 0.1,
+            "forest": 0.1,
+            "countryside": 0.1,
+            "tropical_forest": 0.1,
+            "lake": 0.1
+          },
+          "metrics": {
+            "true_positives": 1,
+            "false_positives": 0,
+            "omissions": 33,
+            "abstentions": 25,
+            "negative_views_with_labels": 0
+          },
+          "categories": {
+            "landscape": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 4
+            },
+            "beach": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "mountain": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "garden": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "building": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 3
+            },
+            "meal": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "event": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "activity": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 4
+            },
+            "city": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "forest": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 4
+            },
+            "countryside": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 3
+            },
+            "tropical_forest": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "lake": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            }
+          }
+        },
+        "descriptive/per_category": {
+          "formulation": "descriptive",
+          "method": "per_category",
+          "thresholds": {
+            "landscape": 0.09,
+            "beach": 0.04,
+            "mountain": 0.06,
+            "garden": 0.07,
+            "building": 0.07,
+            "meal": 0.01,
+            "event": 0.08,
+            "activity": 0.1,
+            "city": 0.08,
+            "forest": 0.05,
+            "countryside": 0.03,
+            "tropical_forest": 0.04,
+            "lake": 0.07
+          },
+          "metrics": {
+            "true_positives": 21,
+            "false_positives": 0,
+            "omissions": 13,
+            "abstentions": 10,
+            "negative_views_with_labels": 0
+          },
+          "categories": {
+            "landscape": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 3
+            },
+            "beach": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "mountain": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "garden": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "building": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "meal": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "event": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "activity": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 4
+            },
+            "city": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "forest": {
+              "true_positives": 4,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "countryside": {
+              "true_positives": 3,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "tropical_forest": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "lake": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            }
+          }
+        },
+        "alternative/global": {
+          "formulation": "alternative",
+          "method": "global",
+          "thresholds": {
+            "landscape": 0.1,
+            "beach": 0.1,
+            "mountain": 0.1,
+            "garden": 0.1,
+            "building": 0.1,
+            "meal": 0.1,
+            "event": 0.1,
+            "activity": 0.1,
+            "city": 0.1,
+            "forest": 0.1,
+            "countryside": 0.1,
+            "tropical_forest": 0.1,
+            "lake": 0.1
+          },
+          "metrics": {
+            "true_positives": 5,
+            "false_positives": 0,
+            "omissions": 29,
+            "abstentions": 21,
+            "negative_views_with_labels": 0
+          },
+          "categories": {
+            "landscape": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 4
+            },
+            "beach": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "mountain": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "garden": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "building": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 3
+            },
+            "meal": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "event": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "activity": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 4
+            },
+            "city": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "forest": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 3
+            },
+            "countryside": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 3
+            },
+            "tropical_forest": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "lake": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            }
+          }
+        },
+        "alternative/per_category": {
+          "formulation": "alternative",
+          "method": "per_category",
+          "thresholds": {
+            "landscape": 0.09,
+            "beach": 0.03,
+            "mountain": 0.07,
+            "garden": 0.1,
+            "building": 0.06,
+            "meal": 0.03,
+            "event": 0.07,
+            "activity": 0.07,
+            "city": 0.08,
+            "forest": 0.09,
+            "countryside": 0.05,
+            "tropical_forest": 0.04,
+            "lake": 0.08
+          },
+          "metrics": {
+            "true_positives": 17,
+            "false_positives": 0,
+            "omissions": 17,
+            "abstentions": 10,
+            "negative_views_with_labels": 0
+          },
+          "categories": {
+            "landscape": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 4
+            },
+            "beach": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "mountain": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "garden": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "building": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "meal": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "event": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "activity": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 3
+            },
+            "city": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "forest": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 3
+            },
+            "countryside": {
+              "true_positives": 3,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "tropical_forest": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "lake": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            }
+          }
+        },
+        "mean/global": {
+          "formulation": "mean",
+          "method": "global",
+          "thresholds": {
+            "landscape": 0.09,
+            "beach": 0.09,
+            "mountain": 0.09,
+            "garden": 0.09,
+            "building": 0.09,
+            "meal": 0.09,
+            "event": 0.09,
+            "activity": 0.09,
+            "city": 0.09,
+            "forest": 0.09,
+            "countryside": 0.09,
+            "tropical_forest": 0.09,
+            "lake": 0.09
+          },
+          "metrics": {
+            "true_positives": 9,
+            "false_positives": 0,
+            "omissions": 25,
+            "abstentions": 17,
+            "negative_views_with_labels": 0
+          },
+          "categories": {
+            "landscape": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 4
+            },
+            "beach": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "mountain": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "garden": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "building": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 3
+            },
+            "meal": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "event": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "activity": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 4
+            },
+            "city": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "forest": {
+              "true_positives": 3,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "countryside": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 3
+            },
+            "tropical_forest": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "lake": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            }
+          }
+        },
+        "mean/per_category": {
+          "formulation": "mean",
+          "method": "per_category",
+          "thresholds": {
+            "landscape": 0.09,
+            "beach": 0.04,
+            "mountain": 0.06,
+            "garden": 0.09,
+            "building": 0.06,
+            "meal": 0.01,
+            "event": 0.08,
+            "activity": 0.09,
+            "city": 0.08,
+            "forest": 0.07,
+            "countryside": 0.04,
+            "tropical_forest": 0.03,
+            "lake": 0.07
+          },
+          "metrics": {
+            "true_positives": 20,
+            "false_positives": 0,
+            "omissions": 14,
+            "abstentions": 10,
+            "negative_views_with_labels": 0
+          },
+          "categories": {
+            "landscape": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 4
+            },
+            "beach": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "mountain": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "garden": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 2
+            },
+            "building": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "meal": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "event": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            },
+            "activity": {
+              "true_positives": 0,
+              "false_positives": 0,
+              "omissions": 4
+            },
+            "city": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "forest": {
+              "true_positives": 4,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "countryside": {
+              "true_positives": 3,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "tropical_forest": {
+              "true_positives": 2,
+              "false_positives": 0,
+              "omissions": 0
+            },
+            "lake": {
+              "true_positives": 1,
+              "false_positives": 0,
+              "omissions": 1
+            }
+          }
+        }
+      },
+      "views": {
+        "descriptive": {
+          "7e4384888b77e075": {
+            "expected": [
+              "beach"
+            ],
+            "cosines": {
+              "beach": 0.08834114670753479,
+              "landscape": 0.07653304189443588,
+              "lake": 0.04086998477578163,
+              "building": 0.03661196306347847,
+              "activity": 0.020177654922008514,
+              "city": 0.018898844718933105,
+              "event": 0.016594313085079193,
+              "mountain": 0.005097642540931702,
+              "countryside": -0.004716221243143082,
+              "meal": -0.01894545927643776,
+              "garden": -0.0191582590341568,
+              "forest": -0.03143081068992615,
+              "tropical_forest": -0.042912255972623825
+            }
+          },
+          "42f0f788afccb386": {
+            "expected": [
+              "beach",
+              "activity"
+            ],
+            "cosines": {
+              "beach": 0.04662627726793289,
+              "activity": 0.03524012118577957,
+              "event": 0.031523823738098145,
+              "landscape": 0.015750937163829803,
+              "building": 0.003475174307823181,
+              "city": -0.015641510486602783,
+              "lake": -0.027515701949596405,
+              "mountain": -0.035224005579948425,
+              "countryside": -0.04732634872198105,
+              "meal": -0.0577290803194046,
+              "garden": -0.06770111620426178,
+              "tropical_forest": -0.09421712160110474,
+              "forest": -0.09605015814304352
+            }
+          },
+          "056252771622aa78": {
+            "expected": [
+              "garden"
+            ],
+            "cosines": {
+              "landscape": 0.046527065336704254,
+              "forest": 0.04296945780515671,
+              "garden": 0.03963734209537506,
+              "building": 0.03794834017753601,
+              "countryside": 0.018360689282417297,
+              "event": 0.016307562589645386,
+              "activity": 0.010897558182477951,
+              "beach": 0.004161916673183441,
+              "mountain": 0.0018061883747577667,
+              "city": -0.003983218222856522,
+              "lake": -0.024439066648483276,
+              "tropical_forest": -0.02475585788488388,
+              "meal": -0.033763542771339417
+            }
+          },
+          "ae60932fd8935c33": {
+            "expected": [
+              "building",
+              "garden"
+            ],
+            "cosines": {
+              "building": 0.0629362165927887,
+              "landscape": 0.041192471981048584,
+              "city": 0.03692401200532913,
+              "forest": 0.030936546623706818,
+              "garden": 0.02845677360892296,
+              "tropical_forest": 0.019265227019786835,
+              "lake": 0.019220339134335518,
+              "event": 0.013723228126764297,
+              "activity": 0.010843031108379364,
+              "mountain": -0.0006415769457817078,
+              "countryside": -0.005877867341041565,
+              "meal": -0.019984181970357895,
+              "beach": -0.023490851745009422
+            }
+          },
+          "af5cfd0de82825c9": {
+            "expected": [
+              "building"
+            ],
+            "cosines": {
+              "building": 0.07946008443832397,
+              "city": 0.07069579511880875,
+              "landscape": 0.03473315015435219,
+              "event": 0.020188961178064346,
+              "beach": 0.005533158779144287,
+              "activity": 0.0038770847022533417,
+              "lake": 0.001423574984073639,
+              "mountain": -0.006838768720626831,
+              "meal": -0.009697135537862778,
+              "forest": -0.018538013100624084,
+              "countryside": -0.021930623799562454,
+              "garden": -0.03229551762342453,
+              "tropical_forest": -0.06868420541286469
+            }
+          },
+          "473749ee9d8714d4": {
+            "expected": [
+              "building",
+              "countryside"
+            ],
+            "cosines": {
+              "building": 0.08567347377538681,
+              "countryside": 0.07335978746414185,
+              "landscape": 0.06680238991975784,
+              "event": 0.027319367974996567,
+              "activity": 0.023005573078989983,
+              "forest": 0.01656961813569069,
+              "city": 0.011751115322113037,
+              "mountain": 0.008536487817764282,
+              "garden": 0.008357983082532883,
+              "lake": -0.005424685776233673,
+              "beach": -0.01152537576854229,
+              "meal": -0.012651758268475533,
+              "tropical_forest": -0.04732711240649223
+            }
+          },
+          "e534602bcbde5c64": {
+            "expected": [
+              "meal"
+            ],
+            "cosines": {
+              "meal": 0.036757901310920715,
+              "event": -0.00866791233420372,
+              "building": -0.018881037831306458,
+              "lake": -0.024181736633181572,
+              "city": -0.02831563539803028,
+              "activity": -0.028841309249401093,
+              "mountain": -0.029709333553910255,
+              "landscape": -0.03179790452122688,
+              "beach": -0.05520396679639816,
+              "countryside": -0.06224219501018524,
+              "forest": -0.06224289536476135,
+              "garden": -0.07130168378353119,
+              "tropical_forest": -0.07993439584970474
+            }
+          },
+          "9dccf45b7dbfe493": {
+            "expected": [
+              "meal"
+            ],
+            "cosines": {
+              "meal": 0.06195536628365517,
+              "activity": -0.004130493849515915,
+              "event": -0.008832830935716629,
+              "landscape": -0.012584707699716091,
+              "building": -0.017155339941382408,
+              "beach": -0.023541409522294998,
+              "lake": -0.02588871493935585,
+              "city": -0.02800886332988739,
+              "mountain": -0.029245451092720032,
+              "garden": -0.0359453484416008,
+              "countryside": -0.036923617124557495,
+              "forest": -0.04556383192539215,
+              "tropical_forest": -0.04964322969317436
+            }
+          },
+          "0ca06a9280f4d1ae": {
+            "expected": [
+              "event"
+            ],
+            "cosines": {
+              "building": 0.020060690119862556,
+              "event": 0.019577883183956146,
+              "landscape": -0.007079519331455231,
+              "activity": -0.011946845799684525,
+              "city": -0.018216848373413086,
+              "beach": -0.02484419010579586,
+              "mountain": -0.03433925658464432,
+              "garden": -0.039823271334171295,
+              "meal": -0.039957478642463684,
+              "lake": -0.0402885302901268,
+              "countryside": -0.04216679185628891,
+              "tropical_forest": -0.07078726589679718,
+              "forest": -0.07877695560455322
+            }
+          },
+          "a732a67d4fb0eef9": {
+            "expected": [
+              "event",
+              "activity"
+            ],
+            "cosines": {
+              "event": 0.07596315443515778,
+              "activity": 0.051844313740730286,
+              "building": 0.00959867238998413,
+              "landscape": 0.00891995057463646,
+              "beach": -0.003994196653366089,
+              "city": -0.007385231554508209,
+              "meal": -0.014376606792211533,
+              "lake": -0.02374795451760292,
+              "mountain": -0.02401304990053177,
+              "countryside": -0.036075010895729065,
+              "garden": -0.05059795454144478,
+              "forest": -0.0555306077003479,
+              "tropical_forest": -0.057407476007938385
+            }
+          },
+          "2bd2581bf980028b": {
+            "expected": [
+              "activity"
+            ],
+            "cosines": {
+              "activity": 0.046295832842588425,
+              "event": 0.017877846956253052,
+              "landscape": 0.0036376304924488068,
+              "building": -0.002768293023109436,
+              "city": -0.01111697405576706,
+              "mountain": -0.020400263369083405,
+              "lake": -0.03208088502287865,
+              "beach": -0.03610553964972496,
+              "meal": -0.04205736890435219,
+              "countryside": -0.053138718008995056,
+              "garden": -0.055170901119709015,
+              "forest": -0.06648821383714676,
+              "tropical_forest": -0.08036840707063675
+            }
+          },
+          "a113ae5351daa7d6": {
+            "expected": [
+              "activity",
+              "lake"
+            ],
+            "cosines": {
+              "activity": 0.05626220256090164,
+              "lake": 0.022375818341970444,
+              "landscape": 0.009711459279060364,
+              "beach": 0.002723434939980507,
+              "building": -0.007113203406333923,
+              "event": -0.008024249225854874,
+              "mountain": -0.032199226319789886,
+              "city": -0.04130944982171059,
+              "countryside": -0.04232029244303703,
+              "meal": -0.055784109979867935,
+              "forest": -0.05847003683447838,
+              "garden": -0.06624578684568405,
+              "tropical_forest": -0.06713505834341049
+            }
+          },
+          "b699b112311b992e": {
+            "expected": [
+              "city"
+            ],
+            "cosines": {
+              "city": 0.09343957901000977,
+              "building": 0.05535680055618286,
+              "landscape": 0.046311408281326294,
+              "event": 0.036270178854465485,
+              "activity": 0.017925674095749855,
+              "forest": 0.012748099863529205,
+              "lake": 0.0001605786383152008,
+              "beach": -0.016052599996328354,
+              "garden": -0.01802077516913414,
+              "mountain": -0.018537387251853943,
+              "tropical_forest": -0.018767133355140686,
+              "countryside": -0.020175602287054062,
+              "meal": -0.027821101248264313
+            }
+          },
+          "7aef8ea403408bdc": {
+            "expected": [
+              "city"
+            ],
+            "cosines": {
+              "city": 0.08650129288434982,
+              "landscape": 0.06316009163856506,
+              "building": 0.050085850059986115,
+              "event": 0.02722978964447975,
+              "activity": 0.0007776878774166107,
+              "lake": -0.00035381317138671875,
+              "forest": -0.008150007575750351,
+              "countryside": -0.010216176509857178,
+              "beach": -0.012304991483688354,
+              "mountain": -0.016293223947286606,
+              "garden": -0.02218407392501831,
+              "meal": -0.031206410378217697,
+              "tropical_forest": -0.04098052904009819
+            }
+          },
+          "ce9effe4843c4867": {
+            "expected": [
+              "countryside",
+              "landscape"
+            ],
+            "cosines": {
+              "countryside": 0.06487658619880676,
+              "landscape": 0.04510620981454849,
+              "building": 0.02645319327712059,
+              "activity": 0.017202921211719513,
+              "beach": 0.004735998809337616,
+              "event": 4.9833208322525024e-05,
+              "city": -0.0007286146283149719,
+              "mountain": -0.008853673934936523,
+              "garden": -0.015745632350444794,
+              "lake": -0.023511912673711777,
+              "forest": -0.029429398477077484,
+              "meal": -0.03338581696152687,
+              "tropical_forest": -0.05699770897626877
+            }
+          },
+          "b31d18d2f848d651": {
+            "expected": [
+              "countryside",
+              "landscape"
+            ],
+            "cosines": {
+              "landscape": 0.07777248322963715,
+              "building": 0.06045446917414665,
+              "countryside": 0.05325161665678024,
+              "city": 0.03690306097269058,
+              "beach": 0.03629942238330841,
+              "activity": 0.029211685061454773,
+              "mountain": 0.02366623654961586,
+              "lake": 0.017772674560546875,
+              "event": 0.010465852916240692,
+              "garden": 0.0035137757658958435,
+              "forest": -0.015507832169532776,
+              "meal": -0.020570583641529083,
+              "tropical_forest": -0.06785297393798828
+            }
+          },
+          "ecc08e62c7949f89": {
+            "expected": [
+              "forest"
+            ],
+            "cosines": {
+              "forest": 0.09081922471523285,
+              "landscape": 0.08069485425949097,
+              "lake": 0.06498876214027405,
+              "mountain": 0.05174466595053673,
+              "building": 0.0467056930065155,
+              "activity": 0.029881909489631653,
+              "countryside": 0.025104034692049026,
+              "tropical_forest": 0.017110858112573624,
+              "beach": 0.01330258697271347,
+              "city": 0.011362232267856598,
+              "garden": -0.000911124050617218,
+              "event": -0.0011410564184188843,
+              "meal": -0.02904408797621727
+            }
+          },
+          "f2fad33d142e46aa": {
+            "expected": [
+              "forest"
+            ],
+            "cosines": {
+              "forest": 0.0908832922577858,
+              "landscape": 0.07424961030483246,
+              "building": 0.06602434813976288,
+              "activity": 0.05095522850751877,
+              "countryside": 0.023106541484594345,
+              "event": 0.021512899547815323,
+              "mountain": 0.016099102795124054,
+              "tropical_forest": 0.010854460299015045,
+              "city": 0.009840011596679688,
+              "garden": 0.007757347077131271,
+              "beach": 0.005489584058523178,
+              "lake": -0.0038581974804401398,
+              "meal": -0.020942095667123795
+            }
+          },
+          "3a6518dcfc8a4bd0": {
+            "expected": [
+              "forest",
+              "tropical_forest"
+            ],
+            "cosines": {
+              "tropical_forest": 0.0977926105260849,
+              "forest": 0.07039819657802582,
+              "garden": 0.06542405486106873,
+              "landscape": 0.0635407418012619,
+              "building": 0.04397771134972572,
+              "activity": 0.02291560173034668,
+              "mountain": 0.020374082028865814,
+              "countryside": 0.019592225551605225,
+              "beach": 0.018149379640817642,
+              "city": 0.011092506349086761,
+              "lake": 0.006661511957645416,
+              "event": 0.006068553775548935,
+              "meal": -0.034977301955223083
+            }
+          },
+          "1d00c398141bcb04": {
+            "expected": [
+              "forest",
+              "tropical_forest"
+            ],
+            "cosines": {
+              "activity": 0.09535883367061615,
+              "forest": 0.07228359580039978,
+              "tropical_forest": 0.06713902950286865,
+              "building": 0.04804908484220505,
+              "event": 0.04208848997950554,
+              "landscape": 0.03764205053448677,
+              "mountain": 0.0043581388890743256,
+              "garden": 0.0014551132917404175,
+              "city": -0.001781228929758072,
+              "lake": -0.007685169577598572,
+              "beach": -0.008223019540309906,
+              "countryside": -0.02120795100927353,
+              "meal": -0.0260842964053154
+            }
+          },
+          "c0316392ea0f9036": {
+            "expected": [
+              "lake",
+              "landscape",
+              "mountain"
+            ],
+            "cosines": {
+              "lake": 0.1181047260761261,
+              "landscape": 0.09127361327409744,
+              "mountain": 0.06344390660524368,
+              "forest": 0.030612334609031677,
+              "building": 0.025754781439900398,
+              "beach": 0.02182643860578537,
+              "activity": 0.02023443579673767,
+              "countryside": 0.007195074111223221,
+              "event": 0.001299005001783371,
+              "city": -0.001508127897977829,
+              "garden": -0.013034142553806305,
+              "tropical_forest": -0.01609654724597931,
+              "meal": -0.020202303305268288
+            }
+          },
+          "e2c01a998745f704": {
+            "expected": [
+              "landscape",
+              "mountain"
+            ],
+            "cosines": {
+              "mountain": 0.09721541404724121,
+              "landscape": 0.06805939227342606,
+              "lake": 0.04949088767170906,
+              "building": 0.049028486013412476,
+              "activity": 0.014820659533143044,
+              "event": 0.006412986665964127,
+              "city": 0.004228126257658005,
+              "beach": -0.012514475733041763,
+              "countryside": -0.016176939010620117,
+              "forest": -0.025270801037549973,
+              "meal": -0.027260195463895798,
+              "garden": -0.03671931475400925,
+              "tropical_forest": -0.05599125474691391
+            }
+          },
+          "35875c388efcddf0": {
+            "expected": [],
+            "cosines": {
+              "city": 0.015688728541135788,
+              "building": 0.013714239001274109,
+              "event": 0.009677540510892868,
+              "activity": 0.001638762652873993,
+              "landscape": -0.0022022947669029236,
+              "meal": -0.008164145052433014,
+              "beach": -0.016432441771030426,
+              "mountain": -0.028577029705047607,
+              "lake": -0.03448854759335518,
+              "tropical_forest": -0.041231170296669006,
+              "countryside": -0.04161814972758293,
+              "forest": -0.04830337315797806,
+              "garden": -0.04890710487961769
+            }
+          },
+          "971296ff17028502": {
+            "expected": [],
+            "cosines": {
+              "building": 0.010565903037786484,
+              "activity": 0.003174297511577606,
+              "event": 0.0009629763662815094,
+              "meal": -0.0038004033267498016,
+              "mountain": -0.009197182953357697,
+              "landscape": -0.011847496032714844,
+              "city": -0.023999489843845367,
+              "lake": -0.028622154146432877,
+              "beach": -0.03152749687433243,
+              "tropical_forest": -0.04007331654429436,
+              "garden": -0.04394962638616562,
+              "countryside": -0.04680868238210678,
+              "forest": -0.05720730498433113
+            }
+          },
+          "7b186350226b9ee7": {
+            "expected": [],
+            "cosines": {
+              "event": 0.07389306277036667,
+              "landscape": 0.048288363963365555,
+              "activity": 0.04328843951225281,
+              "building": 0.04228596389293671,
+              "city": 0.031699635088443756,
+              "mountain": 0.01636972278356552,
+              "meal": 0.007434278726577759,
+              "forest": 0.0058770254254341125,
+              "lake": 0.0011178478598594666,
+              "countryside": -0.0024033859372138977,
+              "garden": -0.012843478471040726,
+              "beach": -0.01658312976360321,
+              "tropical_forest": -0.026509076356887817
+            }
+          },
+          "030484a0c0f285f6": {
+            "expected": [],
+            "cosines": {
+              "tropical_forest": 0.036659758538007736,
+              "landscape": 0.02005714550614357,
+              "forest": 0.015103582292795181,
+              "building": 0.012648424133658409,
+              "garden": 0.003964830189943314,
+              "activity": -0.001472625881433487,
+              "event": -0.0069580357521772385,
+              "beach": -0.01938454434275627,
+              "city": -0.019881952553987503,
+              "mountain": -0.025938794016838074,
+              "countryside": -0.027808623388409615,
+              "lake": -0.0369119793176651,
+              "meal": -0.04390672594308853
+            }
+          }
+        },
+        "alternative": {
+          "7e4384888b77e075": {
+            "expected": [
+              "beach"
+            ],
+            "cosines": {
+              "lake": 0.06105971336364746,
+              "beach": 0.05778183415532112,
+              "landscape": 0.056597750633955,
+              "event": 0.034201499074697495,
+              "city": 0.03413818031549454,
+              "building": 0.029075220227241516,
+              "activity": 0.023048032075166702,
+              "mountain": 0.015184357762336731,
+              "garden": 0.014827627688646317,
+              "countryside": 0.009713578969240189,
+              "forest": 0.006908625364303589,
+              "meal": 0.0049733854830265045,
+              "tropical_forest": -0.03965166211128235
+            }
+          },
+          "42f0f788afccb386": {
+            "expected": [
+              "beach",
+              "activity"
+            ],
+            "cosines": {
+              "activity": 0.0501733273267746,
+              "event": 0.04420071095228195,
+              "beach": 0.017549892887473106,
+              "lake": 0.01643301732838154,
+              "building": 0.006739851087331772,
+              "landscape": 0.004698164761066437,
+              "mountain": 0.002781171351671219,
+              "city": 0.00016587227582931519,
+              "garden": -0.010393345728516579,
+              "countryside": -0.019191361963748932,
+              "meal": -0.021502211689949036,
+              "forest": -0.030035538598895073,
+              "tropical_forest": -0.09402134269475937
+            }
+          },
+          "056252771622aa78": {
+            "expected": [
+              "garden"
+            ],
+            "cosines": {
+              "forest": 0.08167733252048492,
+              "garden": 0.06277647614479065,
+              "landscape": 0.05874202400445938,
+              "event": 0.057959794998168945,
+              "lake": 0.05238139629364014,
+              "countryside": 0.04541800543665886,
+              "mountain": 0.04120989143848419,
+              "building": 0.03780130669474602,
+              "city": 0.02361396700143814,
+              "beach": 0.004074063152074814,
+              "meal": -0.007095184177160263,
+              "activity": -0.007723372429609299,
+              "tropical_forest": -0.026493899524211884
+            }
+          },
+          "ae60932fd8935c33": {
+            "expected": [
+              "building",
+              "garden"
+            ],
+            "cosines": {
+              "lake": 0.07647736370563507,
+              "landscape": 0.056526172906160355,
+              "garden": 0.05535899102687836,
+              "building": 0.05466976761817932,
+              "city": 0.04669579118490219,
+              "tropical_forest": 0.03628276288509369,
+              "forest": 0.03248056396842003,
+              "event": 0.02821020781993866,
+              "mountain": 0.027159441262483597,
+              "countryside": 0.016826869919896126,
+              "activity": 0.008032860234379768,
+              "meal": -3.708153963088989e-05,
+              "beach": -0.018943963572382927
+            }
+          },
+          "af5cfd0de82825c9": {
+            "expected": [
+              "building"
+            ],
+            "cosines": {
+              "city": 0.07307738065719604,
+              "building": 0.07247369736433029,
+              "event": 0.044568050652742386,
+              "lake": 0.04005737602710724,
+              "forest": 0.020341593772172928,
+              "mountain": 0.015625128522515297,
+              "landscape": 0.011397715657949448,
+              "countryside": 0.009850136935710907,
+              "activity": 0.006602026522159576,
+              "garden": -0.0009731985628604889,
+              "meal": -0.0038525648415088654,
+              "beach": -0.006134390830993652,
+              "tropical_forest": -0.07047416269779205
+            }
+          },
+          "473749ee9d8714d4": {
+            "expected": [
+              "building",
+              "countryside"
+            ],
+            "cosines": {
+              "countryside": 0.08314986526966095,
+              "building": 0.07914797961711884,
+              "lake": 0.06122085452079773,
+              "garden": 0.05017857998609543,
+              "landscape": 0.049701232463121414,
+              "forest": 0.04879803583025932,
+              "event": 0.03985458239912987,
+              "mountain": 0.02613838203251362,
+              "city": 0.02450491487979889,
+              "meal": 0.024189308285713196,
+              "activity": 0.02068333700299263,
+              "beach": -0.02837836742401123,
+              "tropical_forest": -0.06073463335633278
+            }
+          },
+          "e534602bcbde5c64": {
+            "expected": [
+              "meal"
+            ],
+            "cosines": {
+              "meal": 0.06654907763004303,
+              "lake": 0.012888852506875992,
+              "event": 0.006758037954568863,
+              "mountain": 0.0021221227943897247,
+              "building": -0.011084698140621185,
+              "activity": -0.014392415061593056,
+              "city": -0.019143525511026382,
+              "garden": -0.02554638870060444,
+              "landscape": -0.02870893105864525,
+              "forest": -0.0297772828489542,
+              "countryside": -0.03588688373565674,
+              "beach": -0.04971426725387573,
+              "tropical_forest": -0.0849989801645279
+            }
+          },
+          "9dccf45b7dbfe493": {
+            "expected": [
+              "meal"
+            ],
+            "cosines": {
+              "meal": 0.0777464509010315,
+              "lake": 0.03706236556172371,
+              "event": 0.023421775549650192,
+              "garden": 0.012712178751826286,
+              "mountain": 0.0038334671407938004,
+              "activity": -0.0028037764132022858,
+              "building": -0.0030862316489219666,
+              "countryside": -0.0034321360290050507,
+              "landscape": -0.0038027726113796234,
+              "forest": -0.007027771323919296,
+              "city": -0.010394452139735222,
+              "beach": -0.023277943953871727,
+              "tropical_forest": -0.05422995984554291
+            }
+          },
+          "0ca06a9280f4d1ae": {
+            "expected": [
+              "event"
+            ],
+            "cosines": {
+              "event": 0.07193312048912048,
+              "building": 0.02520289644598961,
+              "lake": 0.022687479853630066,
+              "mountain": 0.017697326838970184,
+              "city": -0.00021047517657279968,
+              "forest": -0.004945963621139526,
+              "landscape": -0.004953380674123764,
+              "meal": -0.0053422898054122925,
+              "garden": -0.011431515216827393,
+              "beach": -0.012089144438505173,
+              "activity": -0.013494659215211868,
+              "countryside": -0.01735275238752365,
+              "tropical_forest": -0.07930149883031845
+            }
+          },
+          "a732a67d4fb0eef9": {
+            "expected": [
+              "event",
+              "activity"
+            ],
+            "cosines": {
+              "event": 0.10659106820821762,
+              "activity": 0.0527176633477211,
+              "lake": 0.0403849259018898,
+              "mountain": 0.022040393203496933,
+              "countryside": 0.015564218163490295,
+              "building": 0.013800244778394699,
+              "city": 0.011730901896953583,
+              "landscape": 0.009511984884738922,
+              "garden": 0.0036058761179447174,
+              "meal": 0.002094324678182602,
+              "beach": -0.003653962165117264,
+              "forest": -0.0036547183990478516,
+              "tropical_forest": -0.05476412922143936
+            }
+          },
+          "2bd2581bf980028b": {
+            "expected": [
+              "activity"
+            ],
+            "cosines": {
+              "activity": 0.07614122331142426,
+              "lake": 0.05602426826953888,
+              "event": 0.04682771861553192,
+              "mountain": 0.017979122698307037,
+              "landscape": 0.009875055402517319,
+              "building": 0.006709147244691849,
+              "garden": -0.002321995794773102,
+              "city": -0.003985453397035599,
+              "forest": -0.004738654941320419,
+              "meal": -0.010540276765823364,
+              "beach": -0.02699677273631096,
+              "countryside": -0.03724673390388489,
+              "tropical_forest": -0.08896923065185547
+            }
+          },
+          "a113ae5351daa7d6": {
+            "expected": [
+              "activity",
+              "lake"
+            ],
+            "cosines": {
+              "activity": 0.06824985891580582,
+              "event": 0.02291453257203102,
+              "mountain": 0.01863342709839344,
+              "lake": 0.013860749080777168,
+              "landscape": 0.00958866998553276,
+              "beach": -0.007190747186541557,
+              "building": -0.007510405033826828,
+              "city": -0.011161627247929573,
+              "garden": -0.013288434594869614,
+              "forest": -0.015097401104867458,
+              "countryside": -0.015740539878606796,
+              "meal": -0.020243443548679352,
+              "tropical_forest": -0.06315888464450836
+            }
+          },
+          "b699b112311b992e": {
+            "expected": [
+              "city"
+            ],
+            "cosines": {
+              "city": 0.08968470245599747,
+              "lake": 0.05528143793344498,
+              "building": 0.051709890365600586,
+              "event": 0.04568633437156677,
+              "landscape": 0.030530938878655434,
+              "forest": 0.02850201725959778,
+              "countryside": 0.020439282059669495,
+              "activity": 0.019838538020849228,
+              "mountain": 0.01293092593550682,
+              "garden": 0.010016847401857376,
+              "meal": -0.007200326770544052,
+              "beach": -0.017343543469905853,
+              "tropical_forest": -0.03748219460248947
+            }
+          },
+          "7aef8ea403408bdc": {
+            "expected": [
+              "city"
+            ],
+            "cosines": {
+              "city": 0.1012362390756607,
+              "building": 0.05225992202758789,
+              "landscape": 0.04355524852871895,
+              "event": 0.039601802825927734,
+              "lake": 0.0289631225168705,
+              "countryside": 0.02550555020570755,
+              "garden": 0.020317288115620613,
+              "forest": 0.01936299353837967,
+              "mountain": 0.014015626162290573,
+              "activity": 0.004457734525203705,
+              "meal": -0.002016991376876831,
+              "beach": -0.01605062186717987,
+              "tropical_forest": -0.0449465736746788
+            }
+          },
+          "ce9effe4843c4867": {
+            "expected": [
+              "countryside",
+              "landscape"
+            ],
+            "cosines": {
+              "countryside": 0.08723758161067963,
+              "lake": 0.07839281857013702,
+              "event": 0.04513566195964813,
+              "garden": 0.041916798800230026,
+              "landscape": 0.036536648869514465,
+              "activity": 0.030716614797711372,
+              "city": 0.027254583314061165,
+              "meal": 0.02217995375394821,
+              "building": 0.017898093909025192,
+              "mountain": 0.017686665058135986,
+              "forest": 0.00335746631026268,
+              "beach": -0.0021070390939712524,
+              "tropical_forest": -0.06519051641225815
+            }
+          },
+          "b31d18d2f848d651": {
+            "expected": [
+              "countryside",
+              "landscape"
+            ],
+            "cosines": {
+              "countryside": 0.08019794523715973,
+              "city": 0.06661456823348999,
+              "landscape": 0.05445243418216705,
+              "event": 0.03648749366402626,
+              "garden": 0.034332070499658585,
+              "mountain": 0.03368644416332245,
+              "building": 0.03359118849039078,
+              "lake": 0.027800995856523514,
+              "beach": 0.027710868045687675,
+              "activity": 0.027048956602811813,
+              "forest": 0.019048422574996948,
+              "meal": 0.0008734539151191711,
+              "tropical_forest": -0.06192857399582863
+            }
+          },
+          "ecc08e62c7949f89": {
+            "expected": [
+              "forest"
+            ],
+            "cosines": {
+              "forest": 0.0895552858710289,
+              "landscape": 0.0788588896393776,
+              "lake": 0.06556123495101929,
+              "mountain": 0.06191510707139969,
+              "countryside": 0.037488579750061035,
+              "building": 0.03340541571378708,
+              "city": 0.033177364617586136,
+              "garden": 0.032945118844509125,
+              "event": 0.030959339812397957,
+              "tropical_forest": 0.030897893011569977,
+              "activity": 0.023352231830358505,
+              "beach": 0.017096025869250298,
+              "meal": 0.0009645558893680573
+            }
+          },
+          "f2fad33d142e46aa": {
+            "expected": [
+              "forest"
+            ],
+            "cosines": {
+              "forest": 0.08961444348096848,
+              "landscape": 0.0658629760146141,
+              "lake": 0.05627382919192314,
+              "building": 0.05120072513818741,
+              "activity": 0.046892572194337845,
+              "garden": 0.046532344073057175,
+              "mountain": 0.04616698622703552,
+              "countryside": 0.039242394268512726,
+              "event": 0.037845954298973083,
+              "city": 0.02909831516444683,
+              "tropical_forest": 0.015410080552101135,
+              "meal": 0.012264838442206383,
+              "beach": -0.01333397626876831
+            }
+          },
+          "3a6518dcfc8a4bd0": {
+            "expected": [
+              "forest",
+              "tropical_forest"
+            ],
+            "cosines": {
+              "tropical_forest": 0.13747131824493408,
+              "garden": 0.0939285084605217,
+              "landscape": 0.08112813532352448,
+              "forest": 0.07691439986228943,
+              "lake": 0.06599514931440353,
+              "countryside": 0.04944087192416191,
+              "event": 0.04363162815570831,
+              "mountain": 0.0409252867102623,
+              "building": 0.038156501948833466,
+              "city": 0.03504263237118721,
+              "activity": 0.019658977165818214,
+              "meal": 0.008923839777708054,
+              "beach": 0.007672838866710663
+            }
+          },
+          "1d00c398141bcb04": {
+            "expected": [
+              "forest",
+              "tropical_forest"
+            ],
+            "cosines": {
+              "forest": 0.10346543788909912,
+              "landscape": 0.07379251718521118,
+              "activity": 0.06624272465705872,
+              "lake": 0.06013411283493042,
+              "event": 0.05646316334605217,
+              "mountain": 0.055171094834804535,
+              "garden": 0.051374852657318115,
+              "tropical_forest": 0.03872213140130043,
+              "building": 0.03343113511800766,
+              "city": 0.023703843355178833,
+              "countryside": 0.010228145867586136,
+              "meal": 0.0027318075299263,
+              "beach": -0.01630837470293045
+            }
+          },
+          "c0316392ea0f9036": {
+            "expected": [
+              "lake",
+              "landscape",
+              "mountain"
+            ],
+            "cosines": {
+              "landscape": 0.08272503316402435,
+              "mountain": 0.07669811695814133,
+              "lake": 0.07105214893817902,
+              "countryside": 0.03459758684039116,
+              "city": 0.03306256979703903,
+              "event": 0.03236424922943115,
+              "forest": 0.03188133239746094,
+              "garden": 0.020062606781721115,
+              "building": 0.01992376148700714,
+              "beach": 0.015483042225241661,
+              "activity": 0.008499562740325928,
+              "meal": 0.0048582181334495544,
+              "tropical_forest": -0.020581185817718506
+            }
+          },
+          "e2c01a998745f704": {
+            "expected": [
+              "landscape",
+              "mountain"
+            ],
+            "cosines": {
+              "mountain": 0.11248816549777985,
+              "lake": 0.0654766634106636,
+              "landscape": 0.05727960169315338,
+              "building": 0.044755466282367706,
+              "event": 0.038238391280174255,
+              "city": 0.02859804779291153,
+              "activity": 0.021573374047875404,
+              "meal": 0.017562270164489746,
+              "countryside": 0.01457790657877922,
+              "forest": 0.010614309459924698,
+              "garden": 0.005733814090490341,
+              "beach": -0.015363357961177826,
+              "tropical_forest": -0.061288051307201385
+            }
+          },
+          "35875c388efcddf0": {
+            "expected": [],
+            "cosines": {
+              "event": 0.043593116104602814,
+              "lake": 0.027021002024412155,
+              "meal": 0.02249404415488243,
+              "city": 0.017605435103178024,
+              "building": 0.01664266735315323,
+              "activity": 0.010343987494707108,
+              "mountain": 0.007968463003635406,
+              "garden": -0.0017887726426124573,
+              "forest": -0.0040840208530426025,
+              "landscape": -0.006336528807878494,
+              "countryside": -0.010186472907662392,
+              "beach": -0.03537420555949211,
+              "tropical_forest": -0.05147533118724823
+            }
+          },
+          "971296ff17028502": {
+            "expected": [],
+            "cosines": {
+              "event": 0.030344057828187943,
+              "activity": 0.025882400572299957,
+              "lake": 0.025194767862558365,
+              "mountain": 0.024373643100261688,
+              "meal": 0.018390338867902756,
+              "building": 0.016612526029348373,
+              "landscape": 0.0036812834441661835,
+              "garden": -0.0037706419825553894,
+              "city": -0.01234571635723114,
+              "forest": -0.017153501510620117,
+              "countryside": -0.017937809228897095,
+              "beach": -0.03581032529473305,
+              "tropical_forest": -0.06437282264232635
+            }
+          },
+          "7b186350226b9ee7": {
+            "expected": [],
+            "cosines": {
+              "event": 0.06382276117801666,
+              "lake": 0.06090421974658966,
+              "city": 0.04866284877061844,
+              "landscape": 0.046383604407310486,
+              "building": 0.045028991997241974,
+              "activity": 0.042617134749889374,
+              "mountain": 0.027011200785636902,
+              "countryside": 0.0174097903072834,
+              "forest": 0.016788586974143982,
+              "garden": 0.007543833926320076,
+              "meal": 0.002618342638015747,
+              "beach": -0.021558549255132675,
+              "tropical_forest": -0.046466242522001266
+            }
+          },
+          "030484a0c0f285f6": {
+            "expected": [],
+            "cosines": {
+              "forest": 0.07419684529304504,
+              "garden": 0.053623463958501816,
+              "lake": 0.048648104071617126,
+              "landscape": 0.028371011838316917,
+              "event": 0.025559915229678154,
+              "building": 0.01836380735039711,
+              "mountain": 0.01576192118227482,
+              "tropical_forest": 0.011054396629333496,
+              "meal": 0.007028613239526749,
+              "countryside": 0.006304427981376648,
+              "city": -0.0007574446499347687,
+              "activity": -0.0026224441826343536,
+              "beach": -0.01135978102684021
+            }
+          }
+        },
+        "mean": {
+          "7e4384888b77e075": {
+            "expected": [
+              "beach"
+            ],
+            "cosines": {
+              "beach": 0.07432617992162704,
+              "landscape": 0.0676959902048111,
+              "lake": 0.05400868505239487,
+              "building": 0.03330598771572113,
+              "city": 0.026868388056755066,
+              "event": 0.025960862636566162,
+              "activity": 0.021880127489566803,
+              "mountain": 0.010311543941497803,
+              "countryside": 0.0025250762701034546,
+              "garden": -0.0021987631916999817,
+              "meal": -0.007193401455879211,
+              "forest": -0.012632638216018677,
+              "tropical_forest": -0.04225947707891464
+            }
+          },
+          "42f0f788afccb386": {
+            "expected": [
+              "beach",
+              "activity"
+            ],
+            "cosines": {
+              "activity": 0.04323485866189003,
+              "event": 0.03870149329304695,
+              "beach": 0.03264350816607475,
+              "landscape": 0.01039821282029152,
+              "building": 0.005179431289434433,
+              "lake": -0.0058722831308841705,
+              "city": -0.007839895784854889,
+              "mountain": -0.016494188457727432,
+              "countryside": -0.033610157668590546,
+              "garden": -0.03965040296316147,
+              "meal": -0.040791645646095276,
+              "forest": -0.06495320051908493,
+              "tropical_forest": -0.09634791314601898
+            }
+          },
+          "056252771622aa78": {
+            "expected": [
+              "garden"
+            ],
+            "cosines": {
+              "forest": 0.06421194225549698,
+              "landscape": 0.05352853238582611,
+              "garden": 0.051997896283864975,
+              "building": 0.0384080670773983,
+              "event": 0.03795674815773964,
+              "countryside": 0.03222619369626045,
+              "mountain": 0.021869726479053497,
+              "lake": 0.014805570244789124,
+              "city": 0.00994487851858139,
+              "beach": 0.00418926402926445,
+              "activity": 0.0016067177057266235,
+              "meal": -0.0210358165204525,
+              "tropical_forest": -0.026231680065393448
+            }
+          },
+          "ae60932fd8935c33": {
+            "expected": [
+              "building",
+              "garden"
+            ],
+            "cosines": {
+              "building": 0.05963088199496269,
+              "lake": 0.05070658400654793,
+              "landscape": 0.04968918114900589,
+              "garden": 0.04255522042512894,
+              "city": 0.042361512780189514,
+              "forest": 0.03266940638422966,
+              "tropical_forest": 0.02843165397644043,
+              "event": 0.021431459113955498,
+              "mountain": 0.013481885194778442,
+              "activity": 0.009554659947752953,
+              "countryside": 0.005532324314117432,
+              "meal": -0.010307781398296356,
+              "beach": -0.02158467099070549
+            }
+          },
+          "af5cfd0de82825c9": {
+            "expected": [
+              "building"
+            ],
+            "cosines": {
+              "building": 0.07703643292188644,
+              "city": 0.07283500581979752,
+              "event": 0.03309618681669235,
+              "landscape": 0.02345719002187252,
+              "lake": 0.02197917550802231,
+              "activity": 0.005304347723722458,
+              "mountain": 0.0044670552015304565,
+              "forest": 0.000929124653339386,
+              "beach": -0.00030581653118133545,
+              "countryside": -0.006104037165641785,
+              "meal": -0.006975952535867691,
+              "garden": -0.01689130812883377,
+              "tropical_forest": -0.07122675329446793
+            }
+          },
+          "473749ee9d8714d4": {
+            "expected": [
+              "building",
+              "countryside"
+            ],
+            "cosines": {
+              "building": 0.08357098698616028,
+              "countryside": 0.07908140122890472,
+              "landscape": 0.05924119055271149,
+              "event": 0.03433143347501755,
+              "forest": 0.033674221485853195,
+              "garden": 0.02972038835287094,
+              "lake": 0.029564280062913895,
+              "activity": 0.02211458794772625,
+              "city": 0.018367193639278412,
+              "mountain": 0.017628967761993408,
+              "meal": 0.0059400275349617004,
+              "beach": -0.020297229290008545,
+              "tropical_forest": -0.055310264229774475
+            }
+          },
+          "e534602bcbde5c64": {
+            "expected": [
+              "meal"
+            ],
+            "cosines": {
+              "meal": 0.05318683013319969,
+              "event": -0.0009761005640029907,
+              "lake": -0.005983665585517883,
+              "mountain": -0.014025559648871422,
+              "building": -0.015193801373243332,
+              "activity": -0.02188420668244362,
+              "city": -0.024042664095759392,
+              "landscape": -0.03076726198196411,
+              "forest": -0.04740428924560547,
+              "garden": -0.049172043800354004,
+              "countryside": -0.049582794308662415,
+              "beach": -0.05336716026067734,
+              "tropical_forest": -0.08441941440105438
+            }
+          },
+          "9dccf45b7dbfe493": {
+            "expected": [
+              "meal"
+            ],
+            "cosines": {
+              "meal": 0.07192445546388626,
+              "event": 0.007456157356500626,
+              "lake": 0.005920492112636566,
+              "activity": -0.003510013222694397,
+              "landscape": -0.008332904428243637,
+              "building": -0.010263282805681229,
+              "garden": -0.01179603859782219,
+              "mountain": -0.012919655069708824,
+              "city": -0.019454991444945335,
+              "countryside": -0.02039099857211113,
+              "beach": -0.023814886808395386,
+              "forest": -0.027092624455690384,
+              "tropical_forest": -0.05316641181707382
+            }
+          },
+          "0ca06a9280f4d1ae": {
+            "expected": [
+              "event"
+            ],
+            "cosines": {
+              "event": 0.04676968231797218,
+              "building": 0.022950420156121254,
+              "landscape": -0.006118640303611755,
+              "mountain": -0.008460890501737595,
+              "lake": -0.009326133877038956,
+              "city": -0.009335221722722054,
+              "activity": -0.012878071516752243,
+              "beach": -0.018786314874887466,
+              "meal": -0.023322246968746185,
+              "garden": -0.026023268699645996,
+              "countryside": -0.030074123293161392,
+              "forest": -0.043129950761795044,
+              "tropical_forest": -0.07682136446237564
+            }
+          },
+          "a732a67d4fb0eef9": {
+            "expected": [
+              "event",
+              "activity"
+            ],
+            "cosines": {
+              "event": 0.09330029785633087,
+              "activity": 0.05292752757668495,
+              "building": 0.011864181607961655,
+              "landscape": 0.00937250629067421,
+              "lake": 0.008815299719572067,
+              "city": 0.002201508730649948,
+              "mountain": -0.0010029152035713196,
+              "beach": -0.0038902759552001953,
+              "meal": -0.006323434412479401,
+              "countryside": -0.010363731533288956,
+              "garden": -0.023858971893787384,
+              "forest": -0.03048938885331154,
+              "tropical_forest": -0.05741384997963905
+            }
+          },
+          "2bd2581bf980028b": {
+            "expected": [
+              "activity"
+            ],
+            "cosines": {
+              "activity": 0.06197560578584671,
+              "event": 0.03306989371776581,
+              "lake": 0.012686684727668762,
+              "landscape": 0.006871089339256287,
+              "building": 0.0019981749355793,
+              "mountain": -0.001230921596288681,
+              "city": -0.007650837302207947,
+              "meal": -0.027079500257968903,
+              "garden": -0.029190510511398315,
+              "beach": -0.032097287476062775,
+              "forest": -0.03669262304902077,
+              "countryside": -0.04567006975412369,
+              "tropical_forest": -0.08667369186878204
+            }
+          },
+          "a113ae5351daa7d6": {
+            "expected": [
+              "activity",
+              "lake"
+            ],
+            "cosines": {
+              "activity": 0.06302592903375626,
+              "lake": 0.01920037716627121,
+              "landscape": 0.009813960641622543,
+              "event": 0.00761016458272934,
+              "beach": -0.0022723134607076645,
+              "mountain": -0.006896950304508209,
+              "building": -0.007414752617478371,
+              "city": -0.026581663638353348,
+              "countryside": -0.029337044805288315,
+              "forest": -0.03789835050702095,
+              "meal": -0.039142217487096786,
+              "garden": -0.04038138687610626,
+              "tropical_forest": -0.06668957322835922
+            }
+          },
+          "b699b112311b992e": {
+            "expected": [
+              "city"
+            ],
+            "cosines": {
+              "city": 0.09277015179395676,
+              "building": 0.05428703501820564,
+              "event": 0.04188656061887741,
+              "landscape": 0.03907374292612076,
+              "lake": 0.029376626014709473,
+              "forest": 0.021250035613775253,
+              "activity": 0.01911560446023941,
+              "countryside": 0.00013321638107299805,
+              "mountain": -0.0028503797948360443,
+              "garden": -0.004063796252012253,
+              "beach": -0.016987096518278122,
+              "meal": -0.018030524253845215,
+              "tropical_forest": -0.02879062294960022
+            }
+          },
+          "7aef8ea403408bdc": {
+            "expected": [
+              "city"
+            ],
+            "cosines": {
+              "city": 0.09510722011327744,
+              "landscape": 0.05426392704248428,
+              "building": 0.05189332365989685,
+              "event": 0.03415646776556969,
+              "lake": 0.015158986672759056,
+              "countryside": 0.007725436240434647,
+              "forest": 0.005776379257440567,
+              "activity": 0.002650070935487747,
+              "garden": -0.0009478218853473663,
+              "mountain": -0.001157965511083603,
+              "beach": -0.014423228800296783,
+              "meal": -0.01710483431816101,
+              "tropical_forest": -0.0439809113740921
+            }
+          },
+          "ce9effe4843c4867": {
+            "expected": [
+              "countryside",
+              "landscape"
+            ],
+            "cosines": {
+              "countryside": 0.0768604427576065,
+              "landscape": 0.04151476174592972,
+              "lake": 0.029079314321279526,
+              "activity": 0.024256065487861633,
+              "event": 0.02309349551796913,
+              "building": 0.022487852722406387,
+              "city": 0.01343795657157898,
+              "garden": 0.013287700712680817,
+              "mountain": 0.004490755498409271,
+              "beach": 0.0013372264802455902,
+              "meal": -0.005769260227680206,
+              "forest": -0.01343097910284996,
+              "tropical_forest": -0.06254075467586517
+            }
+          },
+          "b31d18d2f848d651": {
+            "expected": [
+              "countryside",
+              "landscape"
+            ],
+            "cosines": {
+              "countryside": 0.0674295723438263,
+              "landscape": 0.06723535805940628,
+              "city": 0.05244167521595955,
+              "building": 0.04768485575914383,
+              "beach": 0.032559141516685486,
+              "mountain": 0.029158562421798706,
+              "activity": 0.028478192165493965,
+              "lake": 0.024147771298885345,
+              "event": 0.023997042328119278,
+              "garden": 0.019215207546949387,
+              "forest": 0.0018239505589008331,
+              "meal": -0.01014091819524765,
+              "tropical_forest": -0.0664273127913475
+            }
+          },
+          "ecc08e62c7949f89": {
+            "expected": [
+              "forest"
+            ],
+            "cosines": {
+              "forest": 0.09292010962963104,
+              "landscape": 0.08113186061382294,
+              "lake": 0.06917350739240646,
+              "mountain": 0.0577855221927166,
+              "building": 0.040619492530822754,
+              "countryside": 0.03162688761949539,
+              "activity": 0.026946227997541428,
+              "tropical_forest": 0.02457278221845627,
+              "city": 0.022563599050045013,
+              "garden": 0.016264408826828003,
+              "beach": 0.015462402254343033,
+              "event": 0.015239592641592026,
+              "meal": -0.014456555247306824
+            }
+          },
+          "f2fad33d142e46aa": {
+            "expected": [
+              "forest"
+            ],
+            "cosines": {
+              "forest": 0.09298361837863922,
+              "landscape": 0.0712461844086647,
+              "building": 0.059437744319438934,
+              "activity": 0.04952891916036606,
+              "mountain": 0.031656570732593536,
+              "countryside": 0.03150373697280884,
+              "event": 0.03033728152513504,
+              "lake": 0.02777307853102684,
+              "garden": 0.02756415493786335,
+              "city": 0.019726034253835678,
+              "tropical_forest": 0.013443239033222198,
+              "beach": -0.003990087658166885,
+              "meal": -0.004467420279979706
+            }
+          },
+          "3a6518dcfc8a4bd0": {
+            "expected": [
+              "forest",
+              "tropical_forest"
+            ],
+            "cosines": {
+              "tropical_forest": 0.12041735649108887,
+              "garden": 0.08090702444314957,
+              "forest": 0.0758882462978363,
+              "landscape": 0.07356302440166473,
+              "building": 0.04164526239037514,
+              "lake": 0.03849802166223526,
+              "countryside": 0.034881122410297394,
+              "mountain": 0.03116506338119507,
+              "event": 0.02540089376270771,
+              "city": 0.023371905088424683,
+              "activity": 0.02155054360628128,
+              "beach": 0.013134580105543137,
+              "meal": -0.013413429260253906
+            }
+          },
+          "1d00c398141bcb04": {
+            "expected": [
+              "forest",
+              "tropical_forest"
+            ],
+            "cosines": {
+              "forest": 0.09053731709718704,
+              "activity": 0.08179999887943268,
+              "landscape": 0.05666361004114151,
+              "tropical_forest": 0.05418391525745392,
+              "event": 0.050368040800094604,
+              "building": 0.04131367430090904,
+              "mountain": 0.03026513382792473,
+              "lake": 0.02779071405529976,
+              "garden": 0.02682299166917801,
+              "city": 0.01110592857003212,
+              "countryside": -0.0055478885769844055,
+              "meal": -0.01202286034822464,
+              "beach": -0.012478001415729523
+            }
+          },
+          "c0316392ea0f9036": {
+            "expected": [
+              "lake",
+              "landscape",
+              "mountain"
+            ],
+            "cosines": {
+              "lake": 0.10022708773612976,
+              "landscape": 0.0884770005941391,
+              "mountain": 0.07124927639961243,
+              "forest": 0.032193686813116074,
+              "building": 0.023160824552178383,
+              "countryside": 0.02111705392599106,
+              "beach": 0.018977655097842216,
+              "event": 0.017204713076353073,
+              "city": 0.01598537340760231,
+              "activity": 0.01454467698931694,
+              "garden": 0.00356852263212204,
+              "meal": -0.007899772375822067,
+              "tropical_forest": -0.018773123621940613
+            }
+          },
+          "e2c01a998745f704": {
+            "expected": [
+              "landscape",
+              "mountain"
+            ],
+            "cosines": {
+              "mountain": 0.10661496222019196,
+              "landscape": 0.06373394280672073,
+              "lake": 0.0609169639647007,
+              "building": 0.04755214974284172,
+              "event": 0.022820554673671722,
+              "activity": 0.018422037363052368,
+              "city": 0.016629628837108612,
+              "countryside": -0.0008079484105110168,
+              "meal": -0.004992913454771042,
+              "forest": -0.007550302892923355,
+              "beach": -0.014180172234773636,
+              "garden": -0.0157320573925972,
+              "tropical_forest": -0.060028184205293655
+            }
+          },
+          "35875c388efcddf0": {
+            "expected": [],
+            "cosines": {
+              "event": 0.02722570300102234,
+              "city": 0.016866710036993027,
+              "building": 0.015392156317830086,
+              "meal": 0.007377646863460541,
+              "activity": 0.0060654692351818085,
+              "lake": -0.003956753760576248,
+              "landscape": -0.004341918975114822,
+              "mountain": -0.010477561503648758,
+              "garden": -0.02573949471116066,
+              "countryside": -0.026175910606980324,
+              "beach": -0.026351701468229294,
+              "forest": -0.02698741853237152,
+              "tropical_forest": -0.04745084047317505
+            }
+          },
+          "971296ff17028502": {
+            "expected": [],
+            "cosines": {
+              "event": 0.016000479459762573,
+              "activity": 0.014708012342453003,
+              "building": 0.013780534267425537,
+              "mountain": 0.007715832442045212,
+              "meal": 0.007511518895626068,
+              "lake": -0.0018160417675971985,
+              "landscape": -0.004152454435825348,
+              "city": -0.018412355333566666,
+              "garden": -0.024228699505329132,
+              "countryside": -0.032715197652578354,
+              "beach": -0.034251682460308075,
+              "forest": -0.038307029753923416,
+              "tropical_forest": -0.053459666669368744
+            }
+          },
+          "7b186350226b9ee7": {
+            "expected": [],
+            "cosines": {
+              "event": 0.07038416713476181,
+              "landscape": 0.04813997820019722,
+              "building": 0.044272128492593765,
+              "activity": 0.04348396137356758,
+              "city": 0.040711380541324615,
+              "lake": 0.03286314755678177,
+              "mountain": 0.02205521985888481,
+              "forest": 0.011676229536533356,
+              "countryside": 0.00758245587348938,
+              "meal": 0.005175519734621048,
+              "garden": -0.0026907511055469513,
+              "beach": -0.0194009430706501,
+              "tropical_forest": -0.03735168278217316
+            }
+          },
+          "030484a0c0f285f6": {
+            "expected": [],
+            "cosines": {
+              "forest": 0.04600322246551514,
+              "garden": 0.02923891693353653,
+              "landscape": 0.02462535724043846,
+              "tropical_forest": 0.02442198619246483,
+              "building": 0.0157244261354208,
+              "event": 0.00950709730386734,
+              "lake": 0.00621853768825531,
+              "activity": -0.002072865143418312,
+              "mountain": -0.0051739998161792755,
+              "city": -0.010455861687660217,
+              "countryside": -0.010865665972232819,
+              "beach": -0.01563824713230133,
+              "meal": -0.018986418843269348
+            }
+          }
+        }
+      }
+    },
+    "validation": {
+      "metrics": {
+        "true_positives": 21,
+        "false_positives": 2,
+        "omissions": 17,
+        "abstentions": 11,
+        "negative_views_with_labels": 0
+      },
+      "categories": {
+        "landscape": {
+          "true_positives": 1,
+          "false_positives": 0,
+          "omissions": 5
+        },
+        "beach": {
+          "true_positives": 2,
+          "false_positives": 1,
+          "omissions": 0
+        },
+        "mountain": {
+          "true_positives": 3,
+          "false_positives": 0,
+          "omissions": 1
+        },
+        "garden": {
+          "true_positives": 1,
+          "false_positives": 0,
+          "omissions": 1
+        },
+        "building": {
+          "true_positives": 1,
+          "false_positives": 0,
+          "omissions": 2
+        },
+        "meal": {
+          "true_positives": 2,
+          "false_positives": 0,
+          "omissions": 0
+        },
+        "event": {
+          "true_positives": 0,
+          "false_positives": 0,
+          "omissions": 2
+        },
+        "activity": {
+          "true_positives": 0,
+          "false_positives": 0,
+          "omissions": 4
+        },
+        "city": {
+          "true_positives": 1,
+          "false_positives": 0,
+          "omissions": 1
+        },
+        "forest": {
+          "true_positives": 3,
+          "false_positives": 0,
+          "omissions": 1
+        },
+        "countryside": {
+          "true_positives": 3,
+          "false_positives": 0,
+          "omissions": 0
+        },
+        "tropical_forest": {
+          "true_positives": 2,
+          "false_positives": 1,
+          "omissions": 0
+        },
+        "lake": {
+          "true_positives": 2,
+          "false_positives": 0,
+          "omissions": 0
+        }
+      },
+      "views": {
+        "7e38a4ff5959f515": {
+          "expected": [
+            "beach",
+            "activity"
+          ],
+          "cosines": {
+            "beach": 0.06523117423057556,
+            "activity": 0.0572219043970108,
+            "landscape": 0.013083912432193756,
+            "event": -0.001790601760149002,
+            "lake": -0.004494529217481613,
+            "building": -0.004858870059251785,
+            "mountain": -0.025872182101011276,
+            "city": -0.0369863286614418,
+            "meal": -0.046545304358005524,
+            "countryside": -0.04785936698317528,
+            "tropical_forest": -0.05563238635659218,
+            "garden": -0.05706094577908516,
+            "forest": -0.06371308863162994
+          },
+          "suggested": [
+            "beach"
+          ]
+        },
+        "22aca783bb6470af": {
+          "expected": [
+            "beach",
+            "landscape"
+          ],
+          "cosines": {
+            "beach": 0.09251262247562408,
+            "landscape": 0.0821692943572998,
+            "activity": 0.05249909311532974,
+            "building": 0.02727649360895157,
+            "mountain": 0.026135284453630447,
+            "countryside": 0.02075057476758957,
+            "city": 0.013179458677768707,
+            "event": 0.0011690407991409302,
+            "lake": 0.0011682510375976562,
+            "forest": -0.024867866188287735,
+            "garden": -0.029205501079559326,
+            "meal": -0.03200627118349075,
+            "tropical_forest": -0.05046121031045914
+          },
+          "suggested": [
+            "beach"
+          ]
+        },
+        "003e1e6baff436f7": {
+          "expected": [
+            "garden"
+          ],
+          "cosines": {
+            "garden": 0.06933769583702087,
+            "building": 0.0338287279009819,
+            "landscape": 0.022502698004245758,
+            "tropical_forest": 0.01450086385011673,
+            "city": 0.005726519972085953,
+            "event": 0.0037410594522953033,
+            "activity": -0.0069420672953128815,
+            "beach": -0.010495312511920929,
+            "forest": -0.014864157885313034,
+            "mountain": -0.0160675048828125,
+            "countryside": -0.01985025405883789,
+            "lake": -0.032233089208602905,
+            "meal": -0.04142273589968681
+          },
+          "suggested": []
+        },
+        "8dbabb9342cf8f77": {
+          "expected": [
+            "garden"
+          ],
+          "cosines": {
+            "garden": 0.08779744803905487,
+            "building": 0.04817476123571396,
+            "forest": 0.04019618034362793,
+            "landscape": 0.03839433193206787,
+            "tropical_forest": 0.015548616647720337,
+            "event": 0.015120245516300201,
+            "city": 0.00834270566701889,
+            "mountain": 0.006996661424636841,
+            "activity": -0.003014184534549713,
+            "countryside": -0.006786443293094635,
+            "beach": -0.009330779314041138,
+            "lake": -0.020455211400985718,
+            "meal": -0.03624746948480606
+          },
+          "suggested": [
+            "garden"
+          ]
+        },
+        "0ba9d2cc31b93d70": {
+          "expected": [
+            "building"
+          ],
+          "cosines": {
+            "building": 0.05775564908981323,
+            "city": 0.04194007068872452,
+            "event": 0.022456130012869835,
+            "landscape": 0.006523247808218002,
+            "meal": 0.002556797116994858,
+            "garden": -0.01666932925581932,
+            "beach": -0.02113206870853901,
+            "lake": -0.02875949814915657,
+            "activity": -0.03249845653772354,
+            "mountain": -0.03440219163894653,
+            "tropical_forest": -0.03764888271689415,
+            "forest": -0.03811609372496605,
+            "countryside": -0.04047286510467529
+          },
+          "suggested": []
+        },
+        "3632d975bd623167": {
+          "expected": [
+            "countryside",
+            "building"
+          ],
+          "cosines": {
+            "building": 0.08650342375040054,
+            "landscape": 0.08375636488199234,
+            "countryside": 0.07913978397846222,
+            "city": 0.021844523027539253,
+            "lake": 0.009283486753702164,
+            "mountain": 0.00781475380063057,
+            "beach": 0.006634566932916641,
+            "forest": 0.0005783922970294952,
+            "activity": -0.003514587879180908,
+            "event": -0.013450585305690765,
+            "garden": -0.013888075947761536,
+            "meal": -0.028589997440576553,
+            "tropical_forest": -0.04855070635676384
+          },
+          "suggested": [
+            "building",
+            "countryside"
+          ]
+        },
+        "0013e81caff9a7b2": {
+          "expected": [
+            "meal"
+          ],
+          "cosines": {
+            "meal": 0.05404964089393616,
+            "event": -0.009756069630384445,
+            "landscape": -0.018593667075037956,
+            "building": -0.019173815846443176,
+            "lake": -0.02217802032828331,
+            "city": -0.028111150488257408,
+            "mountain": -0.03237779438495636,
+            "activity": -0.03525008261203766,
+            "beach": -0.04049166664481163,
+            "tropical_forest": -0.04123428836464882,
+            "forest": -0.04391689598560333,
+            "countryside": -0.06122086942195892,
+            "garden": -0.06608662009239197
+          },
+          "suggested": [
+            "meal"
+          ]
+        },
+        "0f27e0df96cffb89": {
+          "expected": [
+            "meal"
+          ],
+          "cosines": {
+            "meal": 0.03399727866053581,
+            "event": -0.008827701210975647,
+            "beach": -0.011566132307052612,
+            "building": -0.017127566039562225,
+            "landscape": -0.027356460690498352,
+            "activity": -0.027638379484415054,
+            "city": -0.027760915458202362,
+            "mountain": -0.03981774300336838,
+            "lake": -0.045312829315662384,
+            "garden": -0.0469624400138855,
+            "countryside": -0.059187546372413635,
+            "tropical_forest": -0.07632913440465927,
+            "forest": -0.10657301545143127
+          },
+          "suggested": [
+            "meal"
+          ]
+        },
+        "fbde77a07ece0cc0": {
+          "expected": [
+            "event"
+          ],
+          "cosines": {
+            "event": 0.04236537963151932,
+            "activity": 0.012351449579000473,
+            "beach": 0.008300945162773132,
+            "landscape": 0.0072491951286792755,
+            "building": -0.009382076561450958,
+            "mountain": -0.02853669412434101,
+            "city": -0.034149445593357086,
+            "meal": -0.03628063201904297,
+            "countryside": -0.04550672695040703,
+            "garden": -0.04586027190089226,
+            "lake": -0.04680489003658295,
+            "tropical_forest": -0.06937815248966217,
+            "forest": -0.07746881246566772
+          },
+          "suggested": []
+        },
+        "2c882bb77d83c849": {
+          "expected": [
+            "activity",
+            "event"
+          ],
+          "cosines": {
+            "event": 0.06579769402742386,
+            "activity": 0.054737359285354614,
+            "city": 0.019752860069274902,
+            "building": 0.012612931430339813,
+            "landscape": 0.012259632349014282,
+            "garden": -0.01277342438697815,
+            "forest": -0.017318889498710632,
+            "mountain": -0.022707756608724594,
+            "lake": -0.02449914440512657,
+            "meal": -0.02539064735174179,
+            "beach": -0.03150664642453194,
+            "countryside": -0.034109100699424744,
+            "tropical_forest": -0.05086185783147812
+          },
+          "suggested": []
+        },
+        "fc9e682941f05f56": {
+          "expected": [
+            "activity"
+          ],
+          "cosines": {
+            "activity": 0.07328169047832489,
+            "event": 0.040715161710977554,
+            "building": 0.008875241503119469,
+            "city": 0.0007333923131227493,
+            "landscape": -0.016002224758267403,
+            "mountain": -0.01775135099887848,
+            "meal": -0.02071898803114891,
+            "beach": -0.03238788619637489,
+            "garden": -0.04819876328110695,
+            "countryside": -0.053576093167066574,
+            "lake": -0.060192883014678955,
+            "forest": -0.061000943183898926,
+            "tropical_forest": -0.0620909258723259
+          },
+          "suggested": []
+        },
+        "58e285e081cd325a": {
+          "expected": [
+            "activity"
+          ],
+          "cosines": {
+            "activity": 0.06794149428606033,
+            "landscape": 0.016681797802448273,
+            "event": 0.01527145504951477,
+            "building": 0.013710889965295792,
+            "city": 0.002120278775691986,
+            "mountain": -0.018131010234355927,
+            "beach": -0.02073761075735092,
+            "forest": -0.027118273079395294,
+            "countryside": -0.02887076884508133,
+            "meal": -0.033349666744470596,
+            "garden": -0.03879138454794884,
+            "lake": -0.04087516665458679,
+            "tropical_forest": -0.054908253252506256
+          },
+          "suggested": []
+        },
+        "5d9031ba0c9a35e5": {
+          "expected": [
+            "city",
+            "landscape",
+            "mountain"
+          ],
+          "cosines": {
+            "lake": 0.06537850201129913,
+            "landscape": 0.06284123659133911,
+            "city": 0.04912076145410538,
+            "mountain": 0.0335281565785408,
+            "building": 0.029890157282352448,
+            "event": 0.021525945514440536,
+            "beach": 0.010617479681968689,
+            "activity": 0.010356465354561806,
+            "tropical_forest": -0.005762604996562004,
+            "forest": -0.008234594017267227,
+            "countryside": -0.00931895524263382,
+            "garden": -0.017166469246149063,
+            "meal": -0.024446818977594376
+          },
+          "suggested": []
+        },
+        "ae733f15aef8d723": {
+          "expected": [
+            "city"
+          ],
+          "cosines": {
+            "city": 0.09137634187936783,
+            "building": 0.06950177252292633,
+            "landscape": 0.04745078086853027,
+            "activity": 0.04260227084159851,
+            "event": 0.030474402010440826,
+            "mountain": 0.026601966470479965,
+            "lake": 0.016376204788684845,
+            "forest": 0.004945926368236542,
+            "beach": 0.0010012425482273102,
+            "garden": -0.010122809559106827,
+            "countryside": -0.013080865144729614,
+            "tropical_forest": -0.021465271711349487,
+            "meal": -0.029815934598445892
+          },
+          "suggested": [
+            "city"
+          ]
+        },
+        "f3295a8cbe84ac08": {
+          "expected": [
+            "countryside",
+            "landscape",
+            "mountain"
+          ],
+          "cosines": {
+            "landscape": 0.1077161356806755,
+            "countryside": 0.08160682767629623,
+            "lake": 0.069499172270298,
+            "mountain": 0.062352947890758514,
+            "building": 0.03055921196937561,
+            "forest": 0.026031307876110077,
+            "activity": 0.023181788623332977,
+            "city": 0.017685193568468094,
+            "beach": 0.01452704519033432,
+            "garden": 0.01375003531575203,
+            "tropical_forest": 0.0063224248588085175,
+            "event": 0.0028530843555927277,
+            "meal": -0.012838825583457947
+          },
+          "suggested": [
+            "landscape",
+            "countryside",
+            "mountain"
+          ]
+        },
+        "a78f2f8e8337f760": {
+          "expected": [
+            "countryside",
+            "building"
+          ],
+          "cosines": {
+            "landscape": 0.07259763032197952,
+            "city": 0.06951633840799332,
+            "building": 0.06857142597436905,
+            "countryside": 0.04933866858482361,
+            "lake": 0.04044533893465996,
+            "mountain": 0.02538171410560608,
+            "activity": 0.017315644770860672,
+            "event": 0.016365859657526016,
+            "forest": 0.008528351783752441,
+            "beach": 0.007381755858659744,
+            "garden": 0.0069572702050209045,
+            "meal": -0.01001703180372715,
+            "tropical_forest": -0.04633939638733864
+          },
+          "suggested": [
+            "countryside"
+          ]
+        },
+        "52eec65ddbd47cea": {
+          "expected": [
+            "forest",
+            "lake",
+            "landscape",
+            "mountain"
+          ],
+          "cosines": {
+            "lake": 0.07973270118236542,
+            "landscape": 0.07346538454294205,
+            "mountain": 0.06423798203468323,
+            "building": 0.02619186043739319,
+            "forest": 0.02196783944964409,
+            "beach": 0.01165420189499855,
+            "activity": 0.009088702499866486,
+            "city": -0.008134815841913223,
+            "countryside": -0.008426934480667114,
+            "event": -0.010954603552818298,
+            "meal": -0.03320285677909851,
+            "garden": -0.03743737190961838,
+            "tropical_forest": -0.050271544605493546
+          },
+          "suggested": [
+            "lake",
+            "mountain"
+          ]
+        },
+        "e0f72227d84442d1": {
+          "expected": [
+            "forest"
+          ],
+          "cosines": {
+            "activity": 0.09520723670721054,
+            "forest": 0.07502895593643188,
+            "tropical_forest": 0.049149781465530396,
+            "event": 0.04390064626932144,
+            "landscape": 0.04114188998937607,
+            "building": 0.03472026437520981,
+            "mountain": 0.027750298380851746,
+            "lake": 0.010429047048091888,
+            "garden": 0.0061972737312316895,
+            "city": 0.0029746219515800476,
+            "meal": -0.01111985370516777,
+            "countryside": -0.0168718621134758,
+            "beach": -0.0202314592897892
+          },
+          "suggested": [
+            "forest",
+            "tropical_forest"
+          ]
+        },
+        "3f552ebe5afa4382": {
+          "expected": [
+            "forest",
+            "tropical_forest"
+          ],
+          "cosines": {
+            "tropical_forest": 0.08135315030813217,
+            "forest": 0.06150206923484802,
+            "landscape": 0.047791171818971634,
+            "activity": 0.033928096294403076,
+            "building": 0.031124431639909744,
+            "lake": 0.009826641529798508,
+            "mountain": 0.007041759788990021,
+            "garden": 0.0042317695915699005,
+            "event": 0.0017896518111228943,
+            "city": -0.006271142512559891,
+            "beach": -0.028566155582666397,
+            "countryside": -0.03355015814304352,
+            "meal": -0.03408697992563248
+          },
+          "suggested": [
+            "tropical_forest",
+            "forest"
+          ]
+        },
+        "dd48911472fba6fb": {
+          "expected": [
+            "forest",
+            "tropical_forest"
+          ],
+          "cosines": {
+            "forest": 0.1034330427646637,
+            "tropical_forest": 0.07352998852729797,
+            "landscape": 0.06483244895935059,
+            "garden": 0.035233091562986374,
+            "building": 0.03391614928841591,
+            "mountain": 0.019216999411582947,
+            "lake": 0.014394517987966537,
+            "activity": 0.011711478233337402,
+            "countryside": 0.004403740167617798,
+            "beach": 0.000234995037317276,
+            "event": -0.010473586618900299,
+            "city": -0.01724683865904808,
+            "meal": -0.04089256003499031
+          },
+          "suggested": [
+            "forest",
+            "tropical_forest"
+          ]
+        },
+        "1224038415a60690": {
+          "expected": [
+            "lake",
+            "landscape"
+          ],
+          "cosines": {
+            "landscape": 0.08333610743284225,
+            "lake": 0.07674752920866013,
+            "beach": 0.05744599923491478,
+            "countryside": 0.02777652069926262,
+            "building": 0.018201731145381927,
+            "activity": 0.014591671526432037,
+            "forest": 0.011668495833873749,
+            "event": 0.006937548518180847,
+            "city": 0.004714537411928177,
+            "garden": -0.0022809654474258423,
+            "mountain": -0.007214512676000595,
+            "tropical_forest": -0.025050342082977295,
+            "meal": -0.032081395387649536
+          },
+          "suggested": [
+            "lake",
+            "beach"
+          ]
+        },
+        "59564d9ec0b3d601": {
+          "expected": [
+            "landscape",
+            "mountain"
+          ],
+          "cosines": {
+            "landscape": 0.06864218413829803,
+            "mountain": 0.06417667865753174,
+            "building": 0.018122969195246696,
+            "lake": 0.01797204092144966,
+            "event": -0.0021571703255176544,
+            "activity": -0.013564730063080788,
+            "city": -0.01438414677977562,
+            "beach": -0.01604975201189518,
+            "countryside": -0.018308021128177643,
+            "forest": -0.038240037858486176,
+            "meal": -0.041799649596214294,
+            "garden": -0.046192269772291183,
+            "tropical_forest": -0.06743977218866348
+          },
+          "suggested": [
+            "mountain"
+          ]
+        },
+        "20a195132c2fa3fb": {
+          "expected": [],
+          "cosines": {
+            "building": 0.024688374251127243,
+            "activity": -0.0071783289313316345,
+            "landscape": -0.009581111371517181,
+            "event": -0.009581543505191803,
+            "city": -0.016276005655527115,
+            "beach": -0.02312444895505905,
+            "mountain": -0.02486950159072876,
+            "meal": -0.029027607291936874,
+            "garden": -0.03639940172433853,
+            "lake": -0.040178608149290085,
+            "countryside": -0.048601776361465454,
+            "forest": -0.05411379039287567,
+            "tropical_forest": -0.0628616064786911
+          },
+          "suggested": []
+        },
+        "9fec617150aabb14": {
+          "expected": [],
+          "cosines": {
+            "tropical_forest": 0.03986594080924988,
+            "garden": 0.017587177455425262,
+            "landscape": 0.012557893991470337,
+            "building": -0.001942414790391922,
+            "forest": -0.008566822856664658,
+            "beach": -0.019598931074142456,
+            "activity": -0.02442431077361107,
+            "lake": -0.02714984118938446,
+            "event": -0.03270234912633896,
+            "mountain": -0.03694721683859825,
+            "city": -0.03992892801761627,
+            "countryside": -0.04147512465715408,
+            "meal": -0.07023252546787262
+          },
+          "suggested": []
+        },
+        "e681429486a0ff64": {
+          "expected": [],
+          "cosines": {
+            "activity": 0.029210958629846573,
+            "building": 0.026372093707323074,
+            "mountain": 0.014074396342039108,
+            "event": 0.01045500859618187,
+            "landscape": -0.003742128610610962,
+            "city": -0.008893715217709541,
+            "meal": -0.019093237817287445,
+            "lake": -0.02090059593319893,
+            "beach": -0.024043548852205276,
+            "tropical_forest": -0.03663402050733566,
+            "forest": -0.03962334990501404,
+            "garden": -0.04615361616015434,
+            "countryside": -0.04948049783706665
+          },
+          "suggested": []
+        },
+        "c97824a4a57a0966": {
+          "expected": [],
+          "cosines": {
+            "event": 0.05001537501811981,
+            "city": 0.03689265251159668,
+            "building": 0.025465842336416245,
+            "landscape": 0.005185015499591827,
+            "activity": -0.0013194624334573746,
+            "meal": -0.012124411761760712,
+            "beach": -0.029589982703328133,
+            "garden": -0.03714875504374504,
+            "countryside": -0.042694106698036194,
+            "mountain": -0.046014681458473206,
+            "lake": -0.047785498201847076,
+            "forest": -0.05088624358177185,
+            "tropical_forest": -0.05321687459945679
+          },
+          "suggested": []
+        }
+      }
+    }
   }
 }
