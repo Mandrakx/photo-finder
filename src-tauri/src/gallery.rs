@@ -297,18 +297,16 @@ pub(crate) async fn set_open_photo(
 pub(crate) async fn import_source(
     window: WebviewWindow,
     source_id: String,
-) -> Result<(), PublicError> {
+) -> Result<ScanReport, PublicError> {
     let (path, identity) = window.state::<SourceSelection>().resolve(&source_id)?;
     with_library(window, move |library| {
-        import_selected(library, &source_id, &path, &identity)?;
-        library.warm_thumbnails(path);
-        Ok(())
+        import_selected(library, &source_id, &path, &identity)
     })
     .await
 }
 
 fn import_selected(
-    library: &Library,
+    library: &Arc<Library>,
     source_id: &str,
     path: &Path,
     identity: &[u8],
@@ -316,9 +314,10 @@ fn import_selected(
     let report = library
         .import(source_id, path, identity)
         .map_err(io_error)?;
-    if report.issues > 0 || report.interrupted {
+    if report.interrupted {
         return Err(internal());
     }
+    library.warm_thumbnails(path.to_path_buf());
     Ok(report)
 }
 
@@ -1207,12 +1206,119 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
+    #[ignore = "requires the local ExifTool worker runtime next to the test executable"]
+    fn import_with_read_issue_reports_verified_move() {
+        use std::{fs, process::Command};
+
+        let base = tempfile::tempdir().unwrap();
+        let source = base.path().join("source");
+        let profile = base.path().join("profile");
+        fs::create_dir(&source).unwrap();
+        let original = source.join("avant.jpg");
+        let renamed = source.join("apres.jpg");
+        let mismatched = source.join("png.jpg");
+        fs::write(
+            &original,
+            include_bytes!("../tests/fixtures/exiftool-qualification.jpg"),
+        )
+        .unwrap();
+        let target = base.path().join("target");
+        fs::create_dir(&target).unwrap();
+        fs::copy(&original, target.join("hors-perimetre.jpg")).unwrap();
+        let library = Arc::new(Library::open(&profile).unwrap());
+        let mut registry = RootRegistry::new(&[&profile], &[]).unwrap();
+        let identity = registry
+            .prepare_local_source(&source)
+            .unwrap()
+            .catalog_key();
+        let import = || {
+            import_selected(&library, "synthetic", &source, &identity)
+                .unwrap_or_else(|e| panic!("{}", json!(e)))
+        };
+        assert_eq!(
+            library
+                .import("synthetic", &source, &identity)
+                .unwrap()
+                .created,
+            1
+        );
+        let photos = || {
+            let mut reader = library.reader().unwrap();
+            reader
+                .indexed_files("synthetic", source.to_str().unwrap())
+                .unwrap()
+        };
+        let photo_id = photos()[0].file.photo_id.clone();
+
+        // Simulate an external rename and new entries, only in the synthetic fixture.
+        fs::rename(&original, &renamed).unwrap();
+        let png = hex::decode(concat!(
+            "89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c02",
+            "0000000b4944415478da6364f80f00010501012718e3660000000049454e44ae426082"
+        ))
+        .unwrap();
+        fs::write(&mismatched, png).unwrap();
+        let output = Command::new("cmd.exe")
+            .args(["/d", "/c", "mklink", "/j", "alias", "..\\target"])
+            .current_dir(&source)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let snapshot = || {
+            let mut entries: Vec<_> = fs::read_dir(&source)
+                .unwrap()
+                .map(|entry| {
+                    let entry = entry.unwrap();
+                    let metadata = fs::symlink_metadata(entry.path()).unwrap();
+                    let bytes = metadata.is_file().then(|| fs::read(entry.path()).unwrap());
+                    (
+                        entry.file_name(),
+                        metadata.modified().unwrap(),
+                        metadata.permissions().readonly(),
+                        bytes,
+                    )
+                })
+                .collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            entries
+        };
+        let before = snapshot();
+        let report = import();
+        assert_eq!(
+            (
+                report.created,
+                report.moved,
+                report.issues,
+                report.interrupted
+            ),
+            (0, 1, 1, false)
+        );
+        let files = photos();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].file.photo_id, photo_id);
+        assert_eq!(files[0].file.relative_path, "apres.jpg");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while library.thumbnail_cache(None).unwrap().entries == 0 {
+            assert!(
+                Instant::now() < deadline,
+                "préchargement absent après l’import"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let repeat = import();
+        assert_eq!((repeat.unchanged, repeat.moved, repeat.issues), (1, 0, 1));
+        assert_eq!(snapshot(), before);
+        eprintln!("{}", json!(report));
+    }
+
+    #[test]
     #[ignore = "qualify-exiftool.ps1 -Gallery, fresh synthetic profile and isolated worker runtime"]
     fn qualify_local_import() {
         let source = root().join("source");
         let profile = root().join("profile");
         assert!(!profile.exists());
-        let library = Library::open(&profile).unwrap();
+        let library = Arc::new(Library::open(&profile).unwrap());
         let mut registry = RootRegistry::new(&[&profile], &[]).unwrap();
         let identity = registry
             .prepare_local_source(&source)

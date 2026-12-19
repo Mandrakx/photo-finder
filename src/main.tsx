@@ -14,6 +14,7 @@ import type { FaceDetection } from './face-detection';
 import type { ObjectDetection } from './object-regions';
 import type { SearchTransport } from './library-search';
 import { createIndexingMonitor, type IndexingTransport, type IndexingView } from './indexing-monitor';
+import { completedImportMessage } from './import-notice';
 import './index.css';
 
 type EngineState = 'starting' | 'ready' | 'unavailable';
@@ -112,8 +113,8 @@ function App() {
     setImporting(new Set(busySources.current));
     setImportNotice(undefined);
     try {
-      await invoke('import_source', { sourceId: id });
-      setImportNotice({ failed: false, message: `Import terminé pour ${label}.` });
+      const { issues } = await invoke<{ issues: number }>('import_source', { sourceId: id });
+      setImportNotice({ failed: false, message: completedImportMessage(label, issues) });
     } catch {
       setImportNotice({ failed: true, message: `Import interrompu pour ${label}. Vous pouvez le relancer dans les paramètres.` });
     } finally {

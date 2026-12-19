@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use std::vec::IntoIter;
 use std::{fs::Metadata, io};
@@ -71,9 +71,16 @@ impl Iterator for SourceInventory<'_> {
 }
 
 impl SourceInventory<'_> {
-    pub fn next_visiting(
+    pub fn next_visiting(&mut self, visit: impl FnMut(&Path) -> bool) -> Option<InventoryEntry> {
+        self.next_selecting(visit, |_| true)
+    }
+
+    /// Applies a filename filter to files and to names that cannot be traversed.
+    /// Real directory enumeration errors are always reported.
+    pub fn next_selecting(
         &mut self,
-        mut visit: impl FnMut(&std::path::Path) -> bool,
+        mut visit: impl FnMut(&Path) -> bool,
+        mut select_name: impl FnMut(&Path) -> bool,
     ) -> Option<InventoryEntry> {
         self.current_file = None;
         loop {
@@ -92,6 +99,9 @@ impl SourceInventory<'_> {
                 continue;
             };
             if !entry.name.to_str().is_some_and(is_simple_name) {
+                if !select_name(Path::new(&entry.name)) {
+                    continue;
+                }
                 return Some(InventoryEntry::Incomplete {
                     relative_path: frame.path.clone(),
                     reason: io::ErrorKind::InvalidData,
@@ -102,6 +112,9 @@ impl SourceInventory<'_> {
                 continue;
             }
             if entry.is_redirected() {
+                if !select_name(Path::new(&entry.name)) {
+                    continue;
+                }
                 return Some(InventoryEntry::Incomplete {
                     relative_path,
                     reason: io::ErrorKind::Unsupported,
@@ -127,6 +140,9 @@ impl SourceInventory<'_> {
                     directory,
                     pending: Vec::new().into_iter(),
                 });
+                continue;
+            }
+            if !select_name(Path::new(&entry.name)) {
                 continue;
             }
             return Some(
