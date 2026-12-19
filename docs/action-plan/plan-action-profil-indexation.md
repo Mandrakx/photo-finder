@@ -14,8 +14,13 @@ Ce plan détaille les critères U00 du lanceur. A0 coche les critères du plan u
 
 - [ ] Identifier le runtime Perl/ExifTool déjà qualifié et réutiliser sa préparation avec la sortie Cargo du binaire testé. Vérifier les chemins adjacents consommés par le worker Windows et la coexistence avec Python, YuNet et SFace.
 - [ ] Ajouter au lancement un contrôle des fichiers attendus et une sonde du worker sur un JPEG synthétique. Consigner le chemin du binaire et la provenance du runtime qualifié dans le rapport.
-- [ ] Avec une sortie Cargo et un profil de recette neufs, sélectionner un dossier de JPEG de test, indexer et comparer le nombre de fichiers attendus au nombre de photos créées. Vérifier l’affichage des vignettes dans la galerie et la navigation depuis l’arbre.
-- [ ] Rouvrir le même profil, retrouver le dossier et les photos, puis rejouer l’indexation. Vérifier que le passage rend les entrées déjà à jour et ne crée aucun doublon.
+- [x] Avec une sortie Cargo et un profil de recette neufs, indexer un premier dossier et vérifier le nombre et le contenu des photos affichées dans la galerie.
+- [x] Ajouter d’autres dossiers et vérifier qu’ils sont correctement indexés.
+- [x] Rouvrir le même profil et vérifier que les photos du premier dossier sont toujours présentes.
+- [ ] Vérifier séparément la sélection d’un sous-dossier et la navigation depuis l’arbre.
+- [ ] Rejouer l’indexation du même dossier et vérifier que les entrées restent à jour sans doublon.
+
+**Recette manuelle du 19 décembre 2026.** Sous Windows, dans le profil isolé `io.github.mandrakx.u00…`, le premier dossier affiche les 7 photos attendues et les conserve après réouverture. L’utilisateur confirme aussi avoir ajouté et indexé de nouveaux dossiers. L’essai utilise le binaire de recette construit avec une copie adjacente de Perl et d’ExifTool. L’automatisation de cette préparation, le contrôle du runtime au lancement et le diagnostic de panne restent à valider. Le bandeau d’import ne distingue pas encore les dossiers en attente du dossier en traitement.
 
 ## U00.3 · Identifier la panne et permettre la reprise
 

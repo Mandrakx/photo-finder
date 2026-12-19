@@ -117,6 +117,12 @@ Les numéros donnent l’ordre de livraison de ce scénario. Les identifiants re
 - [ ] Afficher les premiers candidats, le cadre concerné, la référence utilisée et la progression. Séparer « À vérifier » des photos confirmées. Proposer confirmation, rejet ou réattribution par visage.
 - [ ] Invalider les propositions périmées après correction, y compris pendant une recherche. Exclure les suggestions du plein texte, des exports et des références.
 
+**Recette manuelle du 19 décembre 2026.**
+
+- [x] Associer manuellement un visage à une personne depuis une photo dans le profil de recette Windows.
+- [x] Observer dans « À vérifier » des propositions qui désignent la bonne personne sur les autres visages examinés. L’utilisateur confirme la qualité des propositions dans son essai.
+- [ ] Documenter séparément les résultats sur des photos déjà indexées et sur des nouveaux imports, puis vérifier un visage inconnu ou ambigu, le rejet et sa persistance après réouverture.
+
 **Recette.** Exécuter le scénario ci-dessous avant de lancer le regroupement global. Mesurer le délai entre confirmation et premiers résultats, puis le temps total. Conserver FAC-006 ouverte jusqu’à validation de la partie B.
 
 ### 5. Regrouper les inconnus et identifier un groupe
