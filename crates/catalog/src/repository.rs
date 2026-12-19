@@ -303,21 +303,17 @@ impl CatalogWriter {
     ) -> Result<bool> {
         self.write(|tx| {
             let inserted = tx.execute(
+                concat!(include_str!("statements/face_mask_lineage.sql"),
                 "INSERT INTO hidden_face_regions (face_id, prior_face_id)
                  SELECT r.face_id, ?3 FROM visible_face_regions r WHERE photo_id=?1 AND face_id=?2
                    AND NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)
                    AND (?3 IS NULL OR (r.model_id<>'manual' AND EXISTS (
-                       SELECT 1 FROM current_face_regions old JOIN hidden_face_regions h USING(face_id)
-                       WHERE old.face_id=?3 AND old.photo_id=r.photo_id AND old.file_id=r.file_id
-                         AND old.file_revision=r.file_revision AND old.content_id=r.content_id
-                         AND old.model_id<>'manual'
-                         AND (old.model_id,old.model_version)<>(r.model_id,r.model_version)
+                       SELECT 1 FROM mask_lineage old WHERE old.root_id=?3 AND old.face_id=?3
                          AND NOT EXISTS (
-                           SELECT 1 FROM hidden_face_regions link JOIN current_face_regions chosen USING(face_id)
-                           WHERE link.prior_face_id=old.face_id
+                           SELECT 1 FROM mask_lineage chosen WHERE chosen.root_id=old.root_id
                              AND (chosen.model_id,chosen.model_version)=(r.model_id,r.model_version)
                          )
-                   )))",
+                   )))"),
                 (photo_id, face_id, prior_face_id),
             )?;
             if inserted == 1 {
@@ -981,15 +977,14 @@ impl CatalogReader {
             })?.collect::<Result<_>>()?;
             // Le masquage reste attaché à la détection qui a été corrigée.
             let mut query = db.prepare(
+                concat!(include_str!("statements/face_mask_lineage.sql"),
                 "SELECT r.face_id,r.model_id,r.model_version,r.x,r.y,r.width,r.height
-                 FROM current_face_regions r JOIN hidden_face_regions USING(face_id)
-                 WHERE r.photo_id=?1 AND r.model_id<>'manual'
-                   AND (r.model_id<>?2 OR r.model_version<>?3)
-                   AND NOT EXISTS (
-                     SELECT 1 FROM hidden_face_regions link JOIN current_face_regions chosen USING(face_id)
-                     WHERE link.prior_face_id=r.face_id AND chosen.model_id=?2 AND chosen.model_version=?3
-                   )
-                 ORDER BY r.model_id,r.model_version,r.detection_index",
+                 FROM mask_lineage root JOIN current_face_regions r ON r.face_id=root.root_id
+                 WHERE root.face_id=root.root_id AND NOT EXISTS (
+                     SELECT 1 FROM mask_lineage chosen WHERE chosen.root_id=root.root_id
+                       AND chosen.model_id=?2 AND chosen.model_version=?3
+                 )
+                 ORDER BY r.model_id,r.model_version,r.detection_index"),
             )?;
             let prior_masks = query.query_map((photo_id, model, version), |r| {
                 Ok(PriorFaceMask {

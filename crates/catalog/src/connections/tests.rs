@@ -3073,6 +3073,94 @@ fn one_historical_mask_can_only_be_applied_once_per_generation() {
 }
 
 #[test]
+fn returning_to_a_reviewed_detector_preserves_the_mask_and_confirmed_neighbor() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    seed_group_faces(
+        &mut writer,
+        &[("wrong", "group", None), ("neighbor", "group", None)],
+        Some("neighbor"),
+    );
+    writer
+        .write(|tx| {
+            tx.execute_batch(
+                "INSERT INTO analyses VALUES
+         ('a','group','faces','yunet','2023mar','{}'),
+         ('b','group','faces','scrfd','test-b','{}'),
+         ('c','group','faces','scrfd','test-c','{}');
+         INSERT INTO face_regions VALUES
+         ('b1','group','group',1,'group','scrfd','test-b',0,0.1,0.2,0.3,0.4,0.9),
+         ('c1','group','group',1,'group','scrfd','test-c',0,0.1,0.2,0.3,0.4,0.9);",
+            )
+        })
+        .unwrap();
+    assert!(writer.hide_unconfirmed_face("group", "wrong").unwrap());
+    assert!(writer
+        .hide_face_with_prior_mask("group", "b1", Some("wrong"))
+        .unwrap());
+    let third = reader
+        .gallery_primary_face_analysis("group", "scrfd", "test-c")
+        .unwrap()
+        .unwrap();
+    assert_eq!(third.prior_masks.len(), 1);
+    assert_eq!(third.prior_masks[0].face_id, "wrong");
+    // Simule une chaîne A → B → C déjà enregistrée par la version précédente.
+    writer
+        .write(|tx| {
+            tx.execute(
+                "INSERT INTO hidden_face_regions(face_id,prior_face_id) VALUES ('c1','b1')",
+                [],
+            )
+        })
+        .unwrap();
+    drop(reader);
+    drop(writer);
+    let path = directory.join("catalogue-synthetique.sqlite3");
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    )
+    .unwrap();
+    let mut writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+    let first = reader
+        .gallery_primary_face_analysis("group", "yunet", "2023mar")
+        .unwrap()
+        .unwrap();
+    assert!(first.prior_masks.is_empty());
+    assert!(first.faces[0].hidden);
+    assert!(!first.faces[1].hidden);
+    assert_eq!(
+        first.faces[1]
+            .confirmed_person
+            .as_ref()
+            .unwrap()
+            .display_name,
+        "Camille"
+    );
+    for version in ["test-b", "test-c"] {
+        let stored = reader
+            .gallery_primary_face_analysis("group", "scrfd", version)
+            .unwrap()
+            .unwrap();
+        assert!(stored.prior_masks.is_empty());
+        assert!(stored.faces[0].hidden);
+    }
+    writer
+        .write(|tx| {
+            tx.execute(
+                "INSERT INTO face_regions VALUES
+        ('extra','group','group',1,'group','yunet','2023mar',2,0.6,0.2,0.2,0.3,0.9)",
+                [],
+            )
+        })
+        .unwrap();
+    assert!(!writer
+        .hide_face_with_prior_mask("group", "extra", Some("c1"))
+        .unwrap());
+}
+
+#[test]
 fn hiding_a_detection_excludes_it_from_matching_and_grouping() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
