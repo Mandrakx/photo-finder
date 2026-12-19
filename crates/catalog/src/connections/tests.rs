@@ -2994,14 +2994,14 @@ fn group_album(
     let continuous = reader.unknown_face_groups(&ids).unwrap();
     let pages = ids.len().div_ceil(128);
     let blocks = pages * (pages + 1) / 2;
-    for _ in 1..blocks {
-        assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
-    }
-    assert_eq!(
-        writer.advance_unknown_face_groups().unwrap().as_ref(),
-        Some(&continuous)
-    );
+    assert_eq!(complete_unknown_groups(&mut writer, blocks), continuous);
     continuous
+}
+
+fn complete_unknown_groups(writer: &mut CatalogWriter, max_batches: usize) -> Vec<Vec<String>> {
+    (0..max_batches.max(1))
+        .find_map(|_| writer.advance_unknown_face_groups().unwrap())
+        .expect("le regroupement doit se terminer dans le budget de lots")
 }
 
 fn seed_group_faces(
@@ -3525,6 +3525,111 @@ fn unknown_group_checkpoint_resumes_and_discards_obsolete_neighbors() {
 }
 
 #[test]
+fn unknown_groups_reuse_neighbors_after_confirmation_embedding_and_separation_changes() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let ids: Vec<_> = (0..1024).map(|i| format!("id{i:04}")).collect();
+    let faces: Vec<_> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| {
+            let vector = (i % 128 == 0 || matches!(i, 900 | 901)).then_some([1.0; 128]);
+            (id.as_str(), id.as_str(), vector)
+        })
+        .collect();
+    seed_group_faces(&mut writer, &faces, None);
+
+    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    let before = complete_unknown_groups(&mut writer, 36);
+    assert_eq!(before, reader.unknown_face_groups(&ids).unwrap());
+    assert!(before[0].contains(&ids[900]));
+    assert!(!before[0].contains(&ids[901]));
+
+    writer
+        .create_person_for_face(&ids[0], &ids[0], "Camille")
+        .unwrap();
+    assert_eq!(reader.completed_unknown_face_groups().unwrap(), None);
+    let after_confirmation = complete_unknown_groups(&mut writer, 36);
+    assert_eq!(
+        after_confirmation,
+        reader.unknown_face_groups(&ids).unwrap()
+    );
+    assert!(after_confirmation
+        .iter()
+        .any(|g| g.len() == 9 && g.contains(&ids[901])));
+
+    // L'ajout d'un vecteur fait entrer un candidat dans des top 8 existants.
+    writer.store_sface_embedding(&ids[1], &[1.0; 128]).unwrap();
+    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    writer.separate_faces(&ids[1], &ids[128]).unwrap();
+    let after_separation = complete_unknown_groups(&mut writer, 36);
+    assert_eq!(after_separation, reader.unknown_face_groups(&ids).unwrap());
+    assert!(!after_separation[0].contains(&ids[128]));
+
+    // Retirer la séparation rétablit la paire, même si les vecteurs sont inchangés.
+    writer
+        .write(|tx| {
+            tx.execute(
+                "DELETE FROM face_separations WHERE first_face_id=?1 AND second_face_id=?2",
+                (&ids[1], &ids[128]),
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let restored = complete_unknown_groups(&mut writer, 36);
+    assert_eq!(restored, reader.unknown_face_groups(&ids).unwrap());
+    assert!(restored[0].contains(&ids[128]));
+}
+
+#[test]
+fn unknown_groups_restore_a_legacy_checkpoint_at_its_original_cursor() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let ids: Vec<_> = (0..130).map(|i| format!("id{i:03}")).collect();
+    let faces: Vec<_> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| {
+            (
+                id.as_str(),
+                id.as_str(),
+                matches!(i, 0 | 128 | 129).then_some([1.0; 128]),
+            )
+        })
+        .collect();
+    seed_group_faces(&mut writer, &faces, None);
+    let expected = complete_unknown_groups(&mut writer, 3);
+
+    // L'ancien curseur a déjà visité (0,0) et (0,1).
+    let score = 1.0_f64.to_bits();
+    let neighbors = serde_json::json!({
+        "id000": [["id128", score], ["id129", score]],
+        "id128": [["id000", score]],
+        "id129": [["id000", score]]
+    });
+    writer
+        .write(|tx| {
+            tx.execute(
+                "UPDATE unknown_group_progress SET left_page=1,right_page=1,neighbors=?1,
+             input_signature=(SELECT input_signature FROM unknown_face_group_result)",
+                [neighbors.to_string()],
+            )?;
+            tx.execute("DELETE FROM unknown_face_group_result", [])?;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(
+        writer.advance_unknown_face_groups().unwrap(),
+        Some(expected.clone())
+    );
+    assert_eq!(reader.unknown_face_groups(&ids).unwrap(), expected);
+}
+
+#[test]
 fn unknown_groups_rank_neighbors_across_page_boundaries() {
     let ids: Vec<_> = (0..138).map(|i| format!("id{i:03}")).collect();
     // Dix voisins à égalité, répartis sur deux pages. Seuls les neuf premiers
@@ -3739,4 +3844,120 @@ fn measures_filtered_face_match_on_60000_photos() {
     assert_eq!(batches, 422);
     println!("blocs={batches} scores={} fin_ms={} sqlite_base_octets={baseline} sqlite_pic_octets={peak}",
         counts.0,elapsed.as_millis());
+}
+
+#[test]
+#[ignore = "recette CPU U06.5, 20 000 visages et mesure des écritures WAL"]
+fn unknown_groups_benchmark_20k() {
+    const FACES: usize = 20_000;
+    const GROUP_SIZE: usize = 5;
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+
+    let ids: Vec<_> = (0..FACES).map(|i| format!("face-{i:05}")).collect();
+    writer
+        .write(|tx| {
+            let mut photo = tx.prepare("INSERT INTO photos VALUES (?1, 1)")?;
+            let mut contents = tx.prepare("INSERT INTO contents VALUES (?1,42,NULL)")?;
+            let mut file = tx.prepare(
+                "INSERT INTO files VALUES (?1, ?1, 's1', ?1, ?1 || '.jpg', ?1 || '.jpg', 1)",
+            )?;
+            let mut region = tx.prepare(
+                "INSERT INTO face_regions VALUES
+             (?1,?1,?1,1,?1,'yunet','2023mar',0,0.1,0.2,0.3,0.4,0.95)",
+            )?;
+            let mut embedding = tx.prepare("INSERT INTO face_embeddings VALUES (?1,?2,?3)")?;
+            let mut random = 0x9e37_79b9_7f4a_7c15u64;
+            for group in ids.chunks(GROUP_SIZE) {
+                let mut vector = Vec::with_capacity(512);
+                for _ in 0..128 {
+                    random ^= random << 13;
+                    random ^= random >> 7;
+                    random ^= random << 17;
+                    let value: f32 = if random & 1 == 0 { -1.0 } else { 1.0 };
+                    vector.extend(value.to_le_bytes());
+                }
+                for id in group {
+                    photo.execute([id])?;
+                    contents.execute([id])?;
+                    file.execute([id])?;
+                    region.execute([id])?;
+                    embedding.execute((id, crate::SFACE_GENERATION, &vector))?;
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+
+    let wal = directory.join("catalogue-synthetique.sqlite3-wal");
+    let measure = |writer: &mut CatalogWriter, scenario: &str| {
+        // Le WAL croît sans recyclage pour cumuler les écritures SQLite.
+        // La recopie finale vers la base et la mutation préparatoire sont hors mesure.
+        writer
+            .0
+            .execute_batch("PRAGMA wal_autocheckpoint=0; PRAGMA wal_checkpoint(TRUNCATE)")
+            .unwrap();
+        let started = std::time::Instant::now();
+        let mut batches = 0;
+        let mut longest = std::time::Duration::ZERO;
+        let groups = loop {
+            let batch = std::time::Instant::now();
+            let groups = writer.advance_unknown_face_groups().unwrap();
+            longest = longest.max(batch.elapsed());
+            batches += 1;
+            if let Some(groups) = groups {
+                break groups;
+            }
+        };
+        let elapsed = started.elapsed();
+        let written = std::fs::metadata(&wal).unwrap().len();
+        println!(
+            "U06.5 scenario={scenario} initial_faces={FACES} groups={} checkpoints={batches} elapsed_s={:.3} max_batch_ms={:.1} wal_bytes={written} profile={}",
+            groups.len(), elapsed.as_secs_f64(), longest.as_secs_f64() * 1000.0, directory.display(),
+        );
+        groups
+    };
+
+    let groups = measure(&mut writer, "initial");
+    assert!(groups.iter().map(Vec::as_slice).eq(ids.chunks(GROUP_SIZE)));
+    assert_eq!(
+        reader.completed_unknown_face_groups().unwrap().as_ref(),
+        Some(&groups)
+    );
+
+    writer
+        .create_person_for_face(&ids[0], &ids[0], "Camille")
+        .unwrap();
+    let confirmed = measure(&mut writer, "confirmation");
+    assert_eq!(confirmed[0], ids[1..GROUP_SIZE]);
+    assert_eq!(confirmed[1..], groups[1..]);
+
+    // Nouveau visage sur une nouvelle photo, avec le même vecteur que le premier groupe.
+    let new_id = "face-ajoute";
+    writer
+        .write(|tx| {
+            add_photo(tx, new_id)?;
+            tx.execute("INSERT INTO contents VALUES (?1,42,NULL)", [new_id])?;
+            tx.execute("UPDATE files SET content_id=?1 WHERE file_id=?1", [new_id])?;
+            tx.execute(
+                "INSERT INTO face_regions VALUES
+             (?1,?1,?1,1,?1,'yunet','2023mar',0,0.1,0.2,0.3,0.4,0.95)",
+                [new_id],
+            )?;
+            tx.execute(
+                "INSERT INTO face_embeddings
+             SELECT ?1,generation,vector FROM face_embeddings WHERE face_id=?2",
+                (new_id, &ids[1]),
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let added = measure(&mut writer, "ajout");
+    let first = &added[0];
+    assert_eq!(first[..GROUP_SIZE - 1], ids[1..GROUP_SIZE]);
+    assert_eq!(first[GROUP_SIZE - 1], new_id);
+    assert_eq!(added[1..], groups[1..]);
+    assert_eq!(reader.completed_unknown_face_groups().unwrap(), Some(added));
 }
