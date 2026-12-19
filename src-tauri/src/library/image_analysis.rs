@@ -520,8 +520,12 @@ impl Library {
                 if let Some(job) = job {
                     return Ok(Some(BackgroundWork::Job(job)));
                 }
-                Ok(reader
-                    .unknown_groups_pending()?
+                let active = self
+                    .unknown_grouping
+                    .lock()
+                    .map_err(|_| rusqlite::Error::InvalidQuery)?
+                    .is_some();
+                Ok((active || reader.unknown_groups_pending()?)
                     .then_some(BackgroundWork::GroupUnknownFaces))
             },
             |now, work| {
@@ -550,9 +554,30 @@ impl Library {
                     }
                 }
                 let BackgroundWork::Job(job) = work else {
-                    let complete = self
-                        .write_background_jobs(CatalogWriter::advance_unknown_face_groups)?
-                        .is_some();
+                    let mut grouping = self
+                        .unknown_grouping
+                        .lock()
+                        .map_err(|_| io::Error::other("Regroupement indisponible."))?;
+                    if grouping.is_none() {
+                        *grouping = self
+                            .reader()?
+                            .start_unknown_face_grouping()
+                            .map_err(io::Error::other)?;
+                    }
+                    let Some(pass) = grouping.as_mut() else {
+                        return Ok(DispatchStep::Idle);
+                    };
+                    let complete = if pass.advance() {
+                        let outcome = self.write_background_jobs(|writer| {
+                            writer.checkpoint_unknown_face_grouping(pass)
+                        });
+                        if pass.is_complete() || outcome.is_err() {
+                            *grouping = None;
+                        }
+                        outcome?.is_some()
+                    } else {
+                        false
+                    };
                     *model = RestSampler::default();
                     return Ok(if complete {
                         DispatchStep::Idle

@@ -2992,15 +2992,18 @@ fn group_album(
         .map(|(id, _, _)| id.to_string())
         .collect::<Vec<_>>();
     let continuous = reader.unknown_face_groups(&ids).unwrap();
-    let pages = ids.len().div_ceil(128);
-    let blocks = pages * (pages + 1) / 2;
-    for _ in 1..blocks {
-        assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    if let Some(mut pass) = reader.start_unknown_face_grouping().unwrap() {
+        let actual = loop {
+            if pass.advance() {
+                if let Some(groups) = writer.checkpoint_unknown_face_grouping(&pass).unwrap() {
+                    break groups;
+                }
+            }
+        };
+        assert_eq!(actual, continuous);
+    } else {
+        assert!(continuous.is_empty());
     }
-    assert_eq!(
-        writer.advance_unknown_face_groups().unwrap().as_ref(),
-        Some(&continuous)
-    );
     continuous
 }
 
@@ -3494,7 +3497,13 @@ fn unknown_group_checkpoint_resumes_and_discards_obsolete_neighbors() {
     seed_group_faces(&mut writer, &faces, None);
     let expected = reader.unknown_face_groups(&ids).unwrap();
     assert_eq!(expected[0], ["id000", "id001", "id128"]);
-    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    let mut pass = reader.start_unknown_face_grouping().unwrap().unwrap();
+    assert!(pass.advance());
+    assert_eq!(
+        writer.checkpoint_unknown_face_grouping(&pass).unwrap(),
+        None
+    );
+    drop(pass);
     drop(reader);
     drop(writer);
     let path = directory.join("catalogue-synthetique.sqlite3");
@@ -3506,22 +3515,47 @@ fn unknown_group_checkpoint_resumes_and_discards_obsolete_neighbors() {
         Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
     )
     .unwrap();
-    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    let mut resumed = reader.start_unknown_face_grouping().unwrap().unwrap();
+    resumed.advance();
+    assert!(!resumed.is_complete());
+    assert!(resumed.advance());
+    assert!(resumed.is_complete());
     assert_eq!(
-        writer.advance_unknown_face_groups().unwrap(),
+        writer.checkpoint_unknown_face_grouping(&resumed).unwrap(),
         Some(expected)
     );
+
     writer.separate_faces("id000", "id001").unwrap();
-    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    let mut stale = reader.start_unknown_face_grouping().unwrap().unwrap();
+    assert!(stale.advance());
+    assert_eq!(
+        writer.checkpoint_unknown_face_grouping(&stale).unwrap(),
+        None
+    );
     writer
         .create_person_for_face("id128", "id128", "Camille")
         .unwrap();
-    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
-    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    while !stale.is_complete() {
+        stale.advance();
+    }
+    assert_eq!(
+        writer.checkpoint_unknown_face_grouping(&stale).unwrap(),
+        None
+    );
+    assert_eq!(reader.completed_unknown_face_groups().unwrap(), None);
+
+    let mut fresh = reader.start_unknown_face_grouping().unwrap().unwrap();
+    assert!(fresh.advance());
+    assert!(!fresh.is_complete());
+    assert!(!fresh.advance());
+    assert!(fresh.advance());
     let revised = reader.unknown_face_groups(&ids).unwrap();
     assert_eq!(revised.len(), 129);
     assert!(revised.iter().all(|g| g.len() == 1 && g[0] != "id128"));
-    assert_eq!(writer.advance_unknown_face_groups().unwrap(), Some(revised));
+    assert_eq!(
+        writer.checkpoint_unknown_face_grouping(&fresh).unwrap(),
+        Some(revised)
+    );
 }
 
 #[test]
@@ -3739,4 +3773,88 @@ fn measures_filtered_face_match_on_60000_photos() {
     assert_eq!(batches, 422);
     println!("blocs={batches} scores={} fin_ms={} sqlite_base_octets={baseline} sqlite_pic_octets={peak}",
         counts.0,elapsed.as_millis());
+}
+
+#[test]
+#[ignore = "20 000 visages synthetiques et 200 millions de comparaisons"]
+fn unknown_groups_measure_twenty_thousand_faces() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let ids: Vec<_> = (0..20_000).map(|i| format!("id{i:05}")).collect();
+    let mut state = 42u32;
+    let vectors: Vec<[f32; 128]> = (0..4_000)
+        .map(|_| {
+            std::array::from_fn(|_| {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                ((state >> 24) as f32 - 127.5) / 128.0
+            })
+        })
+        .collect();
+    let faces: Vec<_> = ids
+        .iter()
+        .map(|id| (id.as_str(), id.as_str(), None))
+        .collect();
+    seed_group_faces(&mut writer, &faces, None);
+    writer
+        .write(|tx| {
+            let mut insert = tx.prepare(
+                "INSERT INTO face_embeddings(face_id,generation,vector) VALUES (?1,?2,?3)",
+            )?;
+            for (i, id) in ids.iter().enumerate() {
+                let bytes: Vec<_> = vectors[i / 5]
+                    .iter()
+                    .flat_map(|x| x.to_le_bytes())
+                    .collect();
+                insert.execute((id, crate::SFACE_GENERATION, bytes))?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    // Isoler les octets WAL du regroupement et laisser les nouvelles trames s'ajouter.
+    writer
+        .0
+        .pragma_update(None, "wal_autocheckpoint", 0)
+        .unwrap();
+    writer
+        .0
+        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
+        .unwrap();
+    let wal = directory.join("catalogue-synthetique.sqlite3-wal");
+    assert_eq!(std::fs::metadata(&wal).unwrap().len(), 0);
+
+    let start = std::time::Instant::now();
+    let mut pass = reader.start_unknown_face_grouping().unwrap().unwrap();
+    let (mut blocks, mut checkpoints, mut bytes) = (0, 0, 0usize);
+    let groups = loop {
+        blocks += 1;
+        if pass.advance() {
+            checkpoints += 1;
+            let groups = writer.checkpoint_unknown_face_grouping(&pass).unwrap();
+            bytes += reader
+                .snapshot(|db| {
+                    db.query_row(
+                        "SELECT length(CAST(neighbors AS BLOB)) FROM unknown_group_progress",
+                        [],
+                        |r| r.get::<_, usize>(0),
+                    )
+                })
+                .unwrap();
+            if let Some(groups) = groups {
+                bytes += reader.snapshot(|db| {
+                    db.query_row("SELECT length(CAST(groups_json AS BLOB)) FROM unknown_face_group_result", [], |r| r.get::<_, usize>(0))
+                }).unwrap();
+                break groups;
+            }
+        }
+    };
+    let elapsed = start.elapsed().as_secs_f64();
+    let wal_bytes = std::fs::metadata(wal).unwrap().len();
+    println!("20 000 faces: {elapsed:.3}s, {blocks} blocks, {checkpoints} checkpoints, {bytes} JSON bytes persisted, {wal_bytes} WAL bytes");
+    assert_eq!(blocks, 12_403);
+    assert_eq!(checkpoints, 50);
+    assert!(groups.iter().flatten().eq(&ids));
+    assert_eq!(groups.len(), 4_000);
+    assert!(groups.iter().all(|group| group.len() == 5));
 }
