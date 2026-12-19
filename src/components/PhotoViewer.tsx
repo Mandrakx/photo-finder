@@ -51,9 +51,10 @@ function FacePortrait({ portrait, load }: { portrait: NonNullable<PersonOption['
   return <img alt="Portrait" className="h-12 w-12 object-contain" src={url} style={{ objectViewBox: crop }} />;
 }
 
-function FacePersonEditor({ personOptions, previousPersonId, loadPortrait, onAssign }: {
+function FacePersonEditor({ personOptions, previousPersonId, proposal, loadPortrait, onAssign }: {
   personOptions: FaceDetection['personOptions'];
   previousPersonId?: string;
+  proposal: FaceDetections['faces'][number]['proposed_person'];
   loadPortrait?: LoadPhotoImage;
   onAssign: (choice: FacePersonChoice, displayName: string) => Promise<void>;
 }) {
@@ -87,6 +88,12 @@ function FacePersonEditor({ personOptions, previousPersonId, loadPortrait, onAss
       const displayName = name.trim();
       if (!previousPersonId && displayName) void assign({ kind: 'create', display_name: displayName }, displayName);
     }}>
+      {proposal && !previousPersonId && <fieldset className="grid gap-1">
+        <legend>À vérifier</legend>
+        <ActionButton disabled={pending} onClick={() => void assign(
+          { kind: 'existing', person_id: proposal.person_id }, proposal.display_name,
+        )}>Confirmer {proposal.display_name}</ActionButton>
+      </fieldset>}
       {options === null && <p role="alert">Impossible de charger les personnes existantes.</p>}
       {options && options.length > 0 && <fieldset className="grid gap-1">
         <legend>Associer à une personne existante</legend>
@@ -440,6 +447,7 @@ function ViewerContents({
             {faceDetection && selectedFace >= 0 && (!visibleFaces[selectedFace].confirmed_person || correctingFaceId === selectedFaceId) && (
               <FacePersonEditor key={visibleFaces[selectedFace].face_id} personOptions={faceDetection.personOptions}
                 previousPersonId={visibleFaces[selectedFace].confirmed_person?.person_id}
+                proposal={visibleFaces[selectedFace].proposed_person}
                 loadPortrait={loadThumbnail} onAssign={async (choice, displayName) => {
                 const faceId = visibleFaces[selectedFace].face_id;
                 const personId = await faceDetection.assignPerson(photo.id, faceId, choice);
@@ -447,7 +455,7 @@ function ViewerContents({
                 setFaceState(current => current.status === 'ready' ? {
                   ...current,
                   faces: current.faces.map(face => face.face_id === faceId
-                    ? { ...face, confirmed_person: { person_id: personId, display_name: displayName } }
+                    ? { ...face, proposed_person: null, confirmed_person: { person_id: personId, display_name: displayName } }
                     : face),
                 } : current);
               }} />

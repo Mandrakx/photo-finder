@@ -130,6 +130,23 @@ pub(crate) fn enqueue_pending(db: &Connection, file: &FileLocation) -> Result<()
     Ok(())
 }
 
+pub(crate) fn candidate_person(
+    db: &Connection,
+    face_id: &str,
+) -> Result<Option<crate::ConfirmedPerson>> {
+    db.query_row(
+        include_str!("statements/sface_candidate.sql"),
+        (face_id, GENERATION, THRESHOLD, MARGIN),
+        |row| {
+            Ok(crate::ConfirmedPerson {
+                person_id: row.get(0)?,
+                display_name: row.get(1)?,
+            })
+        },
+    )
+    .optional()
+}
+
 impl CatalogReader {
     /// Reprend une révision précise, même après réouverture du catalogue.
     pub fn pending_sface_regions(
@@ -141,13 +158,6 @@ impl CatalogReader {
 
     /// Proposition expérimentale CK pour un cadre. Le catalogue ne confirme jamais ce résultat.
     pub fn sface_candidate(&mut self, face_id: &str) -> Result<Option<String>> {
-        self.snapshot(|tx| {
-            tx.query_row(
-                include_str!("statements/sface_candidate.sql"),
-                (face_id, GENERATION, THRESHOLD, MARGIN),
-                |row| row.get(0),
-            )
-            .optional()
-        })
+        self.snapshot(|tx| Ok(candidate_person(tx, face_id)?.map(|person| person.person_id)))
     }
 }

@@ -13,6 +13,6 @@ WITH scores AS (
            row_number() OVER (ORDER BY score DESC,person_id) AS rank
     FROM scores
 )
-SELECT person_id FROM ranked
+SELECT ranked.person_id, people.display_name FROM ranked JOIN people USING (person_id)
 WHERE rank=1 AND score>=?3 AND (runner_up IS NULL OR score-runner_up>=?4)
   AND NOT EXISTS (SELECT 1 FROM rejected_face_people r WHERE r.face_id=?1 AND r.person_id=ranked.person_id)

@@ -21,6 +21,7 @@ param(
     [string]$Project = (Split-Path (Split-Path $PSScriptRoot)),
     [string]$FrontendDist = (Join-Path $Project 'dist'),
     [Parameter(ParameterSetName='Gallery')][string]$SemanticQualificationRoot,
+    [Parameter(Mandatory, ParameterSetName='FaceAlbum')][string]$FaceAlbum,
     [Parameter(Mandatory, ParameterSetName='Faces')]
     [Parameter(Mandatory, ParameterSetName='InstalledFaces')][string]$FaceFixtures,
     [Parameter(Mandatory, ParameterSetName='InstalledFaces')][string]$ReleaseTargetDirectory,
@@ -63,6 +64,11 @@ try {
         $exe = (Get-Item -LiteralPath (Join-Path $destination 'photo-finder.exe')).FullName
         Write-Output "Visionneuse installée : $exe"
         $launch = @{ AppExecutable = $exe; FaceFixtures = $FaceFixtures }
+    } elseif ($FaceAlbum) {
+        if (!(Test-Path -LiteralPath (Join-Path (Split-Path $binary) 'worker-runtime/sface/model.onnx'))) {
+            throw 'Poids SFace absents du runtime adjacent.'
+        }
+        $launch = @{ AppExecutable = $binary; FaceAlbum = $FaceAlbum }
     } elseif ($FaceFixtures) {
         $runtime = Join-Path (Split-Path $binary) 'worker-runtime'
         if (!(Test-Path -LiteralPath (Join-Path $runtime 'python.exe') -PathType Leaf)) {

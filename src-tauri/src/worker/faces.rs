@@ -53,6 +53,7 @@ pub struct ViewerFaceDetections {
 struct IdentifiedFace {
     face_id: String,
     confirmed_person: Option<photo_finder_catalog::ConfirmedPerson>,
+    proposed_person: Option<photo_finder_catalog::ConfirmedPerson>,
     #[serde(flatten)]
     detection: Face,
 }
@@ -72,6 +73,7 @@ impl ViewerFaceDetections {
             .map(|(face, detection)| IdentifiedFace {
                 face_id: face.face_id,
                 confirmed_person: face.confirmed_person,
+                proposed_person: face.proposed_person,
                 detection,
             })
             .collect();

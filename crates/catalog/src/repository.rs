@@ -66,6 +66,7 @@ pub struct FacePortrait {
 pub struct CatalogFace {
     pub face_id: String,
     pub confirmed_person: Option<ConfirmedPerson>,
+    pub proposed_person: Option<ConfirmedPerson>,
 }
 
 pub struct PrimaryFaceAnalysis {
@@ -691,9 +692,16 @@ impl CatalogReader {
                             }),
                             None => None,
                         };
+                        let face_id: String = row.get(0)?;
+                        let proposed_person = if confirmed_person.is_none() {
+                            crate::face_embeddings::candidate_person(db, &face_id)?
+                        } else {
+                            None
+                        };
                         Ok(CatalogFace {
-                            face_id: row.get(0)?,
+                            face_id,
                             confirmed_person,
+                            proposed_person,
                         })
                     },
                 )?

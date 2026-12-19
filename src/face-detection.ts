@@ -12,7 +12,8 @@ export type FacePersonChoice =
 export type FaceDetections = {
   faces: readonly {
     face_id: string;
-    confirmed_person: { person_id: string; display_name: string } | null;
+    confirmed_person: Pick<PersonOption, 'person_id' | 'display_name'> | null;
+    proposed_person: Pick<PersonOption, 'person_id' | 'display_name'> | null;
     x: number;
     y: number;
     width: number;
