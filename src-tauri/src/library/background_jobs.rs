@@ -167,6 +167,20 @@ impl Library {
         source: &str,
         wake: &BackgroundWake,
     ) -> io::Result<()> {
+        if wake.is_stopped() {
+            return Ok(());
+        }
+        let config_error = |error: crate::PublicError| io::Error::other(error.code());
+        let engine = crate::worker::FaceEngine::from_profile(&self.profile).map_err(config_error)?;
+        let spec = engine.detector().map_err(config_error)?;
+        if let Some(weights) = engine.arcface_weights() {
+            let queued = self.write_background_jobs(|writer| {
+                writer.enqueue_cached_arcface(source, spec.model_version, weights)
+            })?;
+            if queued > 0 {
+                wake.notify();
+            }
+        }
         let size = NonZeroU16::new(64).unwrap();
         let mut after = None;
         while !wake.is_stopped() {
@@ -193,6 +207,7 @@ impl Library {
                 source,
                 spec.model,
                 spec.model_version,
+                &engine.detection_configuration(spec),
                 after,
                 size,
             )?;

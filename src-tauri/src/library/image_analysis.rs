@@ -32,7 +32,13 @@ impl Library {
         wake: &BackgroundWake,
     ) -> Result<StoredJob, PublicError> {
         let engine = worker::FaceEngine::from_profile(&self.profile)?;
-        self.enqueue_image_job(photo_id, engine.detector()?, "cpu", wake)
+        let spec = engine.detector()?;
+        self.enqueue_image_job(
+            photo_id,
+            spec.kind,
+            engine.detection_configuration(spec),
+            wake,
+        )
     }
 
     pub fn request_object_detection(&self, photo_id: &str) -> Result<(), PublicError> {
@@ -51,7 +57,8 @@ impl Library {
         provider: &str,
     ) -> Result<(), PublicError> {
         let wake = self.face_import_wake.as_ref().ok_or_else(internal)?;
-        let job = self.enqueue_image_job(photo_id, spec, provider, wake)?;
+        let configuration = format!("{}/{}/{provider}", spec.model, spec.model_version);
+        let job = self.enqueue_image_job(photo_id, spec.kind, configuration, wake)?;
         if matches!(
             job.checkpoint.state,
             JobState::Failed | JobState::WaitingSource
@@ -76,8 +83,8 @@ impl Library {
     fn enqueue_image_job(
         &self,
         photo_id: &str,
-        spec: worker::AnalysisSpec<'_>,
-        provider: &str,
+        operation: &str,
+        configuration: String,
         wake: &BackgroundWake,
     ) -> Result<StoredJob, PublicError> {
         let file = self.analysis_source(photo_id)?.file;
@@ -85,10 +92,10 @@ impl Library {
             &JobSpec {
                 job_id: uuid::Uuid::new_v4().to_string(),
                 source_id: file.source_id,
-                operation: spec.kind.into(),
+                operation: operation.into(),
                 target_id: file.file_id,
                 target_revision: file.revision,
-                configuration: format!("{}/{}/{provider}", spec.model, spec.model_version),
+                configuration,
             },
             wake,
         )
@@ -336,21 +343,7 @@ impl Library {
         let engine = worker::FaceEngine::from_profile(&self.profile)?;
         let spec = engine.detector()?;
         let analysis = self.face_analysis_for(&location, spec)?;
-        let mut changes = vec![CatalogChange::PublishAnalysis {
-            file,
-            analysis: &analysis,
-        }];
-        if let worker::FaceEngine::Insightface {
-            scrfd_sha256,
-            arcface_sha256: Some(weights),
-        } = &engine
-        {
-            changes.push(CatalogChange::QueueArcface {
-                file,
-                detector: scrfd_sha256,
-                weights,
-            });
-        }
+        let changes = analysis_changes(file, &analysis, engine.arcface_weights());
         self.publish_analysis_changes(&changes)?;
         if let Some(wake) = &self.face_import_wake {
             wake.notify();
@@ -819,14 +812,14 @@ impl Library {
             })
             .ok_or_else(|| PublicError::from_code("REVISION_CONFLICT"))
             .and_then(|item| {
-                let analysis = if running.spec.operation == worker::IMAGE_VECTOR.kind {
+                let (analysis, weights) = if running.spec.operation == worker::IMAGE_VECTOR.kind {
                     let spec = worker::IMAGE_VECTOR;
                     if running.spec.configuration
                         != format!("{}/{}/CPUExecutionProvider", spec.model, spec.model_version)
                     {
                         return Err(PublicError::from_code("VERSION_MISMATCH"));
                     }
-                    self.image_vector_for(item)?
+                    (self.image_vector_for(item)?, None)
                 } else if running.spec.operation == worker::OBJECTS.kind {
                     let spec = worker::OBJECTS;
                     let provider = worker::object_provider()?;
@@ -835,15 +828,16 @@ impl Library {
                     {
                         return Err(PublicError::from_code("VERSION_MISMATCH"));
                     }
-                    self.object_analysis_for(item)?
+                    (self.object_analysis_for(item)?, None)
                 } else {
-                    let spec = worker::FaceEngine::queued_detector(&running.spec.configuration)?;
-                    self.face_analysis_for(item, spec)?
+                    let (spec, weights) =
+                        worker::FaceEngine::queued_detector(&running.spec.configuration)?;
+                    (self.face_analysis_for(item, spec)?, weights)
                 };
-                Ok((&item.file, analysis))
+                Ok((&item.file, analysis, weights))
             });
         let error = match outcome {
-            Ok((file, analysis)) => {
+            Ok((file, analysis, weights)) => {
                 let published = self.store_job_checkpoint(
                     running,
                     JobCheckpoint {
@@ -852,10 +846,7 @@ impl Library {
                         total: Some(1),
                         ..running.checkpoint
                     },
-                    &[CatalogChange::PublishAnalysis {
-                        file,
-                        analysis: &analysis,
-                    }],
+                    &analysis_changes(file, &analysis, weights),
                 );
                 if !published.as_ref().is_err_and(|error| {
                     matches!(
@@ -1013,4 +1004,20 @@ impl Library {
             .analysis_for_content(&file.content_id, spec.kind, spec.model, spec.model_version)
             .map_err(|_| internal())
     }
+}
+
+fn analysis_changes<'a>(
+    file: &'a FileLocation,
+    analysis: &'a Analysis,
+    weights: Option<&'a str>,
+) -> Vec<CatalogChange<'a>> {
+    let mut changes = vec![CatalogChange::PublishAnalysis { file, analysis }];
+    if let Some(weights) = weights {
+        changes.push(CatalogChange::QueueArcface {
+            file,
+            detector: &analysis.model_version,
+            weights,
+        });
+    }
+    changes
 }

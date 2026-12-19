@@ -3186,3 +3186,127 @@ fn configured_scrfd_regions_receive_versioned_arcface_embeddings() {
     assert_eq!(count(&mut reader, "arcface_embeddings"), 2);
     assert_eq!(before, source_manifest(&f.source));
 }
+
+#[test]
+#[ignore = "runtime CPU adjacent avec les graphes de recette SCRFD et ArcFace"]
+fn configured_scrfd_import_and_cache_queue_arcface_once() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::{JobState, ARCFACE_ALIGNMENT};
+
+    const SCRFD: &str = "289618d96683353c97bd9da427346ce128b0f0db7af2288bbfc3c1c237c13dd4";
+    const ARCFACE: &str = "c84b93ab784f4956078d6e5a9d77979696408fc8572b8f422563c30902c6e60d";
+    let run_one = |library: &Library, operation: &str| {
+        let dispatcher = BackgroundDispatcher::default();
+        let wake = dispatcher.waker();
+        library
+            .dispatch_profile_face_jobs_with_sampler(
+                dispatcher,
+                || chrono::Local::now().naive_local(),
+                |job| {
+                    assert_eq!(job.spec.operation, operation);
+                    if job.checkpoint.state != JobState::Running {
+                        assert_eq!(job.checkpoint.state, JobState::Completed);
+                        wake.stop();
+                    }
+                },
+                |_, _, _, _| None,
+            )
+            .unwrap();
+    };
+    for cached in [false, true] {
+        let f = Fixture::with_image(include_bytes!("../tests/fixtures/scrfd-two-cells.jpg"));
+        let before = source_manifest(&f.source);
+        let config = f.profile.join("face-engine.json");
+        let configure = |weights: Option<&str>| {
+            fs::write(
+                &config,
+                serde_json::json!({"engine":"insightface","scrfd_sha256":SCRFD,"arcface_sha256":weights})
+                    .to_string(),
+            )
+            .unwrap();
+        };
+        let switch_to_opencv = || fs::write(&config, r#"{"engine":"opencv"}"#).unwrap();
+        let wake = BackgroundDispatcher::default().waker();
+        let lib = Library::open_for_gallery(&f.profile, wake.clone(), |_| {}).unwrap();
+        configure((!cached).then_some(ARCFACE));
+        lib.import_with("one", &f.source, &f.identity, extract)
+            .unwrap();
+        let jobs = |lib: &Library, operation| {
+            lib.reader()
+                .unwrap()
+                .unfinished_jobs(Some(operation))
+                .unwrap()
+        };
+        let detection = jobs(&lib, "faces");
+        assert_eq!(detection.len(), 1);
+        assert_eq!(
+            detection[0].spec.configuration,
+            if cached {
+                format!("scrfd/{SCRFD}/cpu")
+            } else {
+                format!("scrfd/{SCRFD}/cpu/{ARCFACE}/{ARCFACE_ALIGNMENT}")
+            }
+        );
+        lib.import_with("one", &f.source, &f.identity, extract)
+            .unwrap();
+        assert_eq!(jobs(&lib, "faces")[0].spec.job_id, detection[0].spec.job_id);
+        assert_eq!(jobs(&lib, "faces").len(), 1);
+        switch_to_opencv();
+        drop(lib);
+
+        let lib = Library::open(&f.profile).unwrap();
+        run_one(&lib, "faces");
+        if cached {
+            assert!(jobs(&lib, "arcface").is_empty());
+            configure(Some(ARCFACE));
+            lib.enqueue_imported_face_jobs(&wake).unwrap();
+        }
+        let queued = jobs(&lib, "arcface");
+        assert_eq!(queued.len(), 2);
+        for job in &queued {
+            assert!(job
+                .spec
+                .configuration
+                .starts_with(&format!("{SCRFD}/{ARCFACE}/{ARCFACE_ALIGNMENT}/")));
+        }
+        configure(Some(ARCFACE));
+        lib.enqueue_imported_face_jobs(&wake).unwrap();
+        assert_eq!(jobs(&lib, "arcface"), queued);
+        assert!(jobs(&lib, "faces").is_empty());
+        switch_to_opencv();
+        drop(lib);
+
+        for expected in [1, 2] {
+            let lib = Library::open(&f.profile).unwrap();
+            assert_eq!(jobs(&lib, "arcface").len(), 3 - expected);
+            run_one(&lib, "arcface");
+            assert_eq!(
+                count(&mut lib.reader().unwrap(), "arcface_embeddings"),
+                expected
+            );
+        }
+        let lib = Library::open_for_gallery(&f.profile, wake.clone(), |_| {}).unwrap();
+        configure(Some(ARCFACE));
+        lib.import_with("one", &f.source, &f.identity, extract)
+            .unwrap();
+        assert!(jobs(&lib, "arcface").is_empty());
+        assert!(jobs(&lib, "faces").is_empty());
+        let mut reader = lib.reader().unwrap();
+        assert_eq!(count(&mut reader, "background_jobs"), 3);
+        for job in queued {
+            let face_id = job.spec.configuration.rsplit('/').next().unwrap();
+            let vector: Vec<u8> = reader.snapshot(|tx| tx.query_row(
+                "SELECT vector FROM arcface_embeddings WHERE face_id=?1 AND lower(hex(weights_sha256))=?2 AND alignment_version=?3",
+                (face_id, ARCFACE, ARCFACE_ALIGNMENT), |row| row.get(0),
+            )).unwrap();
+            let (values, remainder) = vector.as_chunks::<4>();
+            assert!(remainder.is_empty());
+            assert_eq!(values.len(), 512);
+            assert!(values
+                .iter()
+                .all(|bytes| f32::from_le_bytes(*bytes).is_finite()));
+            assert!(values.iter().any(|bytes| f32::from_le_bytes(*bytes) != 0.0));
+        }
+        assert_eq!(source_manifest(&f.source), before);
+    }
+}

@@ -324,8 +324,9 @@ impl CatalogWriter {
     ) -> Result<bool> {
         self.write(|tx| {
             let inserted = tx.execute(
-                concat!(include_str!("statements/face_mask_lineage.sql"),
-                "INSERT INTO hidden_face_regions (face_id, prior_face_id)
+                concat!(
+                    include_str!("statements/face_mask_lineage.sql"),
+                    "INSERT INTO hidden_face_regions (face_id, prior_face_id)
                  SELECT r.face_id, ?3 FROM visible_face_regions r WHERE photo_id=?1 AND face_id=?2
                    AND NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)
                    AND (?3 IS NULL OR (r.model_id<>'manual' AND EXISTS (
@@ -334,7 +335,8 @@ impl CatalogWriter {
                            SELECT 1 FROM mask_lineage chosen WHERE chosen.root_id=old.root_id
                              AND (chosen.model_id,chosen.model_version)=(r.model_id,r.model_version)
                          )
-                   )))"),
+                   )))"
+                ),
                 (photo_id, face_id, prior_face_id),
             )?;
             if inserted == 1 {
@@ -678,19 +680,7 @@ pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Resu
             detector,
             weights,
         } => {
-            connection.execute(
-                "INSERT INTO background_jobs
-                 (job_id,source_id,operation,target_id,target_revision,configuration,stage,total)
-                 SELECT lower(hex(randomblob(16))),?1,'arcface',?2,?3,
-                        ?4||'/'||?5||'/'||?6||'/'||r.face_id,'analysis',1
-                 FROM visible_face_regions r
-                 WHERE r.file_id=?2 AND r.file_revision=?3 AND r.model_id='scrfd'
-                   AND r.model_version=?4 AND r.content_id=?7
-                   AND NOT EXISTS (SELECT 1 FROM arcface_embeddings e WHERE e.face_id=r.face_id
-                     AND lower(hex(e.weights_sha256))=?5 AND e.alignment_version=?6)
-                 ON CONFLICT(source_id,operation,target_id,target_revision,configuration) DO NOTHING",
-                params![file.source_id,file.file_id,file.revision,detector,weights,crate::ARCFACE_ALIGNMENT,file.content_id],
-            )?;
+            queue_arcface(connection, &file.source_id, Some(file), detector, weights)?;
         }
         CatalogChange::PublishArcfaceEmbedding {
             face_id,
@@ -1281,4 +1271,47 @@ pub(crate) fn read_file(row: &rusqlite::Row<'_>) -> Result<FileLocation> {
         location_key: row.get(5)?,
         revision: row.get(6)?,
     })
+}
+
+impl CatalogWriter {
+    /// Programme les cadres SCRFD visibles et courants sans relancer la détection.
+    pub fn enqueue_cached_arcface(
+        &mut self,
+        source: &str,
+        detector: &str,
+        weights: &str,
+    ) -> Result<usize> {
+        self.write(|tx| queue_arcface(tx, source, None, detector, weights))
+    }
+}
+
+fn queue_arcface(
+    connection: &Connection,
+    source: &str,
+    file: Option<&FileLocation>,
+    detector: &str,
+    weights: &str,
+) -> Result<usize> {
+    connection.execute(
+        "INSERT INTO background_jobs
+         (job_id,source_id,operation,target_id,target_revision,configuration,stage,total)
+         SELECT lower(hex(randomblob(16))),?1,'arcface',r.file_id,r.file_revision,
+                ?4||'/'||?5||'/'||?6||'/'||r.face_id,'analysis',1
+         FROM visible_face_regions r
+         JOIN main.files f ON f.file_id=r.file_id
+         WHERE f.source_id=?1 AND r.model_id='scrfd' AND r.model_version=?4
+           AND (?2 IS NULL OR (r.file_id=?2 AND r.file_revision=?3 AND r.content_id=?7))
+           AND NOT EXISTS (SELECT 1 FROM arcface_embeddings e WHERE e.face_id=r.face_id
+             AND lower(hex(e.weights_sha256))=?5 AND e.alignment_version=?6)
+         ON CONFLICT(source_id,operation,target_id,target_revision,configuration) DO NOTHING",
+        params![
+            source,
+            file.map(|file| file.file_id.as_str()),
+            file.map(|file| file.revision),
+            detector,
+            weights,
+            crate::ARCFACE_ALIGNMENT,
+            file.map(|file| file.content_id.as_str()),
+        ],
+    )
 }

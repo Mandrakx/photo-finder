@@ -32,17 +32,54 @@ impl FaceEngine {
 
     pub(crate) fn queued_detector(
         configuration: &str,
-    ) -> Result<AnalysisSpec<'_>, crate::PublicError> {
-        let (model, version) = configuration
-            .strip_suffix("/cpu")
-            .and_then(|generation| generation.split_once('/'))
-            .filter(|(model, version)| supported_detector(model, version))
-            .ok_or_else(|| crate::PublicError::from_code("VERSION_MISMATCH"))?;
-        Ok(AnalysisSpec {
-            model,
-            model_version: version,
-            ..FACES
-        })
+    ) -> Result<(AnalysisSpec<'_>, Option<&str>), crate::PublicError> {
+        let mut fields = configuration.splitn(4, '/');
+        let mismatch = || crate::PublicError::from_code("VERSION_MISMATCH");
+        let model = fields.next().ok_or_else(mismatch)?;
+        let version = fields.next().ok_or_else(mismatch)?;
+        if fields.next() != Some("cpu") || !supported_detector(model, version) {
+            return Err(mismatch());
+        }
+        let weights = fields
+            .next()
+            .map(|generation| {
+                generation
+                    .split_once('/')
+                    .filter(|(weights, alignment)| {
+                        model == "scrfd"
+                            && is_weight_digest(weights)
+                            && *alignment == photo_finder_catalog::ARCFACE_ALIGNMENT
+                    })
+                    .map(|(weights, _)| weights)
+                    .ok_or_else(mismatch)
+            })
+            .transpose()?;
+        Ok((
+            AnalysisSpec {
+                model,
+                model_version: version,
+                ..FACES
+            },
+            weights,
+        ))
+    }
+
+    pub(crate) fn arcface_weights(&self) -> Option<&str> {
+        match self {
+            Self::Opencv => None,
+            Self::Insightface { arcface_sha256, .. } => arcface_sha256.as_deref(),
+        }
+    }
+
+    pub(crate) fn detection_configuration(&self, spec: AnalysisSpec<'_>) -> String {
+        let mut configuration = format!("{}/{}/cpu", spec.model, spec.model_version);
+        if let Some(weights) = self.arcface_weights() {
+            configuration.push_str(&format!(
+                "/{weights}/{}",
+                photo_finder_catalog::ARCFACE_ALIGNMENT
+            ));
+        }
+        configuration
     }
 
     pub(crate) fn detector(&self) -> Result<AnalysisSpec<'_>, crate::PublicError> {

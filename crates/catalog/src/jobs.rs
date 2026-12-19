@@ -151,10 +151,10 @@ impl CatalogWriter {
         source: &str,
         model: &str,
         version: &str,
+        configuration: &str,
         after: Option<&str>,
         size: NonZeroU16,
     ) -> Result<(Option<String>, Vec<StoredJob>)> {
-        let configuration = format!("{model}/{version}/cpu");
         self.write(|tx| {
             let mut query = tx.prepare_cached(
                 "SELECT p.photo_id, p.file_id, p.file_revision, lower(hex(randomblob(16)))
@@ -196,7 +196,7 @@ impl CatalogWriter {
                                 operation: "faces".into(),
                                 target_id: row.get(1)?,
                                 target_revision: row.get(2)?,
-                                configuration: configuration.clone(),
+                                configuration: configuration.into(),
                             },
                         ))
                     },
