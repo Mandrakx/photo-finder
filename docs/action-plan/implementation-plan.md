@@ -957,6 +957,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Sélectionner tout ou partie d’un groupe, prévisualiser les visages et les photos distinctes, puis rattacher à une personne existante ou à créer. Réutiliser la confirmation par zone de FAC-012. Vérifier les homonymes, le renommage, les photos communes et la recherche avec les seules identités confirmées.
   - Revue U06-AE — U05-F/G vérifie la sélection partielle et le rattachement. U05-H/I couvre les homonymes et les photos communes. Après redémarrage, Léa retrouve P1/P2, Paul P1/P3 et leur intersection P1 seule (`74678c8`). Le renommage d’une fiche avec relecture des résultats de recherche reste à qualifier.
+  - Recette U06-AH (`9feac16`) — Après renommage de Léa en Alice dans Personnes et redémarrage, la recherche par Alice retrouve les deux photos confirmées et celle par Léa est vide. La galerie de Paul et l’intersection restent correctes. [Preuves sous U06](plan-action-unique.md).
 
 ### FAC-008
 
