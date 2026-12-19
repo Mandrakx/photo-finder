@@ -170,7 +170,7 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
             $run.Process.StandardInput.WriteLine($mission)
             $run.Process.StandardInput.Close()
             Set-PlanLot $lot.Id 'preparation' 'en_cours'
-            Write-Host "$($lot.Id) · préparation Codex démarrée · échéance $($end.ToLocalTime().ToString('HH:mm:ss'))"
+            Write-Host "$($lot.Id) · préparation $Moteur démarrée · échéance $($end.ToLocalTime().ToString('HH:mm:ss'))"
             Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $($lot.Id) · préparation $branch · base $base · échéance $end · chemins $($lot.Paths -join ', ') · stdout $outPath · stderr $errPath" -Encoding utf8
         }
         $heartbeat = [Diagnostics.Stopwatch]::StartNew()

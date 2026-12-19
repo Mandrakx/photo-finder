@@ -46,6 +46,7 @@ Simulation, demande de pause et reprise sont des modes distincts. Un plan intég
 - Pour proposer un résultat à A0, il faut un rapport exploitable et un worktree propre avec un seul commit, directement issu de la base commune. Le lanceur contrôle les chemins du diff et écarte les changements hors réservation. Il interrompt la vague si le checkout de départ a changé en cours de préparation. Les préparations écartées sont transmises à A0 avec leur motif, leur worktree et leur rapport, pour revue seulement.
 - Une seule session A0 reçoit les propositions et les examine dans l’ordre du plan. Elle recontrôle le diff et les recouvrements avec les changements déjà intégrés avant chaque application, puis passe les tests et la recette concernés. Elle seule intègre et coche un résultat. Le lanceur préserve les worktrees et leurs journaux, y compris en cas d’échec. La pause s’applique après la vague et sa revue. Si une invocation s’arrête avant l’intégration, les branches restent disponibles pour revue.
 - La console affiche le démarrage et le résultat de chaque préparation. Tant qu’un lot tourne, elle récapitule environ toutes les 30 secondes le temps écoulé et l’état de chaque lot. Les événements émis par Codex sont lisibles dans les journaux pendant l’exécution.
+- Au démarrage de la session A0, la console affiche le critère, le moteur et le mode de travail. Si `-Parallele` est demandé mais que la session traite un lot seul, le message indique pourquoi.
 
 ## 3. Sélection du lot et préparation de la mission
 
