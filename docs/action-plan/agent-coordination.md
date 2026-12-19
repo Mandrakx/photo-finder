@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-AJ | A0 | dbb5586 | runtime-check · fusion FAC-008, catalogue, Tauri, Personnes, FacePair et suivi | 2026-12-19 08:18 UTC | 9 000 | DONE · réservé à 08:02 UTC après U06-AI, 5771608 validé sur main, chemins libérés à 08:08 UTC |
 | U06-AI | A0 | b071d66 | runtime-check · aperçu FAC-008 catalogue, commande Tauri, Personnes, pilote FacePair et suivi | 2026-12-19 08:10 UTC | 8 000 | DONE · réservé après U06-AH à 07:54 UTC, cce6e6f intégré et chemins libérés à 08:00 UTC |
 | U06-AH | A0 | c4f1588 | runtime-check · renommage FAC-007 catalogue, Tauri, écran Personnes et recette, suivi A0 | 2026-12-19 08:04 UTC | 8 000 | DONE · après U05-I et U06-AG, réservé à 07:48 UTC, recette 9feac16 validée sur main, chemins libérés à 07:52 UTC |
 | U06-AG | A0 | c4ea527 | runtime-check, recette catalogue FAC-005 et suivi A0 | 2026-12-19 07:58 UTC | 8 000 | DONE · après U06-AF, recette 1d1479d validée sur main à 07:46 UTC, chemins libérés |
