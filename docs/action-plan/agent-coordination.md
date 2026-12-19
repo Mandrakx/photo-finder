@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-M | A0 | 861570c | diag-004 · src-tauri/src/library_tests.rs, recette YuNet sur copies et suivi AI-011 | 2026-12-19 05:51 UTC | 10 000 | DONE · réservé à 05:41 UTC, recette et suite applicative validées sur main en 791b997, chemins libérés |
 | U06-L | A0 | 1315c57 | diag-004 · réglage général, IPC, Performances, recette WebView et suivi | 2026-12-19 05:41 UTC | 10 000 | DONE · réservé à 05:31 UTC, recettes ancien profil et profil neuf sur main en 2cd5cf3 et 73e4e96, chemins libérés à 05:40 UTC |
 | U06-K | A0 | 17b284e | diag-004 · revue AI-011, plan-visages, fiche V1 et suivi U06 | 2026-12-19 05:32 UTC | 5 000 | DONE · revue réservée à 05:28 UTC après U06-J, trois modes validés, chemins libérés |
 | U06-J | A0 | 07a2571 | diag-004 · catalogue, commande Indexation, répartiteur, recette WebView CUDA, RTX et suivi | 2026-12-19 05:35 UTC | 8 000 | DONE · réservé après U06-H/I à 05:19 UTC, recettes CUDA et YuNet sur main en 95b0f84, RTX et chemins libérés à 05:26 UTC |
