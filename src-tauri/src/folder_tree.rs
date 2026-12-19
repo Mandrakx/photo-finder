@@ -379,8 +379,20 @@ pub(crate) async fn index_folders(
     }
     let live = state.clone();
     let result = with_library(window, move |library| {
+        if let Err(cause) = photo_finder::worker::check_metadata_worker() {
+            let error = PublicError::from_code("METADATA_WORKER_UNAVAILABLE");
+            crate::diagnostics::record(&format!(
+                "INDEX_PREFLIGHT_FAILED code={} correlation_id={} cause={cause} sources_total={} sources_finished=0 discovered=0 examined=0 issues=0",
+                error.code(),
+                error.correlation_id(),
+                selections.len(),
+            ));
+            live.update(|p| p.last_error = serde_json::to_value(error).ok());
+            return Ok(());
+        }
         let mut total = ScanReport::default();
         for selection in selections {
+            let mut observed = ScanReport::default();
             let result = (|| {
                 let known = known_sources(library).map_err(io_error)?;
                 let picked = lookup(&selection.id, &known, &selected).map_err(io_error)?;
@@ -398,6 +410,7 @@ pub(crate) async fn index_folders(
                 let completed = total.clone();
                 let mut last_update = Instant::now();
                 index_root(library, &known, &picked, &rules, |current| {
+                    observed = current.clone();
                     if last_update.elapsed() >= Duration::from_millis(200) {
                         live.update(|p| {
                             p.report = completed.clone();
@@ -411,6 +424,12 @@ pub(crate) async fn index_folders(
                 match result {
                     Ok(report) => merge_report(&mut total, &report),
                     Err(error) => {
+                        merge_report(&mut total, &observed);
+                        crate::diagnostics::record(&format!(
+                            "INDEX_SOURCE_FAILED code={} correlation_id={}",
+                            error.code(),
+                            error.correlation_id(),
+                        ));
                         p.sources_failed += 1;
                         p.last_error = serde_json::to_value(error).ok();
                     }
@@ -419,12 +438,17 @@ pub(crate) async fn index_folders(
                 p.report = total.clone();
             });
         }
+        crate::diagnostics::record(&format!(
+            "INDEX_SCAN_FINISHED discovered={} examined={} issues={} created={} modified={} moved={} unchanged={} interrupted={}",
+            total.discovered, total.examined, total.issues, total.created, total.modified,
+            total.moved, total.unchanged, total.interrupted,
+        ));
         Ok(())
     })
     .await;
     state.update(|p| {
         p.status = if result.is_err()
-            || p.sources_failed != 0
+            || p.last_error.is_some()
             || p.report.issues != 0
             || p.report.interrupted
         {
@@ -510,7 +534,13 @@ fn index_root(
                 merge_report(&mut snapshot, current);
                 progress(&snapshot);
             })
-            .map_err(io_error)?;
+            .map_err(|error| {
+                if !root.is_dir() {
+                    internal_folder(error)
+                } else {
+                    io_error(error)
+                }
+            })?;
         merge_report(&mut total, &report);
         progress(&total);
         if report.interrupted {

@@ -35,6 +35,7 @@ param(
     [string]$FaceReference,
     [ValidateSet('Runtime','Weights')][string]$FaceOmission,
     [switch]$AdjacentIndex,
+    [switch]$MetadataRecovery,
     [switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
@@ -146,6 +147,20 @@ function Assert-DirectPath([string]$path) {
 }
 
 Assert-DirectPath $exe
+if ($MetadataRecovery) {
+    $runtimeCopy = Join-Path $base 'worker-runtime'
+    $deployedRuntime = Join-Path (Split-Path $exe) 'worker-runtime'
+    Copy-Item -LiteralPath $deployedRuntime -Destination $runtimeCopy -Recurse
+    icacls.exe $runtimeCopy /grant '*S-1-15-2-2:(OI)(CI)(RX)' | Out-Null
+    if ($LASTEXITCODE) { throw 'Droits de lecture du runtime de recette indisponibles.' }
+    $exe = Join-Path $base 'photo-finder.exe'
+    Copy-Item -LiteralPath $AppExecutable -Destination $exe
+    $exiftoolScript = Join-Path $runtimeCopy 'exiftool/exiftool'
+    $disabledScript = "$exiftoolScript.absent"
+    $recoveryJournal = Join-Path $profile 'logs/photo-finder.log'
+    $dependencyMessage = (Get-Content -LiteralPath (Join-Path $Project 'contracts/v1/error-codes.json') -Raw |
+        ConvertFrom-Json).METADATA_WORKER_UNAVAILABLE.message
+}
 if (!$AdjacentIndex -and ![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains($identifier)) {
     throw 'Identifiant isolé absent du binaire.'
 }
@@ -175,6 +190,13 @@ if ($ScheduledObjectsRoot) {
     $copies = New-Item -ItemType Directory -Path (Join-Path $source.FullName $adjacentFolder)
     foreach ($name in 'vision-horizon.jpg','vision-portrait.jpg') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "../fixtures/$name") -Destination $copies.FullName
+    }
+    if ($MetadataRecovery) {
+        foreach ($name in 'Reprise','Vide','Erreur') {
+            $null = New-Item -ItemType Directory -Path (Join-Path $source.FullName $name)
+        }
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source.FullName 'Reprise/reprise.jpg')
+        [IO.File]::WriteAllBytes((Join-Path $source.FullName 'Erreur/illisible.jpg'), [byte[]]@())
     }
 } elseif ($FolderTree) {
     foreach ($name in 'Inclus','Exclus') {
@@ -388,22 +410,30 @@ function Check-Gallery {
     Submit-Search 'ete' 'Ét' 'La photothèque est vide.'
 }
 
+function Set-IndexFolder([string]$name, [bool]$included) {
+    $selection = Get-Pattern (Named $app "Indexer $name") ([Windows.Automation.TogglePattern]::Pattern)
+    if (($selection.Current.ToggleState -eq [Windows.Automation.ToggleState]::On) -ne $included) { $selection.Toggle() }
+}
+
 function Invoke-AdjacentIndex {
     Click-Control (Named $app $source.FullName)
-    $selection = Get-Pattern (Named $app "Indexer $adjacentFolder") ([Windows.Automation.TogglePattern]::Pattern)
-    if ($selection.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { $selection.Toggle() }
+    Set-IndexFolder $adjacentFolder $true
     Click-Control (Named $app 'Indexer la sélection')
     $null = Named $app '2 photos vérifiées' 90
     $null = Named $app 'Indexation terminée.'
 }
 
-function Assert-IndexCounts([int]$indexed, [int]$unchanged) {
+function Assert-IndexCounts([int]$indexed, [int]$unchanged, [switch]$NoTraversal) {
     $panel = Named $app "Suivi de l’indexation"
     $elements = @($panel.FindAll($scope, [Windows.Automation.Condition]::TrueCondition))
-    foreach ($counter in @(
+    $counters = @(
         @{ Name='Fichiers ajoutés ou mis à jour'; Value=$indexed },
         @{ Name='Fichiers déjà à jour'; Value=$unchanged }
-    )) {
+    )
+    if ($NoTraversal) {
+        $counters += @{ Name='Racines traitées'; Value='0 / 1' }, @{ Name='Fichiers examinés / découverts'; Value='0 / 0' }
+    }
+    foreach ($counter in $counters) {
         # Chromium expose le terme, son texte statique puis la valeur de la définition.
         $observed = $null
         for ($i = 0; $i -lt $elements.Count - 2; $i++) {
@@ -417,6 +447,56 @@ function Assert-IndexCounts([int]$indexed, [int]$unchanged) {
             throw "Compteur $($counter.Name) : attendu $($counter.Value), lu $observed."
         }
     }
+}
+
+function Test-MetadataRecovery([int]$pass) {
+    Click-Control (Named $app 'Photothèque')
+    $null = Named $app '2 photos' 45
+    Check-GridPixels 'adjacent'
+    Click-Control (Named $app 'Dossiers')
+    Click-Control (Named $app $source.FullName 30)
+    Set-IndexFolder Reprise $true
+    if ($pass -eq 2) {
+        Set-IndexFolder $adjacentFolder $true
+        Click-Control (Named $app 'Indexer la sélection')
+        $null = Named $app $dependencyMessage 60
+        $message = [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $dependencyMessage)
+        $panel = Named $app "Suivi de l’indexation"
+        if ($panel.FindAll($scope, $message).Count -ne 1) { throw 'Le diagnostic doit apparaître une seule fois.' }
+        Assert-IndexCounts 0 0 -NoTraversal
+        $entries = @(Select-String -LiteralPath $recoveryJournal -SimpleMatch 'METADATA_WORKER_UNAVAILABLE')
+        if ($entries.Count -ne 1 -or $entries[0].Line -notmatch 'cause=exiftool-unreadable sources_total=1 sources_finished=0 discovered=0 examined=0 issues=0') {
+            throw 'Le journal doit contenir un diagnostic unique avant le parcours.'
+        }
+        Check-AdjacentPhotos
+        Write-Output "ExifTool absent : un diagnostic à l’écran et dans le journal, zéro parcours, deux JPEG conservés."
+        return
+    }
+    Click-Control (Named $app 'Indexer la sélection')
+    $null = Named $app '1 photo vérifiée' 90
+    Assert-IndexCounts 1 0
+    Assert-Source
+    Set-IndexFolder Reprise $false
+    Set-IndexFolder Vide $true
+    Click-Control (Named $app 'Indexer la sélection')
+    $null = Named $app "Aucune photo compatible n’a été indexée dans la sélection."
+    Assert-IndexCounts 0 0
+    Assert-Source
+    Set-IndexFolder Vide $false
+    Set-IndexFolder Erreur $true
+    Click-Control (Named $app 'Indexer la sélection')
+    $null = Named $app "Échec de l’indexation."
+    Assert-IndexCounts 0 0
+    Assert-Source
+    Set-IndexFolder Reprise $true
+    Click-Control (Named $app 'Indexer la sélection')
+    $null = Named $app 'Indexation partielle.'
+    Assert-IndexCounts 0 1
+    Click-Control (Named $app 'Photothèque')
+    $null = Named $app '3 photos'
+    $null = Named $app 'reprise.jpg'
+    Assert-Source
+    Write-Output 'ExifTool restauré : un JPEG ajouté, trois fiches, états vide, échec et résultat partiel distincts.'
 }
 
 function Check-AdjacentPhotos {
@@ -598,6 +678,7 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls -and !$FaceJobPlanningSwitch)) { 1 } else { 1..2 }
+    if ($MetadataRecovery) { $passes = 1..3 }
     if ($FaceEngineSwitch -or $ManualFacePortrait -or $HideFalseFace -or $ScheduledReview -or $ScheduledGroups) { $passes = 1..3 } elseif ($FacePairAlbum -or $FaceAlbum) { $passes = 1..4 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
@@ -663,6 +744,8 @@ try {
         }
     }
     foreach ($pass in $passes) {
+        if ($MetadataRecovery -and $pass -eq 2) { [IO.File]::Move($exiftoolScript, $disabledScript) }
+        if ($MetadataRecovery -and $pass -eq 3) { [IO.File]::Move($disabledScript, $exiftoolScript) }
         if ($FaceEngineSwitch) {
             $config = if ($pass -eq 2) { '{"engine":"opencv"}' } else { $insightface }
             $config | Set-Content -LiteralPath (Join-Path $profile 'face-engine.json')
@@ -1359,6 +1442,10 @@ try {
                 Assert-Source
             } else {
                 if ($AdjacentIndex) {
+                    if ($MetadataRecovery) {
+                        Test-MetadataRecovery $pass
+                        continue
+                    }
                     Check-AdjacentPhotos
                     Click-Control (Named $app 'Dossiers')
                     Invoke-AdjacentIndex
@@ -1443,6 +1530,9 @@ try {
         }
     }
 } finally {
+    if ($MetadataRecovery -and (Test-Path -LiteralPath $disabledScript)) {
+        [IO.File]::Move($disabledScript, $exiftoolScript)
+    }
     if ($CudaPython -and $load -and !$load.HasExited) { $load.Kill(); $load.WaitForExit() }
     $env:WEBVIEW2_USER_DATA_FOLDER = $previousWebview
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $previousArgs

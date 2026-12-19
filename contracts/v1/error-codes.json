@@ -19,6 +19,10 @@
     "message": "La source est indisponible. Le traitement peut reprendre à son retour.",
     "retryable": true
   },
+  "METADATA_WORKER_UNAVAILABLE": {
+    "message": "Le moteur de métadonnées est indisponible. Réparez l’installation de Photo Finder (Perl et ExifTool), puis relancez l’indexation.",
+    "retryable": true
+  },
   "GPU_MEMORY": {
     "message": "La mémoire du GPU est insuffisante. Le traitement peut reprendre avec un lot plus petit.",
     "retryable": true

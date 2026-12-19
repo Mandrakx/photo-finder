@@ -15,6 +15,7 @@ Le [schéma d’erreur V1](../../../contracts/v1/error.schema.json) décrit le c
 | `UNSAFE_DESTINATION` | Bloquer l’écriture sans dérogation |
 | `REVISION_CONFLICT` | Recharger les valeurs courantes |
 | `SOURCE_OFFLINE` | Attendre le retour de la source |
+| `METADATA_WORKER_UNAVAILABLE` | Réparer le runtime Perl/ExifTool puis relancer l’indexation |
 | `GPU_MEMORY` | Réduire le lot puis suspendre à une image |
 | `DISK_FULL` | Suspendre jusqu’à libération d’espace |
 | `FACE_RUNTIME_MISSING` | Signaler l’absence de Python dans le runtime adjacent |

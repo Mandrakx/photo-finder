@@ -40,11 +40,12 @@ type Progress = {
   sources_total: number;
   sources_finished: number;
   sources_failed: number;
-  last_error: { code?: string; correlation_id?: string } | null;
+  last_error: { code: string; message: string; correlation_id: string } | null;
   elapsed_ms: number;
   report: Report;
 };
 
+const metadataUnavailable = 'METADATA_WORKER_UNAVAILABLE';
 const unit = new Intl.NumberFormat('fr', { maximumFractionDigits: 1 });
 const zeroReport: Report = {
   created: 0, modified: 0, moved: 0, unchanged: 0, issues: 0, interrupted: false,
@@ -64,10 +65,13 @@ function ProgressPanel({ progress }: { progress: Progress }) {
   const indexed = report.created + report.modified + report.moved;
   const checked = indexed + report.unchanged;
   const running = progress.status === 'running';
+  const workerUnavailable = progress.last_error?.code === metadataUnavailable;
   const speed = progress.elapsed_ms >= 1000 ? report.examined * 1000 / progress.elapsed_ms : 0;
   const phase = running
     ? progress.source === null ? 'Démarrage de l’indexation…' : report.indexing ? 'Indexation en cours…' : 'Inventaire des dossiers…'
-    : progress.status === 'error' ? 'Indexation terminée avec des problèmes.' : 'Indexation terminée.';
+    : workerUnavailable ? progress.last_error?.message
+    : progress.status === 'error' ? (checked > 0 ? 'Indexation partielle.' : 'Échec de l’indexation.')
+    : 'Indexation terminée.';
   return (
     <section className="folder-progress" aria-label="Suivi de l’indexation">
       <StatusMessage tone={running ? 'pending' : progress.status === 'error' ? 'error' : 'ready'}>{phase}</StatusMessage>
@@ -84,9 +88,9 @@ function ProgressPanel({ progress }: { progress: Progress }) {
       </dl>
       {!running && checked > 0 && <p>{unit.format(checked) + (checked === 1 ? ' photo vérifiée' : ' photos vérifiées')}</p>}
       {!running && checked === 0 && progress.status === 'done' && <p>Aucune photo compatible n’a été indexée dans la sélection.</p>}
-      {report.issues > 0 && <p>{report.issues} problème{report.issues === 1 ? '' : 's'} de lecture.</p>}
+      {report.issues > 0 && <p>{report.issues} problème{report.issues === 1 ? '' : 's'} pendant le parcours.</p>}
       {progress.sources_failed > 0 && <p>{progress.sources_failed} source{progress.sources_failed === 1 ? '' : 's'} en échec.
-        {progress.last_error?.code && <> Code {progress.last_error.code}.</>}
+        {progress.last_error && <> {progress.last_error.message}</>}
       </p>}
       {report.interrupted && <p>Le dernier passage a été interrompu.</p>}
     </section>
@@ -222,7 +226,8 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
         const previous = lastProgress.current;
         lastProgress.current = current;
         setProgress(current);
-        if (!submitting && previous?.status === 'running' && current.status !== 'running') onIndexed();
+        if (!submitting && previous?.status === 'running' && current.status !== 'running' &&
+            current.last_error?.code !== metadataUnavailable) onIndexed();
       } catch {
         if (mounted && !submitting && lastProgress.current?.status === 'running') {
           setStatus({ text: 'Le suivi de la progression est momentanément indisponible.', error: true });
@@ -248,11 +253,13 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
       const result = await invoke<Progress>('index_folders', { selections });
       lastProgress.current = result;
       setProgress(result);
+      if (result.last_error?.code !== metadataUnavailable) onIndexed();
     } catch (reason) {
       setProgress(undefined);
       const code = typeof reason === 'object' && reason && 'code' in reason ? String(reason.code) : undefined;
       setStatus({ text: 'Impossible de lancer ou de terminer l’indexation.' + (code ? ' Code ' + code + '.' : ''), error: true });
-    } finally { setSubmitting(false); onIndexed(); }
+      onIndexed();
+    } finally { setSubmitting(false); }
   }
 
   function folderRow(location: Location, name: string, count?: number) {

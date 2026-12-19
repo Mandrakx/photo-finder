@@ -7,6 +7,7 @@ use source_access::{open_original, OriginalReader, SourceRef};
 use std::fs::Metadata;
 use std::io::{self, Read};
 use std::os::windows::io::AsRawHandle;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -50,6 +51,63 @@ pub(super) fn limit_process(
 
 fn failed() -> PublicError {
     PublicError::from_code("INTERNAL_ERROR")
+}
+
+fn runtime_root() -> Result<PathBuf, &'static str> {
+    let exe = std::env::current_exe().map_err(|_| "executable-path")?;
+    Ok(exe
+        .parent()
+        .ok_or("executable-path")?
+        .join("worker-runtime"))
+}
+
+fn pin_runtime(root: &Path) -> Result<[OriginalReader; 2], &'static str> {
+    // Neither entry point handle is added to the inheritance list.
+    let pin = |name| -> io::Result<OriginalReader> {
+        let path = SourceRef::from_path(root.join(name))?;
+        open_original(&path).map(|(reader, _)| reader)
+    };
+    Ok([
+        pin(r"strawberry\perl\bin\perl.exe").map_err(|_| "perl-unreadable")?,
+        pin("exiftool/exiftool").map_err(|_| "exiftool-unreadable")?,
+    ])
+}
+
+/// Checks the adjacent runtime without opening or passing any photo to the worker.
+pub fn check_metadata_worker() -> Result<(), &'static str> {
+    let root = runtime_root()?;
+    let _entries = pin_runtime(&root)?;
+    let Child {
+        process,
+        input,
+        output,
+        _diagnostics,
+    } = launch_program(
+        &root,
+        Runtime::ExifTool,
+        r#"exiftool/exiftool -config "" -ver"#,
+    )
+    .map_err(|_| "exiftool-launch")?;
+    drop(input);
+    let mut code = 0;
+    unsafe {
+        let handle = process.handle.as_raw_handle();
+        if WaitForSingleObject(handle, DEADLINE.as_millis() as u32) != WAIT_OBJECT_0 {
+            return Err("exiftool-version-wait");
+        }
+        if GetExitCodeProcess(handle, &mut code) == 0 || code != 0 {
+            return Err("exiftool-version-exit");
+        }
+    }
+    let version = read_bounded(output, 128).map_err(|_| "exiftool-version-output")?;
+    if std::str::from_utf8(&version)
+        .ok()
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .is_none()
+    {
+        return Err("exiftool-version-output");
+    }
+    Ok(())
 }
 
 fn check_revision(meta: &Metadata, size: u64, modified: SystemTime) -> Result<(), PublicError> {
@@ -103,19 +161,8 @@ pub fn extract_metadata(
     let timestamp: DateTime<Utc> = before.modified().map_err(|_| failed())?.into();
     let deadline = Instant::now() + DEADLINE;
     let unsafe_runtime = || PublicError::from_code("UNSAFE_DESTINATION");
-    let exe = std::env::current_exe().map_err(|_| unsafe_runtime())?;
-    let root = exe
-        .parent()
-        .ok_or_else(unsafe_runtime)?
-        .join("worker-runtime");
-    // Pin both deployed entry points through the same reparse-rejecting,
-    // read-only handle walk. Neither handle is added to the inheritance list.
-    let pin = |name| {
-        let path = SourceRef::from_path(root.join(name)).map_err(|_| unsafe_runtime())?;
-        open_original(&path).map_err(|_| unsafe_runtime())
-    };
-    let _interpreter = pin(r"strawberry\perl\bin\perl.exe")?;
-    let _script = pin("exiftool/exiftool")?;
+    let root = runtime_root().map_err(|_| unsafe_runtime())?;
+    let _entries = pin_runtime(&root).map_err(|_| unsafe_runtime())?;
     let Child {
         process,
         mut input,

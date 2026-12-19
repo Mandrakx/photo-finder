@@ -3,6 +3,7 @@
 [CmdletBinding(DefaultParameterSetName='Gallery')]
 param(
     [Parameter(Mandatory, ParameterSetName='AdjacentIndex')][string]$IndexingExecutable,
+    [Parameter(ParameterSetName='AdjacentIndex')][switch]$MetadataRecovery,
     [Parameter(Mandatory, ParameterSetName='Gallery')]
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$RuntimeRoot,
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$FaceJobFixtures,
@@ -69,7 +70,7 @@ if ($IndexingExecutable) {
         }
     }
     Write-Output "Binaire Cargo : $exe · runtime : $runtime"
-    & (Join-Path $PSScriptRoot 'support/gallery-webview.ps1') -Case $case -Project $Project -AppExecutable $exe -AdjacentIndex
+    & (Join-Path $PSScriptRoot 'support/gallery-webview.ps1') -Case $case -Project $Project -AppExecutable $exe -AdjacentIndex -MetadataRecovery:$MetadataRecovery
     return
 }
 $previousConfig = $env:TAURI_CONFIG

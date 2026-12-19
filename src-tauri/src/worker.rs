@@ -325,4 +325,4 @@ mod tests {
 
 pub mod recovery;
 #[cfg(windows)]
-pub use windows::exiftool::extract_metadata;
+pub use windows::exiftool::{check_metadata_worker, extract_metadata};
