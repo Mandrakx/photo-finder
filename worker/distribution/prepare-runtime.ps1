@@ -78,36 +78,7 @@ if ($FaceAssets) {
 }
 
 & (Join-Path $PSScriptRoot 'grant-worker-read.ps1') -Runtime $runtime
-# Exercise the command used by the Rust launcher with only the staged interpreter.
-$start = [Diagnostics.ProcessStartInfo]::new((Join-Path $runtime 'python.exe'))
-$start.UseShellExecute = $false
-$start.WorkingDirectory = $runtime
-$start.Environment['PATH'] = ''
-$start.Environment.Remove('PYTHONHOME') | Out-Null
-$start.Environment.Remove('PYTHONPATH') | Out-Null
-$start.RedirectStandardInput = $true
-$start.RedirectStandardOutput = $true
-foreach ($arg in '-I','-B','-S','-u','-c',"import sys,runpy;sys.path.insert(0,'worker');runpy.run_module('core',run_name='__main__')",'--stdio') {
-    $start.ArgumentList.Add($arg)
-}
-$process = [Diagnostics.Process]::Start($start)
-try {
-    $reply = $process.StandardOutput.ReadToEndAsync()
-    $process.StandardInput.WriteLine('{"version":1,"id":"dist004","method":"hello","params":{}}')
-    $process.StandardInput.Close()
-    if (!$process.WaitForExit(15000)) {
-        $process.Kill()
-        throw 'Délai de négociation V1 dépassé.'
-    }
-    if ($process.ExitCode -ne 0) { throw "Échec du worker ($($process.ExitCode))." }
-    $hello = $reply.GetAwaiter().GetResult() | ConvertFrom-Json
-    if ($hello.version -ne 1 -or $hello.id -cne 'dist004' -or 1 -notin $hello.result.versions) {
-        throw 'Réponse de négociation V1 inattendue.'
-    }
-} finally {
-    $process.Dispose()
-}
-# Re-verify a relocated copy with no system Python; a throw fails the preparation.
+# Qualifier une copie déplacée avant de publier le runtime.
 & (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime | Write-Host
 if ($CargoProfileDirectory) {
     $destination = Join-Path $target 'worker-runtime'
