@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from faces.qualify_resolution import iou, manifest
 
 
-def encode_faces(photo, pixels, detector, sface, encode):
+def encode_faces(photo, pixels, detector, sface, encode, quality=None):
     detector.setInputSize(pixels.shape[1::-1])
     _, rows = detector.detect(pixels)
     detections = []
@@ -41,11 +41,14 @@ def encode_faces(photo, pixels, detector, sface, encode):
             raise ValueError("Empreinte SFace inexploitable")
         if face["role"] not in ("reference", "query"):
             raise ValueError("Rôle inconnu")
-        yield dict(person=face["person"], role=face["role"], event=photo["event"],
-                   embedding=feature[0].tolist())
+        result = dict(person=face["person"], role=face["role"], event=photo["event"],
+                      embedding=feature[0].tolist())
+        if quality is not None:
+            result["quality"] = quality(pixels, detections[index][1])
+        yield result
 
 
-def prepare(photos, copies, yunet, sface, *, cuda_profile=None):
+def prepare(photos, copies, yunet, sface, *, cuda_profile=None, quality=None):
     registry = json.loads((Path(__file__).resolve().parents[2] / "crates/models/registry.json").read_text())
     for name, version, path in (("yunet", "2023mar", yunet), ("sface", "2021dec", sface)):
         entry = next(m for m in registry if (m["model"], m["version"]) == (name, version))
@@ -74,7 +77,7 @@ def prepare(photos, copies, yunet, sface, *, cuda_profile=None):
             pixels = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
             if pixels is None:
                 raise ValueError(f"Copie illisible : {name}")
-            result[photo["partition"]].extend(encode_faces(photo, pixels, detector, recognizer, encode))
+            result[photo["partition"]].extend(encode_faces(photo, pixels, detector, recognizer, encode, quality))
     finally:
         if manifest(copies) != before:
             raise RuntimeError("Manifeste des copies modifié")

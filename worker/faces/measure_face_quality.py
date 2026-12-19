@@ -27,6 +27,11 @@ def sharpness(gray):
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
+def normalized_gray(preview, x, y, w, h):
+    crop = preview.crop((int(x), int(y), int(np.ceil(x + w)), int(np.ceil(y + h))))
+    return np.asarray(crop.convert("L").resize((64, 64), Image.Resampling.BILINEAR))
+
+
 def measure(source, model, annotations, ignored):
     remaining = dict(annotations)
     rows = []
@@ -45,8 +50,7 @@ def measure(source, model, annotations, ignored):
 
         x, y = face["x"] * preview.width, face["y"] * preview.height
         w, h = face["width"] * preview.width, face["height"] * preview.height
-        crop = preview.crop((int(x), int(y), int(np.ceil(x + w)), int(np.ceil(y + h))))
-        gray = np.asarray(crop.convert("L").resize((64, 64), Image.Resampling.BILINEAR))
+        gray = normalized_gray(preview, x, y, w, h)
         # Témoin apparié : ne changer que le flou, après détection et normalisation.
         blurred = cv2.GaussianBlur(gray, (0, 0), sigmaX=2)
         rows.append(dict(kind=kind, annotation=name, min_side_px=min(w, h), confidence=face["score"],
