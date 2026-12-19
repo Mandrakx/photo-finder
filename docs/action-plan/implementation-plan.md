@@ -161,7 +161,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **85 / 161** | **53 %** |
+| **V1 uniquement** | A0 | **86 / 161** | **53 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -924,11 +924,15 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-003
 
-- [ ] **Évaluer et intégrer SFace** · A5 · P0 · L · TODO
+- [x] **Évaluer et intégrer SFace** · A5 · P0 · L · DONE
   - Prérequis — [FAC-002](#fac-002)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — En plus des paires, mesurer la recherche parmi plusieurs personnes avec des inconnus. Fixer seuil et marge entre deux personnes sur la calibration. Tester sur des personnes et événements distincts. Comparer CPU et RTX 3090 à poids identiques, y compris les transferts et le repli CPU. Publier effectifs, erreurs et limites selon [ADR-0028](../adr/0028-face-retrieval.md).
   - Revue U06-AE — U03-CP (`e1e4e44`) a comparé CPU et CUDA et figé seuil et marge avant le test. Le rappel atteint 4/12 sur CL et 1/8 sur CO, avec une confusion possible entre les frères Kelly. SFace est retenu pour les propositions à confirmer. La cible de rappel du pilote reste ouverte. [Mesures, coûts et décision](../adr/0028-face-retrieval.md#décision-de-qualification-sface-du-19-décembre-2026-u03-cp)
+  - Validation FAC-003 sur main à `7801745` — FAC-002 validée. SFace 2021dec est intégré sur CPU dans le worker (`4d3d0a5`). La décision `e1e4e44` retient les propositions « À vérifier » avec confirmation humaine. Le catalogue applique le seuil cosinus CK de 0,6926433019820208 et la marge de 0,509485483506866. Le test Rust ignoré par défaut `proposes_known_person_from_application_previews` a réussi avec le runtime embarqué adjacent, une référence confirmée, une autre vue proposée et une vue inconnue écartée.
+  - Rejeu des mesures — CK retrouve 4/5 connus et propose 0/4 inconnus. Aux valeurs CK figées, CL retrouve 4/12 (0/7 inconnus proposés) et CO 1/8 (0/8), sans erreur d’identité observée. CPU et CUDA concordent. Les mesures de bout en bout sur trois visages incluent les transferts (20 passages à chaud, 46,214 ms CPU et 24,574 ms RTX 3090 lors de BV). Au rejeu BX, à 83 % de charge pour une limite de 75 %, les trois empreintes du repli concordent octet pour octet avec le témoin CPU. Manifeste de 65 fichiers de qualification et manifeste de l’album applicatif stables. Aucun original utilisé.
+  - Journaux dans `target/plan-unique/controles` — CK `Recette-98293143-46ec-48f4-bff3-6923235c3518.log`, CL `Recette-93503bb0-c222-40d3-b557-4e713753b2d8.log`, CO `Recette-852d0962-b909-4c09-84dd-13139efe9044.log`, BX `Recette-bf03853f-92ac-42d4-8769-0e96e1742d2b.log`, parcours Rust `Recette-c2bca134-bbb9-4af1-bbd8-796f7fa66f94.log`. Suite worker 128 réussis, 3 ignorés (`Integration-a10c6e47-5f7f-46ef-9821-4eb70a013ed3.log`). Suites Tauri et catalogue 168 réussis, 56 ignorés par défaut (`Integration-977caecb-a698-485f-9079-2fe7309692dd.log`).
+  - Limites et reprise — Le témoin Kelly peut être confondu au réglage CK et les effectifs restent trop faibles pour valider la qualité cible du pilote. Recalibrer sur de nouveaux événements et mesurer sur des personnes et événements inédits pour qualifier le pilote. Reprendre U06.3 dans sa session après ses autres prérequis.
 
 ### FAC-004
 
