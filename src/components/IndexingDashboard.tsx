@@ -24,13 +24,15 @@ const stages: Record<IndexingProgress['stage'], string> = {
 
 const count = new Intl.NumberFormat('fr');
 const percent = new Intl.NumberFormat('fr', { style: 'percent' });
-type ScheduleWait = { job_ids: string[] } & (
+type WaitCondition = (
   | { day: keyof typeof scheduleDays; time: string }
   | { reason: 'user_activity' | 'activity_unavailable' }
   | { reason: 'load_unavailable' | 'load_too_high_or_not_yet_stable'; resource: 'CPU' | 'GPU' }
 );
 
-function waitMessage(wait: ScheduleWait) {
+type ScheduleWait = { job_ids: string[] } & WaitCondition;
+
+function waitMessage(wait: WaitCondition) {
   if ('day' in wait) return `Hors créneau. Prochaine ouverture ${scheduleDays[wait.day].toLowerCase()} à ${wait.time}.`;
   switch (wait.reason) {
     case 'user_activity': return 'En attente de la durée d’inactivité réglée dans Performances.';
@@ -45,6 +47,7 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
   onControl: (command: JobControl, jobId: string) => void;
   onReconnect: () => void;
 }) {
+  const [groupWait, setGroupWait] = useState<WaitCondition | null>(null);
   const [waits, setWaits] = useState<ScheduleWait[]>([]);
   const [faceJobIds, setFaceJobIds] = useState<ReadonlySet<string>>(new Set());
   const unfinishedIds = view.jobs.filter((job) => job.state !== 'completed').map((job) => job.job_id).join(',');
@@ -65,17 +68,17 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
   }, [unfinishedIds]);
   const hasQueuedJobs = view.jobs.some((job) => job.state === 'queued');
   useEffect(() => {
-    if (!hasQueuedJobs) {
-      setWaits([]);
-      return;
-    }
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
-      const next = await Promise.all(['dispatched_job_wait', 'face_schedule_wait'].map(
-        (command) => invoke<ScheduleWait | null>(command).catch(() => null),
-      ));
+      const [group, ...next] = await Promise.all([
+        invoke<WaitCondition | null>('unknown_group_wait').catch(() => null),
+        ...(hasQueuedJobs ? ['dispatched_job_wait', 'face_schedule_wait'] : []).map(
+          (command) => invoke<ScheduleWait | null>(command).catch(() => null),
+        ),
+      ] as const);
       if (active) {
+        setGroupWait(group);
         setWaits(next.filter((item): item is ScheduleWait => item !== null));
         timer = setTimeout(refresh, 5000);
       }
@@ -97,7 +100,13 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
           <ActionButton onClick={onReconnect}>Reconnecter le suivi</ActionButton>
         </div>
       )}
-      {!view.connectionFailed && sources.size === 0 && <p className="library-muted">Aucun travail suivi.</p>}
+      {groupWait && (
+        <section className="indexing-card grid gap-2 rounded-lg p-4" aria-labelledby="unknown-group-heading">
+          <h2 className="font-semibold" id="unknown-group-heading">Regroupement des visages inconnus</h2>
+          <p className="library-muted text-sm">{waitMessage(groupWait)}</p>
+        </section>
+      )}
+      {!groupWait && !view.connectionFailed && sources.size === 0 && <p className="library-muted">Aucun travail suivi.</p>}
       {[...sources].map(([source, jobs]) => (
         <section key={source} className="grid gap-3" aria-labelledby={`source-${source}`}>
           <h2 className="break-all text-lg font-semibold" id={`source-${source}`}>Source {source}</h2>

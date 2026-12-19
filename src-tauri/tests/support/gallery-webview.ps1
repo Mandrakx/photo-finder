@@ -10,6 +10,7 @@ param(
     [string]$FacePairAlbum,
     [switch]$GroupSelection,
     [switch]$ScheduledReview,
+    [switch]$ScheduledGroups,
     [string]$ScheduledObjectsRoot,
     [string]$FaceJobFixtures,
     [string]$CudaPython,
@@ -181,7 +182,7 @@ if ($ScheduledObjectsRoot) {
     foreach ($name in 'img1.png','img6.png','img13.png') {
         [IO.File]::Copy((Resolve-Path -LiteralPath (Join-Path $FaceAlbum $name)).Path, (Join-Path $source $name), $false)
     }
-    if (!$ScheduledReview) {
+    if (!$ScheduledReview -and !$ScheduledGroups) {
         # Same face pixels, distinct file for an independent decision in the catalog.
         $portrait = [Drawing.Bitmap]::new((Join-Path $source 'img6.png'))
         try { $portrait.Save((Join-Path $source 'temoin.png'), [Drawing.Imaging.ImageFormat]::Png) }
@@ -490,7 +491,7 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls -and !$FaceJobPlanningSwitch)) { 1 } else { 1..2 }
-    if ($ScheduledReview) { $passes = 1..3 } elseif ($FaceAlbum) { $passes = 1..4 }
+    if ($ScheduledReview -or $ScheduledGroups) { $passes = 1..3 } elseif ($FaceAlbum) { $passes = 1..4 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
@@ -555,7 +556,7 @@ try {
         }
     }
     foreach ($pass in $passes) {
-        if (($ScheduledReview -and $pass -eq 2) -or ($ScheduledObjectsRoot -and $pass -eq 1)) {
+        if ((($ScheduledReview -or $ScheduledGroups) -and $pass -eq 2) -or ($ScheduledObjectsRoot -and $pass -eq 1)) {
             $now = Get-Date
             $opening = $now.Date.AddHours($now.Hour).AddMinutes($now.Minute + 2)
             $culture = [cultureinfo]::InvariantCulture
@@ -564,7 +565,15 @@ try {
             @{ version=1; backgroundSchedule=@{ enabled=$true; windows=@($window) } } | ConvertTo-Json -Depth 5 |
                 Set-Content -LiteralPath (Join-Path $config 'settings.json')
         }
-        if ($FaceAlbum -and !$ScheduledReview -and $pass -in 2,3) {
+        if ($ScheduledGroups -and $pass -eq 2) {
+            $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
+            try {
+                $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
+                cargo test --offline --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --lib library::tests::separate_webview_group -- --ignored --exact
+                if ($LASTEXITCODE) { throw 'Échec de la préparation du regroupement.' }
+            } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
+        }
+        if ($FaceAlbum -and !$ScheduledReview -and !$ScheduledGroups -and $pass -in 2,3) {
             $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
             try {
                 $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
@@ -761,6 +770,10 @@ try {
                     throw 'Une publication en une tentative attendue.'
                 }
                 Write-Output "PID $($process.Id) · deux avions visibles à $(Get-Date -Format HH:mm:ss.fff), une tentative."
+                continue
+            }
+            if ($ScheduledGroups) {
+                Check-ScheduledGroups $pass
                 continue
             }
             if ($ScheduledReview) {

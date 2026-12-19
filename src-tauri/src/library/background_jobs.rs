@@ -15,8 +15,7 @@ pub(super) enum BackgroundWork {
 
 #[derive(Clone)]
 pub(super) struct DispatchedWait {
-    job_id: String,
-    sequence: i64,
+    checkpoint: Option<(String, i64)>,
     decision: BackgroundDecision,
 }
 
@@ -25,14 +24,23 @@ impl Library {
         let Some(wait) = self.dispatched_wait.lock().unwrap().clone() else {
             return Ok(None);
         };
-        let job = self.reader()?.job(&wait.job_id).map_err(io::Error::other)?;
+        let Some((job_id, sequence)) = wait.checkpoint else {
+            return Ok(None);
+        };
+        let job = self.reader()?.job(&job_id).map_err(io::Error::other)?;
         Ok(job
-            .filter(|job| job.sequence == wait.sequence && job.checkpoint.state == JobState::Queued)
+            .filter(|job| job.sequence == sequence && job.checkpoint.state == JobState::Queued)
             .and_then(|_| FaceWaitCondition::from_decision(wait.decision))
             .map(|condition| FaceScheduleWait {
                 condition,
-                job_ids: vec![wait.job_id],
+                job_ids: vec![job_id],
             }))
+    }
+
+    pub fn unknown_group_wait(&self) -> Option<FaceWaitCondition> {
+        let wait = self.dispatched_wait.lock().unwrap();
+        let group = wait.as_ref().filter(|wait| wait.checkpoint.is_none())?;
+        FaceWaitCondition::from_decision(group.decision)
     }
 
     pub fn set_open_photo(&self, photo_id: Option<String>) {
@@ -107,8 +115,9 @@ impl Library {
             .lock()
             .unwrap()
             .as_ref()
-            .filter(|wait| wait.job_id == job_id)
-            .map(|wait| wait.sequence);
+            .and_then(|wait| wait.checkpoint.as_ref())
+            .filter(|(id, _)| id == job_id)
+            .map(|(_, sequence)| *sequence);
         self.grant_scheduled_job(job_id, sequence)
     }
 
@@ -288,13 +297,10 @@ impl Library {
             };
             let step = batch(now, job)?;
             *self.dispatched_wait.lock().unwrap() = match step {
-                DispatchStep::Waiting(BatchWait::Policy(decision)) => {
-                    checkpoint.map(|(job_id, sequence)| DispatchedWait {
-                        job_id,
-                        sequence,
-                        decision,
-                    })
-                }
+                DispatchStep::Waiting(BatchWait::Policy(decision)) => Some(DispatchedWait {
+                    checkpoint,
+                    decision,
+                }),
                 _ => None,
             };
             Ok(step)

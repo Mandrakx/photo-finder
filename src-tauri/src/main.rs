@@ -83,6 +83,7 @@ fn main() -> tauri::Result<()> {
             gallery::thumbnail_cache,
             gallery::face_schedule_wait,
             gallery::dispatched_job_wait,
+            gallery::unknown_group_wait,
             gallery::background_schedule,
             gallery::save_background_schedule,
             gallery::photo_preview,

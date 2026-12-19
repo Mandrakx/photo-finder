@@ -16,7 +16,7 @@ pub struct FaceScheduleWait {
 
 #[derive(Serialize)]
 #[serde(untagged)]
-pub(super) enum FaceWaitCondition {
+pub enum FaceWaitCondition {
     Schedule { day: String, time: String },
     LowUsage(crate::background_policy::LowUsageWait),
 }

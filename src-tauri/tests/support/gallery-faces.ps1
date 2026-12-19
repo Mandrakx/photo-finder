@@ -84,6 +84,35 @@ function Check-ScheduledReview([int]$pass) {
     Write-Output "PID $($process.Id) · $label à $($observed.ToString('HH:mm:ss.fff')), 2 scores en une tentative, témoin sans proposition."
 }
 
+function Check-ScheduledGroups([int]$pass) {
+    if ($pass -eq 1) {
+        Check-ScheduledReview 1
+        Check-UnknownPortraits 'Groupe 1 · 2 visages · 2 photos' @('img1.png','img6.png')
+        return
+    }
+    Click-Control (Named $app 'Indexation')
+    $heading = 'Regroupement des visages inconnus'
+    $condition = [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $heading)
+    if ($pass -eq 2) {
+        $null = Named $app $heading
+        $day = $opening.ToString('dddd', [cultureinfo]'fr-FR')
+        $message = "Hors créneau. Prochaine ouverture $day à $($opening.ToString('HH:mm'))."
+        $null = Named $app $message
+        $python = Join-Path (Split-Path $exe) 'worker-runtime/python.exe'
+        $queued = Read-JobRows $python "SELECT count(*) AS n FROM background_jobs WHERE state='queued'"
+        if ($queued.n -ne 0 -or (Get-Date) -ge $opening) { throw 'Attente du regroupement seul attendue avant ouverture.' }
+        Write-Output "PID $($process.Id) · $heading · $message · zéro tâche en file."
+        while ($app.FindFirst($scope, $condition)) {
+            if ((Get-Date) -gt $opening.AddSeconds(25)) { throw 'Attente encore affichée après ouverture.' }
+            Start-Sleep -Milliseconds 250
+        }
+        if ((Get-Date) -lt $opening) { throw 'Disparition prématurée du motif.' }
+        Write-Output "PID $($process.Id) · motif effacé à $(Get-Date -Format HH:mm:ss.fff)."
+    }
+    Click-Control (Named $app 'Personnes')
+    Check-UnknownPortraits 'Visages isolés (3)' @('img1.png','img6.png','img13.png')
+}
+
 function Check-AmbiguousFace([int]$pass) {
     $viewer = Open-FaceFixture 'temoin' 'png'
     if ($pass -eq 3) { Wait-FaceAlbumAnalysis $viewer }

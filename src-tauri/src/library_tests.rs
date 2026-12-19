@@ -810,6 +810,25 @@ fn seed_face_webview_catalog() {
 }
 
 #[test]
+#[ignore = "préparation du regroupement entre les deux lancements WebView U06-Z"]
+fn separate_webview_group() {
+    let (source, profile) = webview_case_paths();
+    let before = source_manifest(&source);
+    let library = Library::open(&profile).unwrap();
+    let groups = library
+        .reader()
+        .unwrap()
+        .completed_unknown_face_groups()
+        .unwrap()
+        .unwrap();
+    let pair = groups.iter().find(|group| group.len() == 2).unwrap();
+    let mut writer = CatalogWriter::configure(library.storage.open_writer().unwrap()).unwrap();
+    writer.separate_faces(&pair[0], &pair[1]).unwrap();
+    assert!(library.reader().unwrap().unknown_groups_pending().unwrap());
+    assert_eq!(source_manifest(&source), before);
+}
+
+#[test]
 #[ignore = "second import entre les deux lancements WebView U04"]
 fn import_later_face_webview_album() {
     let (first, profile) = webview_case_paths();
@@ -1448,10 +1467,19 @@ fn unknown_groups_resume_between_admitted_face_batches() {
         let dispatcher = BackgroundDispatcher::default();
         let wake = dispatcher.waker();
         let mut ticks = times.iter().copied();
+        let mut expected_wait = None;
         lib.dispatch_profile_face_jobs(
             dispatcher,
             || {
+                assert_eq!(
+                    lib.unknown_group_wait()
+                        .map(|w| serde_json::to_value(w).unwrap()),
+                    expected_wait
+                );
+                assert!(lib.dispatched_job_wait().unwrap().is_none());
                 let now = ticks.next().expect("unexpected dispatch");
+                expected_wait = (now >= closing && now < opening + chrono::TimeDelta::weeks(1))
+                    .then(|| json!({"day":"Mon","time":"22:00"}));
                 if ticks.len() == 0 {
                     wake.stop();
                 } else {
@@ -1478,7 +1506,7 @@ fn unknown_groups_resume_between_admitted_face_batches() {
     };
     run(
         &library,
-        &[closing - chrono::TimeDelta::seconds(1), closing],
+        &[closing - chrono::TimeDelta::seconds(1), closing, closing],
     );
     assert!(library
         .reader()
@@ -1499,7 +1527,7 @@ fn unknown_groups_resume_between_admitted_face_batches() {
 
     let library = Library::open(&fixture.profile).unwrap();
     assert_eq!(cursor(&library), (0, 1));
-    run(&library, &[closing + chrono::TimeDelta::minutes(1)]);
+    run(&library, &[closing + chrono::TimeDelta::minutes(1); 2]);
     assert_eq!(cursor(&library), (0, 1));
     let next_opening = opening + chrono::TimeDelta::weeks(1);
     run(&library, &[next_opening, next_opening, next_opening]);
@@ -1531,6 +1559,7 @@ fn unknown_groups_resume_between_admitted_face_batches() {
         }
     }
     assert_eq!(cursor(&library), (2, 2));
+    assert!(!library.reader().unwrap().unknown_groups_pending().unwrap());
     assert_eq!(
         library
             .reader()

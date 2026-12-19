@@ -243,6 +243,13 @@ pub(crate) async fn dispatched_job_wait(
 }
 
 #[tauri::command]
+pub(crate) async fn unknown_group_wait(
+    window: WebviewWindow,
+) -> Result<Option<photo_finder::library::FaceWaitCondition>, PublicError> {
+    with_library(window, |library| Ok(library.unknown_group_wait())).await
+}
+
+#[tauri::command]
 pub(crate) async fn background_schedule(
     window: WebviewWindow,
 ) -> Result<photo_finder::library::ScheduleSettings, PublicError> {

@@ -398,7 +398,7 @@ impl Library {
                     return Ok(Some(BackgroundWork::Job(job)));
                 }
                 Ok(reader
-                    .has_unknown_faces()?
+                    .unknown_groups_pending()?
                     .then_some(BackgroundWork::GroupUnknownFaces))
             },
             |now, work| {

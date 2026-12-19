@@ -26,7 +26,9 @@ param(
     [Parameter(ParameterSetName='Gallery')][string]$SemanticQualificationRoot,
     [Parameter(Mandatory, ParameterSetName='FacePair')][string]$FacePairAlbum,
     [Parameter(ParameterSetName='FaceAlbum')][switch]$GroupSelection,
+    [Parameter(Mandatory, ParameterSetName='ScheduledGroups')][switch]$ScheduledGroups,
     [Parameter(Mandatory, ParameterSetName='ScheduledReview')][switch]$ScheduledReview,
+    [Parameter(Mandatory, ParameterSetName='ScheduledGroups')]
     [Parameter(Mandatory, ParameterSetName='ScheduledReview')]
     [Parameter(Mandatory, ParameterSetName='FaceAlbum')][string]$FaceAlbum,
     [Parameter(Mandatory, ParameterSetName='Faces')]
@@ -77,7 +79,7 @@ try {
         if (!(Test-Path -LiteralPath (Join-Path (Split-Path $binary) 'worker-runtime/sface/model.onnx'))) {
             throw 'Poids SFace absents du runtime adjacent.'
         }
-        $launch = @{ AppExecutable = $binary; FaceAlbum = $FaceAlbum; GroupSelection = $GroupSelection; ScheduledReview = $ScheduledReview }
+        $launch = @{ AppExecutable = $binary; FaceAlbum = $FaceAlbum; GroupSelection = $GroupSelection; ScheduledReview = $ScheduledReview; ScheduledGroups = $ScheduledGroups }
     } elseif ($FaceFixtures) {
         $runtime = Join-Path (Split-Path $binary) 'worker-runtime'
         if (!(Test-Path -LiteralPath (Join-Path $runtime 'python.exe') -PathType Leaf)) {

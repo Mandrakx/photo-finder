@@ -261,14 +261,28 @@ impl CatalogReader {
         self.snapshot(|db| current_published_groups(db))
     }
 
-    pub fn has_unknown_faces(&mut self) -> Result<bool> {
+    pub fn unknown_groups_pending(&mut self) -> Result<bool> {
         self.snapshot(|db| {
-            db.query_row(
+            let has_faces: bool = db.query_row(
                 "SELECT EXISTS(SELECT 1 FROM current_face_regions r WHERE NOT EXISTS
              (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id))",
                 [],
                 |row| row.get(0),
-            )
+            )?;
+            if !has_faces {
+                return Ok(false);
+            }
+            let published: Option<Vec<u8>> = db
+                .query_row(
+                    "SELECT input_signature FROM unknown_face_group_result WHERE singleton=1",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            match published {
+                None => Ok(true),
+                Some(signature) => Ok(grouping_inputs(db)?.1 != signature),
+            }
         })
     }
 
