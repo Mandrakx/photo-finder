@@ -754,6 +754,16 @@ fn seed_cuda_webview_catalog() {
 #[test]
 #[ignore = "appelé par la recette WebView avec ses copies"]
 fn seed_face_webview_catalog() {
+    seed_face_catalog(true);
+}
+
+#[test]
+#[ignore = "profil isolé et trois copies JPEG de FAC-001-B"]
+fn seed_face_backfill_catalog() {
+    seed_face_catalog(false);
+}
+
+fn seed_face_catalog(pause_viewer_jobs: bool) {
     let (source, profile) = webview_case_paths();
     assert!(!profile.exists());
     let before = source_manifest(&source);
@@ -810,7 +820,9 @@ fn seed_face_webview_catalog() {
             )
             .unwrap();
     }
-    if source.join("visage-groupe.jpg").is_file() || source.join("formation.jpg").is_file() {
+    if pause_viewer_jobs
+        && (source.join("visage-groupe.jpg").is_file() || source.join("formation.jpg").is_file())
+    {
         // This fixture verifies first analysis by a viewer click. Keep the imported
         // jobs paused across both launches so the dispatcher cannot win the race.
         use crate::worker::scheduler::BackgroundDispatcher;

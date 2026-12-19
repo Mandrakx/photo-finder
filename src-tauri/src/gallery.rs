@@ -950,7 +950,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "profil isolé préparé par seed_face_webview_catalog"]
+    #[ignore = "profil isolé préparé par seed_face_backfill_catalog"]
     fn opening_gallery_queues_the_seeded_face_album() {
         let case = std::env::var("PHOTO_FINDER_WEBVIEW_CASE").unwrap();
         let suffix = case.strip_prefix("int014").unwrap();
@@ -968,6 +968,7 @@ mod tests {
                 .unwrap()
         };
         assert!(jobs(&seed, JobState::Queued).is_empty());
+        assert!(jobs(&seed, JobState::Paused).is_empty());
         drop(seed);
 
         let gallery = Gallery::default();
