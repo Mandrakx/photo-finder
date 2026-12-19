@@ -10,6 +10,9 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06.5 | A0 | `d697590` → `3d94af5` | `parallel-u06.5-57d1649a475c` · catalogue `face_embeddings.rs`, `lib.rs`, `connections/tests.rs`, Tauri `library.rs` et `library/image_analysis.rs`, suivi | 2026-12-19 14:46 UTC | 10 000 | DONE · chemins Tauri repris après U06.6, `ac27ee6` et `081b71d` validés sur main, réservation libérée |
+| U06.6 | A0 | `d697590` | `parallel-u06.6-57d1649a475c` · `src-tauri/src/library.rs`, `library_tests.rs` | 2026-12-19 14:46 UTC | Vague | DONE · `205ee40` intégré en `a6a58d1`, suite et recette validées, réservation libérée |
+| U06.9 | A0 | `d697590` | `parallel-u06.9-57d1649a475c` · `.github/workflows/ci.yml`, `src-tauri/src/folder_tree.rs` | 2026-12-19 14:46 UTC | Vague | DONE · `b10b62e` intégré en `3d94af5`, suites Rust et Python validées, réservation libérée |
 | PLAN-EXEC-PILOTAGE | A0 | 533c494 | lanceur, contexte, contrôleur, pilotage, recettes, spécification et ADR-0036 | 2026-12-19 15:00 UTC | 30 000 | DONE · état, priorités et ajouts examinés à la frontière, arrêt pendant une vague et un contrôle natif vérifiés sur dépôts synthétiques dans la branche dédiée |
 | PLAN-EXEC-LOTS | A0 | 232da09 | lanceur du plan unique, contrôles et consignes | 2026-12-19 10:50 UTC | 8 000 | DONE · recette sur dépôt synthétique, simulation U06 et vérification Git |
 | PLAN-EXEC-SOL | A0 | 3ae16ad | lancer-plan-unique.ps1 et ses consignes dans plan-action-unique.md | 2026-12-19 10:30 UTC | 3 000 | DONE · arguments, mission UTF-8 et rapport vérifiés sur dépôt synthétique |
