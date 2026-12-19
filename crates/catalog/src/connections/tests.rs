@@ -3302,3 +3302,91 @@ fn unknown_groups_measure_annotated_album() {
     println!("{} groupes dont {} isolés ; paires correctes réunies {correct}, fusions erronées {merged}, séparations abusives {split}, paires différentes séparées {separate}",groups.len(),groups.iter().filter(|g| g.len()==1).count());
     assert_eq!((correct, merged, split, separate), (30, 0, 8, 262));
 }
+
+/// Run alone with --ignored --nocapture --test-threads=1 for SQLite memory accounting.
+#[test]
+#[ignore = "FAC-005: qualification sur 60 000 photos synthétiques"]
+fn measures_filtered_face_match_on_60000_photos() {
+    use crate::{JobCheckpoint, JobState};
+    use std::time::Instant;
+
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let aligned: Vec<u8> = [1.0_f32; 128]
+        .into_iter()
+        .flat_map(f32::to_le_bytes)
+        .collect();
+    let opposite: Vec<u8> = [-1.0_f32; 128]
+        .into_iter()
+        .flat_map(f32::to_le_bytes)
+        .collect();
+    writer.write(|tx| {
+        tx.execute_batch("
+            WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n<59999)
+            INSERT INTO photos SELECT printf('p%05d',n),1 FROM seq;
+            INSERT INTO contents SELECT photo_id,42,NULL FROM photos;
+            INSERT INTO files SELECT photo_id,photo_id,'s1',photo_id,photo_id||'.jpg',photo_id||'.jpg',1 FROM photos;
+            INSERT INTO face_regions SELECT photo_id,photo_id,photo_id,1,photo_id,'yunet','2023mar',0,0.1,0.2,0.3,0.4,0.95 FROM photos;
+            INSERT INTO face_regions VALUES ('same-photo','p00000','p00000',1,'p00000','yunet','2023mar',1,0.5,0.2,0.3,0.4,0.95);
+        ")?;
+        tx.execute("INSERT INTO face_embeddings SELECT face_id,
+            CASE WHEN face_id LIKE '%9' THEN 'ancienne' ELSE ?1 END,
+            CASE WHEN face_id IN ('p00000','p00001') THEN ?2 ELSE ?3 END FROM face_regions",
+            (crate::SFACE_GENERATION, &aligned, &opposite))?;
+        Ok(())
+    }).unwrap();
+
+    // Compteurs SQLite du processus, remis à zéro après la préparation du catalogue.
+    unsafe { rusqlite::ffi::sqlite3_memory_highwater(1) };
+    let baseline = unsafe { rusqlite::ffi::sqlite3_memory_used() };
+    let start = Instant::now();
+    let person = writer
+        .create_person_for_face("p00000", "p00000", "Camille")
+        .unwrap();
+    let mut batches = 0;
+    while let Some(job) = reader.next_encoded_face_match().unwrap() {
+        let running = writer
+            .checkpoint_job(
+                &job.spec.job_id,
+                job.sequence,
+                JobCheckpoint {
+                    state: JobState::Running,
+                    ..job.checkpoint
+                },
+                &[],
+            )
+            .unwrap();
+        let result = writer.advance_face_match(&running).unwrap().unwrap();
+        batches += 1;
+        if batches == 1 {
+            assert_eq!(result.checkpoint.completed, 128);
+            assert_eq!(
+                reader.sface_candidate("p00001").unwrap().as_ref(),
+                Some(&person)
+            );
+            println!(
+                "première proposition lisible_ms={}",
+                start.elapsed().as_millis()
+            );
+        }
+    }
+    let elapsed = start.elapsed();
+    let peak = unsafe { rusqlite::ffi::sqlite3_memory_highwater(0) };
+    let counts: (i64, i64, i64, i64) = reader
+        .snapshot(|db| {
+            db.query_row(
+                "SELECT count(*),sum(face_id='p00001' AND abs(score-1)<0.000001),
+          sum(abs(score+1)<0.000001),sum(face_id LIKE '%9' OR face_id IN ('same-photo','p00000'))
+          FROM face_match_scores",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+        })
+        .unwrap();
+    assert_eq!(counts, (53999, 1, 53998, 0));
+    assert_eq!(batches, 422);
+    println!("blocs={batches} scores={} fin_ms={} sqlite_base_octets={baseline} sqlite_pic_octets={peak}",
+        counts.0,elapsed.as_millis());
+}
