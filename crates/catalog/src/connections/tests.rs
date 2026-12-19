@@ -2355,6 +2355,103 @@ fn gallery_combines_literal_text_exact_labels_and_stable_pages_across_reopen() {
     );
 }
 
+#[test]
+fn resumes_sface_from_missing_regions_of_the_current_preview() {
+    use serde_json::json;
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    writer.write(|tx| add_photo(tx, "group")).unwrap();
+    let file = reader
+        .photo_details("group")
+        .unwrap()
+        .unwrap()
+        .files
+        .remove(0);
+    let mut faces = Vec::new();
+    for x in [0.0, 0.3, 0.6] {
+        faces.push(
+            json!({"x": x, "y": 0.1, "width": 0.2, "height": 0.3, "score": 0.96,
+            "landmarks": {"right_eye":{"x":x-0.01,"y":0.2}, "left_eye":{"x":x+0.15,"y":0.2},
+                "nose":{"x":x+0.10,"y":0.25}, "right_mouth":{"x":x+0.04,"y":0.3},
+                "left_mouth":{"x":x+0.14,"y":0.3}}}),
+        );
+    }
+    faces.push(json!({"x":0.8,"y":0.1,"width":0.1,"height":0.2,"score":0.9}));
+    let analysis = Analysis {
+        analysis_id: "group-analysis".into(),
+        content_id: file.content_id.clone(),
+        kind: "faces".into(),
+        model_id: "yunet".into(),
+        model_version: "2023mar".into(),
+        payload_json: json!({"faces":faces}).to_string(),
+    };
+    writer
+        .apply_changes(&[CatalogChange::PublishAnalysis {
+            file: &file,
+            analysis: &analysis,
+        }])
+        .unwrap();
+    let stored = reader
+        .gallery_primary_face_analysis("group", "yunet", "2023mar")
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored.faces.len(), 4);
+    let pending = reader.pending_sface_regions(&file).unwrap();
+    assert_eq!(pending.len(), 3);
+    for (region, face) in pending.iter().zip(&stored.faces) {
+        assert_eq!(region.face_id, face.face_id);
+    }
+    assert_eq!(
+        pending[0].landmarks,
+        [
+            [-0.01, 0.2],
+            [0.15, 0.2],
+            [0.1, 0.25],
+            [0.04, 0.3],
+            [0.14, 0.3]
+        ]
+    );
+    assert_eq!(pending[2].landmarks[2], [0.7, 0.25]);
+    writer
+        .store_sface_embedding(&pending[1].face_id, &[1.0; 128])
+        .unwrap();
+    drop(reader);
+    drop(writer);
+
+    let path = directory.join("catalogue-synthetique.sqlite3");
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    )
+    .unwrap();
+    let mut writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+    let remaining = reader.pending_sface_regions(&file).unwrap();
+    assert_eq!(
+        remaining.iter().collect::<Vec<_>>(),
+        [&pending[0], &pending[2]]
+    );
+    for region in remaining {
+        writer
+            .store_sface_embedding(&region.face_id, &[1.0; 128])
+            .unwrap();
+    }
+    assert!(reader.pending_sface_regions(&file).unwrap().is_empty());
+    writer
+        .write(|tx| {
+            tx.execute(
+                "UPDATE face_embeddings SET generation='previous' WHERE face_id=?1",
+                [&pending[1].face_id],
+            )
+        })
+        .unwrap();
+    assert_eq!(reader.pending_sface_regions(&file).unwrap(), pending[1..2]);
+    writer
+        .write(|tx| tx.execute("UPDATE files SET file_revision=2 WHERE file_id='group'", []))
+        .unwrap();
+    assert!(reader.pending_sface_regions(&file).unwrap().is_empty());
+}
+
 fn check_sface_album(reference: &[f32; 128], same: &[f32; 128], unknown: &[f32; 128]) {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();

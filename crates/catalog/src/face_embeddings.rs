@@ -1,6 +1,27 @@
 use rusqlite::{functions::FunctionFlags, Connection, OptionalExtension, Result};
 
-use crate::{CatalogReader, CatalogWriter};
+use crate::{CatalogReader, CatalogWriter, FileLocation};
+
+/// Entrée d’alignement dans le repère normalisé de l’aperçu orienté.
+#[derive(Debug, PartialEq)]
+pub struct PendingSfaceRegion {
+    pub face_id: String,
+    /// Ordre YuNet : œil droit, œil gauche, nez, bouche droite, bouche gauche.
+    pub landmarks: [[f64; 2]; 5],
+}
+
+fn yunet_landmarks(json: &str) -> Option<[[f64; 2]; 5]> {
+    let points: serde_json::Value = serde_json::from_str(json).ok()?;
+    let mut result = [[0.0; 2]; 5];
+    for (point, name) in
+        result
+            .iter_mut()
+            .zip(["right_eye", "left_eye", "nose", "right_mouth", "left_mouth"])
+    {
+        *point = [points[name]["x"].as_f64()?, points[name]["y"].as_f64()?];
+    }
+    Some(result)
+}
 
 // Une nouvelle génération est nécessaire si le détecteur, les poids ou l’alignement changent.
 const GENERATION: &str = "yunet-2023mar/sface-2021dec/0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79/opencv-alignCrop-bgr-v1";
@@ -53,6 +74,45 @@ impl CatalogWriter {
 }
 
 impl CatalogReader {
+    /// Reprend une révision précise, même après réouverture du catalogue.
+    pub fn pending_sface_regions(
+        &mut self,
+        file: &FileLocation,
+    ) -> Result<Vec<PendingSfaceRegion>> {
+        self.snapshot(|db| {
+            let mut query = db.prepare(
+                "SELECT r.face_id, box.value -> 'landmarks'
+                 FROM analyses a JOIN json_each(a.payload_json,'$.faces') box
+                 JOIN current_face_regions r ON r.content_id=a.content_id
+                   AND r.model_id=a.model_id AND r.model_version=a.model_version
+                   AND r.detection_index=box.key
+                 WHERE a.kind='faces' AND a.model_id='yunet' AND a.model_version='2023mar'
+                   AND r.photo_id=?1 AND r.file_id=?2 AND r.file_revision=?3 AND r.content_id=?4
+                   AND NOT EXISTS (SELECT 1 FROM face_embeddings e
+                                   WHERE e.face_id=r.face_id AND e.generation=?5)
+                 ORDER BY r.detection_index",
+            )?;
+            let mut rows = query.query((
+                &file.photo_id,
+                &file.file_id,
+                file.revision,
+                &file.content_id,
+                GENERATION,
+            ))?;
+            let mut pending = Vec::new();
+            while let Some(row) = rows.next()? {
+                let json: Option<String> = row.get(1)?;
+                if let Some(landmarks) = json.as_deref().and_then(yunet_landmarks) {
+                    pending.push(PendingSfaceRegion {
+                        face_id: row.get(0)?,
+                        landmarks,
+                    });
+                }
+            }
+            Ok(pending)
+        })
+    }
+
     /// Proposition expérimentale CK pour un cadre. Le catalogue ne confirme jamais ce résultat.
     pub fn sface_candidate(&mut self, face_id: &str) -> Result<Option<String>> {
         self.snapshot(|tx| {
