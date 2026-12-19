@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+#Requires -Version 7.2
 $ErrorActionPreference = 'Stop'
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ("photo-finder-vague-" + [guid]::NewGuid())
 $docs = New-Item -ItemType Directory -Path "$fixture/docs/action-plan" -Force
@@ -51,6 +51,7 @@ if (job) {
         return;
     }
     if (!['U01.1', 'U01.3', 'U01.6'].includes(job)) process.exit(19);
+    if (!/[\\/]target[\\/]parallele-[1-3]$/.test(process.env.CARGO_TARGET_DIR || '')) process.exit(24);
     fs.mkdirSync(markers, { recursive: true });
     fs.writeFileSync(path.join(markers, job), process.cwd());
     const end = Date.now() + 10000;
@@ -68,6 +69,7 @@ if (job) {
     const candidates = [...prompt.matchAll(/^(U01\.\d+) · ([0-9a-f]{40,64}) · dossiers\/fichiers/mg)];
     if (candidates.map(match => match[1]).join(',') !== 'U01.1,U01.6') process.exit(21);
     if (fs.existsSync('src')) process.exit(22);
+    if (!/^U01\.3 · écartée : Fichier hors réservation/m.test(prompt)) process.exit(23);
     for (const [, , sha] of candidates) git('cherry-pick', sha);
     fs.writeFileSync(path.join(path.dirname(report), 'pause'), 'pause');
 }
@@ -78,7 +80,7 @@ Push-Location $fixture
 try {
     $env:PATH = "$bin;$(Split-Path $git);$(Split-Path $node);$env:SystemRoot/system32"
     if (Get-Command codex.exe -ErrorAction SilentlyContinue) { throw 'Fixture non isolée du CLI réel.' }
-    git init -q
+    git init -q -b main
     git config user.name Fixture
     git config user.email fixture@example.invalid
     git add .
@@ -93,6 +95,10 @@ try {
         if ($simulation.Contains("$id ·")) { throw "Lot sélectionné à tort : $id." }
     }
     if ((Test-Path .worktrees) -or (Test-Path target)) { throw 'Simulation avec effets de bord.' }
+    # Premier critère en attente d'un prérequis : repli séquentiel, sans erreur.
+    (Get-Content "$docs/implementation-plan.md") -replace '- \[x\]','- [ ]' | Set-Content "$docs/implementation-plan.md"
+    if (!(& $launcher -Parallele -Simulation | Out-String).Contains('Lot séquentiel')) { throw 'Repli séquentiel absent.' }
+    git checkout -q -- docs/action-plan/implementation-plan.md
 
     'Modification locale' | Set-Content dirty.txt
     try { & $launcher -Parallele; throw 'Checkout modifié accepté.' }
@@ -105,6 +111,9 @@ try {
         throw 'Résultat intégré inattendu.'
     }
     if ((git log -2 --format=%s) -join ',' -ne 'U01.6,U01.1') { throw 'Ordre des intégrations inattendu.' }
+    $rows = @(Get-Content target/plan-unique/mesures.jsonl | ConvertFrom-Json)
+    if ((@($rows | Where-Object phase -eq 'preparation' | Sort-Object lot | ForEach-Object { "$($_.lot):$($_.statut)" }) -join ',') -ne
+        'U01.1:proposition,U01.3:ecarte,U01.6:proposition') { throw 'Préparations non mesurées.' }
     $trees = @(Get-ChildItem .worktrees -Directory)
     if ($trees.Count -ne 3) { throw 'Nombre de worktrees inattendu.' }
     if (!(Get-ChildItem .worktrees -Directory -Filter 'parallel-u01.3-*' | Where-Object {

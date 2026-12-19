@@ -1,7 +1,7 @@
 function Get-LotBrief([string]$Id) {
     $section = [Collections.Generic.List[string]]::new()
     $inside = $false
-    foreach ($line in [IO.File]::ReadLines($plan)) {
+    foreach ($line in [IO.File]::ReadAllLines($plan)) {
         if ($line -match '^- \[[ x]\] \*\*(U\d{2}) —') {
             if ($inside) { break }
             $inside = $Matches[1] -eq $Id
@@ -39,6 +39,12 @@ function Get-LotBrief([string]$Id) {
         objectif=$objectif; prerequis=($preconditions -join "`n"); revision=$head; preuves=($preuves -join "`n")
         reservations=($actives -join "`n"); passation=$passation
     }
+}
+
+function Get-ReportState([string]$Path) {
+    if (![IO.File]::Exists($Path)) { 'absent' }
+    elseif ([string]::IsNullOrWhiteSpace([IO.File]::ReadAllText($Path))) { 'vide' }
+    else { 'présent' }
 }
 
 function Get-SessionEvents([string]$Path) {

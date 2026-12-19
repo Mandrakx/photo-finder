@@ -9,7 +9,7 @@ function Get-PlanParallelBatch([string]$Jalon, [int]$Limit) {
     $config = Join-Path $PSScriptRoot 'implementation-parallele.md'
     $rows = [ordered]@{}
     $inside = $false
-    foreach ($line in [IO.File]::ReadLines($config)) {
+    foreach ($line in [IO.File]::ReadAllLines($config)) {
         if ($line -eq '## Lots exécutables par le lanceur') { $inside = $true; continue }
         if ($inside -and $line.StartsWith('## ')) { break }
         if (!$inside -or $line -notmatch '^\| U\d') { continue }
@@ -30,7 +30,7 @@ function Get-PlanParallelBatch([string]$Jalon, [int]$Limit) {
     }
 
     $criteria = [ordered]@{}
-    foreach ($line in [IO.File]::ReadLines($plan)) {
+    foreach ($line in [IO.File]::ReadAllLines($plan)) {
         if ($line -match '^  - \[([ x])\] \*\*(U\d{2}\.\d+)\*\* (.+)$') {
             if ($criteria.Contains($Matches[2])) { throw "Critère dupliqué : $($Matches[2])." }
             $criteria[$Matches[2]] = [pscustomobject]@{ Done=$Matches[1] -eq 'x'; Objective=$Matches[3] }
@@ -54,7 +54,7 @@ function Get-PlanParallelBatch([string]$Jalon, [int]$Limit) {
         if (!$rows.Contains($id)) { break } # Une action non déclarée est une frontière séquentielle.
         $row = $rows[$id]
         $missing = @($row.Dependencies | Where-Object { !$criteria[$_].Done -and !$tasks[$_] })
-        if ($missing.Count -and !$batch.Count) { throw "$id attend : $($missing -join ', ')." }
+        if ($missing.Count -and !$batch.Count) { return } # A0 traite en séquence le premier critère en attente.
         $eligible = !$missing.Count
         foreach ($other in $batch) {
             if ($row.Resources | Where-Object { $_ -in $other.Resources }) { $eligible = $false; break }
@@ -100,6 +100,19 @@ function Get-PlanCandidate($Run, [string]$Base) {
     "$($Run.Lot.Id) · $($rev[0]) · dossiers/fichiers : $($paths -join ', ') · worktree : $($Run.Tree) · rapport : $($Run.Report)"
 }
 
+function Add-PlanPreparationMeasure($Run, [string]$Base, [string]$Level, $Code) {
+    $outPath = [IO.Path]::ChangeExtension($Run.Report, '.stdout.log')
+    $status = $planState.lots[$Run.Lot.Id].etat
+    $reportState = Get-ReportState $Run.Report
+    $entry = [ordered]@{ session=[IO.Path]::GetFileNameWithoutExtension($Run.Report); phase='preparation'
+        jalon=$Run.Lot.Id.Split('.')[0]; lot=$Run.Lot.Id; objectif=$Run.Lot.Objective
+        depart=(& git -C $repo rev-parse --short $Base); fin=(& git -C $Run.Tree rev-parse --short HEAD)
+        modele=$model; effort=$Level; code=$Code; rapport=$reportState; statut=$status; valides=@()
+        usage=(Get-SessionEvents $outPath).usage }
+    Add-Content -LiteralPath (Join-Path $logs 'mesures.jsonl') -Value ($entry | ConvertTo-Json -Compress -Depth 4)
+    Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Encoding utf8 -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $($Run.Lot.Id) · préparation terminée · code $Code · rapport $reportState · statut $status · worktree $($Run.Tree)"
+}
+
 function Invoke-PlanParallelBatch($Batch, [string]$Level) {
     if (Invoke-PlanGit $repo @('status','--porcelain','--untracked-files=all')) {
         throw "Checkout modifié. La préparation parallèle exige une base propre avant la revue et l'intégration."
@@ -120,7 +133,9 @@ function Invoke-PlanParallelBatch($Batch, [string]$Level) {
             Invoke-PlanGit $repo @('worktree','add','-b',$branch,$tree,$base) | Out-Null
             $report = Join-Path $logs "$name.md"
             $info = New-PlanStartInfo $tree $report $Level
-            $info.Environment['CARGO_TARGET_DIR'] = Join-Path $tree 'target'
+            # Un dossier Cargo par emplacement de la vague : distinct entre préparations simultanées, réutilisé d'une vague à l'autre.
+            $cargoDir = Join-Path $repo "target/parallele-$($runs.Count + 1)"
+            $info.Environment['CARGO_TARGET_DIR'] = $cargoDir
             $info.Environment['CUDA_VISIBLE_DEVICES'] = '-1'
             $tracking = Join-Path $planState.historique "$name-controles"
             $info.Environment['PHOTO_FINDER_PLAN_CONTROLES'] = $tracking
@@ -134,7 +149,7 @@ Résultat attendu : $($lot.Objective)
 Chemins d'écriture réservés, par fichier ou sous-arbre : $($lot.Paths -join ', ').
 Réservation valable jusqu'à $($end.ToString('u')). Priorité au résultat et à sa recette ciblée.
 Respecte AGENTS.md. Aucun original ni dossier source ne doit être écrit. Utilise des données synthétiques ou copies isolées et un profil de recette local à ce worktree.
-Cette vague est réservée aux contrôles CPU sans interface Windows au premier plan. Documente les recettes matérielles ou WebView qui doivent attendre A0.
+Les produits Cargo sont écrits dans $cargoDir (CARGO_TARGET_DIR). Cette vague est réservée aux contrôles CPU sans interface Windows au premier plan. Documente les recettes matérielles ou WebView qui doivent attendre A0.
 Si un changement hors réservation est nécessaire, arrête et explique la dépendance dans le rapport. Ne change ni les fichiers de suivi ni d'autres worktrees. Aucun push, aucune intégration, aucune délégation ni lanceur imbriqué.
 Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la branche $branch. Décris résultats, commandes, limites et effet sur l'intégrité des originaux dans le rapport. A0 effectuera la revue et l'intégration.
 "@
@@ -189,10 +204,16 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
                     catch { Set-PlanLot $run.Lot.Id 'preparation' 'en_cours' @{ erreurNettoyage=$_.Exception.Message } }
                 }
                 if (!$run.Process.HasExited) { $run.Process.Kill($true); $run.Process.WaitForExit() }
+                $code = $run.Process.ExitCode
                 $run.Process.Dispose()
             }
             if ($run.Out) { $run.Out.Dispose() }
             if ($run.Err) { $run.Err.Dispose() }
+            # Mesurer après fermeture des journaux, sans masquer une erreur de la vague.
+            if ($run.Process) {
+                try { Add-PlanPreparationMeasure $run $base $Level $code }
+                catch { Write-Warning "$($run.Lot.Id) · mesure de la préparation impossible. $_" }
+            }
         }
     }
     if ((Invoke-PlanGit $repo @('rev-parse','HEAD')) -ne $base -or
