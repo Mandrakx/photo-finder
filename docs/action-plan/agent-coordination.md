@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-A | A0 | f429f0d | diag-004 · admission CUDA, réglages partagés, recette native et suivi | 2026-12-19 04:45 UTC | 8 000 | DONE · prérequis AI-009, AI-010, CAT-008 et UI-003 validés, f686f8c vérifié sur main, réservation libérée |
 | U05-I | A0 | 5e9ee08 | diag-004 · recette Personnes P1/P2/P3, seed WebView et suivi | 2026-12-19 04:35 UTC | 8 000 | DONE · après U05-H, 74678c8 intégré, deux propositions confirmées et trois listes relues après redémarrage, réservation libérée |
 | U05-H | A0 | aed0497 | diag-004 · recherche catalogue et galerie, Personnes, recette Windows et suivi | 2026-12-19 04:25 UTC | 8 000 | DONE · photos communes après redémarrage, 5c08402 à 820e4b8 intégrés, réservation libérée |
 | U05-G | A0 | af64e46 | diag-004 · sélection Personnes, confirmation catalogue et Tauri, recette Windows et suivi | 2026-12-19 04:18 UTC | 8 000 | DONE · 472cb41 et 15a241d vérifiés sur main, réservation libérée |
