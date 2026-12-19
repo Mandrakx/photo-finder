@@ -170,7 +170,10 @@ function ViewerContextMenu({ x, y, onClose }: { x: number; y: number; onClose: (
 
   return (
     <div className="viewer-context-layer"
-      onPointerDown={(event) => { if (event.target === event.currentTarget) event.preventDefault(); }}
+      onPointerDown={(event) => {
+        // Keep focus on the active item when clicking the backdrop or the menu frame.
+        if (event.target === event.currentTarget || event.target === menu.current) event.preventDefault();
+      }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
       onContextMenu={(event) => {
         event.preventDefault();
