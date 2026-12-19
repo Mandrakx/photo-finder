@@ -26,7 +26,9 @@ Ce plan détaille les critères U00 du lanceur. A0 coche les critères du plan u
 
 ## U00.3 · Identifier la panne et permettre la reprise
 
-- [ ] Distinguer une source hors ligne, une photo en erreur et un worker de métadonnées indisponible. Contrôler le worker une fois avant le parcours et propager une erreur dédiée avec une consigne compréhensible.
-- [ ] Donner au journal une cause exploitable et les compteurs pertinents. Vérifier que l’interface distingue zéro résultat dans un dossier vide, un échec total et une indexation partielle.
-- [ ] Lancer une recette avec une copie du runtime privée de Perl ou d’ExifTool. Vérifier que l’erreur unique explique le blocage, que l’index existant est conservé et que l’indexation réussit après remise en état.
-- [ ] Comparer pour chaque parcours les noms, tailles, dates de modification et empreintes des copies avant et après. Consigner les commandes, les résultats et les limites dans U00, puis reprendre U06.3.
+- [x] Distinguer une source hors ligne, une photo en erreur et un worker de métadonnées indisponible. Contrôler le worker une fois avant le parcours et propager une erreur dédiée avec une consigne compréhensible.
+- [x] Donner au journal une cause exploitable et les compteurs pertinents. Vérifier que l’interface distingue zéro résultat dans un dossier vide, un échec total et une indexation partielle.
+- [x] Lancer une recette avec une copie du runtime privée de Perl ou d’ExifTool. Vérifier que l’erreur unique explique le blocage, que l’index existant est conservé et que l’indexation réussit après remise en état.
+- [x] Comparer pour chaque parcours les noms, tailles, dates de modification et empreintes des copies avant et après. Consigner les commandes, les résultats et les limites dans U00, puis reprendre U06.3.
+
+Depuis la racine, sur le binaire Cargo Windows x64 debug avec runtime adjacent, utiliser `./docs/action-plan/controler-lot.ps1 -Phase Recette -Commande pwsh -Rejouer -Arguments @('-NoProfile','-File','src-tauri/tests/qualify-gallery-webview.ps1','-IndexingExecutable','target/u00.2-main/debug/photo-finder.exe','-MetadataRecovery')`. La recette retire le script ExifTool de sa propre copie du runtime, conserve le profil entre les essais et compare les manifestes des photos synthétiques. [Résultats et journaux U00](plan-action-unique.md#p0--corriger-les-bugs-prioritaires)
