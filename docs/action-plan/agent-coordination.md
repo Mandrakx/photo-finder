@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-E | A0 | b99f0c2 | diag-004 · recette Windows de restitution mémoire CUDA, RTX exclusive, suivi U06 et registre | 2026-12-19 05:00 UTC | 8 000 | DONE · mesure des deux PID validée en 8ad7fc6 sur main, réservation libérée |
 | U06-D | A0 | 2109126 | diag-004 · library_tests.rs et worker.rs, recette CPU, suivi U06 et registre | 2026-12-19 04:56 UTC | 8 000 | DONE · après U06-C, 4c60de9 validé sur main, réservation libérée |
 | U06-C | A0 | 2c40e4d | diag-004 · background_jobs.rs et ses tests, GPU de qualification, suivi U06 et registre | 2026-12-19 04:53 UTC | 8 000 | DONE · U06-A et B validées, 8915827 vérifié sur main à 04:42 UTC, réservation libérée |
 | U06-B | A0 | 61f7b90 | diag-004 · pilote WebView CUDA, suivi U06 et registre | 2026-12-19 04:47 UTC | 8 000 | DONE · U03-BQ et U06-A intégrées, 5bf9407 vérifié sur main à 04:36 UTC, réservation libérée |
