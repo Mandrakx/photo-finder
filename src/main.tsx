@@ -53,6 +53,7 @@ const faceDetection: FaceDetection = {
   read: (photoId) => invoke('photo_face_detections', { photoId }),
   analyze: (photoId) => invoke('analyze_photo_faces', { photoId }),
   personOptions: () => invoke('face_person_options'),
+  hide: (photoId, faceId) => invoke('hide_unconfirmed_face', { photoId, faceId }),
   assignPerson: (photoId, faceId, choice) => invoke('assign_face_person', { photoId, faceId, choice }),
 };
 const indexingTransport: IndexingTransport = {

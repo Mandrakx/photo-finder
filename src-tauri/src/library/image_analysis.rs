@@ -135,6 +135,24 @@ impl Library {
         }
     }
 
+    pub fn hide_unconfirmed_face(&self, photo_id: &str, face_id: &str) -> Result<(), PublicError> {
+        let registry = self.registry.lock().map_err(|_| internal())?;
+        let _destination = registry
+            .application_root(&self.profile)
+            .map_err(|_| PublicError::from_code("UNSAFE_DESTINATION"))?;
+        let mut writer =
+            CatalogWriter::configure(self.storage.open_writer().map_err(|_| internal())?)
+                .map_err(|_| internal())?;
+        if writer
+            .hide_unconfirmed_face(photo_id, face_id)
+            .map_err(|_| internal())?
+        {
+            Ok(())
+        } else {
+            Err(PublicError::from_code("REVISION_CONFLICT"))
+        }
+    }
+
     pub fn rename_person(&self, person_id: &str, display_name: &str) -> Result<(), PublicError> {
         if display_name.trim().is_empty() {
             return Err(PublicError::from_code("INVALID_REQUEST"));

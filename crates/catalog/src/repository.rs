@@ -70,6 +70,7 @@ pub struct FacePortrait {
 }
 
 pub struct CatalogFace {
+    pub hidden: bool,
     pub face_id: String,
     pub confirmed_person: Option<ConfirmedPerson>,
     pub proposed_person: Option<ConfirmedPerson>,
@@ -238,6 +239,21 @@ impl CatalogWriter {
         })
     }
 
+    pub fn hide_unconfirmed_face(&mut self, photo_id: &str, face_id: &str) -> Result<bool> {
+        self.write(|tx| {
+            let inserted = tx.execute(
+                "INSERT INTO hidden_face_regions (face_id)
+                 SELECT face_id FROM visible_face_regions r WHERE photo_id=?1 AND face_id=?2
+                   AND NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)",
+                (photo_id, face_id),
+            )?;
+            if inserted == 1 {
+                advance_annotation_revision(tx, photo_id)?;
+            }
+            Ok(inserted == 1)
+        })
+    }
+
     /// Première confirmation explicite sur un cadre du fichier principal courant.
     /// Une répétition conserve la révision. Une réattribution exige une action distincte.
     pub fn confirm_face_person(
@@ -398,7 +414,8 @@ fn confirm_face_person(
          JOIN main.face_regions r ON r.file_id = f.file_id AND r.photo_id = p.photo_id
             AND r.file_revision = f.file_revision AND r.content_id = f.content_id
          LEFT JOIN main.confirmed_face_people c ON c.face_id = r.face_id
-         WHERE p.photo_id = ?1 AND r.face_id = ?2",
+         WHERE p.photo_id = ?1 AND r.face_id = ?2
+           AND NOT EXISTS (SELECT 1 FROM hidden_face_regions h WHERE h.face_id=r.face_id)",
         (photo_id, face_id),
         |r| r.get(0),
     )?;
@@ -831,7 +848,8 @@ impl CatalogReader {
                 return Ok(None);
             };
             let mut query = db.prepare(
-                "SELECT r.face_id, p.person_id, p.display_name FROM main.face_regions r
+                "SELECT r.face_id, p.person_id, p.display_name, h.face_id IS NOT NULL FROM main.face_regions r
+                 LEFT JOIN main.hidden_face_regions h ON h.face_id = r.face_id
                  LEFT JOIN main.confirmed_face_people c ON c.face_id = r.face_id
                  LEFT JOIN main.people p ON p.person_id = c.person_id
                  WHERE r.photo_id = ?1 AND file_id = ?2 AND file_revision = ?3
@@ -857,12 +875,14 @@ impl CatalogReader {
                             None => None,
                         };
                         let face_id: String = row.get(0)?;
-                        let proposed_person = if confirmed_person.is_none() {
+                        let hidden: bool = row.get(3)?;
+                        let proposed_person = if !hidden && confirmed_person.is_none() {
                             crate::face_embeddings::candidate_person(db, &face_id)?
                         } else {
                             None
                         };
                         Ok(CatalogFace {
+                            hidden,
                             face_id,
                             confirmed_person,
                             proposed_person,

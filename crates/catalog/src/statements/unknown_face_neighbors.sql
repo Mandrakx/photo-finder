@@ -1,6 +1,6 @@
 WITH unknowns AS NOT MATERIALIZED (
     SELECT r.face_id, r.photo_id, e.vector
-    FROM current_face_regions r
+    FROM visible_face_regions r
     LEFT JOIN face_embeddings e ON e.face_id=r.face_id AND e.generation=?2
     WHERE NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)
 ), lhs AS MATERIALIZED (

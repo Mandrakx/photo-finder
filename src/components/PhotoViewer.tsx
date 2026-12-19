@@ -180,6 +180,7 @@ function ViewerContents({
   }
   const [faceState, setFaceState] = useState<FaceState>({ status: 'loading' });
   const [selectedFaceId, selectFace] = useState(initialFaceId);
+  const [hidingFace, setHidingFace] = useState(false);
   const [correctingFaceId, setCorrectingFaceId] = useState<string>();
   useEffect(() => {
     if (!faceDetection) return;
@@ -192,6 +193,21 @@ function ViewerContents({
     );
     return () => { active = false; };
   }, [faceDetection, photo.id]);
+
+  async function hideFace(faceId: string) {
+    if (!faceDetection || hidingFace) return;
+    setHidingFace(true);
+    try {
+      await faceDetection.hide(photo.id, faceId);
+      setFaceState(current => current.status === 'ready'
+        ? { ...current, faces: current.faces.filter(face => face.face_id !== faceId) } : current);
+      selectFace(current => current === faceId ? undefined : current);
+    } catch (error) {
+      setFaceState({ status: 'error', diagnostic: analysisErrorDetails(error) });
+    } finally {
+      setHidingFace(false);
+    }
+  }
 
   async function analyzeFaces() {
     if (!faceDetection) return;
@@ -458,6 +474,11 @@ function ViewerContents({
                 Visage {selectedFace + 1} sélectionné · {confidence.format(visibleFaces[selectedFace].score)}
                 {visibleFaces[selectedFace].confirmed_person && <> · <span>{visibleFaces[selectedFace].confirmed_person.display_name}</span></>}
               </p>
+            )}
+            {faceDetection && selectedFace >= 0 && !visibleFaces[selectedFace].confirmed_person && (
+              <ActionButton disabled={hidingFace} onClick={() => { void hideFace(visibleFaces[selectedFace].face_id); }}>
+                Masquer ce faux visage
+              </ActionButton>
             )}
             {faceDetection && selectedFace >= 0 && visibleFaces[selectedFace].confirmed_person &&
               <ActionButton aria-pressed={correctingFaceId === selectedFaceId}

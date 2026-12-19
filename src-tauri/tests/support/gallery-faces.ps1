@@ -427,6 +427,47 @@ function Check-FaceReferences([int]$pass) {
     Click-Control (Named $viewer 'Fermer')
 }
 
+function Check-HiddenFace([int]$pass) {
+    $viewer = Open-FaceFixture 'visage-groupe'
+    if ($pass -le 2) {
+        $null = Named $viewer 'Visages non analysés.'
+        Click-Control (Named $viewer 'Analyser les visages')
+    }
+    if ($pass -eq 1) {
+        $null = Named $viewer '2 visages détectés.' 60
+        (Get-Pattern (Named $viewer 'Visage 2') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Camille'
+        Click-Control (Named $viewer 'Créer et associer')
+        $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+        $null = Named $status 'Camille'
+        $script:keptFace = (Read-FaceAssignments 'visage-groupe.jpg').face_id
+        $image = Find-Control $viewer $elementType::ControlTypeProperty ([Windows.Automation.ControlType]::Image)
+        $frame = (Named $viewer 'Visage 2').Current.BoundingRectangle
+        $bounds = $image.Current.BoundingRectangle
+        $script:keptX = ($frame.Left - $bounds.Left) / $bounds.Width
+        (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        Click-Control (Named $viewer 'Masquer ce faux visage')
+    }
+    $null = Named $viewer '1 visage détecté.' 60
+    (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+    $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+    $null = Named $status 'Camille'
+    $image = Find-Control $viewer $elementType::ControlTypeProperty ([Windows.Automation.ControlType]::Image)
+    $frame = (Named $viewer 'Visage 1').Current.BoundingRectangle
+    $bounds = $image.Current.BoundingRectangle
+    if ([Math]::Abs(($frame.Left - $bounds.Left) / $bounds.Width - $script:keptX) -gt 0.02) {
+        throw 'Le cadre restant est mal placé.'
+    }
+    $rows = @(Read-FaceAssignments 'visage-groupe.jpg')
+    if ($rows.Count -ne 1 -or $rows[0].face_id -ne $script:keptFace) {
+        throw 'Le cadre confirmé a changé.'
+    }
+    Click-Control (Named $viewer 'Fermer')
+    Check-FaceGallerySearch 'Camille' @('visage-groupe.jpg')
+    Assert-Source
+    "Passage $pass, PID $($process.Id) · cadre conservé $script:keptFace, recherche Camille et manifeste vérifiés."
+}
+
 function Check-Faces([int]$pass) {
     if ($FaceReference) { Check-FaceReferences $pass }
     $viewer = Open-FaceFixture 'visage-illisible'

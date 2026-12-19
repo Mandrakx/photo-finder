@@ -772,6 +772,18 @@ pub(crate) async fn assign_unknown_faces(
 }
 
 #[tauri::command]
+pub(crate) async fn hide_unconfirmed_face(
+    window: WebviewWindow,
+    photo_id: String,
+    face_id: String,
+) -> Result<(), PublicError> {
+    with_library(window, move |library| {
+        library.hide_unconfirmed_face(&photo_id, &face_id)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn assign_face_person(
     window: WebviewWindow,
     photo_id: String,

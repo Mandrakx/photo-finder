@@ -73,6 +73,7 @@ fn main() -> tauri::Result<()> {
             gallery::set_open_photo,
             gallery::analyze_photo_faces,
             gallery::assign_face_person,
+            gallery::hide_unconfirmed_face,
             gallery::assign_unknown_faces,
             gallery::person_merge_preview,
             gallery::merge_people,

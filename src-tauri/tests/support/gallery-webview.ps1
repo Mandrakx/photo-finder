@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory)][string]$Project,
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
+    [switch]$HideFalseFace,
     [string]$FaceAlbum,
     [string]$FacePairAlbum,
     [switch]$GroupSelection,
@@ -491,7 +492,7 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls -and !$FaceJobPlanningSwitch)) { 1 } else { 1..2 }
-    if ($ScheduledReview -or $ScheduledGroups) { $passes = 1..3 } elseif ($FacePairAlbum -or $FaceAlbum) { $passes = 1..4 }
+    if ($HideFalseFace -or $ScheduledReview -or $ScheduledGroups) { $passes = 1..3 } elseif ($FacePairAlbum -or $FaceAlbum) { $passes = 1..4 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
@@ -556,6 +557,14 @@ try {
         }
     }
     foreach ($pass in $passes) {
+        if ($HideFalseFace -and $pass -eq 2) {
+            $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
+            try {
+                $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
+                cargo test --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --lib library::tests::expire_webview_face_analysis -- --ignored --exact
+                if ($LASTEXITCODE) { throw 'Échec de la préparation de la réanalyse.' }
+            } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
+        }
         if ((($ScheduledReview -or $ScheduledGroups) -and $pass -eq 2) -or ($ScheduledObjectsRoot -and $pass -eq 1)) {
             $now = Get-Date
             $opening = $now.Date.AddHours($now.Hour).AddMinutes($now.Minute + 2)
@@ -793,7 +802,7 @@ try {
                     Check-FaceOmission $FaceOmission
                     continue
                 }
-                Check-Faces $pass
+                if ($HideFalseFace) { Check-HiddenFace $pass } else { Check-Faces $pass }
                 continue
             }
             if ($FaceJobControls -and $pass -eq 2) {

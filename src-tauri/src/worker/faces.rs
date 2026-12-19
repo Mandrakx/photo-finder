@@ -79,6 +79,7 @@ impl ViewerFaceDetections {
             .faces
             .into_iter()
             .zip(detections.faces)
+            .filter(|(face, _)| !face.hidden)
             .map(|(face, detection)| IdentifiedFace {
                 face_id: face.face_id,
                 confirmed_person: face.confirmed_person,

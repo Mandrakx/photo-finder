@@ -90,7 +90,7 @@ impl CatalogWriter {
                 return Ok(None);
             }
             let reference = tx.query_row(
-                "SELECT r.photo_id,e.vector FROM current_face_regions r
+                "SELECT r.photo_id,e.vector FROM visible_face_regions r
                  JOIN confirmed_face_people USING(face_id)
                  JOIN face_embeddings e USING(face_id)
                  WHERE r.face_id=?1 AND e.generation=?2 AND e.generation=?3",
@@ -101,7 +101,7 @@ impl CatalogWriter {
                 let added = tx.execute(
                     "INSERT INTO face_match_scores(job_id,face_id,score)
                      SELECT ?1,r.face_id,sface_cosine(?2,e.vector)
-                     FROM current_face_regions r JOIN face_embeddings e USING(face_id)
+                     FROM visible_face_regions r JOIN face_embeddings e USING(face_id)
                      WHERE e.generation=?3 AND r.photo_id<>?4
                        AND NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)
                        AND NOT EXISTS (SELECT 1 FROM face_match_scores s WHERE s.job_id=?1 AND s.face_id=r.face_id)

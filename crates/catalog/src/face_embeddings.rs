@@ -91,9 +91,9 @@ pub(crate) fn insert_embedding(tx: &Connection, face_id: &str, vector: &[f32; 12
             "UPDATE background_jobs SET state='queued', sequence=sequence+1, total=NULL
              WHERE operation='face-match' AND state='completed' AND configuration=?2
                AND target_id IN (
-                   SELECT ref.face_id FROM current_face_regions ref
+                   SELECT ref.face_id FROM visible_face_regions ref
                    JOIN confirmed_face_people USING(face_id)
-                   JOIN current_face_regions target ON target.face_id=?1
+                   JOIN visible_face_regions target ON target.face_id=?1
                    WHERE ref.photo_id<>target.photo_id
                      AND NOT EXISTS (SELECT 1 FROM confirmed_face_people WHERE face_id=?1)
                )",
@@ -107,7 +107,7 @@ fn pending_regions(db: &Connection, file: &FileLocation) -> Result<Vec<PendingSf
     let mut query = db.prepare(
         "SELECT r.face_id, box.value -> 'landmarks'
                  FROM analyses a JOIN json_each(a.payload_json,'$.faces') box
-                 JOIN current_face_regions r ON r.content_id=a.content_id
+                 JOIN visible_face_regions r ON r.content_id=a.content_id
                    AND r.model_id=a.model_id AND r.model_version=a.model_version
                    AND r.detection_index=box.key
                  WHERE a.kind='faces' AND a.model_id='yunet' AND a.model_version='2023mar'
@@ -280,7 +280,7 @@ impl CatalogReader {
     pub fn unknown_groups_pending(&mut self) -> Result<bool> {
         self.snapshot(|db| {
             let has_faces: bool = db.query_row(
-                "SELECT EXISTS(SELECT 1 FROM current_face_regions r WHERE NOT EXISTS
+                "SELECT EXISTS(SELECT 1 FROM visible_face_regions r WHERE NOT EXISTS
              (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id))",
                 [],
                 |row| row.get(0),
@@ -399,7 +399,7 @@ fn grouping_inputs(db: &Connection) -> Result<(Vec<String>, Vec<u8>)> {
     field(GENERATION.as_bytes());
     field(&THRESHOLD.to_bits().to_le_bytes());
     let mut query = db.prepare(
-        "SELECT r.face_id,r.photo_id,e.vector FROM current_face_regions r
+        "SELECT r.face_id,r.photo_id,e.vector FROM visible_face_regions r
          LEFT JOIN face_embeddings e ON e.face_id=r.face_id AND e.generation=?1
          WHERE NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)
          ORDER BY r.face_id",

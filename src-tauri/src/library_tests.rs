@@ -810,6 +810,26 @@ fn seed_face_webview_catalog() {
 }
 
 #[test]
+#[ignore = "préparation de la réanalyse WebView FAC-009 dans le profil de recette"]
+fn expire_webview_face_analysis() {
+    let (source, profile) = webview_case_paths();
+    let before = source_manifest(&source);
+    let library = Library::open(&profile).unwrap();
+    let mut writer = CatalogWriter::configure(library.storage.open_writer().unwrap()).unwrap();
+    let removed = writer
+        .write(|tx| {
+            tx.execute(
+        "DELETE FROM analyses WHERE kind='faces' AND model_id='yunet' AND model_version='2023mar'
+         AND content_id=(SELECT content_id FROM files WHERE source_id='fixtures'
+                         AND relative_path='visage-groupe.jpg')", [],
+    )
+        })
+        .unwrap();
+    assert_eq!(removed, 1);
+    assert_eq!(source_manifest(&source), before);
+}
+
+#[test]
 #[ignore = "préparation du regroupement entre les deux lancements WebView U06-Z"]
 fn separate_webview_group() {
     let (source, profile) = webview_case_paths();

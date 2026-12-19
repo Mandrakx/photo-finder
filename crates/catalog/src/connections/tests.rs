@@ -3012,6 +3012,58 @@ fn seed_group_faces(
 }
 
 #[test]
+fn hiding_a_detection_excludes_it_from_matching_and_grouping() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let vector = [1.0; 128];
+    seed_group_faces(
+        &mut writer,
+        &[
+            ("reference", "other", Some(vector)),
+            ("false", "group", Some(vector)),
+            ("neighbor", "group", None),
+        ],
+        Some("reference"),
+    );
+    let neighbor = writer
+        .create_person_for_face("group", "neighbor", "Paul")
+        .unwrap();
+    assert!(!writer.hide_unconfirmed_face("group", "neighbor").unwrap());
+    assert!(!writer.hide_unconfirmed_face("other", "false").unwrap());
+    let job = reader.next_encoded_face_match().unwrap().unwrap();
+    let running = writer
+        .checkpoint_job(
+            &job.spec.job_id,
+            job.sequence,
+            crate::JobCheckpoint {
+                state: crate::JobState::Running,
+                ..job.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
+    writer.advance_face_match(&running).unwrap().unwrap();
+    assert!(reader.sface_candidate("false").unwrap().is_some());
+    assert!(writer.hide_unconfirmed_face("group", "false").unwrap());
+    // Un encodage déjà admis peut finir après la correction.
+    writer.store_sface_embedding("false", &vector).unwrap();
+    assert!(writer
+        .confirm_face_person("group", "false", &neighbor)
+        .is_err());
+    assert!(reader
+        .unknown_face_groups(&["false".into()])
+        .unwrap()
+        .is_empty());
+    assert!(reader.sface_candidate("false").unwrap().is_none());
+    assert_eq!(
+        reader.confirmed_group_portraits(&neighbor).unwrap()[0].face_id,
+        "neighbor"
+    );
+}
+
+#[test]
 fn gallery_intersects_confirmed_people_after_reopen() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
