@@ -657,6 +657,43 @@ fn seed_indexing_webview_witness() {
     assert_eq!(before, source_manifest(&source));
 }
 
+#[test]
+#[ignore = "prépare un profil neuf pour la recette GPU WebView"]
+fn seed_cuda_webview_catalog() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::JobSpec;
+
+    let (source, profile) = webview_case_paths();
+    assert!(!profile.exists());
+    let library = Library::open(&profile).unwrap();
+    let identity = library
+        .registry
+        .lock()
+        .unwrap()
+        .prepare_local_source(&source)
+        .unwrap()
+        .catalog_key();
+    library
+        .import_with("source", &source, &identity, extract)
+        .unwrap();
+    let wake = BackgroundDispatcher::default().waker();
+    for (job_id, operation) in [
+        ("matrix-batch", "synthetic-cuda"),
+        ("other-batch", "another-operation"),
+    ] {
+        let job = JobSpec {
+            job_id: job_id.into(),
+            operation: operation.into(),
+            source_id: "source".into(),
+            target_id: "matrix".into(),
+            target_revision: 1,
+            configuration: "cuda:0".into(),
+        };
+        let stored = library.enqueue_background_job(&job, &wake).unwrap();
+        assert_eq!(stored.attempts, 0);
+    }
+}
+
 /// Prépare le catalogue isolé avant le lancement WebView de la recette Visages.
 #[test]
 #[ignore = "appelé par la recette WebView avec ses copies"]

@@ -7,6 +7,7 @@ param(
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
     [string]$FaceJobFixtures,
+    [string]$CudaPython,
     [switch]$ScheduleSettings,
     [switch]$FaceJobControls,
     [switch]$FaceJobLowUsage,
@@ -125,7 +126,7 @@ Assert-DirectPath $exe
 if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains($identifier)) {
     throw 'Identifiant isolé absent du binaire.'
 }
-if (!$FaceFixtures -and !$ScheduleSettings) {
+if (!$FaceFixtures -and !$ScheduleSettings -and !$CudaPython) {
     Assert-DirectPath $RuntimeRoot
     if (Get-ChildItem -LiteralPath $RuntimeRoot -Recurse -Force -Attributes ReparsePoint) { throw 'Runtime indirect.' }
     $runtime = Join-Path $base 'worker-runtime'
@@ -153,7 +154,7 @@ if ($FaceJobFixtures) {
     if ($FaceReference) {
         [IO.File]::Copy((Resolve-Path -LiteralPath $FaceReference).Path, (Join-Path $source 'visage-reference.jpg'), $false)
     }
-} elseif (!$ScheduleSettings) {
+} elseif (!$ScheduleSettings -and !$CudaPython) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'balise.jpg')
     $png = Join-Path $Project 'qa/corpus/reference-v1/sources/local/sans-gps.png'
     [IO.File]::Copy($png, (Join-Path $source 'grille-ete-temoin.png'), $false)
@@ -414,7 +415,7 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
 $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
-    $passes = if ($FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls)) { 1 } else { 1..2 }
+    $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls)) { 1 } else { 1..2 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
@@ -454,6 +455,24 @@ try {
         @{ version = 1; backgroundSchedule = $settings } | ConvertTo-Json -Depth 5 |
             Set-Content -LiteralPath (Join-Path $config 'settings.json')
     }
+    if ($CudaPython) {
+        $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
+        try {
+            $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
+            cargo test --offline --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --lib library::tests::seed_cuda_webview_catalog -- --ignored --exact
+            if ($LASTEXITCODE -or !(Test-Path -LiteralPath $profile)) { throw 'Préparation du lot CUDA impossible.' }
+        } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
+        $config = New-Item -ItemType Directory -Force -Path (Join-Path $profile 'config')
+        $usage = @{ enabled=$true; idleSeconds=1; cpuResume=90; cpuSuspend=99; gpuResume=25; gpuSuspend=75 }
+        @{ version=1; backgroundSchedule=@{ enabled=$false; windows=@(); lowUsage=$usage } } |
+            ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $config 'settings.json')
+        $load = Start-Process -FilePath $CudaPython -ArgumentList @('-B', ('"' + (Join-Path $Project 'src-tauri/tests/qualify-gpu-usage.py') + '"'), '--webview-load') -WorkingDirectory $base -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $base 'load.log') -RedirectStandardError (Join-Path $base 'load-errors.log')
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while (!(Test-Path -LiteralPath (Join-Path $base 'load-ready'))) {
+            if ($load.HasExited -or $timer.Elapsed.TotalSeconds -gt 30) { throw "Charge CUDA absente. Voir $base/load-errors.log" }
+            Start-Sleep -Milliseconds 100
+        }
+    }
     foreach ($pass in $passes) {
         if ($FaceJobControls -and $pass -eq 2) {
             $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
@@ -463,7 +482,9 @@ try {
                 if ($LASTEXITCODE) { throw 'Préparation du témoin de découverte impossible.' }
             } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
         }
-        $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
+        $launchOptions = @{}
+        if ($CudaPython) { $launchOptions.Environment = @{ PHOTO_FINDER_WEBVIEW_CUDA_PYTHON=$CudaPython } }
+        $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden @launchOptions
         try {
             $app = $null
             foreach ($attempt in 1..150) {
@@ -478,6 +499,27 @@ try {
                 Start-Sleep -Milliseconds 100
             }
             if (!$app) { throw 'Fenêtre Photo Finder introuvable pour ce processus.' }
+            if ($CudaPython) {
+                Click-Control (Named $app 'Indexation')
+                $gpu = Find-Control $app $elementType::AutomationIdProperty 'job-matrix-batch'
+                $witness = Find-Control $app $elementType::AutomationIdProperty 'job-other-batch'
+                $timer.Restart()
+                do {
+                    $label = $gpu.Current.Name
+                    if ($timer.Elapsed.TotalSeconds -gt 25) { throw "Motif de planification absent. $label" }
+                    if (!$label.Contains('En attente ')) { Start-Sleep -Milliseconds 200 }
+                } until ($label.Contains('En attente '))
+                $controlLabel = $witness.Current.Name
+                if (!$label.Contains('En file') -or !$controlLabel.Contains('En file') -or
+                    $controlLabel.Contains('En attente ') -or $controlLabel.Contains('Mesure de')) {
+                    throw "Attente imprévue. GPU $label, témoin $controlLabel"
+                }
+                Write-Output "PID $($process.Id) · GPU $label · témoin $controlLabel"
+                $null = New-Item -ItemType File -Path (Join-Path $base 'observed-wait')
+                if (!$load.WaitForExit(7000) -or $load.ExitCode) { throw "Charge GPU non confirmée. Voir $base/load-errors.log" }
+                Get-Content -LiteralPath (Join-Path $base 'load.log')
+                continue
+            }
             if ($ScheduleSettings) {
                 Click-Control (Named $app 'Paramètres')
                 $checkbox = Named $app 'Limiter les analyses de visages aux plages horaires'
@@ -991,6 +1033,7 @@ try {
         }
     }
 } finally {
+    if ($CudaPython -and $load -and !$load.HasExited) { $load.Kill(); $load.WaitForExit() }
     $env:WEBVIEW2_USER_DATA_FOLDER = $previousWebview
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $previousArgs
     if ($previousDpi -ne [IntPtr]::Zero) { [void][GalleryPixels]::SetThreadDpiAwarenessContext($previousDpi) }

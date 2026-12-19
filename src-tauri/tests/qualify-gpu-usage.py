@@ -100,11 +100,34 @@ def qualify_admission(executable, device_uuid, catalog=False):
                     probe.kill()
 
 
+def load_until_webview_observation(device_uuid):
+    matrix = torch.ones((4096, 4096), device="cuda:0", dtype=torch.float16)
+    result = torch.empty_like(matrix)
+    deadline = time.monotonic() + 90
+    started = time.monotonic()
+    ready = Path("load-ready")
+    while not Path("observed-wait").exists():
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Timed out before WebView observed GPU wait")
+        torch.mm(matrix, matrix, out=result)
+        torch.cuda.synchronize()
+        if time.monotonic() - started >= 2 and not ready.exists():
+            ready.touch()
+    percent = int(subprocess.check_output(
+        ["nvidia-smi", "--id=GPU-" + device_uuid, "--query-gpu=utilization.gpu",
+         "--format=csv,noheader,nounits"], text=True, timeout=5,
+    ).strip())
+    print(f"GPU load at WebView observation: {percent} %", flush=True)
+    if percent < 75:
+        raise RuntimeError("GPU below suspension threshold at WebView observation")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--collector-test", help="Rust photo_finder library test executable")
     parser.add_argument("--admission-test", help="Run the real GPU batch admission test")
     parser.add_argument("--catalog-test", help="Run the catalog dispatcher with a CUDA calculation")
+    parser.add_argument("--webview-load", action="store_true", help="Hold CUDA load until the WebView driver observes both cards")
     args = parser.parse_args()
     collector = args.collector_test
     device = torch.cuda.get_device_properties(0)
@@ -112,6 +135,9 @@ def main():
         raise RuntimeError(f"Expected RTX 3090, found {device.name}")
     print(f"{device.name}, torch {torch.__version__}", flush=True)
     device_uuid = str(device.uuid)
+    if args.webview_load:
+        load_until_webview_observation(device_uuid)
+        return
     if args.catalog_test:
         qualify_admission(args.catalog_test, device_uuid, catalog=True)
         return

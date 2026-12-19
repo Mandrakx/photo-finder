@@ -17,6 +17,7 @@ param(
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobNavigation,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobViewerClose,
     [Parameter(Mandatory, ParameterSetName='Schedule')][switch]$ScheduleSettings,
+    [Parameter(Mandatory, ParameterSetName='Cuda')][string]$CudaPython,
     [string]$Project = (Split-Path (Split-Path $PSScriptRoot)),
     [string]$FrontendDist = (Join-Path $Project 'dist'),
     [Parameter(ParameterSetName='Gallery')][string]$SemanticQualificationRoot,
@@ -48,7 +49,7 @@ try {
     $env:TAURI_CONFIG = @{ identifier=$identifier; build=@{ frontendDist=$frontend.Replace('\','/') } } | ConvertTo-Json -Compress
     $manifest = Join-Path $Project 'src-tauri/Cargo.toml'
     $buildOptions = @()
-    if ($FaceJobGpuUnavailable -or $FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose -or $FaceJobScheduleClosing -or $FaceJobActivity) { $buildOptions = @('--features', 'webview-face-job-qualification') }
+    if ($CudaPython -or $FaceJobGpuUnavailable -or $FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose -or $FaceJobScheduleClosing -or $FaceJobActivity) { $buildOptions = @('--features', 'webview-face-job-qualification') }
     if ($ReleaseTargetDirectory) { $buildOptions = @('--release', '--target-dir', $ReleaseTargetDirectory) }
     $build = cargo build @buildOptions --locked --manifest-path $manifest --bin photo-finder --message-format=json-render-diagnostics
     if ($LASTEXITCODE) { throw 'Compilation de la recette impossible.' }
@@ -89,6 +90,7 @@ try {
         $exe = Join-Path $base 'photo-finder.exe'
         [IO.File]::Copy($binary, $exe, $false)
         $launch = @{ AppExecutable = $exe; RuntimeRoot = $RuntimeRoot; SemanticQualificationRoot = $SemanticQualificationRoot; FolderTree = $FolderTree }
+        if ($CudaPython) { $launch.CudaPython = (Resolve-Path -LiteralPath $CudaPython).Path }
         if ($ScheduleSettings) { $launch.ScheduleSettings = $true }
         if ($FaceJobFixtures) { $launch.FaceJobFixtures = $FaceJobFixtures }
         if ($FaceJobNavigation) { $launch.FaceJobNavigation = $true }
