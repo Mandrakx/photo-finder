@@ -2930,14 +2930,29 @@ fn matching_resumes_at_the_next_unscored_portrait() {
     let (mut writer, mut reader) = open_test_catalog(&directory, &root);
     let ids: Vec<_> = (0..129).map(|i| format!("target-{i:03}")).collect();
     let mut faces = vec![("ref", "portrait", Some([1.0; 128]))];
+    faces.extend([("late", "group", None), ("same-photo", "portrait", None)]);
     faces.extend(
         ids.iter()
             .map(|id| (id.as_str(), "group", Some([1.0; 128]))),
     );
     seed_group_faces(&mut writer, &faces, Some("ref"));
     let path = directory.join("catalogue-synthetique.sqlite3");
-    for expected in [128, 129] {
+    for expected in [128, 129, 130] {
+        if expected == 130 {
+            writer
+                .store_sface_embedding("same-photo", &[1.0; 128])
+                .unwrap();
+            writer.store_sface_embedding(&ids[0], &[1.0; 128]).unwrap();
+            assert!(reader.next_encoded_face_match().unwrap().is_none());
+            writer.store_sface_embedding("late", &[1.0; 128]).unwrap();
+            drop(writer);
+            writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+        }
         let job = reader.next_encoded_face_match().unwrap().unwrap();
+        if expected == 130 {
+            assert_eq!(job.checkpoint.completed, 129);
+            assert_eq!(job.checkpoint.total, None);
+        }
         let running = writer
             .checkpoint_job(
                 &job.spec.job_id,
@@ -2965,7 +2980,7 @@ fn matching_resumes_at_the_next_unscored_portrait() {
             )
         })
         .unwrap();
-    assert_eq!(scored, 129);
+    assert_eq!(scored, 130);
 }
 
 #[test]

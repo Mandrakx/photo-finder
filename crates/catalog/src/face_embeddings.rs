@@ -80,11 +80,26 @@ pub(crate) fn insert_embedding(tx: &Connection, face_id: &str, vector: &[f32; 12
         [face_id],
         |row| row.get(0),
     )?;
-    tx.execute(
+    let inserted = tx.execute(
         "INSERT INTO face_embeddings VALUES (?1,?2,?3)
                  ON CONFLICT (face_id,generation) DO NOTHING",
         (&current, GENERATION, &bytes),
     )?;
+    if inserted == 1 {
+        // Un lot encore actif découvrira cette cible à sa prochaine lecture.
+        tx.execute(
+            "UPDATE background_jobs SET state='queued', sequence=sequence+1, total=NULL
+             WHERE operation='face-match' AND state='completed' AND configuration=?2
+               AND target_id IN (
+                   SELECT ref.face_id FROM current_face_regions ref
+                   JOIN confirmed_face_people USING(face_id)
+                   JOIN current_face_regions target ON target.face_id=?1
+                   WHERE ref.photo_id<>target.photo_id
+                     AND NOT EXISTS (SELECT 1 FROM confirmed_face_people WHERE face_id=?1)
+               )",
+            (&current, GENERATION),
+        )?;
+    }
     Ok(())
 }
 
