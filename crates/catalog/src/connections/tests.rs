@@ -2357,6 +2357,7 @@ fn gallery_combines_literal_text_exact_labels_and_stable_pages_across_reopen() {
 
 #[test]
 fn resumes_sface_from_missing_regions_of_the_current_preview() {
+    use crate::{JobCheckpoint, JobStage, JobState};
     use serde_json::json;
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
@@ -2414,8 +2415,53 @@ fn resumes_sface_from_missing_regions_of_the_current_preview() {
         ]
     );
     assert_eq!(pending[2].landmarks[2], [0.7, 0.25]);
-    writer
-        .store_sface_embedding(&pending[1].face_id, &[1.0; 128])
+    let queued = reader.next_background_job("sface").unwrap().unwrap();
+    assert_eq!(queued.spec.target_id, file.file_id);
+    assert_eq!(queued.spec.target_revision, file.revision);
+    assert_eq!(queued.checkpoint.stage, JobStage::Analysis);
+    assert_eq!(queued.checkpoint.total, Some(3));
+    let job_id = &queued.spec.job_id;
+    let running = writer
+        .checkpoint_job(
+            job_id,
+            queued.sequence,
+            JobCheckpoint {
+                state: JobState::Running,
+                ..queued.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
+    let checkpoint = JobCheckpoint {
+        completed: 1,
+        ..running.checkpoint
+    };
+    fn embedding(region: &crate::PendingSfaceRegion) -> CatalogChange<'_> {
+        CatalogChange::PublishSfaceEmbedding {
+            face_id: &region.face_id,
+            vector: &[1.0; 128],
+        }
+    }
+    assert!(writer
+        .checkpoint_job(
+            job_id,
+            running.sequence,
+            checkpoint,
+            &[CatalogChange::PublishSfaceEmbedding {
+                face_id: &pending[1].face_id,
+                vector: &[0.0; 128]
+            }]
+        )
+        .is_err());
+    assert_eq!(reader.job(job_id).unwrap().unwrap(), running);
+    assert_eq!(reader.pending_sface_regions(&file).unwrap(), pending);
+    let interrupted = writer
+        .checkpoint_job(
+            job_id,
+            running.sequence,
+            checkpoint,
+            &[embedding(&pending[1])],
+        )
         .unwrap();
     drop(reader);
     drop(writer);
@@ -2426,16 +2472,67 @@ fn resumes_sface_from_missing_regions_of_the_current_preview() {
     )
     .unwrap();
     let mut writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+    assert_eq!(writer.recover_interrupted_jobs().unwrap(), 1);
+    writer
+        .apply_changes(&[CatalogChange::PublishAnalysis {
+            file: &file,
+            analysis: &analysis,
+        }])
+        .unwrap();
+    let jobs = reader.unfinished_jobs(Some("sface")).unwrap();
+    assert_eq!(jobs.len(), 1);
+    let queued_again = reader.next_background_job("sface").unwrap().unwrap();
+    assert_eq!(&queued_again.spec.job_id, job_id);
+    assert_eq!(queued_again.checkpoint.completed, 1);
+    assert_eq!(queued_again.checkpoint.total, Some(3));
+    assert!(writer
+        .checkpoint_job(
+            job_id,
+            interrupted.sequence,
+            JobCheckpoint {
+                completed: 2,
+                ..interrupted.checkpoint
+            },
+            &[embedding(&pending[0])]
+        )
+        .is_err());
+    let mut resumed = writer
+        .checkpoint_job(
+            job_id,
+            queued_again.sequence,
+            JobCheckpoint {
+                state: JobState::Running,
+                ..queued_again.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
     let remaining = reader.pending_sface_regions(&file).unwrap();
     assert_eq!(
         remaining.iter().collect::<Vec<_>>(),
         [&pending[0], &pending[2]]
     );
     for region in remaining {
-        writer
-            .store_sface_embedding(&region.face_id, &[1.0; 128])
+        let completed = resumed.checkpoint.completed + 1;
+        resumed = writer
+            .checkpoint_job(
+                job_id,
+                resumed.sequence,
+                JobCheckpoint {
+                    state: if completed == 3 {
+                        JobState::Completed
+                    } else {
+                        JobState::Running
+                    },
+                    completed,
+                    ..resumed.checkpoint
+                },
+                &[embedding(&region)],
+            )
             .unwrap();
     }
+    assert!(reader.next_background_job("sface").unwrap().is_none());
+    assert_eq!(resumed.checkpoint.completed, 3);
     assert!(reader.pending_sface_regions(&file).unwrap().is_empty());
     writer
         .write(|tx| {
@@ -2447,9 +2544,18 @@ fn resumes_sface_from_missing_regions_of_the_current_preview() {
         .unwrap();
     assert_eq!(reader.pending_sface_regions(&file).unwrap(), pending[1..2]);
     writer
-        .write(|tx| tx.execute("UPDATE files SET file_revision=2 WHERE file_id='group'", []))
+        .apply_changes(&[CatalogChange::ReviseFile {
+            file_id: &file.file_id,
+            expected_revision: file.revision,
+            new_revision: file.revision + 1,
+            content_id: &file.content_id,
+        }])
         .unwrap();
     assert!(reader.pending_sface_regions(&file).unwrap().is_empty());
+    let revised = reader.next_background_job("sface").unwrap().unwrap();
+    assert_eq!(revised.spec.target_revision, file.revision + 1);
+    assert_eq!(revised.checkpoint.total, Some(3));
+    assert_ne!(&revised.spec.job_id, job_id);
 }
 
 fn check_sface_album(reference: &[f32; 128], same: &[f32; 128], unknown: &[f32; 128]) {

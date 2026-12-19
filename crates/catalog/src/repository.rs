@@ -158,6 +158,11 @@ pub enum CatalogChange<'a> {
         file: &'a FileLocation,
         analysis: &'a Analysis,
     },
+    /// Résultat d'un cadre, publiable avec le point de reprise de son lot.
+    PublishSfaceEmbedding {
+        face_id: &'a str,
+        vector: &'a [f32; 128],
+    },
     AddCorrection(&'a Correction),
     UpdateCorrection(&'a Correction),
     RemoveCorrection {
@@ -416,6 +421,9 @@ pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Resu
                 materialize_cached_face_regions(connection, &file.content_id, None)?;
             }
         }
+        CatalogChange::PublishSfaceEmbedding { face_id, vector } => {
+            crate::face_embeddings::insert_embedding(connection, face_id, vector)?;
+        }
         CatalogChange::AddCorrection(correction) => {
             connection.execute(
                 "INSERT INTO main.corrections (correction_id, photo_id, field, value_json)
@@ -484,6 +492,18 @@ fn materialize_cached_face_regions(
                       model_version, detection_index) DO NOTHING",
         (content_id, file_id),
     )?;
+    // Une détection mise en cache peut aussi matérialiser les cadres d'un
+    // autre fichier ou d'une nouvelle révision lors de son import.
+    let mut files = connection.prepare_cached(
+        "SELECT f.file_id, f.photo_id, f.source_id, f.content_id, f.relative_path,
+                f.location_key, f.file_revision
+         FROM files f WHERE f.content_id=?1 AND (?2 IS NULL OR f.file_id=?2)
+           AND EXISTS (SELECT 1 FROM face_regions r WHERE r.file_id=f.file_id
+                       AND r.file_revision=f.file_revision AND r.content_id=f.content_id)",
+    )?;
+    for file in files.query_map((content_id, file_id), read_file)? {
+        crate::face_embeddings::enqueue_pending(connection, &file?)?;
+    }
     Ok(())
 }
 
