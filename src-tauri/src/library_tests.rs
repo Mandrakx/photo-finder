@@ -1021,6 +1021,124 @@ fn face_low_usage_defers_second_batch_after_activity() {
     assert_eq!(source_manifest(&fixture.source), before);
 }
 
+/// U06-M : un réveil après la fermeture puis une heure répétée sur la file persistante.
+#[test]
+#[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]
+fn face_queue_rechecks_local_time_after_sleep_and_clock_rollback() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use chrono::{NaiveDate, TimeDelta};
+    use photo_finder_catalog::JobState;
+    use std::cell::Cell;
+
+    let fixture = face_copies_fixture();
+    let before = source_manifest(&fixture.source);
+    let library = Library::open(&fixture.profile).unwrap();
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let windows = serde_json::json!([{"day":"Sun","start":"02:00","end":"02:15"}]);
+    library
+        .save_background_schedule(true, Some(serde_json::from_value(windows).unwrap()))
+        .unwrap();
+    library
+        .enqueue_imported_face_jobs(&BackgroundDispatcher::default().waker())
+        .unwrap();
+    let mut queued = library
+        .reader()
+        .unwrap()
+        .jobs_by_state(JobState::Queued, None, std::num::NonZeroU16::MAX)
+        .unwrap();
+    assert_eq!(queued.len(), 2);
+    let selected = queued.pop().unwrap();
+    let paused = library
+        .pause_face_job(&queued[0].spec.job_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(paused.attempts, 0);
+    drop(library);
+
+    let opening = NaiveDate::from_ymd_opt(2026, 10, 25)
+        .unwrap()
+        .and_hms_opt(2, 0, 0)
+        .unwrap();
+    let after_sleep = opening + TimeDelta::minutes(59);
+    let mut times = [opening - TimeDelta::milliseconds(20), after_sleep, opening].into_iter();
+    let library = Library::open(&fixture.profile).unwrap();
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let observed = Cell::new(after_sleep);
+    let mut publications = 0;
+    library
+        .dispatch_profile_face_jobs(
+            dispatcher,
+            || {
+                let local = times.next().expect("réveil supplémentaire");
+                let mut reader = library.reader().unwrap();
+                assert_eq!(
+                    reader.job(&selected.spec.job_id).unwrap().as_ref(),
+                    Some(&selected)
+                );
+                assert_eq!(
+                    reader.job(&paused.spec.job_id).unwrap().as_ref(),
+                    Some(&paused)
+                );
+                assert_eq!(count(&mut reader, "analyses"), 0);
+                if local == after_sleep {
+                    // Le délai du premier créneau a expiré pendant la veille simulée.
+                    // La notification suivante représente le recul de l'horloge locale.
+                    wake.notify();
+                }
+                observed.set(local);
+                local
+            },
+            |job| {
+                assert_eq!(observed.get(), opening);
+                assert_eq!(job.spec.job_id, selected.spec.job_id);
+                assert_eq!(job.attempts, 1);
+                match job.checkpoint.state {
+                    JobState::Running => (),
+                    JobState::Completed => {
+                        publications += 1;
+                        wake.stop();
+                    }
+                    state => panic!("État inattendu {state:?}"),
+                }
+            },
+        )
+        .unwrap();
+    assert_eq!(times.len(), 0);
+    assert_eq!(publications, 1);
+    let finished = library
+        .reader()
+        .unwrap()
+        .job(&selected.spec.job_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(finished.checkpoint.completed, 1);
+    drop(library);
+
+    let library = Library::open(&fixture.profile).unwrap();
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    library.enqueue_imported_face_jobs(&wake).unwrap();
+    library
+        .dispatch_profile_face_jobs(
+            dispatcher,
+            || {
+                wake.stop();
+                opening
+            },
+            |_| panic!("Lot republié après redémarrage"),
+        )
+        .unwrap();
+    let mut reader = library.reader().unwrap();
+    assert_eq!(reader.job(&selected.spec.job_id).unwrap(), Some(finished));
+    assert_eq!(reader.job(&paused.spec.job_id).unwrap(), Some(paused));
+    assert!(reader.next_background_job("faces").unwrap().is_none());
+    assert_eq!(count(&mut reader, "analyses"), 1);
+    assert_eq!(source_manifest(&fixture.source), before);
+}
+
 /// U03-AW : une fermeture horaire laisse finir le lot engagé et diffère le suivant.
 #[test]
 #[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]
