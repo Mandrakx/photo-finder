@@ -155,13 +155,13 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Recherche](#lot-src) | A4 | 5 / 12 | 42 % |
 | [Visages](#lot-fac) | A5 | 2 / 13 | 15 % |
 | [Objets et scènes](#lot-obj) | A6 | 4 / 8 | 50 % |
-| [Géographie](#lot-geo) | A7 | 3 / 10 | 30 % |
+| [Géographie](#lot-geo) | A7 | 4 / 10 | 40 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
 | [Intégration](#lot-int) | A0 | 1 / 15 | 7 % |
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **84 / 161** | **52 %** |
+| **V1 uniquement** | A0 | **85 / 161** | **53 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -1119,11 +1119,12 @@ A7 · `crates/geo/` · [Tableau de bord](#tableau-de-bord)
 
 ### GEO-001
 
-- [ ] **Normaliser les coordonnées GPS** · A7 · P1 · M · TODO
+- [x] **Normaliser les coordonnées GPS** · A7 · P1 · M · DONE
   - Prérequis — [IDX-005](#idx-005)
   - Références — [REQ-GEO-001](../requirements/06-geolocation/gps-extraction.md) · [ADR-0010](../adr/0010-local-geocoding.md)
   - Résultat attendu — Les hémisphères et bornes sont respectés, une absence ne devient jamais une position fictive.
-  - Preuve — À renseigner.
+  - Preuve — `04feda9` valide les bornes DMS avant l’arrondi, conserve les signes d’hémisphère, accepte un zéro sur un axe et traite `(0, 0)` comme une absence. Le chemin ExifTool appelle déjà le normaliseur et conserve les valeurs brutes ainsi que leur provenance. Dans le test de l’application, la photo synthétique importée sans GPS reste recherchable par son mot-clé.
+  - Rejeu — Sur main, 51 tests Rust du module GPS et de l’indexeur réussis, avec le test HEIC ignoré par défaut. Les trois cas du test EXIF `gps_import` et le test Tauri `personal_tags_update_both_searches_and_preserve_imported_keywords` réussissent. Journaux `Integration-04d83d09-8948-4112-87ad-1ffd63ef7491.log`, `Recette-811d4efb-0ad1-4fa8-94f5-82f50ab4c94a.log` et `Recette-7036ae00-299b-4fd3-84ce-6a5bf7db88da.log` sous `target/plan-unique/controles`. Données synthétiques, aucun original utilisé. Reprendre par les lots de géocodage aval.
 
 ### GEO-002
 
