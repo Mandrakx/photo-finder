@@ -1686,25 +1686,53 @@ fn proposes_known_person_from_application_previews() {
             (file.photo_id, pending[0].face_id.clone()),
         );
     }
+    let windows = json!([{"day":"Mon","start":"22:00","end":"07:00"}]);
+    library
+        .save_background_schedule(true, Some(serde_json::from_value(windows).unwrap()))
+        .unwrap();
     let (photo, face) = &faces["img1.png"];
     let person = library
         .assign_face_person(
             photo,
             face,
             FacePersonChoice::Create {
-                display_name: "Camille".into(),
+                display_name: "Léa".into(),
             },
         )
         .unwrap_or_else(|e| panic!("{}", e.code()));
 
+    drop(library);
+    let library = Library::open(&profile).unwrap();
+    let opening = chrono::NaiveDate::from_ymd_opt(2026, 12, 21)
+        .unwrap()
+        .and_hms_opt(22, 0, 0)
+        .unwrap();
+    let mut before_opening = true;
     let dispatcher = BackgroundDispatcher::default();
     let wake = dispatcher.waker();
+    let admitted = std::cell::Cell::new(false);
     let mut completed = 0;
     library
         .dispatch_profile_face_jobs(
             dispatcher,
-            || chrono::Local::now().naive_local(),
+            || {
+                if std::mem::take(&mut before_opening) {
+                    return opening - chrono::TimeDelta::milliseconds(20);
+                }
+                if !admitted.replace(true) {
+                    let mut reader = library.reader().unwrap();
+                    let queued = reader.unfinished_jobs(Some("sface")).unwrap();
+                    assert_eq!(queued.len(), 3);
+                    assert!(queued
+                        .iter()
+                        .all(|job| job.attempts == 0 && job.checkpoint.state == JobState::Queued));
+                    assert!(reader.face_review_items().unwrap().is_empty());
+                    assert_eq!(reader.person_options().unwrap()[0].person.person_id, person);
+                }
+                opening
+            },
             |job| {
+                assert!(admitted.get());
                 assert_eq!(job.spec.operation, "sface");
                 if matches!(job.checkpoint.state, JobState::Queued | JobState::Running) {
                     return;
@@ -1727,9 +1755,9 @@ fn proposes_known_person_from_application_previews() {
         assert_eq!(data["faces"][0]["face_id"], *face);
         data["faces"][0].clone()
     };
-    let camille = json!({"person_id":person, "display_name":"Camille"});
+    let lea = json!({"person_id":person, "display_name":"Léa"});
     let second = read_face(&library, "img6.png");
-    assert_eq!(second["proposed_person"], camille);
+    assert_eq!(second["proposed_person"], lea);
     assert_eq!(second["confirmed_person"], json!(null));
     assert_eq!(
         read_face(&library, "img13.png")["proposed_person"],
@@ -1748,7 +1776,7 @@ fn proposes_known_person_from_application_previews() {
     let reopened = Library::open(&profile).unwrap();
     for name in ["img1.png", "img6.png"] {
         let entry = read_face(&reopened, name);
-        assert_eq!(entry["confirmed_person"], camille);
+        assert_eq!(entry["confirmed_person"], lea);
         assert_eq!(entry["proposed_person"], json!(null));
     }
     assert_eq!(
