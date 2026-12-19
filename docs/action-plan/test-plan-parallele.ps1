@@ -60,6 +60,7 @@ if (fs.existsSync('dirty.txt')) {
 }
 const markers = path.join(logs, 'started');
 const git = (...args) => execFileSync('git.exe', args, { encoding: 'utf8' }).trim();
+const movement = process.env.PLAN_TEST_MOUVEMENT;
 if (job) {
     if (process.env.PLAN_TEST_ARRET === '1') {
         fs.mkdirSync(markers, { recursive: true });
@@ -77,6 +78,23 @@ if (job) {
         if (Date.now() > end) process.exit(20);
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
+    if (job === 'U01.1' && movement) {
+        const main = path.resolve(logs, '../..');
+        if (movement === 'divergence') {
+            const tree = git('-C', main, 'rev-parse', 'HEAD^{tree}');
+            const unrelated = git('-C', main, 'commit-tree', tree, '-m', 'Historique divergent de la fixture');
+            git('-C', main, 'update-ref', 'refs/heads/main', unrelated);
+        } else {
+            const change = movement === 'chevauchement' ? 'src/a/externe.txt'
+                : movement === 'sale' ? 'dirty.txt' : 'docs/action-plan/externe.md';
+            fs.mkdirSync(path.dirname(path.join(main, change)), { recursive: true });
+            fs.writeFileSync(path.join(main, change), 'Changement pendant la vague');
+            if (movement !== 'sale') {
+                git('-C', main, 'add', '--', change);
+                git('-C', main, 'commit', '-qm', 'Avance externe');
+            }
+        }
+    }
     const files = { 'U01.1': 'src/a/ok.txt', 'U01.3': 'src/outside.txt', 'U02.1': 'src/z/ok.txt' };
     const file = files[job];
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -85,9 +103,11 @@ if (job) {
     git('commit', '-qm', job);
 } else {
     const candidates = [...prompt.matchAll(/^(U0[12]\.\d+) · ([0-9a-f]{40,64}) · dossiers\/fichiers/mg)];
-    if (candidates.map(match => match[1]).join(',') !== 'U01.1,U02.1') process.exit(21);
-    if (fs.existsSync('src')) process.exit(22);
-    if (!/^U01\.3 · écartée : Fichier hors réservation/m.test(prompt)) process.exit(23);
+    const expected = movement === 'chevauchement' ? 'U02.1' : 'U01.1,U02.1';
+    if (candidates.map(match => match[1]).join(',') !== expected) process.exit(21);
+    if (fs.existsSync('src') !== (movement === 'chevauchement')) process.exit(22);
+    if (!['sale', 'divergence'].includes(movement) && !/^U01\.3 · écartée : Fichier hors réservation/m.test(prompt)) process.exit(23);
+    if (movement === 'chevauchement' && !/^U01\.1 · écartée : Chevauchement.*src\/a\/externe\.txt/m.test(prompt)) process.exit(27);
     for (const [, , sha] of candidates) git('cherry-pick', sha);
     const planFile = 'docs/action-plan/plan-action-unique.md';
     fs.writeFileSync(planFile, fs.readFileSync(planFile, 'utf8').replace('- [ ] **U02.1**', '- [x] **U02.1**'));
@@ -145,11 +165,15 @@ try {
     Remove-Item -LiteralPath (Join-Path $fixture 'dirty.txt')
     if (Test-Path .worktrees) { throw 'Worktree préparé depuis un checkout modifié.' }
 
-    & $launcher -Reprendre -Parallele -Moteur $Moteur
+    $syntheticBase = git rev-parse HEAD
+    $env:PLAN_TEST_MOUVEMENT = 'independant'
+    try { & $launcher -Reprendre -Parallele -Moteur $Moteur }
+    finally { Remove-Item Env:PLAN_TEST_MOUVEMENT }
     if (!(Test-Path src/a/ok.txt) -or !(Test-Path src/z/ok.txt) -or (Test-Path src/outside.txt)) {
         throw 'Résultat intégré inattendu.'
     }
     if ((git log -2 --skip=1 --format=%s) -join ',' -ne 'U02.1,U01.1') { throw 'Ordre des intégrations inattendu.' }
+    if ((git log -1 --skip=3 --format=%s) -ne 'Avance externe') { throw 'Avance indépendante absente du scénario.' }
     $rows = @(Get-Content target/plan-unique/mesures.jsonl | ConvertFrom-Json)
     if ((@($rows | Where-Object phase -eq 'preparation' | Sort-Object lot | ForEach-Object { "$($_.lot):$($_.statut)" }) -join ',') -ne
         'U01.1:proposition,U01.3:ecarte,U02.1:proposition') { throw 'Préparations non mesurées.' }
@@ -161,6 +185,48 @@ try {
     if (!(Get-ChildItem .worktrees -Directory -Filter 'parallel-u01.3-*' | Where-Object {
         Test-Path (Join-Path $_.FullName 'src/outside.txt')
     })) { throw 'Proposition écartée non conservée.' }
+
+    foreach ($movement in @('chevauchement','sale','divergence')) {
+        $other = Join-Path $fixture "target/scenario-$movement"
+        git clone -q --no-local $fixture $other
+        if ($LASTEXITCODE) { throw "Copie synthétique impossible : $movement." }
+        Push-Location $other
+        try {
+            git switch -q -c scenario $syntheticBase
+            if ($LASTEXITCODE) { throw 'Base synthétique indisponible.' }
+            git branch -f main $syntheticBase
+            git switch -q main
+            git config user.name Fixture
+            git config user.email fixture@example.invalid
+            $otherLauncher = Join-Path $other 'docs/action-plan/lancer-plan-unique.ps1'
+            $env:PLAN_TEST_MOUVEMENT = $movement
+            & $otherLauncher -Parallele -Moteur $Moteur
+            if ($movement -in @('sale','divergence')) {
+                $paused = & $otherLauncher -Etat -Json | ConvertFrom-Json -AsHashtable
+                $expectedReason = if ($movement -eq 'sale') { 'checkout modifié' } else { "n'est plus ancêtre" }
+                if ($paused.etat -ne 'en_pause' -or $paused.motif -notmatch $expectedReason -or
+                    $paused.propositions.Count -ne 2 -or !$paused.propositions['U01.1'].commit -or (Test-Path src)) {
+                    throw "La revue doit être suspendue avec les propositions conservées ($movement)."
+                }
+                if ($movement -eq 'sale') {
+                    Move-Item -LiteralPath (Join-Path $other 'dirty.txt') -Destination (Join-Path $other 'target/dirty.txt')
+                } else {
+                    git update-ref refs/heads/main $syntheticBase
+                    if ($LASTEXITCODE) { throw 'Restauration de la référence synthétique impossible.' }
+                }
+                & $otherLauncher -Reprendre -Parallele -Moteur $Moteur
+                if (!(Test-Path src/a/ok.txt)) { throw 'Proposition perdue après la reprise.' }
+            } elseif ((Test-Path src/a/ok.txt) -or !(Test-Path src/a/externe.txt)) {
+                throw 'Le lot en chevauchement a passé la revue ou le commit externe a été perdu.'
+            }
+            if (!(Test-Path src/z/ok.txt) -or @(Get-ChildItem .worktrees -Directory).Count -ne 3) {
+                throw "Le lot indépendant n'a pas été repris depuis la vague existante ($movement)."
+            }
+        } finally {
+            Remove-Item Env:PLAN_TEST_MOUVEMENT -ErrorAction SilentlyContinue
+            Pop-Location
+        }
+    }
     $rules = "$docs/implementation-parallele.md"
     (Get-Content -Raw -LiteralPath $rules).Replace('| U01.6 | - | gpu |', '| U01.6 | - | - |') |
         Set-Content -NoNewline -LiteralPath $rules

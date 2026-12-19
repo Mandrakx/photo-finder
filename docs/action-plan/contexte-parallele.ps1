@@ -5,9 +5,7 @@ function Test-PlanPathOverlap([string]$Left, [string]$Right) {
         $Right.StartsWith("$Left/", $comparison)
 }
 
-function Get-PlanParallelBatch($Selection, $Pending, [int]$Limit) {
-    $jalons = @($Pending | ForEach-Object { $_.Matches[0].Groups['id'].Value })
-    if ($jalons[0] -eq 'U00') { $jalons = @('U00') }
+function Get-PlanParallelRules {
     $config = Join-Path $PSScriptRoot 'implementation-parallele.md'
     if (!(Test-Path -LiteralPath $config -PathType Leaf)) { return }
     $rows = [ordered]@{}
@@ -51,6 +49,15 @@ function Get-PlanParallelBatch($Selection, $Pending, [int]$Limit) {
         }
     }
 
+    @{ Rows=$rows; Criteria=$criteria }
+}
+
+function Get-PlanParallelBatch($Selection, $Pending, [int]$Limit) {
+    $jalons = @($Pending | ForEach-Object { $_.Matches[0].Groups['id'].Value })
+    if ($jalons[0] -eq 'U00') { $jalons = @('U00') }
+    $rules = Get-PlanParallelRules
+    if (!$rules) { return }
+    $rows = $rules.Rows
     $batch = [Collections.Generic.List[object]]::new()
     $start = [array]::IndexOf($jalons, $Selection.jalon)
     if ($start -lt 0) { return }
@@ -77,7 +84,7 @@ function Get-PlanParallelBatch($Selection, $Pending, [int]$Limit) {
             }
             if (!$eligible) { continue }
             $batch.Add([pscustomobject]@{
-                Id=$id; Paths=$row.Paths; Resources=$row.Resources; Objective=$criteria[$id]
+                Id=$id; Paths=$row.Paths; Resources=$row.Resources; Objective=$rules.Criteria[$id]
             })
             if ($batch.Count -eq $Limit) { return $batch }
         }
@@ -91,26 +98,107 @@ function Invoke-PlanGit([string]$Directory, [string[]]$Arguments) {
     $output
 }
 
-function Get-PlanCandidate($Run, [string]$Base) {
-    $report = if ([IO.File]::Exists($Run.Report)) { [IO.File]::ReadAllText($Run.Report) }
-    if ($Run.Process.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($report) -or
+function Get-PlanCandidate($Proposal) {
+    $report = if ([IO.File]::Exists($Proposal.rapport)) { [IO.File]::ReadAllText($Proposal.rapport) }
+    if ([string]::IsNullOrWhiteSpace($report) -or
         $report -match '(?m)^(BLOCAGE_EXTERNE|DIAGNOSTIC_REQUIS)\s*$') {
-        throw "Session incomplète. Consulter $($Run.Report)."
+        throw "Session incomplète. Consulter $($Proposal.rapport)."
     }
-    if (Invoke-PlanGit $Run.Tree @('status','--porcelain','--untracked-files=all')) {
+    if (Invoke-PlanGit $Proposal.worktree @('status','--porcelain','--untracked-files=all')) {
         throw 'Fichiers modifiés ou non suivis après le commit.'
     }
-    $rev = (Invoke-PlanGit $Run.Tree @('rev-list','--parents','-n','1','HEAD')) -split ' '
-    if ($rev.Count -ne 2 -or $rev[1] -ne $Base) { throw 'Un seul commit directement issu de la base est attendu.' }
-    $paths = @(Invoke-PlanGit $Run.Tree @('-c','core.quotePath=false','diff','--name-only','--no-renames',$Base,$rev[0],'--'))
+    $rev = (Invoke-PlanGit $Proposal.worktree @('rev-list','--parents','-n','1','HEAD')) -split ' '
+    if ($rev.Count -ne 2 -or $rev[1] -ne $Proposal.base) { throw 'Un seul commit directement issu de la base est attendu.' }
+    if ($Proposal.commit -and $rev[0] -ne $Proposal.commit) { throw 'Le commit de la proposition a changé.' }
+    $paths = @(Invoke-PlanGit $Proposal.worktree @('-c','core.quotePath=false','diff','--name-only','--no-renames',$Proposal.base,$rev[0],'--'))
     if (!$paths.Count) { throw 'Commit sans changement.' }
     foreach ($path in $paths) {
-        if (!($Run.Lot.Paths | Where-Object {
+        if (!($Proposal.chemins | Where-Object {
             $path.Equals($_, [StringComparison]::OrdinalIgnoreCase) -or
                 $path.StartsWith("$_/", [StringComparison]::OrdinalIgnoreCase)
         })) { throw "Fichier hors réservation : $path." }
     }
-    "$($Run.Lot.Id) · $($rev[0]) · dossiers/fichiers : $($paths -join ', ') · worktree : $($Run.Tree) · rapport : $($Run.Report)"
+    @{ Commit=$rev[0]; Paths=$paths }
+}
+
+function Restore-PlanProposals($Previous) {
+    if ($Previous.propositions) { return $Previous.propositions }
+    $proposals = [ordered]@{}
+    if (!$Previous -or $Previous.Contains('propositions')) { return $proposals }
+    $measurements = Join-Path $logs 'mesures.jsonl'
+    if (!(Test-Path -LiteralPath $measurements)) { return $proposals }
+    # Les anciennes versions ne publiaient pas le SHA complet dans l'état.
+    $completed = @{}
+    foreach ($line in [IO.File]::ReadLines($measurements)) {
+        try { $measure = $line | ConvertFrom-Json -AsHashtable } catch { continue }
+        if ($measure.phase -eq 'preparation' -and $measure.code -eq 0 -and $measure.statut -eq 'proposition') {
+            $completed[$measure.session] = $measure.fin
+        }
+    }
+    foreach ($lot in $Previous.lots.Values | Where-Object { $_.phase -eq 'preparation' -and $_.etat -in @('proposition','interrompu') }) {
+        $session = [IO.Path]::GetFileNameWithoutExtension($lot.rapport)
+        if (!$completed[$session]) { continue }
+        $lot.commit = Invoke-PlanGit $repo @('rev-parse','--verify',"$($completed[$session])^{commit}")
+        $proposals[$lot.id] = $lot
+    }
+    $proposals
+}
+
+function Get-PlanProposalDivergence([string]$Revision) {
+    foreach ($base in @($planState.propositions.Values | ForEach-Object base | Select-Object -Unique)) {
+        & git -C $repo merge-base --is-ancestor $base $Revision
+        if ($LASTEXITCODE -eq 1) { return "La base $base n'est plus ancêtre de $Revision." }
+        if ($LASTEXITCODE -ne 0) { throw "Impossible de comparer la base $base à $Revision." }
+    }
+}
+
+function Get-PlanReviewCandidates($Selection, $Pending, [string]$Revision) {
+    $rules = Get-PlanParallelRules
+    $jalons = @($Pending | ForEach-Object { $_.Matches[0].Groups['id'].Value })
+    $changes = @{}
+    foreach ($proposal in @($planState.propositions.Values | Sort-Object { [DateTimeOffset]$_.echeance })) {
+        $id = $proposal.id
+        if ($id -in $Selection.valides) {
+            [void]$planState.propositions.Remove($id)
+            Set-PlanLot $id 'revue_integration' 'valide'
+            continue
+        }
+        $reason = $null
+        try {
+            $rule = if ($rules) { $rules.Rows[$id] }
+            if (!$rule -or $id.Split('.')[0] -notin $jalons -or $rules.Criteria[$id] -cne $proposal.objectif) {
+                throw 'Le lot ou son objectif a changé dans le plan.'
+            }
+            if ($jalons[0] -eq 'U00' -and $id -notlike 'U00.*') { continue }
+            if ($planState.lots[$id].etat -eq 'reporte') { continue }
+            $missing = @($rule.Dependencies | Where-Object { $_ -notin $Selection.valides })
+            if ($missing.Count) { throw "Prérequis à valider dans Git : $($missing -join ', ')." }
+            if (Compare-Object @($proposal.chemins | Sort-Object) @($rule.Paths | Sort-Object)) {
+                throw 'Les chemins réservés au lot ont changé.'
+            }
+            $candidate = Get-PlanCandidate $proposal
+            if (!$changes.ContainsKey($proposal.base)) {
+                $changes[$proposal.base] = @(Invoke-PlanGit $repo @('-c','core.quotePath=false','diff','--name-only','--no-renames',$proposal.base,$Revision,'--'))
+            }
+            $overlap = @($changes[$proposal.base] | Where-Object {
+                $path = $_
+                $proposal.chemins | Where-Object { Test-PlanPathOverlap $path $_ }
+            })
+            if ($overlap.Count) { throw "Chevauchement depuis $($proposal.base) : $($overlap -join ', ')." }
+        } catch { $reason = $_.Exception.Message }
+        if ($reason) {
+            [void]$planState.propositions.Remove($id)
+            Set-PlanLot $id 'revue_integration' 'ecarte' @{ erreur=$reason; worktree=$proposal.worktree; rapport=$proposal.rapport; commit=$proposal.commit }
+            Write-Warning "$id · proposition écartée. $reason Worktree conservé : $($proposal.worktree)."
+            continue
+        }
+        Set-PlanLot $id 'preparation' 'proposition' @{ base=$proposal.base; commit=$candidate.Commit; chemins=$proposal.chemins
+            worktree=$proposal.worktree; rapport=$proposal.rapport }
+        [pscustomobject]@{
+            Id=$id
+            Brief="$id · $($candidate.Commit) · dossiers/fichiers : $($candidate.Paths -join ', ') · base : $($proposal.base) · réservation : $($proposal.chemins -join ', ') · worktree : $($proposal.worktree) · rapport : $($proposal.rapport)"
+        }
+    }
 }
 
 function Add-PlanPreparationMeasure($Run, [string]$Base, [string]$Level, $Code) {
@@ -172,11 +260,12 @@ Si un changement hors réservation est nécessaire, arrête et explique la dépe
 Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la branche $branch. Décris résultats, commandes, limites et effet sur l'intégrité des originaux dans le rapport. A0 effectuera la revue et l'intégration.
 "@
             $run = [pscustomobject]@{
-                Lot=$lot; Tree=$tree; Report=$report; Deadline=$end; Process=$null; Out=$null; Err=$null; Streams=$null; Candidate=$null; Tracking=$tracking
+                Lot=$lot; Tree=$tree; Report=$report; Deadline=$end; Process=$null; Out=$null; Err=$null; Streams=$null; Tracking=$tracking
             }
             $runs.Add($run)
             Set-PlanLot $lot.Id 'preparation' 'reserve' @{ objectif=$lot.Objective; chemins=$lot.Paths
-                base=$base; worktree=$tree; echeance=$end.ToString('o'); rapport=$report; stdout=$outPath; stderr=$errPath; controles=$tracking }
+                base=$base; worktree=$tree; debut=[DateTimeOffset]::UtcNow.ToString('o'); echeance=$end.ToString('o')
+                rapport=$report; stdout=$outPath; stderr=$errPath; controles=$tracking; commit=$null; erreur=$null }
             $run.Out = Open-PlanProcessLog $outPath
             $run.Err = Open-PlanProcessLog $errPath
             $run.Process = [Diagnostics.Process]::Start($info)
@@ -207,8 +296,12 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
                     # Fermer les journaux pour lire le rapport Claude depuis stdout.
                     $run.Out.Dispose(); $run.Err.Dispose()
                     Write-AgentReport ([IO.Path]::ChangeExtension($run.Report, '.stdout.log')) $run.Report
-                    $run.Candidate = Get-PlanCandidate $run $base
-                    Set-PlanLot $run.Lot.Id 'preparation' 'proposition'
+                    if ($run.Process.ExitCode -ne 0) { throw "Session incomplète. Consulter $($run.Report)." }
+                    $proposal = @{ id=$run.Lot.Id; base=$base; chemins=$run.Lot.Paths; objectif=$run.Lot.Objective; echeance=$run.Deadline.ToString('o')
+                        rapport=$run.Report; worktree=$run.Tree }
+                    $proposal.commit = (Get-PlanCandidate $proposal).Commit
+                    $planState.propositions[$run.Lot.Id] = $proposal
+                    Set-PlanLot $run.Lot.Id 'preparation' 'proposition' @{ commit=$proposal.commit }
                     Write-Host "$($run.Lot.Id) · proposition prête pour la revue A0"
                 } catch {
                     Set-PlanLot $run.Lot.Id 'preparation' 'ecarte' @{ erreur=$_.Exception.Message; code=$run.Process.ExitCode }
@@ -231,7 +324,6 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
             }
             if ($pendingRuns.Count) { Start-Sleep -Milliseconds 250 }
         }
-        foreach ($run in $runs) { if ($run.Candidate) { $run.Candidate } }
     } finally {
         foreach ($run in $runs) {
             if ($run.Process) {
@@ -252,8 +344,5 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
             }
         }
     }
-    if ((Invoke-PlanGit $repo @('rev-parse','HEAD')) -ne $base -or
-        (Invoke-PlanGit $repo @('status','--porcelain','--untracked-files=all'))) {
-        throw 'Le checkout principal a changé pendant la vague. Revoir les worktrees avant toute intégration.'
-    }
+    $base
 }

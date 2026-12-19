@@ -77,7 +77,7 @@ function Get-ValidatedResults([string[]]$Ids) {
 }
 
 . (Join-Path $PSScriptRoot 'contexte-lot.ps1')
-if ($Parallele) { . (Join-Path $PSScriptRoot 'contexte-parallele.ps1') }
+. (Join-Path $PSScriptRoot 'contexte-parallele.ps1')
 $logs = Join-Path $repo 'target/plan-unique'
 $modelRuntime = if ($RuntimeModeles) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($RuntimeModeles) }
     else { Join-Path $logs 'modeles-u06.2/worker-runtime' }
@@ -409,9 +409,11 @@ catch [IO.IOException] { throw "Une autre exécution du lanceur détient le verr
 $planState = $null
 try {
     if (Test-PlanStop) { throw "Arrêt précédent ou demandé : vérifier les worktrees et intégrations interrompus, puis retirer explicitement $stopFile avant reprise." }
+    $previousState = Read-PlanJson (Join-Path $logs 'etat.json')
+    $proposals = Restore-PlanProposals $previousState
     $runId = [guid]::NewGuid().ToString('N')
     $planState = [ordered]@{ version=1; id=$runId; moteur=$Moteur; modele=$model; pid=$PID; demarragePid=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
-        etat='en_cours'; revision=(& git -C $repo rev-parse HEAD); lots=[ordered]@{}; valides=@(); erreur=$null
+        etat='en_cours'; revision=(& git -C $repo rev-parse HEAD); lots=[ordered]@{}; propositions=$proposals; valides=@(); erreur=$null
         historique=(Join-Path $logs "executions/$runId") }
     Publish-PlanState 'demarrage'
     if ($Reprendre -and (Test-Path -LiteralPath $pauseFile)) { Remove-Item -LiteralPath $pauseFile }
@@ -421,9 +423,8 @@ try {
     $stagnations = 0
     $previousLot = $null
     $batchKey = $null
-    $candidates = @()
-    $rejected = @()
-    while ($pending = @(Get-Pending)) {
+    $waveBase = $null
+    while ($true) {
         if (Test-PlanStop) { throw "Arrêt demandé. Travaux conservés ; vérifier les worktrees avant reprise. Signal : $stopFile" }
         if (Test-Path -LiteralPath $pauseFile) { $planState.etat='en_pause'; Write-Output 'Plan en pause. Reprise avec -Reprendre.'; break }
         Invoke-PlanRequests
@@ -431,13 +432,32 @@ try {
         if ($LASTEXITCODE) { throw 'Répertoire Git indisponible.' }
         $operations = @('MERGE_HEAD','CHERRY_PICK_HEAD','REVERT_HEAD','rebase-merge','rebase-apply','sequencer' |
             Where-Object { Test-Path -LiteralPath (Join-Path $gitDir $_) })
-        if ($operations.Count) { throw "Opération Git en cours ($($operations -join ', ')). Examiner les travaux avant de reprendre." }
         $unmerged = & git -C $repo ls-files -u
         if ($LASTEXITCODE) { throw "État de l’index Git indisponible." }
-        if ($unmerged) { throw "Conflits non résolus dans l’index Git. Examiner les travaux avant de reprendre." }
         $revision = & git -C $repo rev-parse HEAD
         if ($LASTEXITCODE) { throw 'Révision Git indisponible.' }
+        $reviewPending = $waveBase -or $planState.propositions.Count
+        $checkoutIssue = if ($operations.Count) { "Opération Git en cours ($($operations -join ', '))." }
+            elseif ($unmerged) { "Conflits non résolus dans l’index Git." }
+            elseif ($reviewPending) {
+                if ((Invoke-PlanGit $repo @('branch','--show-current')) -ne 'main') { 'Le checkout principal ne pointe plus sur main.' }
+                else {
+                    $unavailable = Get-PlanParallelUnavailableReason
+                    if ($unavailable) { "Revue suspendue ($unavailable)." }
+                    else { Get-PlanProposalDivergence $revision }
+                }
+            }
+        if ($checkoutIssue) {
+            if (!$reviewPending) { throw "$checkoutIssue Examiner les travaux avant de reprendre." }
+            $planState.etat = 'en_pause'
+            $planState.motif = "$checkoutIssue Propositions conservées. Après vérification, relancer avec -Reprendre -Parallele."
+            $planState.revision = $revision
+            [IO.File]::WriteAllText($pauseFile, $planState.motif)
+            Write-Warning $planState.motif
+            break
+        }
         $pending = @(Get-Pending)
+        if (!$pending.Count) { break }
         $next = Find-PlanRunnableLot $pending $revision
         if (!$next) {
             if (!(Get-Pending)) { break }
@@ -480,34 +500,44 @@ try {
         $parallelUnavailable = $null
         $tracked = @($id)
         if ($Parallele) {
-            $batch = @(Get-PlanParallelBatch $next $pending 3)
+            $candidates = @(if ($planState.propositions.Count) { Get-PlanReviewCandidates $next $pending $revision })
+            if ($waveBase -and $waveBase -ne $revision) {
+                Write-Host "main a avancé de $($waveBase.Substring(0,7)) à $($revision.Substring(0,7)) · $($candidates.Count) proposition(s) à revoir."
+            }
+            if (!$waveBase -and !$candidates.Count) { $batch = @(Get-PlanParallelBatch $next $pending 3) }
             if ($batch.Count) {
                 $parallelUnavailable = Get-PlanParallelUnavailableReason
                 if ($parallelUnavailable) { $batch = @() }
             }
             if ($batch.Count) {
-                $tracked = @($tracked + @($batch.Id | ForEach-Object { ($_ -split '\.', 2)[0] }) | Select-Object -Unique)
-                $key = "$($brief.revision) $($batch.Id -join ' ')"
+                $key = "$revision $($batch.Id -join ' ')"
                 if ($key -ne $batchKey) {
                     Write-Output ("Préparation en parallèle · {0}" -f ($batch.Id -join ', '))
-                    $candidates = @(Invoke-PlanParallelBatch $batch $niveau)
-                    $rejected = @($planState.lots.Values | Where-Object { $_.id -in $batch.Id -and $_.etat -eq 'ecarte' } |
-                        ForEach-Object { "$($_.id) · écartée : $($_.erreur) · worktree : $($_.worktree) · rapport : $($_.rapport)" })
+                    $waveBase = Invoke-PlanParallelBatch $batch $niveau
                     $batchKey = $key
+                    continue
                 }
-                if ($rejected.Count) {
-                    $rejectedBrief = "Préparations écartées par le lanceur, branches et worktrees conservés. Ne les reprends qu'après revue complète :`n$($rejected -join "`n")"
-                }
-                if ($candidates.Count) {
-                    $parallelBrief = @"
+            }
+            $rejected = @($planState.lots.Values | Where-Object etat -eq 'ecarte' |
+                ForEach-Object { "$($_.id) · écartée : $($_.erreur) · worktree : $($_.worktree) · rapport : $($_.rapport)" })
+            if ($rejected.Count) {
+                $rejectedBrief = "Préparations écartées par le lanceur, branches et worktrees conservés. Ne les reprends qu'après revue complète :`n$($rejected -join "`n")"
+            }
+            if ($candidates.Count) {
+                $tracked = @($tracked + @($candidates.Id | ForEach-Object { ($_ -split '\.', 2)[0] }) | Select-Object -Unique)
+                $parallelBrief = @"
 Préparations issues de la vague, contrôlées par le lanceur (un commit par worktree, fichiers réservés) :
-$($candidates -join "`n")
-Tu es seul à intégrer. Lis le diff et utilise le rapport comme preuve à vérifier. Juste avant chaque intégration, compare ses chemins aux changements déjà présents depuis sa base et écarte tout chevauchement. Intègre les propositions indépendantes dans l'ordre fourni, une à la fois, avec la suite et la recette applicables. Si l'application du commit échoue, arrête cette intégration, conserve la branche et consigne le blocage. Coche seulement les résultats validés. Traite d’abord l’objectif courant s’il n’a pas de proposition recevable, puis poursuis la revue des autres lots. Les préparations issues d’autres jalons gardent leurs propres critères et preuves.
+$($candidates.Brief -join "`n")
+Tu es seul à intégrer. Lis le diff et utilise le rapport comme preuve à vérifier. Juste avant chaque intégration, vérifie que main est propre, que la base de cette proposition est toujours ancêtre de HEAD et que les chemins réservés ne recoupent aucun changement entre la base et HEAD. Relis le critère, ses prérequis et le registre courants. Si un contrôle échoue, conserve le worktree et consigne le motif pour ce lot. Intègre les propositions indépendantes dans l'ordre fourni, une à la fois, avec la suite et la recette applicables. Si l'application du commit échoue, arrête cette intégration, conserve la branche et consigne le blocage. Coche seulement les résultats validés. Traite d’abord l’objectif courant s’il n’a pas de proposition recevable, puis poursuis la revue des autres lots. Les préparations issues d’autres jalons gardent leurs propres critères et preuves.
 "@
-                }
+            }
+            if ($reviewPending -and ((Invoke-PlanGit $repo @('rev-parse','HEAD')) -ne $revision -or
+                (Invoke-PlanGit $repo @('status','--porcelain','--untracked-files=all')))) {
+                continue
             }
         }
         if (Test-PlanStop) { throw "Arrêt demandé avant la session A0. Travaux et journaux conservés : $logs" }
+        if (Test-Path -LiteralPath $pauseFile) { continue }
         $before = @(Get-ValidatedResults $tracked)
         $phase = if ($next.fiche) { 'prerequis_v1' } elseif ($parallelBrief) { 'revue_integration' } else { 'realisation_integration' }
         foreach ($proposal in $planState.lots.Values | Where-Object etat -eq 'proposition') {
@@ -542,7 +572,8 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         $controlTracking = Join-Path $planState.historique "$([IO.Path]::GetFileNameWithoutExtension($report))-controles"
         $startInfo.Environment['PHOTO_FINDER_PLAN_CONTROLES'] = $controlTracking
         $startInfo.Environment['PHOTO_FINDER_PLAN_ARRET'] = $stopFile
-        $preparation = if ($parallelBrief -and $lotId -in $batch.Id) { $planState.lots[$lotId].Clone() }
+        $preparation = if ($parallelBrief -and $lotId -in $candidates.Id) { $planState.propositions[$lotId] }
+        $waveBase = $null
         $planState.erreur = $null
         Set-PlanLot $lotId $phase 'en_cours' @{ objectif=$brief.objectif; base=$brief.revision; worktree=$repo
             chemins=@(); reservations=$brief.reservations; rapport=$report; stdout=$outPath; stderr=$errPath
@@ -604,6 +635,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         Add-Content -LiteralPath (Join-Path $logs 'mesures.jsonl') -Value ($entry | ConvertTo-Json -Compress -Depth 4)
         $planState.revision = $entry.fin
         $planState.valides = @($planState.valides + $newResults | Sort-Object -Unique)
+        foreach ($validated in $newResults) { [void]$planState.propositions.Remove($validated) }
         foreach ($finished in @($planState.lots.Values | Where-Object etat -eq 'en_cours')) {
             $finished.etat = if ($finished.id -in $newResults) { 'valide' } else { 'non_valide' }
         }
