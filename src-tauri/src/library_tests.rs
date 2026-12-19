@@ -75,6 +75,18 @@ fn upgrades_v11_profile_once_and_preserves_person_links() {
             .import_with("one", &f.source, &f.identity, extract)
             .unwrap();
         let db = library.storage.open_writer().unwrap();
+        // ALTER TABLE reparses the gallery views, which use catalog_keyword_key
+        // registered on the configured catalogue connection.
+        library
+            .write_background_jobs(|writer| {
+                writer.write(|tx| {
+                    tx.execute_batch(
+                        "DROP INDEX queued_face_run_now;
+                         ALTER TABLE background_jobs DROP COLUMN run_now_sequence;",
+                    )
+                })
+            })
+            .unwrap();
         // Restore the v11 schema in this isolated profile.
         let version: i32 = db
             .pragma_query_value(None, "user_version", |r| r.get(0))
@@ -82,8 +94,6 @@ fn upgrades_v11_profile_once_and_preserves_person_links() {
         assert_eq!(version, photo_finder_catalog::SCHEMA_VERSION);
         db.execute_batch(
             "BEGIN;
-            DROP INDEX queued_face_run_now;
-            ALTER TABLE background_jobs DROP COLUMN run_now_sequence;
             DROP TABLE unknown_face_group_result;
             DROP TABLE unknown_group_progress;
             DROP TABLE face_separations;
