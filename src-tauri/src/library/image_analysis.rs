@@ -567,7 +567,18 @@ impl Library {
                     let Some(pass) = grouping.as_mut() else {
                         return Ok(DispatchStep::Idle);
                     };
-                    let complete = if pass.advance() {
+                    // Amortit l'échantillonnage de charge tout en rendant
+                    // régulièrement la main à l'ordonnanceur et au travail interactif.
+                    let slice = std::time::Instant::now();
+                    let checkpoint = loop {
+                        if pass.advance() {
+                            break true;
+                        }
+                        if slice.elapsed() >= std::time::Duration::from_millis(40) {
+                            break false;
+                        }
+                    };
+                    let complete = if checkpoint {
                         let outcome = self.write_background_jobs(|writer| {
                             writer.checkpoint_unknown_face_grouping(pass)
                         });
