@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| PLAN-BUGS | A0 | `889df35` | `.worktrees/fix-first-plan` · lanceur unique, spécification, plan unique, post-mortem et plan correctif d’indexation | 2026-12-19 18:35 UTC | 8 000 | DONE · diagnostic en lecture seule, priorité U00.1 observée en simulation, réservation libérée. Les corrections produit U00 restent ouvertes. |
 | REQ-UI-005 | A0 | `f90122f` | `.worktrees/req-ui-005-person-creation` · exigence Personnes, traçabilité INT-005 | 2026-12-19 18:10 UTC | 3 000 | DONE · REQ-UI-005 précise création autonome, attribution de visages inconnus à une personne existante ou nouvelle, confirmation, annulation et persistance ; INT-005 recette alignée |
 | PLAN-VIGNETTES | A0 | `1621437` | plan-action-defilement-vignettes.md, lien du post-mortem et coordination | 2026-12-19 18:00 UTC | 4 000 | DONE · plan documentaire relu, 7 lots, 31 actions ouvertes et liens vérifiés |
 | UI-DETAIL | A0 | 1621437 | .worktrees/ui-detail · LibraryNavigation, styles et recette galerie | 2026-12-19 18:05 UTC | 6 000 | DONE · correctif hors plan après UI-004 et UI-005. TypeScript, Vite et 3 tests de grille réussis. Edge sur 200 fiches synthétiques à 700 et 1340 px, fermeture par bouton et Échap, sélection, focus et retour de visionneuse vérifiés. |

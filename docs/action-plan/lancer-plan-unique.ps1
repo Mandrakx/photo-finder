@@ -30,7 +30,8 @@ $plan = Join-Path $PSScriptRoot 'plan-action-unique.md'
 function Get-Jalons {
     $rows = @(Select-String -LiteralPath $plan -Pattern '^- \[(?<etat>[ x])\] \*\*(?<id>U\d{2}) —')
     $ids = @($rows | ForEach-Object { $_.Matches[0].Groups['id'].Value })
-    if (($ids -join ',') -ne ((1..12 | ForEach-Object { 'U{0:D2}' -f $_ }) -join ',')) {
+    $standard = (1..12 | ForEach-Object { 'U{0:D2}' -f $_ }) -join ','
+    if (($ids -join ',') -notin @($standard, "U00,$standard")) {
         throw 'Plan incomplet ou ordre des jalons invalide.'
     }
     $rows
