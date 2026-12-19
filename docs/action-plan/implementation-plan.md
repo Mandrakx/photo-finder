@@ -920,7 +920,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [FAC-002](#fac-002)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — En plus des paires, mesurer la recherche parmi plusieurs personnes avec des inconnus. Fixer seuil et marge entre deux personnes sur la calibration. Tester sur des personnes et événements distincts. Comparer CPU et RTX 3090 à poids identiques, y compris les transferts et le repli CPU. Publier effectifs, erreurs et limites selon [ADR-0028](../adr/0028-face-retrieval.md).
-  - Preuve — À renseigner.
+  - Revue U06-AE — U03-CP (`e1e4e44`) a comparé CPU et CUDA et figé seuil et marge avant le test. Le rappel atteint 4/12 sur CL et 1/8 sur CO, avec une confusion possible entre les frères Kelly. SFace est retenu pour les propositions à confirmer. La cible de rappel du pilote reste ouverte. [Mesures, coûts et décision](../adr/0028-face-retrieval.md#décision-de-qualification-sface-du-19-décembre-2026-u03-cp)
 
 ### FAC-004
 
@@ -928,7 +928,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [FAC-003](#fac-003), [FAC-012](#fac-012), [CAT-007](#cat-007), [AI-011](#ai-011)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Relier chaque empreinte à sa zone, sa révision, ses poids et son prétraitement. Une analyse interrompue reprend sans doublon. Vérifier un groupe dépassant 64 Kio de résultats sans perte de visage ni dépassement de trame du worker.
-  - Preuve — À renseigner.
+  - Revue U06-AE — U04-B à F vérifie la reprise par cadre et génération. Sur trois visages, arrêt à 1/3 puis arrivée à 3/3 après réouverture (`a40ffd1`). La recette de groupe dont les résultats SFace cumulés dépassent 64 Kio reste à produire.
 
 ### FAC-005
 
@@ -936,7 +936,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [FAC-004](#fac-004)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0028](../adr/0028-face-retrieval.md), [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Recharger un index facial dédié. Mesurer la recherche exacte par blocs sur vecteurs compatibles, filtres inclus. Tester la reconstruction et les résultats au-delà des vingt premiers. Évaluer USearch/HNSW si nécessaire pour les groupes ou la latence, avec rappel comparé à l’exact. Le chantier sémantique SRC-004 reste indépendant.
-  - Preuve — À renseigner.
+  - Revue U06-AE — U04-N (`a5e4b1f`) retrouve les mêmes 22 propositions ordonnées après reconstruction de l’index SQLite et réouverture. Le témoin et le vecteur d’une ancienne génération sont exclus. La latence et la mémoire à l’échelle de la photothèque restent à mesurer.
 
 ### FAC-006
 
@@ -946,7 +946,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Résultat attendu — Une personne nommée est retrouvée dans les autres photos et les visages inconnus sont proposés par groupes révisables.
   - FAC-006-A — Une identification manuelle déclenche une recherche dans les autres photos et les nouveaux imports sont comparés aux références confirmées. Proposer « À vérifier » uniquement pour une identité non ambiguë. Une correction pendant le calcul prime sur le résultat. Vérifier la persistance des rejets après reprise.
   - FAC-006-B — Regrouper les inconnus en arrière-plan avec voisins réciproques et contrôle du groupe entier. Rejouer le cas A proche de B, B proche de C, A incompatible avec C. Respecter les séparations et les visages distincts de la même photo. Garder les isolés visibles. Les deux sous-jalons sont requis.
-  - Preuve — À renseigner.
+  - Revue U06-AE — U04-H à M couvre proposition, correction, nouvel import et réanalyse. U06-Q protège la correction pendant le calcul. U05-A à E couvre les voisins réciproques, la chaîne incompatible, les séparations et la reprise par blocs. U06-W vérifie la fermeture du créneau entre deux blocs. La clôture dépend de FAC-005.
 
 ### FAC-007
 
@@ -954,7 +954,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [FAC-006](#fac-006)
   - Références — [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Sélectionner tout ou partie d’un groupe, prévisualiser les visages et les photos distinctes, puis rattacher à une personne existante ou à créer. Réutiliser la confirmation par zone de FAC-012. Vérifier les homonymes, le renommage, les photos communes et la recherche avec les seules identités confirmées.
-  - Preuve — À renseigner.
+  - Revue U06-AE — U05-F/G vérifie la sélection partielle et le rattachement. U05-H/I couvre les homonymes et les photos communes. Après redémarrage, Léa retrouve P1/P2, Paul P1/P3 et leur intersection P1 seule (`74678c8`). Le renommage d’une fiche avec relecture des résultats de recherche reste à qualifier.
 
 ### FAC-008
 
@@ -996,7 +996,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md), [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Conserver par visage zone orientée, origine, score, qualité, empreinte optionnelle, statut et identité stable. Nommer deux zones indépendamment depuis la visionneuse, même sans empreinte. Protéger les liens historiques et actualiser la recherche par nom à chaque correction selon [ADR-0028](../adr/0028-face-retrieval.md). Vérifier que les suggestions sont absentes du plein texte et de l’export.
   - Recette — Régler taille, flou et confiance sur le lot de calibration de FAC-001. Vérifier au redémarrage les confirmations et la file de rapprochement à traiter dès disponibilité des empreintes. Garder toute zone non exploitable visible et nommable.
-  - Preuve — À renseigner.
+  - Revue U06-AE — U02-A/C protège les liens historiques et attribue des identifiants aux zones. U02-V/Z vérifie la correction du plein texte et les exports JSON, CSV et XMP avec une proposition témoin. U06-AA à AD a calibré la qualité et vérifié en WebView deux zones nommées avant encodage, puis relues avec les mêmes identifiants et mesures. U06-O et U06-U/V couvrent la reprise du rapprochement après encodage ou ouverture du créneau. Le prérequis V1 FAC-002 reste ouvert. [Recettes et limites](plan-action-unique.md)
 
 ### FAC-013
 
