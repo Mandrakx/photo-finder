@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::{cell::Cell, collections::BTreeSet};
 use std::{fs, io, path::PathBuf};
 
 use photo_finder_indexer::{process_in_batches, ResumePoint};
@@ -101,4 +101,55 @@ fn failed_batch_is_retried_without_replaying_the_previous_batch() {
     .unwrap();
     assert_eq!(n, 2);
     assert_eq!(seen, items);
+}
+
+#[test]
+fn published_batch_without_checkpoint_is_the_first_retried() {
+    let d = dir("checkpoint-error");
+    let items = [0, 1, 2, 3, 4];
+    let temporary = d.join("indexing-resume.json.tmp");
+    let mut attempts = Vec::new();
+    let mut published = BTreeSet::new();
+
+    let mut point = ResumePoint::open(&d, "job");
+    let result = process_in_batches(
+        &items,
+        2,
+        &mut point,
+        || false,
+        |batch| {
+            attempts.push(batch[0]);
+            published.extend(batch.iter().copied());
+            if batch[0] == 2 {
+                fs::create_dir(&temporary).unwrap();
+            }
+            Ok(())
+        },
+    );
+    assert!(result.is_err());
+    assert_eq!(attempts, [0, 2]);
+    assert_eq!(published.iter().copied().collect::<Vec<_>>(), [0, 1, 2, 3]);
+    assert_eq!(point.next_batch(), 1);
+
+    fs::remove_dir(&temporary).unwrap();
+    let mut point = ResumePoint::open(&d, "job");
+    assert_eq!(point.next_batch(), 1);
+    assert_eq!(
+        process_in_batches(
+            &items,
+            2,
+            &mut point,
+            || false,
+            |batch| {
+                attempts.push(batch[0]);
+                published.extend(batch.iter().copied());
+                Ok(())
+            },
+        )
+        .unwrap(),
+        2
+    );
+    assert_eq!(attempts, [0, 2, 2, 4]);
+    assert_eq!(published.into_iter().collect::<Vec<_>>(), items);
+    assert_eq!(ResumePoint::open(&d, "job").next_batch(), 3);
 }

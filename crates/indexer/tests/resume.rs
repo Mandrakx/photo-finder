@@ -87,3 +87,24 @@ fn failed_checkpoint_write_preserves_last_validated_batch() {
     point.commit(1).unwrap();
     assert_eq!(ResumePoint::open(&d, "job").next_batch(), 2);
 }
+
+#[test]
+fn reopening_ignores_checkpoint_left_before_rename() {
+    let d = dir("before-rename");
+    ResumePoint::open(&d, "job").commit(0).unwrap();
+    let temporary = d.join("indexing-resume.json.tmp");
+    let mut staged = fs::File::create(&temporary).unwrap();
+    io::Write::write_all(&mut staged, br#"{ "job_id": "job", "validated": 2 }"#).unwrap();
+    staged.sync_all().unwrap();
+    drop(staged);
+
+    let mut point = ResumePoint::open(&d, "job");
+    assert_eq!(point.next_batch(), 1);
+    assert_eq!(
+        point.pending(["validé", "à reprendre"]).collect::<Vec<_>>(),
+        [(1, "à reprendre")]
+    );
+    point.commit(1).unwrap();
+    assert!(!temporary.exists());
+    assert_eq!(ResumePoint::open(&d, "job").next_batch(), 2);
+}

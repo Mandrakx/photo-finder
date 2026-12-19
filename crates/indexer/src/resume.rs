@@ -29,7 +29,9 @@ pub struct ResumePoint {
 }
 
 impl ResumePoint {
-    /// Charge le point de reprise. Absent, illisible ou d’une autre tâche : départ à zéro.
+    /// Charge le point de reprise publié. Un fichier temporaire laissé par un
+    /// arrêt avant le renommage ne valide aucun lot supplémentaire.
+    /// Absent, illisible ou d’une autre tâche : départ à zéro.
     pub fn open(app_dir: &Path, job_id: &str) -> Self {
         let path = app_dir.join(FILE_NAME);
         let validated = fs::read(&path)
@@ -90,6 +92,8 @@ impl ResumePoint {
 /// Le point de reprise est enregistré après chaque lot traité sans erreur.
 /// Si la publication du lot réussit mais que son point de reprise ne peut pas
 /// être enregistré, le lot reste à traiter. La publication doit donc être idempotente.
+/// Il en va de même après un arrêt entre la publication et le renommage du
+/// point de reprise. Ce fichier et les résultats du lot sont validés séparément.
 /// Rend le nombre de lots traités pendant cet appel.
 pub fn process_in_batches<T>(
     items: &[T],
