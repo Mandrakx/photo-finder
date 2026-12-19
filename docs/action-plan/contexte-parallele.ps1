@@ -113,6 +113,7 @@ function Invoke-PlanParallelBatch($Batch, [string]$Level) {
     $runs = [Collections.Generic.List[object]]::new()
     try {
         foreach ($lot in $Batch) {
+            if (Test-PlanStop) { throw "Arrêt demandé pendant la préparation de la vague. Worktrees conservés." }
             $name = "parallel-$($lot.Id.ToLowerInvariant())-$wave"
             $branch = "task/$name"
             $tree = Join-Path $repo ".worktrees/$name"
@@ -150,8 +151,13 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
             Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $($lot.Id) · préparation $branch · base $base · échéance $end · chemins $($lot.Paths -join ', ') · stdout $outPath · stderr $errPath" -Encoding utf8
         }
         foreach ($run in $runs) {
-            $remaining = [Math]::Max(0, ($run.Deadline - [DateTimeOffset]::UtcNow).TotalMilliseconds)
-            if (!$run.Process.WaitForExit([int]$remaining)) {
+            if (Test-PlanStop) { throw "Arrêt demandé pendant la revue de la vague. Worktrees et journaux conservés." }
+            do {
+                if (Test-PlanStop) { throw "Arrêt demandé pendant la vague. Worktrees et journaux conservés." }
+                $remaining = [Math]::Max(0, ($run.Deadline - [DateTimeOffset]::UtcNow).TotalMilliseconds)
+                $exited = $run.Process.WaitForExit([int][Math]::Min(1000, $remaining))
+            } until ($exited -or $remaining -le 0)
+            if (!$exited) {
                 $run.Process.Kill($true)
                 $run.Process.WaitForExit()
                 Write-Warning "$($run.Lot.Id) · budget de 30 min atteint. Worktree conservé : $($run.Tree)."

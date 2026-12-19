@@ -3,6 +3,7 @@
 param(
     [Parameter(ParameterSetName='Simulation')][switch]$Simulation,
     [Parameter(Mandatory,ParameterSetName='Pause')][switch]$Pause,
+    [Parameter(Mandatory,ParameterSetName='Arret')][switch]$Arreter,
     [Parameter(ParameterSetName='Execution')][switch]$Reprendre,
     [Parameter(ParameterSetName='Simulation')]
     [Parameter(ParameterSetName='Execution')][switch]$Parallele,
@@ -54,6 +55,14 @@ function Get-ValidatedResults([string]$Id) {
 if ($Parallele) { . (Join-Path $PSScriptRoot 'contexte-parallele.ps1') }
 $logs = Join-Path $repo 'target/plan-unique'
 $pauseFile = Join-Path $logs 'pause'
+$stopFile = Join-Path $logs 'arret'
+if ($Arreter) {
+    [void][IO.Directory]::CreateDirectory($logs)
+    [IO.File]::WriteAllText($stopFile,"Arrêt demandé à $([DateTimeOffset]::UtcNow.ToString('o')). Vérifier les travaux interrompus avant reprise.")
+    Write-Output 'Arrêt demandé. Les processus en cours vont être interrompus et les travaux conservés.'
+    return
+}
+function Test-PlanStop { Test-Path -LiteralPath $stopFile }
 if ($Pause) {
     [void][IO.Directory]::CreateDirectory($logs)
     [IO.File]::WriteAllText($pauseFile,'Pause demandée')
@@ -115,6 +124,7 @@ $coord = Join-Path $repo 'target/priorites'
 [void][IO.Directory]::CreateDirectory($coord)
 $lock = [IO.File]::Open((Join-Path $coord 'session.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
 try {
+    if (Test-PlanStop) { throw "Arrêt précédent ou demandé : vérifier les worktrees et intégrations interrompus, puis retirer explicitement $stopFile avant reprise." }
     if ($Reprendre -and (Test-Path -LiteralPath $pauseFile)) { Remove-Item -LiteralPath $pauseFile }
     $retry = 0
     $diagnostic = $false
@@ -124,6 +134,7 @@ try {
     $batchKey = $null
     $candidates = @()
     while ($pending = @(Get-Pending)) {
+        if (Test-PlanStop) { throw "Arrêt demandé. Travaux conservés ; vérifier les worktrees avant reprise. Signal : $stopFile" }
         if (Test-Path -LiteralPath $pauseFile) { Write-Output 'Plan en pause. Reprise avec -Reprendre.'; break }
         $id = $pending[0].Matches[0].Groups['id'].Value
         $before = @(Get-ValidatedResults $id)
@@ -148,6 +159,7 @@ Tu es seul à intégrer. Lis le diff et utilise le rapport comme preuve à véri
                 }
             }
         }
+        if (Test-PlanStop) { throw "Arrêt demandé avant la session A0. Travaux et journaux conservés : $logs" }
         $mission = @"
 Tu es A0. Livre le résultat observable ci-dessous en une session, de la modification aux tests et à l’intégration locale sur main. Respecte AGENTS.md, les prérequis, le budget et les réservations. Reprends le worktree existant. Sources photo strictement en lecture seule. Pas de lanceur imbriqué.
 Objectif courant (prioritaire sur les anciennes passations) : $($brief.objectif)
@@ -174,7 +186,8 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
             $process.StandardInput.WriteLine($mission)
             $process.StandardInput.Close()
             do {
-                $waitMs = [Math]::Max(0, $nextMinute * 60000 - $clock.ElapsedMilliseconds)
+                if (Test-PlanStop) { throw "Arrêt demandé pendant $id. Travaux et journaux conservés : $report" }
+                $waitMs = [Math]::Min(1000, [Math]::Max(0, $nextMinute * 60000 - $clock.ElapsedMilliseconds))
                 $exited = $process.WaitForExit([int]$waitMs)
                 if ($clock.Elapsed.TotalMinutes -ge $nextMinute) {
                     $elapsed = $clock.Elapsed

@@ -44,6 +44,12 @@ const job = prompt.match(/^Prépare une proposition isolée pour (U01\.\d+)/m)?.
 const markers = path.join(path.dirname(report), 'started');
 const git = (...args) => execFileSync('git.exe', args, { encoding: 'utf8' }).trim();
 if (job) {
+    if (process.env.PLAN_TEST_ARRET === '1') {
+        fs.mkdirSync(markers, { recursive: true });
+        fs.writeFileSync(path.join(markers, 'stop-' + job), String(process.pid));
+        setInterval(() => {}, 1000);
+        return;
+    }
     if (!['U01.1', 'U01.3', 'U01.6'].includes(job)) process.exit(19);
     fs.mkdirSync(markers, { recursive: true });
     fs.writeFileSync(path.join(markers, job), process.cwd());
@@ -104,6 +110,26 @@ try {
     if (!(Get-ChildItem .worktrees -Directory -Filter 'parallel-u01.3-*' | Where-Object {
         Test-Path (Join-Path $_.FullName 'src/outside.txt')
     })) { throw 'Proposition écartée non conservée.' }
+    $env:PLAN_TEST_ARRET = '1'
+    $child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-File',$launcher,'-Reprendre','-Parallele') -WorkingDirectory $fixture -PassThru -WindowStyle Hidden
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(20)
+        do {
+            $markers = @(Get-ChildItem target/plan-unique/started -Filter 'stop-*' -File -ErrorAction SilentlyContinue)
+            if ($markers.Count -lt 3) { Start-Sleep -Milliseconds 100 }
+        } while ($markers.Count -lt 3 -and [DateTime]::UtcNow -lt $deadline)
+        if ($markers.Count -ne 3) { throw 'Les trois préparations de test ne démarrent pas.' }
+        $pidsToCheck = @($markers | ForEach-Object { [int](Get-Content $_.FullName) })
+        & $launcher -Arreter
+        if (!$child.WaitForExit(10000)) { throw "Le lanceur ne s'est pas arrêté." }
+        foreach ($childPid in $pidsToCheck) {
+            if (Get-Process -Id $childPid -ErrorAction SilentlyContinue) { throw "Processus $childPid encore actif." }
+        }
+        if (!(Test-Path target/plan-unique/arret)) { throw 'Le signal persistant manque.' }
+    } finally {
+        if (!$child.HasExited) { $child.Kill($true); $child.WaitForExit() }
+        Remove-Item Env:PLAN_TEST_ARRET -ErrorAction SilentlyContinue
+    }
     Write-Output "Recette parallèle réussie · $fixture"
 } finally {
     $env:PATH = $originalPath

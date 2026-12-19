@@ -26,6 +26,11 @@ if (!args.includes('--json') || !args.includes('gpt-6.2-sol') || !prompt.include
 const report = args[args.indexOf('--output-last-message')+1];
 const path = require('path');
 const dir = path.dirname(report);
+if (process.env.PLAN_TEST_ARRET === '1') {
+  fs.writeFileSync(path.join(dir, 'en-cours'), String(process.pid));
+  setInterval(() => {}, 1000);
+  return;
+}
 const file = path.join(dir,'calls');
 const n = fs.existsSync(file) ? Number(fs.readFileSync(file))+1 : 1;
 fs.writeFileSync(file,String(n));
@@ -72,5 +77,22 @@ try {
     if ((& $check @params) -match 'réutilisé') { throw 'Preuve périmée réutilisée.' }
     try { & $check -Phase Cible -Commande $node -Arguments @('-e','process.exit(7)'); throw 'Échec ignoré.' }
     catch { if ($_.Exception.Message -notmatch 'Échec 7') { throw } }
+    $env:PLAN_TEST_ARRET = '1'
+    $child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-File', $launcher) -WorkingDirectory $fixture -PassThru -WindowStyle Hidden
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(20)
+        while (!(Test-Path target/plan-unique/en-cours) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 100 }
+        if (!(Test-Path target/plan-unique/en-cours)) { throw 'La session de test ne démarre pas.' }
+        $codexPid = [int](Get-Content target/plan-unique/en-cours)
+        & $launcher -Arreter
+        if (!$child.WaitForExit(10000)) { throw "Le lanceur ne s'est pas arrêté." }
+        if (Get-Process -Id $codexPid -ErrorAction SilentlyContinue) { throw 'Le processus enfant est encore actif.' }
+        if (!(Test-Path target/plan-unique/arret)) { throw 'Le signal persistant manque.' }
+        try { & $launcher -Reprendre; throw 'Reprise après arrêt sans vérification acceptée.' }
+        catch { if ($_.Exception.Message -notmatch 'Arrêt précédent ou demandé') { throw } }
+    } finally {
+        if (!$child.HasExited) { $child.Kill($true); $child.WaitForExit() }
+        Remove-Item Env:PLAN_TEST_ARRET -ErrorAction SilentlyContinue
+    }
     Write-Output "Recette réussie · $fixture"
 } finally { $env:PATH=$originalPath; Pop-Location }

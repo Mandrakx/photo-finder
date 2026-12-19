@@ -2,6 +2,8 @@
 
 **Périmètre.** Outil de développement de Photo Finder sous Windows. Le lanceur conduit le plan U01 à U12, un lot à la fois, depuis la sélection du prochain résultat jusqu’au rapport de l’agent. Cette spécification décrit la version de référence `4856a10`. Elle complète les 76 exigences produit. [Plan piloté](../action-plan/plan-action-unique.md) · [Lanceur PowerShell](../action-plan/lancer-plan-unique.ps1)
 
+La section 9 décrit une évolution demandée, à implémenter et à qualifier ; elle ne décrit pas une capacité déjà disponible dans la version de référence.
+
 ## 1. Responsabilités et prérequis
 
 | Acteur | Responsabilité |
@@ -27,6 +29,7 @@ $lanceur = '.\docs\action-plan\lancer-plan-unique.ps1'
 | `& $lanceur` | Démarre au premier jalon ouvert. Une pause déjà enregistrée empêche le départ d’un lot. |
 | `& $lanceur -Simulation` | Affiche les lignes de tous les jalons ouverts puis le contexte du premier. Termine avant la résolution du CLI, la création des journaux et la prise du verrou. |
 | `& $lanceur -Pause` | Depuis une autre console, crée ou réécrit le marqueur persistant `target/plan-unique/pause`, même si le lanceur est arrêté. Une mission déjà engagée termine son exécution. |
+| `& $lanceur -Arreter` | Demande l'interruption des processus enfants en cours. Les worktrees et les journaux sont conservés. Le marqueur `target/plan-unique/arret` bloque la reprise jusqu'à son retrait explicite après inspection des travaux. |
 | `& $lanceur -Reprendre` | Pour un plan ouvert, prend le verrou, retire le marqueur s’il existe et relit le premier jalon ouvert. Les résultats Git et les rapports précédents servent de point de reprise. |
 | `& $lanceur -Effort medium` | Fixe l’effort pour cette exécution. Valeurs admises : `auto` (défaut), `low`, `medium`, `high`. Compatible avec `-Reprendre`. |
 
@@ -142,3 +145,44 @@ La [recette parallèle](../action-plan/test-plan-parallele.ps1) vérifie la simu
 | Critère coché seulement dans le checkout, puis intégré | La sélection suit le fichier courant. La mesure de validation suit la révision intégrée. | Contrat à vérifier sur dépôt synthétique |
 | Trois lots ordinaires sans résultat intégré, deux diagnostics consécutifs, diagnostic à effort fixe | Arrêt avec le motif propre à chaque cas. | Contrat à vérifier sur dépôt synthétique |
 | Appel réel au fournisseur | Le CLI authentifié peut exécuter le modèle avec l’effort demandé. | Dépend de l’installation et de l’accès de l’opérateur |
+
+## 9. Évolution demandée : consultation et pilotage pendant l’exécution
+
+**Objectif.** Depuis une autre session Codex ou Claude, l’opérateur peut demander où en est le lanceur, comprendre ses erreurs, proposer un nouvel ordre pour les travaux non engagés ou ajouter une action, sans interrompre le travail engagé. La même interface locale est utilisable directement dans PowerShell ; aucun service distant ni fournisseur d’agent particulier n’est nécessaire. Les capacités et états décrits dans cette section restent à réaliser.
+
+### État et diagnostic consultables
+
+- Fournir une commande locale documentée de consultation, en texte lisible et en JSON versionné, utilisable pendant l’exécution et après son arrêt, sans acquérir le verrou exclusif du lanceur ni modifier le dépôt. Codex et Claude l’appellent pour répondre aux questions de l’opérateur.
+- Présenter l’identifiant de l’exécution, son état (en cours, pause demandée, en pause, terminée, arrêtée ou état indéterminé), l’horodatage UTC de la dernière actualisation et la révision Git de référence. Une information périmée ou un processus dont la présence ne peut être vérifiée doit être signalé comme tel ; un ancien état ne doit pas être présenté comme une exécution active certaine.
+- Pour chaque lot engagé, présenter son identifiant et son objectif, sa phase (préparation, revue, intégration ou contrôle), son état, sa base, ses chemins réservés, son worktree, son heure de début et son échéance si elle existe. Présenter séparément les résultats intégrés et validés, les lots en attente et les demandes de changement avec leur état. Une préparation terminée ne vaut pas validation.
+- Exposer les erreurs et blocages connus avec leur date, lot et phase, motif, tentative ou code de sortie si disponible, décision de poursuite et chemins des journaux et rapports pertinents. Distinguer une erreur transitoire relancée d’un arrêt effectif et une absence de données d’un succès.
+- Actualiser l’état aux transitions et pendant les attentes longues, au moins une fois par minute ; conserver les journaux existants et l’historique des événements et décisions. Publier l’état par remplacement atomique afin qu’une lecture concurrente ne voie pas de JSON partiel. Après interruption ou redémarrage, restituer l’état durable et les limites de reconstitution, sans déclarer terminée une action sur la seule foi d’un ancien processus.
+
+### Demandes de priorité et nouvelles actions
+
+- Prévoir une commande locale de dépôt de demande structurée, accessible à Codex, Claude et PowerShell pendant l’exécution. Elle retourne un identifiant unique et un accusé de réception durable ; la consultation permet de retrouver son contenu, sa date, son état et son résultat. Les demandes concurrentes sont conservées sans écrasement et chaque demande est traitée au plus une fois, y compris après redémarrage.
+- Une demande de priorité identifie les critères existants non engagés et leur ordre souhaité. Une demande d’ajout décrit un identifiant stable, un objectif observable, son jalon ou rattachement, ses critères de validation, ses prérequis, sa priorité demandée et, si une préparation parallèle est envisagée, ses chemins et ressources. Une demande incomplète ou contradictoire est refusée avec un motif exploitable ; elle ne change pas la file silencieusement.
+- Le dépôt ne modifie ni directement le plan versionné ni le checkout principal pendant une vague. Le lanceur prend en compte les demandes à une frontière sûre : après la fin et la revue de la vague engagée, ou entre deux lots séquentiels, avant la sélection suivante. Les lots déjà réservés ou démarrés gardent leur mission et leurs chemins ; une demande qui les vise est refusée ou différée avec une explication précise. La pause garde sa sémantique actuelle.
+- A0 examine les demandes dans leur ordre de réception, vérifie leur cohérence avec les dépendances, les réservations, les ressources et les règles du projet, puis les accepte, les diffère ou les refuse en motivant sa décision. Une priorité ne permet pas de contourner un prérequis. Une action nouvelle devient sélectionnable après son inscription par A0 dans les documents versionnés pertinents et, pour une préparation parallèle, dans la table exécutable avec ses chemins et ressources. En cas d’identifiant déjà utilisé ou d’ordre impossible, demander une correction plutôt que déduire une intention.
+- Le lanceur choisit ensuite les travaux éligibles selon les priorités acceptées, puis l’ordre du plan pour départager. Les demandes acceptées, leur ordre effectif et leur rattachement au plan doivent survivre à un redémarrage ; les décisions et modifications du plan sont traçables. Un résultat n’est coché qu’après revue et validation, selon les règles existantes.
+
+### Arrêt en cours de travail
+
+- Fournir une commande locale d’arrêt explicite, utilisable depuis une autre console ou une session Codex ou Claude à tout moment. Elle accuse réception immédiatement, y compris pendant une préparation parallèle, une session A0 ou un contrôle. Elle est distincte de la pause, qui attend la fin de la vague et de sa revue.
+- Le lanceur détecte rapidement la demande pendant ses attentes, indique l’arrêt en cours et termine les processus enfants et leurs descendants, puis collecte les sorties disponibles, ferme les fichiers et libère son verrou. Il conserve les worktrees, changements, commits, rapports et journaux existants sans marquer les lots interrompus comme validés. Une opération d’intégration interrompue est signalée pour inspection ; aucune suppression ni réinitialisation automatique n’est autorisée.
+- Publier un état final indiquant les lots et phases interrompus, les éventuelles erreurs de nettoyage et les informations nécessaires à une reprise manuelle. L’arrêt est persistant jusqu’à une reprise explicite ; celle-ci vérifie les travaux et intégrations interrompus avant toute nouvelle réservation et ne relance pas silencieusement une action déjà intégrée. Si l’arrêt propre échoue, l’état et le diagnostic le signalent.
+
+### Recettes à prévoir
+
+| Scénario | Résultat attendu |
+|---|---|
+| Consultation pendant une vague de trois préparations, puis pendant la revue | Les trois lots, leurs phases et chemins sont visibles ; aucun n’est présenté comme validé avant intégration. |
+| Erreur transitoire suivie d’une relance, puis erreur bloquante | Chaque événement, sa décision et ses journaux sont consultables ; le statut final reflète l’arrêt. |
+| Demande de priorité pendant une vague | Accusé immédiat ; lots engagés inchangés ; décision et ordre suivant visibles après la frontière de revue. |
+| Nouvelle action valide, puis action incomplète ou identifiant existant | La première est examinée et inscrite avant sélection ; les autres sont refusées avec motif, sans changer le plan. |
+| Priorité incompatible avec un prérequis ou demande visant un lot engagé | La dépendance est respectée ; le refus ou report et son motif sont consultables. |
+| Deux demandes simultanées, interruption pendant traitement et reprise | Aucune demande perdue ni appliquée deux fois ; état et décisions reconstitués, sans doublon d’action. |
+| Consultation pendant publication et après arrêt brutal | JSON toujours lisible ; actualisation datée et état périmé ou indéterminé signalé. |
+| Consultation depuis Codex et Claude, et commande PowerShell directe | Les mêmes données structurées et décisions sont accessibles sans dépendance au fournisseur. |
+| Arrêt pendant une préparation parallèle, une session A0 et un contrôle | Accusé immédiat, fin des enfants et du lanceur, verrou libéré, travaux et journaux conservés, lots interrompus non validés et état de reprise consultable. |
+| Arrêt pendant une intégration, puis reprise | L’intégration inachevée est signalée ; aucune réinitialisation ou reprise automatique susceptible d’écraser le travail. |
