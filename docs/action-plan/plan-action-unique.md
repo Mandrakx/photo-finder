@@ -4,6 +4,8 @@
 
 ## Exécution et suivi
 
+**Consignes pour chaque session, y compris lors d’une reprise.** Edgee sert au lancement local. Omettre l’association du dépôt à Edgee et le renommage distant de la session. Pour une écriture Git dans un worktree dont le répertoire administratif est protégé, utiliser dès le premier essai l’approbation prévue pour la commande Git précise. Garder les verrous et les permissions en place. Pour les recettes pytest du plan, utiliser `-p no:cacheprovider` afin d’éviter les écritures dans les caches inaccessibles. Le lot à livrer est le prochain critère observable, avec les mesures complémentaires et les vérifications déjà prévues pour ce critère.
+
 Depuis la racine du dépôt, dans PowerShell 7, lancer une fois
 
 ```powershell
