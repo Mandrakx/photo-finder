@@ -229,6 +229,12 @@ export function LibraryNavigation({
     }));
   }
 
+  function closeDetails() {
+    setDetailsOpen(false);
+    if (selected) setFocusRequest({ index: visible.indexOf(selected) });
+    else heading.current?.focus();
+  }
+
   function selectPhoto(id: string, additive: boolean) {
     if (!gallery) return;
     setGalleries((previous) => {
@@ -307,7 +313,13 @@ export function LibraryNavigation({
         ))}
       </nav>
 
-      <main className="library-viewport" ref={viewport} tabIndex={-1} aria-labelledby="section-title">
+      <main className="library-viewport" ref={viewport} tabIndex={-1} aria-labelledby="section-title"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && showDetails && !viewer && !event.defaultPrevented
+              && !event.nativeEvent.isComposing && !(event.target instanceof Element && event.target.matches('input, textarea, select'))) {
+            closeDetails();
+          }
+        }}>
         <div className="library-content" data-details={showDetails}>
           <section className="min-w-0">
             <div className="library-section-header">
@@ -434,7 +446,11 @@ export function LibraryNavigation({
           </section>
 
           <aside id="photo-details" aria-label="Détails de la photo" hidden={!showDetails} className="library-details">
-            <h2 className="mb-3 text-lg font-semibold">Détails</h2>
+            <div className="library-details-header">
+              <h2 className="text-lg font-semibold">Détails</h2>
+              <ActionButton size="sm" aria-label="Fermer les détails" aria-keyshortcuts="Escape"
+                onClick={closeDetails}>Fermer</ActionButton>
+            </div>
             {context.selection.size > 1 ? (
               <p>{context.selection.size.toLocaleString('fr')} photos sélectionnées</p>
             ) : selected ? (

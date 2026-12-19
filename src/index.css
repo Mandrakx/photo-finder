@@ -496,6 +496,20 @@
     background-color: var(--theme-surface);
   }
 
+  .library-details-header {
+    position: sticky;
+    top: -1rem;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: -1rem;
+    padding-block: 1rem 0.75rem;
+    background-color: var(--theme-surface);
+  }
+
   .library-detail-section {
     display: grid;
     gap: 0.5rem;
