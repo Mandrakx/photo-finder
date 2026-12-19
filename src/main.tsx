@@ -6,7 +6,7 @@ import { ActionButton } from './components/ActionButton';
 import { PerformanceSettings } from './components/PerformanceSettings';
 import { IndexingDashboard } from './components/IndexingDashboard';
 import { LibraryNavigation } from './components/LibraryNavigation';
-import { indexFormats, SourceSettings, type IndexFormat, type Folder } from './components/SourceSettings';
+import { SourceSettings, type Folder } from './components/SourceSettings';
 import { StatusMessage } from './components/StatusMessage';
 import { createDetailLookup, type UpdatePersonalTag, type UpdatePersonalText } from './photo-details';
 import { createPhotoImageLoader } from './photo-image-loader';
@@ -83,7 +83,6 @@ async function checkEngine(): Promise<EngineState> {
 
 function App() {
   const [state, setState] = useState<EngineState>('starting');
-  const [formats, setFormats] = useState<readonly IndexFormat[]>(indexFormats);
   const busySources = useRef(new Set<string>());
   const [importing, setImporting] = useState<ReadonlySet<string>>(new Set());
   const [importNotice, setImportNotice] = useState<{ failed: boolean; message: string }>();
@@ -150,12 +149,6 @@ function App() {
 
   const refreshImportedFolders = useCallback(() => setImportRevision((revision) => revision + 1), []);
 
-  function toggleFormat(format: IndexFormat) {
-    setFormats((current) => current.includes(format)
-      ? current.filter((entry) => entry !== format)
-      : [...current, format]);
-  }
-
   return (
     <LibraryNavigation
       searchPhotos={searchPhotos}
@@ -176,7 +169,7 @@ function App() {
       indexing={<IndexingDashboard view={indexing} onControl={monitor.control} onReconnect={monitor.connect} />}
       settings={(
       <div className="grid max-w-3xl gap-5">
-        <SourceSettings importing={importing} onImport={importFolder} engineReady={state === 'ready'} selectedFormats={formats} onToggleFormat={toggleFormat} />
+        <SourceSettings importing={importing} onImport={importFolder} engineReady={state === 'ready'} />
         <PerformanceSettings />
         <section className="settings-card grid justify-items-start gap-3" aria-labelledby="engine-title">
           <h2 id="engine-title" className="font-semibold">Moteur local</h2>

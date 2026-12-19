@@ -2,15 +2,16 @@
 
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
+use tauri::Manager;
 
 mod diagnostics;
 mod error;
 mod folder_tree;
 mod gallery;
+mod import_preferences;
 mod source_selection;
 
 use error::PublicError;
-use tauri::Manager;
 
 #[tauri::command]
 async fn heic_available() -> bool {
@@ -52,10 +53,11 @@ fn main() -> tauri::Result<()> {
     diagnostics::start_session();
     let result = tauri::Builder::default()
         .manage(gallery::Gallery::default())
-        .manage(source_selection::SourceSelection::default())
         .manage(folder_tree::FolderIndexing::default())
         .invoke_handler(tauri::generate_handler![
             health_check,
+            import_preferences::import_preferences,
+            import_preferences::change_import_preferences,
             gallery::search,
             gallery::unfinished_face_jobs,
             gallery::unfinished_indexing_jobs,
@@ -103,6 +105,9 @@ fn main() -> tauri::Result<()> {
             source_selection::remove_folder,
         ])
         .setup(|app| {
+            let profile = app.path().app_local_data_dir()?;
+            std::fs::create_dir_all(&profile)?;
+            app.manage(import_preferences::Preferences::new(profile));
             diagnostics::initialize(app.path().app_log_dir().ok());
             if let Some(window) = app.get_webview_window("main") {
                 diagnostics::watch_webview(&window);

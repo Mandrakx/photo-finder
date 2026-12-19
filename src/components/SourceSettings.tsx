@@ -8,6 +8,7 @@ export const indexFormats = ['JPEG', 'PNG', 'WebP', 'TIFF', 'HEIC', 'RAW'] as co
 export type IndexFormat = typeof indexFormats[number];
 export type Folder = { id: string; label: string };
 type FolderOperation = { command: 'choose_folder' } | { command: 'remove_folder'; id: string };
+type ImportPreferences = { formats: IndexFormat[] };
 
 function folderError(error: unknown) {
   if (typeof error === 'object' && error && 'code' in error && error.code === 'UNSAFE_DESTINATION') {
@@ -17,23 +18,28 @@ function folderError(error: unknown) {
 }
 
 export function SourceSettings({
-  engineReady, selectedFormats, onToggleFormat, onImport, importing,
+  engineReady, onImport, importing,
 }: {
   engineReady: boolean;
   onImport: (folder: Folder) => void;
   importing: ReadonlySet<string>;
-  selectedFormats: readonly IndexFormat[];
-  onToggleFormat: (format: IndexFormat) => void;
 }) {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [operation, setOperation] = useState<FolderOperation | null>(null);
   const [heic, setHeic] = useState<boolean>();
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string>();
+  const [selectedFormats, setSelectedFormats] = useState<IndexFormat[]>();
+  const [savingFormats, setSavingFormats] = useState(false);
+  const [formatError, setFormatError] = useState<string>();
 
   useEffect(() => {
     if (!engineReady) return;
     let active = true;
+    void invoke<ImportPreferences>('import_preferences').then(
+      (settings) => { if (active) setSelectedFormats(settings.formats); },
+      () => { if (active) setFormatError('Impossible de lire les préférences de formats.'); },
+    );
     void invoke<boolean>('heic_available').then(
       (available) => { if (active) setHeic(available); },
       () => { if (active) setHeic(undefined); },
@@ -52,6 +58,22 @@ export function SourceSettings({
     );
     return () => { active = false; };
   }, [engineReady]);
+
+  async function toggleFormat(format: IndexFormat) {
+    if (!selectedFormats || savingFormats) return;
+    setSavingFormats(true);
+    setFormatError(undefined);
+    try {
+      const settings = await invoke<ImportPreferences>('change_import_preferences', {
+        change: { field: 'format', format, selected: !selectedFormats.includes(format) },
+      });
+      setSelectedFormats(settings.formats);
+    } catch {
+      setFormatError('Impossible d’enregistrer les préférences de formats.');
+    } finally {
+      setSavingFormats(false);
+    }
+  }
 
   async function changeFolders(next: FolderOperation) {
     setOperation(next);
@@ -115,7 +137,7 @@ export function SourceSettings({
         >Ajouter un dossier</ActionButton>
       </section>
       <div className="settings-card">
-        <fieldset className="min-w-0">
+        <fieldset className="min-w-0" disabled={!engineReady || !selectedFormats || savingFormats}>
           <legend className="mb-3 font-semibold">Préférences de formats</legend>
           <div className="grid gap-3">
             <p className="library-muted">L’import local traite tous les formats pris en charge.</p>
@@ -126,7 +148,7 @@ export function SourceSettings({
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-3">
               {indexFormats.map((format) => (
                 <label key={format} className="settings-format flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3">
-                  <input type="checkbox" checked={selectedFormats.includes(format)} onChange={() => onToggleFormat(format)} />
+                  <input type="checkbox" checked={selectedFormats?.includes(format) ?? false} onChange={() => void toggleFormat(format)} />
                   {format}
                 </label>
               ))}
@@ -136,8 +158,10 @@ export function SourceSettings({
       </div>
       {engineReady && <ThumbnailSettings />}
       <p className="library-muted" role="status">
-        {folders.length} {folders.length > 1 ? 'dossiers' : 'dossier'} · {selectedFormats.length} {selectedFormats.length > 1 ? 'formats' : 'format'}
+        {folders.length} {folders.length > 1 ? 'dossiers' : 'dossier'}
+        {selectedFormats && <> · {selectedFormats.length} {selectedFormats.length > 1 ? 'formats' : 'format'}</>}
       </p>
+      {formatError && <StatusMessage tone="error">{formatError}</StatusMessage>}
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </section>
   );
