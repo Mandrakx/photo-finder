@@ -61,6 +61,7 @@ Le lanceur traite U00 avant les autres jalons. Inscrire ici les corrections prio
 
 - [ ] **U00 — Corriger les bugs prioritaires signalés.** Restaurer un lancement avec le profil attendu et une indexation utilisable depuis un environnement neuf. [Post-mortem](post-mortem-profil-indexation-2026-12-19.md) · [Plan correctif](plan-action-profil-indexation.md)
   - [ ] **U00.1** Rendre le profil courant identifiable et fournir deux modes de lancement explicites. Prouver sur copie de catalogue la conservation des dossiers et des photos lors de la mise à jour et du redémarrage.
+    - **IN_PROGRESS** · A0, base e673990, échéance 19:45 UTC.
   - [ ] **U00.2** Préparer et vérifier Perl et ExifTool à côté du binaire de recette. Indexer un dossier de copies dans un profil neuf, afficher les photos et vérifier leur persistance après réouverture.
   - [ ] **U00.3** Signaler la dépendance indisponible une seule fois avant le parcours des fichiers. Vérifier la reprise après remise en état et l’intégrité des copies.
 

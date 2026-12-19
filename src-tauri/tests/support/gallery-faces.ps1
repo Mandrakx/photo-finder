@@ -391,7 +391,7 @@ function Check-FaceDiagnostic($viewer, [string]$code, [string]$message) {
     if (!$diagnostic) { throw "Diagnostic $code absent de la visionneuse." }
     $correlation = $diagnostic.Matches[0].Groups[1].Value
     $line = "pid=$($process.Id) ANALYSIS_ERROR feature=faces.analyze code=$code correlation=$correlation"
-    $journal = Join-Path $env:LOCALAPPDATA 'io.github.mandrakx.photofinder/logs/photo-finder.log'
+    $journal = Join-Path $profile 'logs/photo-finder.log'
     if (!(Select-String -LiteralPath $journal -SimpleMatch $line -Quiet)) {
         throw "Diagnostic $code absent du journal pour cette analyse."
     }

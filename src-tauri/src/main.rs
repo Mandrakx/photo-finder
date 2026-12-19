@@ -9,6 +9,7 @@ mod error;
 mod folder_tree;
 mod gallery;
 mod import_preferences;
+mod launch_profile;
 mod source_selection;
 
 use error::PublicError;
@@ -49,8 +50,18 @@ async fn health_check(request: HealthRequest) -> Value {
 }
 
 fn main() -> tauri::Result<()> {
+    let mut context = tauri::generate_context!();
+    let mut args = std::env::args_os().skip(1).peekable();
+    let inspect = args.next_if(|arg| arg == "--afficher-profil").is_some();
+    if let Some(identifier) = launch_profile::recipe_identifier(args)? {
+        context.config_mut().identifier = identifier;
+    }
+    let identifier = context.config().identifier.clone();
+    if inspect {
+        return launch_profile::print_profile(context.config()).map_err(Into::into);
+    }
     diagnostics::install_panic_hook();
-    diagnostics::start_session();
+    diagnostics::start_session(&identifier);
     let result = tauri::Builder::default()
         .manage(gallery::Gallery::default())
         .manage(folder_tree::FolderIndexing::default())
@@ -104,12 +115,17 @@ fn main() -> tauri::Result<()> {
             source_selection::choose_folder,
             source_selection::remove_folder,
         ])
-        .setup(|app| {
+        .setup(move |app| {
             let profile = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&profile)?;
-            app.manage(import_preferences::Preferences::new(profile));
-            diagnostics::initialize(app.path().app_log_dir().ok());
+            app.manage(import_preferences::Preferences::new(profile.clone()));
+            diagnostics::initialize(&identifier, app.path().app_log_dir().ok());
+            diagnostics::record(&format!(
+                "APP_PROFILE identifier={identifier} root={}",
+                profile.display()
+            ));
             if let Some(window) = app.get_webview_window("main") {
+                window.set_title(&format!("Photo Finder — {identifier}"))?;
                 diagnostics::watch_webview(&window);
             }
             diagnostics::record("TAURI_SETUP_READY");
@@ -127,7 +143,7 @@ fn main() -> tauri::Result<()> {
                 webview.label()
             ));
         })
-        .build(tauri::generate_context!())?;
+        .build(context)?;
     result.run(|app, event| match event {
         tauri::RunEvent::Ready => diagnostics::record("EVENT_LOOP_READY"),
         tauri::RunEvent::Exit => {

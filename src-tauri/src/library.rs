@@ -101,8 +101,7 @@ fn source_error(error: SourceRegistrationError) -> io::Error {
     io::Error::new(kind, error)
 }
 
-/// Windows creates per-run LPAC worker profiles beneath this known folder.
-pub fn worker_profile_parent() -> io::Result<PathBuf> {
+pub fn local_app_data_dir() -> io::Result<PathBuf> {
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt;
     use windows::Win32::System::Com::CoTaskMemFree;
@@ -114,8 +113,13 @@ pub fn worker_profile_parent() -> io::Result<PathBuf> {
             .map_err(io::Error::other)?;
         let path = PathBuf::from(OsString::from_wide(value.as_wide()));
         CoTaskMemFree(Some(value.0.cast()));
-        Ok(path.join("Packages"))
+        Ok(path)
     }
+}
+
+/// Windows creates per-run LPAC worker profiles beneath this known folder.
+pub fn worker_profile_parent() -> io::Result<PathBuf> {
+    Ok(local_app_data_dir()?.join("Packages"))
 }
 
 fn prune_migration_backups(registry: &RootRegistry, profile: &Path) -> io::Result<()> {

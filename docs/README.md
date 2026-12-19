@@ -6,6 +6,7 @@ Application Windows prévue pour retrouver des photos par une phrase en françai
 
 | Besoin | Document |
 |---|---|
+| Lancer l’application | [Profil habituel et profil de recette](lancement-windows.md) |
 | Comprendre le produit | [Vision](requirements/00-product/product-vision.md) · [V1](requirements/00-product/scope-v1.md) · [V2](requirements/00-product/scope-v2.md) |
 | Suivre le développement | [Plan à cocher](action-plan/implementation-plan.md) · [Dépendances](action-plan/dependencies.md) |
 | Répartir les travaux | [Coordination](action-plan/agent-coordination.md) · [Instructions](../AGENTS.md) |

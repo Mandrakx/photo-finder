@@ -3338,3 +3338,68 @@ fn configured_scrfd_import_and_cache_queue_arcface_once() {
         assert_eq!(source_manifest(&f.source), before);
     }
 }
+
+#[test]
+#[ignore = "prépare le catalogue de référence de la recette Windows U00.1"]
+fn seed_profile_update_catalog() {
+    let base = PathBuf::from(std::env::var_os("PHOTO_FINDER_PROFILE_FIXTURE").unwrap());
+    fs::create_dir(&base).unwrap();
+    let profile = base.join("reference");
+    let library = Library::open(&profile).unwrap();
+    let mut folders = Vec::new();
+    let mut photo_ids = Vec::new();
+    for (name, image) in [
+        ("Nord", &include_bytes!("../tests/fixtures/exiftool-qualification.jpg")[..]),
+        ("Sud", &include_bytes!("../tests/fixtures/vision-horizon.jpg")[..]),
+    ] {
+        let source = base.join("sources").join(name);
+        fs::create_dir_all(&source).unwrap();
+        fs::write(source.join("temoin.jpg"), image).unwrap();
+        let before = source_manifest(&source);
+        let id = uuid::Uuid::new_v4().to_string();
+        let identity = library
+            .registry
+            .lock()
+            .unwrap()
+            .prepare_local_source(&source)
+            .unwrap()
+            .catalog_key();
+        assert_eq!(library.import_with(&id, &source, &identity, extract).unwrap().created, 1);
+        let indexed = library.reader().unwrap().indexed_files(&id, source.to_str().unwrap()).unwrap();
+        photo_ids.push(indexed[0].file.photo_id.clone());
+        folders.push(serde_json::json!({"id": id, "path": source, "identity": identity}));
+        assert_eq!(source_manifest(&source), before);
+    }
+    let photo_id = &photo_ids[0];
+    let detail = library.reader().unwrap().gallery_photo_details(photo_id).unwrap().unwrap();
+    let note = "Annotation témoin U00.1";
+    let saved = library.set_personal_text(photo_id, detail.annotation_revision, note).unwrap();
+    assert_eq!(saved.personal_text.as_deref(), Some(note));
+    let mut snapshot = library.storage.open_writer().unwrap()
+        .serialize(rusqlite::MAIN_DB).unwrap().to_vec();
+    drop(library);
+    snapshot[18..20].copy_from_slice(&[2, 2]);
+    fs::write(base.join("catalogue-instantane.sqlite3"), &snapshot).unwrap();
+
+    // Copy the logical catalog into fresh backing files. The physical marker
+    // of the reference profile is bound to the reference directory and files.
+    let copy = PathBuf::from(std::env::var_os("PHOTO_FINDER_PROFILE_COPY").unwrap());
+    assert!(!copy.exists());
+    fs::create_dir(&copy).unwrap();
+    let registry = RootRegistry::new(&[copy.as_path()], &[]).unwrap();
+    let (files, _) = CatalogFiles::bootstrap(registry, &copy, &snapshot, |_| {
+        RootRegistry::new(&[copy.as_path()], &[]).map_err(denied)
+    }).unwrap();
+    drop(files);
+
+    fs::write(profile.join("settings.json"), serde_json::json!({
+        "version": 1,
+        "preferences": {"formats": ["JPEG"], "cacheMib": 1024, "device": "cpu"},
+        "folders": folders
+    }).to_string()).unwrap();
+    fs::copy(profile.join("settings.json"), copy.join("settings.json")).unwrap();
+    fs::write(base.join("expected.json"), serde_json::json!({
+        "photoIds": photo_ids, "note": note, "revision": saved.annotation_revision,
+        "folderIds": folders.iter().map(|folder| &folder["id"]).collect::<Vec<_>>()
+    }).to_string()).unwrap();
+}

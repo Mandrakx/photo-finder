@@ -14,19 +14,19 @@ fn journal() -> &'static Mutex<Option<File>> {
     JOURNAL.get_or_init(|| Mutex::new(None))
 }
 
-fn configured_log_dir() -> Option<PathBuf> {
+fn configured_log_dir(identifier: &str) -> Option<PathBuf> {
     // The configured Tauri identifier is the stable Windows app data directory.
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .map(|root| root.join("io.github.mandrakx.photofinder").join("logs"))
+    photo_finder::library::local_app_data_dir()
+        .ok()
+        .map(|root| root.join(identifier).join("logs"))
 }
 
-fn log_path() -> Option<PathBuf> {
-    configured_log_dir().map(|directory| directory.join("photo-finder.log"))
+fn log_path(identifier: &str) -> Option<PathBuf> {
+    configured_log_dir(identifier).map(|directory| directory.join("photo-finder.log"))
 }
 
-pub fn start_session() {
-    let Some(path) = log_path() else {
+pub fn start_session(identifier: &str) {
+    let Some(path) = log_path(identifier) else {
         return;
     };
     if let Some(parent) = path.parent() {
@@ -55,12 +55,12 @@ pub fn start_session() {
     ));
 }
 
-pub fn initialize(tauri_log_dir: Option<PathBuf>) {
+pub fn initialize(identifier: &str, tauri_log_dir: Option<PathBuf>) {
     let Some(actual) = tauri_log_dir else {
         record("LOG_DIRECTORY_UNAVAILABLE");
         return;
     };
-    let expected = configured_log_dir();
+    let expected = configured_log_dir(identifier);
     if expected.as_deref() != Some(actual.as_path()) {
         record("LOG_DIRECTORY_CONFIG_MISMATCH; lifecycle journal stays in configured LOCALAPPDATA location");
     }

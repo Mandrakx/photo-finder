@@ -660,7 +660,7 @@ try {
             foreach ($attempt in 1..150) {
                 foreach ($window in [GalleryWindows]::OwnedBy($process.Id)) {
                     $candidate = $elementType::FromHandle($window)
-                    if ($candidate.Current.ClassName -eq 'Tauri Window' -and $candidate.Current.Name -eq 'Photo Finder') {
+                    if ($candidate.Current.ClassName -eq 'Tauri Window' -and $candidate.Current.Name -eq "Photo Finder — $identifier") {
                         $app = $candidate
                         break
                     }
