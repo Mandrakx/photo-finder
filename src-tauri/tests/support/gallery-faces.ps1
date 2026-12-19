@@ -391,13 +391,21 @@ function Copy-FaceCatalogSnapshot {
     $db = $catalog[0].FullName
     $wal = [IO.Path]::ChangeExtension($db, '.wal')
     $snapshot = Join-Path $base ([guid]::NewGuid().ToString('N') + '.sqlite3')
+    function Read-SharedBytes([string]$path) {
+        $stream = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+        try {
+            $bytes = [byte[]]::new($stream.Length)
+            $stream.ReadExactly($bytes, 0, $bytes.Length)
+            return ,$bytes
+        } finally { $stream.Dispose() }
+    }
     foreach ($attempt in 1..5) {
-        $before = (Get-FileHash -LiteralPath $db,$wal).Hash
-        [IO.File]::Copy($db, $snapshot, $true)
-        [IO.File]::Copy($wal, "$snapshot-wal", $true)
-        $copied = (Get-FileHash -LiteralPath $snapshot,"$snapshot-wal").Hash
-        $after = (Get-FileHash -LiteralPath $db,$wal).Hash
-        if (($before -join ',') -eq ($copied -join ',') -and ($before -join ',') -eq ($after -join ',')) {
+        $database = Read-SharedBytes $db
+        $log = Read-SharedBytes $wal
+        if ([Collections.StructuralComparisons]::StructuralEqualityComparer.Equals($database, (Read-SharedBytes $db)) -and
+            [Collections.StructuralComparisons]::StructuralEqualityComparer.Equals($log, (Read-SharedBytes $wal))) {
+            [IO.File]::WriteAllBytes($snapshot, $database)
+            [IO.File]::WriteAllBytes("$snapshot-wal", $log)
             return $snapshot
         }
     }
