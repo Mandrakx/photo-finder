@@ -100,15 +100,21 @@ impl Gallery {
                         }
                     }
                 };
-                if let Err(error) = consumer_library.dispatch_profile_face_jobs(
-                    dispatcher,
+                // Batch failures already end as failed jobs; what reaches here is catalog
+                // or I/O trouble. The running job is resumed after a pause.
+                // shortcut: a lasting error logs one line per pause, add a backoff if logs grow.
+                while let Err(error) = consumer_library.dispatch_profile_face_jobs(
+                    dispatcher.clone(),
                     || chrono::Local::now().naive_local(),
-                    publish,
+                    &publish,
                 ) {
                     crate::diagnostics::record(&analysis_error_line(
                         "faces.dispatch",
                         &io_error(error),
                     ));
+                    if !dispatcher.rest(std::time::Duration::from_secs(30)) {
+                        break;
+                    }
                 }
             })
             .map_err(io_error)?;

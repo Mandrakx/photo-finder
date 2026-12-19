@@ -467,7 +467,8 @@ impl Library {
         drop(registry);
         // Earlier batches can be durable even when the last batch failed.
         if let Some(wake) = &self.face_import_wake {
-            self.enqueue_source_face_jobs(&effective, wake)?;
+            // The import outcome wins: the backfill enqueues missed face jobs at the next opening.
+            let _ = self.enqueue_source_face_jobs(&effective, wake);
         }
         report
     }

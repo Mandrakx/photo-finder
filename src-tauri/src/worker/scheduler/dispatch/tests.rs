@@ -130,3 +130,15 @@ fn stop_takes_priority_over_a_queued_wake_after_a_batch() {
         .unwrap();
     assert_eq!(steps, 1);
 }
+
+#[test]
+fn rest_ignores_notifications_and_ends_on_stop() {
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    wake.notify();
+    assert!(dispatcher.rest(Duration::from_millis(10)));
+    wake.stop();
+    let started = Instant::now();
+    assert!(!dispatcher.rest(Duration::from_secs(60)));
+    assert!(started.elapsed() < Duration::from_secs(5));
+}

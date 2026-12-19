@@ -151,15 +151,24 @@ impl Library {
         let mut writer =
             CatalogWriter::configure(self.storage.open_writer().map_err(|_| internal())?)
                 .map_err(|_| internal())?;
-        writer
+        let face = writer
             .add_manual_face(photo_id, file_id, revision, bounds)
             .map_err(|err| match err {
                 rusqlite::Error::QueryReturnedNoRows => PublicError::from_code("REVISION_CONFLICT"),
                 _ => internal(),
-            })
+            })?;
+        if let Some(wake) = &self.face_import_wake {
+            wake.notify();
+        }
+        Ok(face)
     }
 
-    pub fn hide_unconfirmed_face(&self, photo_id: &str, face_id: &str, prior_face_id: Option<&str>) -> Result<(), PublicError> {
+    pub fn hide_unconfirmed_face(
+        &self,
+        photo_id: &str,
+        face_id: &str,
+        prior_face_id: Option<&str>,
+    ) -> Result<(), PublicError> {
         let registry = self.registry.lock().map_err(|_| internal())?;
         let _destination = registry
             .application_root(&self.profile)
@@ -171,6 +180,9 @@ impl Library {
             .hide_face_with_prior_mask(photo_id, face_id, prior_face_id)
             .map_err(|_| internal())?
         {
+            if let Some(wake) = &self.face_import_wake {
+                wake.notify();
+            }
             Ok(())
         } else {
             Err(PublicError::from_code("REVISION_CONFLICT"))
@@ -342,7 +354,8 @@ impl Library {
         if let Some(wake) = &self.face_import_wake {
             wake.notify();
         }
-        self.read_faces(photo_id, Some(file), spec)?.ok_or_else(internal)
+        self.read_faces(photo_id, Some(file), spec)?
+            .ok_or_else(internal)
     }
 
     fn face_analysis_for(
