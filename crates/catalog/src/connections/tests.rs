@@ -3012,7 +3012,7 @@ fn seed_group_faces(
     let mut photos = std::collections::BTreeSet::new();
     writer
         .write(|tx| {
-            for (index, (id, photo, _)) in faces.iter().enumerate() {
+            for (index, (id, photo, vector)) in faces.iter().enumerate() {
                 if photos.insert(photo) {
                     add_photo(tx, photo)?;
                     tx.execute("INSERT INTO contents VALUES (?1,42,NULL)", [photo])?;
@@ -3023,14 +3023,14 @@ fn seed_group_faces(
                 (?1,?2,?2,1,?2,'yunet','2023mar',?3,0.1,0.2,0.3,0.4,0.95)",
                     (id, photo, index),
                 )?;
+                if let Some(vector) = vector {
+                    crate::face_embeddings::insert_embedding(tx, id, vector)?;
+                }
             }
             Ok(())
         })
         .unwrap();
-    for (id, photo, vector) in faces {
-        if let Some(vector) = vector {
-            writer.store_sface_embedding(id, vector).unwrap();
-        }
+    for (id, photo, _) in faces {
         if Some(*id) == confirmed {
             writer.create_person_for_face(photo, id, "Camille").unwrap();
         }
@@ -3525,6 +3525,119 @@ fn unknown_group_checkpoint_resumes_and_discards_obsolete_neighbors() {
 }
 
 #[test]
+fn unknown_group_checkpoints_are_periodic_and_resume_on_another_thread() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    // Douze pages donnent 78 blocs. Une seule photo exclut toutes les paires.
+    let ids: Vec<_> = (0..1409).map(|i| format!("id{i:04}")).collect();
+    let faces: Vec<_> = ids.iter().map(|id| (id.as_str(), "photo", None)).collect();
+    seed_group_faces(&mut writer, &faces, None);
+    let cursor = |reader: &mut CatalogReader| {
+        reader
+            .snapshot(|tx| {
+                tx.query_row(
+                    "SELECT left_page,right_page FROM unknown_group_progress",
+                    [],
+                    |row| Ok((row.get::<_, usize>(0)?, row.get::<_, usize>(1)?)),
+                )
+            })
+            .unwrap()
+    };
+
+    for _ in 0..2 {
+        assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+        assert_eq!(cursor(&mut reader), (0, 1));
+    }
+    // Un ancien point de reprise ne référençait que les visages déjà visités.
+    writer
+        .write(|tx| {
+            let legacy: std::collections::BTreeMap<_, Vec<String>> =
+                ids[..128].iter().map(|id| (id, Vec::new())).collect();
+            tx.execute(
+                "UPDATE unknown_group_progress SET neighbors=?1 WHERE singleton=1",
+                [serde_json::to_string(&legacy).unwrap()],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    drop(writer);
+
+    std::thread::spawn(move || {
+        let path = directory.join("catalogue-synthetique.sqlite3");
+        let open = |flags| Connection::open_with_flags(&path, flags).unwrap();
+        let mut reader = CatalogReader::configure(open(OpenFlags::SQLITE_OPEN_READ_ONLY)).unwrap();
+        for step in 1..78 {
+            // Le répartiteur ouvre un nouveau rédacteur pour chaque admission.
+            let mut writer =
+                CatalogWriter::configure(open(OpenFlags::SQLITE_OPEN_READ_WRITE)).unwrap();
+            let result = writer.advance_unknown_face_groups().unwrap();
+            match step {
+                1..=63 => assert_eq!(cursor(&mut reader), (0, 1)),
+                64 => assert!(cursor(&mut reader) > (0, 1)),
+                77 => {
+                    assert_eq!(cursor(&mut reader), (12, 12));
+                    assert_eq!(
+                        result,
+                        Some(ids.iter().cloned().map(|id| vec![id]).collect())
+                    );
+                    assert!(!reader.unknown_groups_pending().unwrap());
+                    break;
+                }
+                _ => {}
+            }
+            assert_eq!(result, None);
+        }
+    })
+    .join()
+    .unwrap();
+}
+
+#[test]
+fn unknown_group_repairs_rankings_after_an_addition_and_confirmation() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let mut ids: Vec<_> = (0..258).map(|i| format!("id{i:03}")).collect();
+    let vector = Some([1.0; 128]);
+    let faces: Vec<_> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| {
+            (
+                id.as_str(),
+                id.as_str(),
+                (!(9..256).contains(&i)).then_some([1.0; 128]),
+            )
+        })
+        .collect();
+    seed_group_faces(&mut writer, &faces, None);
+    let initial = reader.unknown_face_groups(&ids).unwrap();
+    for _ in 0..5 {
+        assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    }
+    assert_eq!(writer.advance_unknown_face_groups().unwrap(), Some(initial));
+
+    seed_group_faces(&mut writer, &[("id004bis", "new", vector)], None);
+    ids.push("id004bis".into());
+    writer
+        .create_person_for_face("id000", "id000", "Camille")
+        .unwrap();
+    writer.separate_faces("id001", "id002").unwrap();
+    assert!(reader.completed_unknown_face_groups().unwrap().is_none());
+    let expected = reader.unknown_face_groups(&ids).unwrap();
+    for _ in 0..5 {
+        if let Some(actual) = writer.advance_unknown_face_groups().unwrap() {
+            assert_eq!(actual, expected);
+            return;
+        }
+    }
+    panic!("le recalcul ciblé ne s'est pas achevé");
+}
+
+#[test]
 fn unknown_groups_rank_neighbors_across_page_boundaries() {
     let ids: Vec<_> = (0..138).map(|i| format!("id{i:03}")).collect();
     // Dix voisins à égalité, répartis sur deux pages. Seuls les neuf premiers
@@ -3651,6 +3764,101 @@ fn unknown_groups_measure_annotated_album() {
     }
     println!("{} groupes dont {} isolés ; paires correctes réunies {correct}, fusions erronées {merged}, séparations abusives {split}, paires différentes séparées {separate}",groups.len(),groups.iter().filter(|g| g.len()==1).count());
     assert_eq!((correct, merged, split, separate), (30, 0, 8, 262));
+}
+
+#[test]
+#[ignore = "U06.5 : mesure CPU et WAL sur 20 000 visages synthétiques"]
+fn measures_unknown_grouping_on_20000_faces() {
+    use std::time::Instant;
+
+    const PAIRS: usize = 10_000;
+    // Permet de comparer le même préfixe avec une version de référence plus lente.
+    let stop_after = std::env::var("PHOTO_FINDER_U065_BENCH_BLOCKS")
+        .ok()
+        .map(|value| value.parse::<usize>().unwrap());
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, reader) = open_test_catalog(&directory, &root);
+    let ids: Vec<_> = (0..2 * PAIRS).map(|i| format!("id{i:05}")).collect();
+    let mut random = 0x55cc_ff99u32;
+    let vectors: Vec<[f32; 128]> = (0..PAIRS)
+        .map(|_| {
+            std::array::from_fn(|_| {
+                random ^= random << 13;
+                random ^= random >> 17;
+                random ^= random << 5;
+                (random as i32) as f32 / i32::MAX as f32
+            })
+        })
+        .collect();
+    let faces: Vec<_> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| (id.as_str(), id.as_str(), Some(vectors[i % PAIRS])))
+        .collect();
+    seed_group_faces(&mut writer, &faces, None);
+    drop(writer);
+    drop(reader);
+
+    let path = directory.join("catalogue-synthetique.sqlite3");
+    let wal = directory.join("catalogue-synthetique.sqlite3-wal");
+    let open = || Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
+    let keeper = open();
+    // Garder le WAL ouvert entre rédacteurs et compter les octets avant chaque
+    // troncature. Aucune mesure ne comprend le remplissage du catalogue.
+    let truncate_wal = || {
+        keeper
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
+            .unwrap()
+    };
+    truncate_wal();
+
+    let begin = Instant::now();
+    let mut wal_bytes = 0;
+    let mut steps = 0;
+    let (groups, elapsed) = loop {
+        let connection = open();
+        connection
+            .pragma_update(None, "wal_autocheckpoint", 0)
+            .unwrap();
+        let mut writer = CatalogWriter::configure(connection).unwrap();
+        let result = writer.advance_unknown_face_groups().unwrap();
+        drop(writer);
+        steps += 1;
+        let partial = stop_after == Some(steps) && result.is_none();
+        if steps % 256 == 0 || result.is_some() || partial {
+            wal_bytes += wal.metadata().unwrap().len();
+            truncate_wal();
+        }
+        if steps % 2048 == 0 {
+            println!(
+                "steps={steps} elapsed={:.3}s wal_bytes={wal_bytes}",
+                begin.elapsed().as_secs_f64()
+            );
+        }
+        if let Some(groups) = result {
+            break (groups, begin.elapsed());
+        }
+        if partial {
+            println!(
+                "faces={} steps={steps} elapsed={:.3}s wal_bytes={wal_bytes} partial=true",
+                ids.len(),
+                begin.elapsed().as_secs_f64()
+            );
+            return;
+        }
+    };
+    println!(
+        "faces={} groups={} steps={steps} elapsed={:.3}s wal_bytes={wal_bytes}",
+        ids.len(),
+        groups.len(),
+        elapsed.as_secs_f64()
+    );
+    assert_eq!(groups.len(), PAIRS);
+    for (index, group) in groups.iter().enumerate() {
+        assert_eq!(group, &[ids[index].clone(), ids[index + PAIRS].clone()]);
+    }
 }
 
 /// Run alone with --ignored --nocapture --test-threads=1 for SQLite memory accounting.

@@ -1,3 +1,6 @@
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap, HashSet};
+
 use rusqlite::{functions::FunctionFlags, Connection, OptionalExtension, Result};
 
 use crate::{CatalogReader, CatalogWriter, FileLocation};
@@ -380,7 +383,17 @@ impl CatalogReader {
                 .optional()?;
             match published {
                 None => Ok(true),
-                Some(signature) => Ok(grouping_inputs(db)?.1 != signature),
+                Some(signature) => {
+                    // Un point de reprise distinct indique une passe à terminer.
+                    // La publication vérifiera ses entrées même si le catalogue évolue.
+                    let running: bool = db.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM unknown_group_progress
+                         WHERE singleton=1 AND input_signature<>?1)",
+                        [&signature],
+                        |row| row.get(0),
+                    )?;
+                    Ok(running || grouping_inputs(db, false)?.signature != signature)
+                }
             }
         })
     }
@@ -405,17 +418,21 @@ impl CatalogReader {
                     collect_block(db, left, right, &mut neighbors)?;
                 }
             }
-            Ok(finish_groups(neighbors))
+            Ok(finish_groups(&neighbors))
         })
     }
 }
 
 // Tous les scores retenus sont positifs. Les bits IEEE préservent leur ordre
 // et leur valeur exacte lors du passage dans le point de reprise JSON.
-type Neighbors = std::collections::BTreeMap<String, Vec<(String, u64)>>;
+type Neighbors = BTreeMap<String, Vec<(String, u64)>>;
+
+const PAGE_SIZE: usize = 128;
+const CHECKPOINT_INTERVAL: usize = 64;
+const NEIGHBOR_LIMIT: usize = 8;
 
 fn group_pages(ids: &[String]) -> Result<Vec<String>> {
-    ids.chunks(128)
+    ids.chunks(PAGE_SIZE)
         .map(|page| serde_json::to_string(page).map_err(|_| rusqlite::Error::InvalidQuery))
         .collect()
 }
@@ -433,46 +450,100 @@ fn collect_block(
         if let Some(other) = row.get::<_, Option<String>>(1)? {
             list.push((other, row.get::<_, f64>(2)?.to_bits()));
             list.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-            list.truncate(8);
+            list.truncate(NEIGHBOR_LIMIT);
         }
     }
     Ok(())
 }
 
-fn finish_groups(neighbors: Neighbors) -> Vec<Vec<String>> {
+fn finish_groups(neighbors: &Neighbors) -> Vec<Vec<String>> {
     // Une paire doit figurer dans les deux voisinages. Commencer par les plus proches.
     let mutual = |a: &str, b: &str| neighbors[b].iter().any(|(id, _)| id == a);
     let mut edges = Vec::new();
-    for (face, list) in &neighbors {
+    for (face, list) in neighbors {
         for (other, score) in list {
             if face < other && mutual(face, other) {
-                edges.push((*score, face, other));
+                edges.push((*score, face.as_str(), other.as_str()));
             }
         }
     }
     edges.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| (a.1, a.2).cmp(&(b.1, b.2))));
-    let mut groups: Vec<Vec<String>> = neighbors.keys().map(|id| vec![id.clone()]).collect();
+    let mut groups: Vec<Vec<&str>> = neighbors.keys().map(|id| vec![id.as_str()]).collect();
+    let mut membership: HashMap<_, _> = neighbors
+        .keys()
+        .enumerate()
+        .map(|(index, id)| (id.as_str(), index))
+        .collect();
     for (_, left, right) in edges {
-        let locate = |id: &String| groups.iter().position(|g| g.contains(id)).unwrap();
-        let (a, b) = (locate(left), locate(right));
+        let (a, b) = (membership[left], membership[right]);
         if a != b
             && groups[a]
                 .iter()
                 .all(|x| groups[b].iter().all(|y| mutual(x, y) && mutual(y, x)))
         {
-            let members = groups.remove(a.max(b));
-            groups[a.min(b)].extend(members);
+            let (keep, merge) = (a.min(b), a.max(b));
+            let members = std::mem::take(&mut groups[merge]);
+            for &id in &members {
+                membership.insert(id, keep);
+            }
+            groups[keep].extend(members);
         }
     }
-    for group in &mut groups {
-        group.sort();
-    }
     groups
+        .into_iter()
+        .filter(|group| !group.is_empty())
+        .map(|mut group| {
+            group.sort_unstable();
+            group.into_iter().map(str::to_owned).collect()
+        })
+        .collect()
+}
+
+struct GroupingInputs {
+    signature: Vec<u8>,
+    has_faces: bool,
+    faces: Vec<GroupingFace>,
+    separations: HashSet<(String, String)>,
+}
+
+struct GroupingFace {
+    id: String,
+    photo_id: String,
+    embedding: Option<GroupingEmbedding>,
+}
+
+#[derive(PartialEq)]
+struct GroupingEmbedding {
+    values: [f64; 128],
+    norm_squared: f64,
+}
+
+impl GroupingEmbedding {
+    fn decode(bytes: &[u8]) -> Self {
+        let (chunks, _) = bytes.as_chunks::<4>();
+        let values = std::array::from_fn(|i| f64::from(f32::from_le_bytes(chunks[i])));
+        let norm_squared = values.iter().map(|value| value * value).sum();
+        Self {
+            values,
+            norm_squared,
+        }
+    }
+
+    fn cosine(&self, other: &Self) -> f64 {
+        // Même ordre de sommation que sface_cosine, y compris au seuil et à égalité.
+        let dot = self
+            .values
+            .iter()
+            .zip(other.values.iter())
+            .map(|(a, b)| a * b)
+            .sum::<f64>();
+        dot / (self.norm_squared * other.norm_squared).sqrt()
+    }
 }
 
 // Lie la progression aux entrées effectivement utilisées par le calcul. Une
 // correction intervenue pendant la fermeture doit invalider le voisinage.
-fn grouping_inputs(db: &Connection) -> Result<(Vec<String>, Vec<u8>)> {
+fn grouping_inputs(db: &Connection, load_faces: bool) -> Result<GroupingInputs> {
     use sha2::{Digest, Sha256};
     let mut hash = Sha256::new();
     let mut field = |value: &[u8]| {
@@ -488,13 +559,23 @@ fn grouping_inputs(db: &Connection) -> Result<(Vec<String>, Vec<u8>)> {
          ORDER BY r.face_id",
     )?;
     let mut rows = query.query([GENERATION])?;
-    let mut ids = Vec::new();
+    let mut faces = Vec::new();
+    let mut has_faces = false;
     while let Some(row) = rows.next()? {
-        let id: String = row.get(0)?;
+        has_faces = true;
+        let id = row.get_ref(0)?.as_str()?;
+        let photo_id = row.get_ref(1)?.as_str()?;
+        let vector = row.get_ref(2)?.as_blob_or_null()?;
         field(id.as_bytes());
-        field(row.get_ref(1)?.as_str()?.as_bytes());
-        field(row.get_ref(2)?.as_blob_or_null()?.unwrap_or_default());
-        ids.push(id);
+        field(photo_id.as_bytes());
+        field(vector.unwrap_or_default());
+        if load_faces {
+            faces.push(GroupingFace {
+                id: id.into(),
+                photo_id: photo_id.into(),
+                embedding: vector.map(GroupingEmbedding::decode),
+            });
+        }
     }
     field(b"");
     let mut pairs = db.prepare(
@@ -502,19 +583,30 @@ fn grouping_inputs(db: &Connection) -> Result<(Vec<String>, Vec<u8>)> {
                                 ORDER BY first_face_id,second_face_id",
     )?;
     let mut rows = pairs.query([])?;
+    let mut separations = HashSet::new();
     while let Some(row) = rows.next()? {
-        field(row.get_ref(0)?.as_str()?.as_bytes());
-        field(row.get_ref(1)?.as_str()?.as_bytes());
+        let first = row.get_ref(0)?.as_str()?;
+        let second = row.get_ref(1)?.as_str()?;
+        field(first.as_bytes());
+        field(second.as_bytes());
+        if load_faces {
+            separations.insert((first.into(), second.into()));
+        }
     }
-    Ok((ids, hash.finalize().to_vec()))
+    Ok(GroupingInputs {
+        signature: hash.finalize().to_vec(),
+        has_faces,
+        faces,
+        separations,
+    })
 }
 
 fn current_published_groups(db: &Connection) -> Result<Option<Vec<Vec<String>>>> {
-    let (ids, signature) = grouping_inputs(db)?;
-    if ids.is_empty() {
+    let inputs = grouping_inputs(db, false)?;
+    if !inputs.has_faces {
         return Ok(Some(Vec::new()));
     }
-    published_groups(db, &signature)
+    published_groups(db, &inputs.signature)
 }
 
 fn published_groups(db: &Connection, signature: &[u8]) -> Result<Option<Vec<Vec<String>>>> {
@@ -525,65 +617,322 @@ fn published_groups(db: &Connection, signature: &[u8]) -> Result<Option<Vec<Vec<
         .transpose()
 }
 
-impl CatalogWriter {
-    /// Traite au plus un couple de pages. Le curseur et le voisinage sont
-    /// validés ensemble. Some contient le résultat complet de la génération courante.
-    pub fn advance_unknown_face_groups(&mut self) -> Result<Option<Vec<Vec<String>>>> {
-        self.write(|db| {
-            let (ids, signature) = grouping_inputs(db)?;
-            if let Some(groups) = published_groups(db, &signature)? {
-                return Ok(Some(groups));
-            }
-            let pages = group_pages(&ids)?;
-            let saved = db
-                .query_row(
-                    "SELECT left_page,right_page,neighbors FROM unknown_group_progress
-                 WHERE singleton=1 AND input_signature=?1",
-                    [&signature],
-                    |r| {
-                        Ok((
-                            r.get::<_, usize>(0)?,
-                            r.get::<_, usize>(1)?,
-                            r.get::<_, String>(2)?,
-                        ))
-                    },
-                )
-                .optional()?;
-            let (mut left, mut right, mut neighbors) = match saved {
-                Some((left, right, json)) => (
-                    left,
-                    right,
-                    serde_json::from_str(&json).map_err(|_| rusqlite::Error::InvalidQuery)?,
-                ),
-                None => (0, 0, Neighbors::new()),
-            };
-            if left < pages.len() {
-                collect_block(db, &pages[left], &pages[right], &mut neighbors)?;
-                right += 1;
-                if right == pages.len() {
-                    left += 1;
-                    right = left;
+type PagePair = (usize, usize);
+type RankedNeighbors = Vec<(usize, u64)>;
+
+#[derive(PartialEq, Eq)]
+struct GroupingCheckpoint {
+    signature: Vec<u8>,
+    cursor: PagePair,
+}
+
+struct GroupingPass {
+    inputs: GroupingInputs,
+    neighbors: Vec<RankedNeighbors>,
+    exclusions: HashSet<(usize, usize)>,
+    // Une ligne sale doit reconstruire son classement. Les autres peuvent garder
+    // leurs huit meilleurs voisins et comparer les paires touchant une ligne sale.
+    dirty_faces: Vec<bool>,
+    dirty_pages: Vec<bool>,
+    cursor: PagePair,
+    checkpoint: Option<GroupingCheckpoint>,
+    blocks_since_checkpoint: usize,
+}
+
+impl GroupingPass {
+    fn new(inputs: GroupingInputs, previous: Option<&Self>) -> Self {
+        let indices: HashMap<_, _> = inputs
+            .faces
+            .iter()
+            .enumerate()
+            .map(|(index, face)| (face.id.as_str(), index))
+            .collect();
+        let exclusions = inputs
+            .separations
+            .iter()
+            .filter_map(|(a, b)| Some((*indices.get(a.as_str())?, *indices.get(b.as_str())?)))
+            .collect();
+        let mut neighbors = vec![Vec::new(); inputs.faces.len()];
+        let mut dirty_faces = vec![true; inputs.faces.len()];
+        if let Some(previous) = previous.filter(|pass| pass.complete()) {
+            let unchanged: Vec<_> = previous
+                .inputs
+                .faces
+                .iter()
+                .map(|old| {
+                    let &index = indices.get(old.id.as_str())?;
+                    let new = &inputs.faces[index];
+                    (old.photo_id == new.photo_id && old.embedding == new.embedding)
+                        .then_some(index)
+                })
+                .collect();
+            for (old, index) in unchanged.iter().enumerate() {
+                let Some(index) = *index else { continue };
+                // Si un voisin retenu change, un candidat écarté peut remonter
+                // dans le classement. Il faut alors reconstruire la ligne.
+                if let Some(list) = previous.neighbors[old]
+                    .iter()
+                    .map(|&(other, score)| Some((unchanged[other]?, score)))
+                    .collect::<Option<RankedNeighbors>>()
+                {
+                    dirty_faces[index] = false;
+                    neighbors[index] = list;
                 }
-                let json =
-                    serde_json::to_string(&neighbors).map_err(|_| rusqlite::Error::InvalidQuery)?;
-                db.execute(
-                    "INSERT OR REPLACE INTO unknown_group_progress
-                    (singleton,input_signature,left_page,right_page,neighbors)
-                    VALUES (1,?1,?2,?3,?4)",
-                    (&signature, left, right, json),
-                )?;
             }
-            if left < pages.len() {
-                return Ok(None);
+            for (a, b) in inputs
+                .separations
+                .symmetric_difference(&previous.inputs.separations)
+            {
+                if let (Some(&a), Some(&b)) = (indices.get(a.as_str()), indices.get(b.as_str())) {
+                    dirty_faces[a] = true;
+                    dirty_faces[b] = true;
+                    neighbors[a].clear();
+                    neighbors[b].clear();
+                }
             }
-            let groups = finish_groups(neighbors);
-            let json = serde_json::to_string(&groups).map_err(|_| rusqlite::Error::InvalidQuery)?;
-            db.execute(
-                "INSERT OR REPLACE INTO unknown_face_group_result
-                        (singleton,input_signature,groups_json) VALUES (1,?1,?2)",
-                (&signature, json),
-            )?;
-            Ok(Some(groups))
-        })
+        }
+        let dirty_pages = dirty_faces
+            .chunks(PAGE_SIZE)
+            .map(|page| page.contains(&true))
+            .collect();
+        let mut pass = Self {
+            inputs,
+            neighbors,
+            exclusions,
+            dirty_faces,
+            dirty_pages,
+            cursor: (0, 0),
+            checkpoint: None,
+            blocks_since_checkpoint: 0,
+        };
+        pass.skip_clean_pages();
+        pass
+    }
+
+    fn complete(&self) -> bool {
+        self.cursor.0 == self.dirty_pages.len()
+    }
+
+    fn next_pair(&mut self) {
+        self.cursor.1 += 1;
+        if self.cursor.1 == self.dirty_pages.len() {
+            self.cursor = (self.cursor.0 + 1, self.cursor.0 + 1);
+        }
+    }
+
+    fn skip_clean_pages(&mut self) {
+        while !self.complete()
+            && !self.dirty_pages[self.cursor.0]
+            && !self.dirty_pages[self.cursor.1]
+        {
+            self.next_pair();
+        }
+    }
+
+    fn advance(&mut self) {
+        if self.complete() {
+            return;
+        }
+        let (left, right) = self.cursor;
+        let faces = &self.inputs.faces;
+        let start = right * PAGE_SIZE;
+        let end = (start + PAGE_SIZE).min(faces.len());
+        for a in left * PAGE_SIZE..((left + 1) * PAGE_SIZE).min(faces.len()) {
+            let Some(left_embedding) = &faces[a].embedding else {
+                continue;
+            };
+            for b in start.max(a + 1)..end {
+                if !(self.dirty_faces[a] || self.dirty_faces[b])
+                    || faces[a].photo_id == faces[b].photo_id
+                {
+                    continue;
+                }
+                let Some(right_embedding) = &faces[b].embedding else {
+                    continue;
+                };
+                if self.exclusions.contains(&(a, b)) {
+                    continue;
+                }
+                let score = left_embedding.cosine(right_embedding);
+                if score >= THRESHOLD {
+                    rank_neighbor(&mut self.neighbors[a], b, score.to_bits());
+                    rank_neighbor(&mut self.neighbors[b], a, score.to_bits());
+                }
+            }
+        }
+        self.blocks_since_checkpoint += 1;
+        self.next_pair();
+        self.skip_clean_pages();
+    }
+
+    fn neighbors_by_id(&self) -> Neighbors {
+        self.inputs
+            .faces
+            .iter()
+            .zip(&self.neighbors)
+            .map(|(face, list)| {
+                let list = list
+                    .iter()
+                    .map(|&(index, score)| (self.inputs.faces[index].id.clone(), score))
+                    .collect();
+                (face.id.clone(), list)
+            })
+            .collect()
+    }
+
+    fn restore(&mut self, checkpoint: GroupingCheckpoint, json: &str) -> Result<()> {
+        // Le schéma et le JSON sont ceux des anciens points de reprise.
+        let neighbors: Neighbors =
+            serde_json::from_str(json).map_err(|_| rusqlite::Error::InvalidQuery)?;
+        let indices: HashMap<_, _> = self
+            .inputs
+            .faces
+            .iter()
+            .enumerate()
+            .map(|(index, face)| (face.id.as_str(), index))
+            .collect();
+        for (face, list) in &neighbors {
+            let index = *indices
+                .get(face.as_str())
+                .ok_or(rusqlite::Error::InvalidQuery)?;
+            self.neighbors[index] = list
+                .iter()
+                .map(|(id, score)| {
+                    Ok((
+                        *indices
+                            .get(id.as_str())
+                            .ok_or(rusqlite::Error::InvalidQuery)?,
+                        *score,
+                    ))
+                })
+                .collect::<Result<_>>()?;
+        }
+        self.cursor = checkpoint.cursor;
+        self.checkpoint = Some(checkpoint);
+        Ok(())
+    }
+
+    fn save(&mut self, db: &Connection) -> Result<()> {
+        let json = serde_json::to_string(&self.neighbors_by_id())
+            .map_err(|_| rusqlite::Error::InvalidQuery)?;
+        let (left, right) = self.cursor;
+        db.execute(
+            "INSERT OR REPLACE INTO unknown_group_progress
+                (singleton,input_signature,left_page,right_page,neighbors)
+             VALUES (1,?1,?2,?3,?4)",
+            (&self.inputs.signature, left, right, json),
+        )?;
+        self.checkpoint = Some(GroupingCheckpoint {
+            signature: self.inputs.signature.clone(),
+            cursor: self.cursor,
+        });
+        self.blocks_since_checkpoint = 0;
+        Ok(())
+    }
+}
+
+fn rank_neighbor(list: &mut RankedNeighbors, other: usize, score: u64) {
+    let candidate = (other, score);
+    let rank = list.partition_point(|entry| {
+        (entry.1, std::cmp::Reverse(entry.0)) > (score, std::cmp::Reverse(other))
+    });
+    if rank < NEIGHBOR_LIMIT && list.get(rank) != Some(&candidate) {
+        if list.len() == NEIGHBOR_LIMIT {
+            list.pop();
+        }
+        list.insert(rank, candidate);
+    }
+}
+
+fn grouping_checkpoint(db: &Connection) -> Result<Option<GroupingCheckpoint>> {
+    db.query_row(
+        "SELECT input_signature,left_page,right_page FROM unknown_group_progress WHERE singleton=1",
+        [],
+        |row| {
+            Ok(GroupingCheckpoint {
+                signature: row.get(0)?,
+                cursor: (row.get(1)?, row.get(2)?),
+            })
+        },
+    )
+    .optional()
+}
+
+thread_local! {
+    // Le répartiteur ouvre un rédacteur par bloc, sur le même thread. L'état
+    // réutilisable reste borné à un catalogue par thread et ne possède aucun fichier.
+    static GROUPING_PASS: RefCell<Option<(String, GroupingPass)>> = const { RefCell::new(None) };
+}
+
+impl CatalogWriter {
+    /// Traite au plus un couple de pages, avec un point de reprise périodique.
+    /// Some contient le résultat complet de la génération courante.
+    pub fn advance_unknown_face_groups(&mut self) -> Result<Option<Vec<Vec<String>>>> {
+        let (result, cache) = self.write(|db| {
+            let path = db.path().filter(|path| !path.is_empty());
+            let saved = grouping_checkpoint(db)?;
+            let cached = GROUPING_PASS.take().and_then(|(key, pass)| {
+                (path == Some(key.as_str()) && pass.checkpoint == saved).then_some(pass)
+            });
+            let running = cached.as_ref().is_some_and(|pass| !pass.complete());
+            let mut pass = if running {
+                cached.unwrap()
+            } else {
+                let inputs = grouping_inputs(db, true)?;
+                if let Some(groups) = published_groups(db, &inputs.signature)? {
+                    // Un retour aux entrées publiées peut laisser un ancien calcul en attente.
+                    if saved
+                        .as_ref()
+                        .is_some_and(|saved| saved.signature != inputs.signature)
+                    {
+                        db.execute("DELETE FROM unknown_group_progress WHERE singleton=1", [])?;
+                    }
+                    return Ok((
+                        Some(groups),
+                        path.zip(cached).map(|(p, pass)| (p.to_owned(), pass)),
+                    ));
+                }
+                let mut pass = GroupingPass::new(inputs, cached.as_ref());
+                if let Some(saved) = saved.filter(|saved| saved.signature == pass.inputs.signature)
+                {
+                    let json: String = db.query_row(
+                        "SELECT neighbors FROM unknown_group_progress WHERE singleton=1",
+                        [],
+                        |row| row.get(0),
+                    )?;
+                    pass.restore(saved, &json)?;
+                }
+                pass
+            };
+
+            pass.advance();
+            if pass.complete() {
+                // Une confirmation, une séparation ou un import peut être intervenu
+                // entre deux admissions. Réutiliser le classement terminé pour
+                // recalculer les lignes touchées et les nouvelles paires.
+                if running && grouping_inputs(db, false)?.signature != pass.inputs.signature {
+                    pass = GroupingPass::new(grouping_inputs(db, true)?, Some(&pass));
+                }
+                if pass.complete() {
+                    let groups = finish_groups(&pass.neighbors_by_id());
+                    let json = serde_json::to_string(&groups)
+                        .map_err(|_| rusqlite::Error::InvalidQuery)?;
+                    pass.save(db)?;
+                    db.execute(
+                        "INSERT OR REPLACE INTO unknown_face_group_result
+                            (singleton,input_signature,groups_json) VALUES (1,?1,?2)",
+                        (&pass.inputs.signature, json),
+                    )?;
+                    return Ok((Some(groups), path.map(|path| (path.to_owned(), pass))));
+                }
+            }
+            if pass.checkpoint.is_none() || pass.blocks_since_checkpoint >= CHECKPOINT_INTERVAL {
+                pass.save(db)?;
+            }
+            Ok((None, path.map(|path| (path.to_owned(), pass))))
+        })?;
+        // Rendre le cache visible après validation de la transaction.
+        GROUPING_PASS.replace(cache);
+        Ok(result)
     }
 }
