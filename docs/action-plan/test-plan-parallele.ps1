@@ -184,6 +184,20 @@ try {
     git commit -qm 'Inscrire la demande synthétique'
     if ($LASTEXITCODE) { throw 'Inscription synthétique impossible.' }
     & $launcher -Avis $addition.id -Decision acceptee -Motif 'Critère inscrit dans le plan synthétique.'
+    # Le chronomètre de la fixture simule un lancement antérieur à la vague.
+    $sourceClock = '$clock = [Diagnostics.Stopwatch]::StartNew()'
+    $offsetClock = @'
+$realClock = [Diagnostics.Stopwatch]::StartNew()
+$clock = [pscustomobject]@{}
+$clock | Add-Member -MemberType ScriptProperty -Name Elapsed -Value {
+    $script:realClock.Elapsed + [TimeSpan]::FromHours(26)
+}
+'@
+    $launcherSource = Get-Content -Raw -LiteralPath $launcher
+    if (!$launcherSource.Contains($sourceClock)) { throw 'Chronomètre de la fixture introuvable.' }
+    $launcherSource.Replace($sourceClock, $offsetClock.TrimEnd()) | Set-Content -NoNewline -LiteralPath $launcher
+    git add -- $launcher
+    git commit -qm 'Simuler 26 heures déjà écoulées'
     $env:PLAN_TEST_ARRET = '1'
     $consoleLog = Join-Path $fixture 'target/console-vague.log'
     $child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-File',$launcher,'-Reprendre','-Parallele','-Moteur',$Moteur) -WorkingDirectory $fixture -PassThru -WindowStyle Hidden -RedirectStandardOutput $consoleLog
@@ -201,7 +215,7 @@ try {
         if ($status.lots.'U01.6'.debut -gt $status.lots.'U01.1'.debut) { throw 'Nouvelle priorité ignorée.' }
         if ('U01.9' -notin $status.attente.Id) { throw 'Nouvelle action absente de la file.' }
         $deadline = [DateTime]::UtcNow.AddSeconds(40)
-        $heartbeatPattern = '(?m)^\d{2}:\d{2}:\d{2} [^\r\n]*U01\.6 [^\r\n]* en cours'
+        $heartbeatPattern = '(?m)^26:\d{2}:\d{2} [^\r\n]*U01\.6 [^\r\n]* en cours'
         do {
             $console = Get-Content -LiteralPath $consoleLog -Raw
             if ($console -match $heartbeatPattern) { break }

@@ -27,6 +27,10 @@ $clock = [Diagnostics.Stopwatch]::StartNew()
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $plan = Join-Path $PSScriptRoot 'plan-action-unique.md'
 
+function Format-PlanElapsed([TimeSpan]$Elapsed) {
+    '{0:00}:{1:00}:{2:00}' -f [Math]::Floor($Elapsed.TotalHours), $Elapsed.Minutes, $Elapsed.Seconds
+}
+
 function Get-Jalons {
     $rows = @(Select-String -LiteralPath $plan -Pattern '^- \[(?<etat>[ x])\] \*\*(?<id>U\d{2}) —')
     $ids = @($rows | ForEach-Object { $_.Matches[0].Groups['id'].Value })
@@ -557,7 +561,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
                 elseif ($Parallele -and !$batch.Count) { 'mode séquentiel, moins de deux lots compatibles' }
                 elseif ($Parallele) { 'mode séquentiel, aucune proposition recevable' }
                 else { 'mode séquentiel' }
-            Write-Host "$lotId · session $Moteur démarrée · $mode · total depuis le démarrage : $($planState.valides.Count) tâche(s) validée(s)"
+            Write-Host "$lotId · session $Moteur démarrée · $mode · total depuis le démarrage : $($planState.valides.Count) tâche(s) validée(s) · $(Format-PlanElapsed $clock.Elapsed) écoulées depuis le démarrage"
             do {
                 if (Test-PlanStop) { throw "Arrêt demandé pendant $id. Travaux et journaux conservés : $report" }
                 $waitMs = [Math]::Min(1000, [Math]::Max(0, $nextMinute * 60000 - $clock.ElapsedMilliseconds))
@@ -566,8 +570,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
                     $elapsed = $clock.Elapsed
                     $done = @(Get-ValidatedResults $tracked | Where-Object { $_ -notin $before })
                     $total = @($planState.valides + $done | Sort-Object -Unique).Count
-                    Write-Output ('{0:00}:{1:00}:{2:00} écoulées · {3} en cours · total depuis le démarrage : {4} tâche(s) validée(s)' -f
-                        [int][Math]::Floor($elapsed.TotalHours), $elapsed.Minutes, $elapsed.Seconds, $lotId, $total)
+                    Write-Output "$(Format-PlanElapsed $elapsed) écoulées depuis le démarrage · $lotId en cours · total depuis le démarrage : $total tâche(s) validée(s)"
                     $nextMinute = [Math]::Floor($clock.Elapsed.TotalMinutes) + 1
                     Publish-PlanState
                 }

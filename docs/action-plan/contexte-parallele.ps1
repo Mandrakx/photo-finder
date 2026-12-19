@@ -141,7 +141,6 @@ function Invoke-PlanParallelBatch($Batch, [string]$Level) {
     if ($unavailable) { throw "Préparation parallèle indisponible : $unavailable." }
     $base = Invoke-PlanGit $repo @('rev-parse','HEAD')
     $wave = [guid]::NewGuid().ToString('N').Substring(0,12)
-    $waveClock = [Diagnostics.Stopwatch]::StartNew()
     $runs = [Collections.Generic.List[object]]::new()
     try {
         foreach ($lot in $Batch) {
@@ -188,7 +187,7 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
             $run.Process.StandardInput.WriteLine($mission)
             $run.Process.StandardInput.Close()
             Set-PlanLot $lot.Id 'preparation' 'en_cours'
-            Write-Host "$($lot.Id) · préparation $Moteur démarrée · échéance $($end.ToLocalTime().ToString('HH:mm:ss'))"
+            Write-Host "$($lot.Id) · préparation $Moteur démarrée · échéance $($end.ToLocalTime().ToString('HH:mm:ss')) · $(Format-PlanElapsed $clock.Elapsed) écoulées depuis le démarrage"
             Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $($lot.Id) · préparation $branch · base $base · échéance $end · chemins $($lot.Paths -join ', ') · stdout $outPath · stderr $errPath" -Encoding utf8
         }
         $heartbeat = [Diagnostics.Stopwatch]::StartNew()
@@ -227,8 +226,7 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
                     }
                     "$($run.Lot.Id) $status"
                 }
-                Write-Host ('{0:hh\:mm\:ss} écoulées · {1} · total depuis le démarrage : {2} tâche(s) validée(s)' -f
-                    $waveClock.Elapsed, ($states -join ' · '), $planState.valides.Count)
+                Write-Host "$(Format-PlanElapsed $clock.Elapsed) écoulées depuis le démarrage · $($states -join ' · ') · total depuis le démarrage : $($planState.valides.Count) tâche(s) validée(s)"
                 $heartbeat.Restart()
             }
             if ($pendingRuns.Count) { Start-Sleep -Milliseconds 250 }
