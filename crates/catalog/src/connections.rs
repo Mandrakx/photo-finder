@@ -79,6 +79,10 @@ impl CatalogWriter {
 pub struct CatalogReader(Connection);
 
 impl CatalogReader {
+    pub(crate) fn backup_connection(&self) -> Result<Connection, crate::MigrationError> {
+        crate::migrations::copy_database(&self.0)
+    }
+
     /// Configure une connexion ouverte en lecture seule sur le catalogue local validé.
     pub fn configure(connection: Connection) -> Result<Self, CatalogConnectionError> {
         Self::configure_since(connection, SCHEMA_VERSION)

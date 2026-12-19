@@ -198,7 +198,7 @@ fn check_integrity(connection: &Connection) -> Result<(), MigrationError> {
     Ok(())
 }
 
-fn copy_database(connection: &Connection) -> Result<Connection, MigrationError> {
+pub(crate) fn copy_database(connection: &Connection) -> Result<Connection, MigrationError> {
     let mut snapshot = Connection::open_in_memory()?;
     let status = Backup::new(connection, &mut snapshot)?.step(-1)?;
     if !matches!(status, StepResult::Done) {

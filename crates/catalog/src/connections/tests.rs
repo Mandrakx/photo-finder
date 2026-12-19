@@ -3858,3 +3858,101 @@ fn unknown_groups_measure_twenty_thousand_faces() {
     assert_eq!(groups.len(), 4_000);
     assert!(groups.iter().all(|group| group.len() == 5));
 }
+
+#[test]
+fn daily_archive_contains_committed_wal_data_and_validates_retries() {
+    use crate::{BackupArchive, BackupDestination, BackupError, DailyBackup, SCHEMA_VERSION};
+    const SETTINGS: &[u8] = br#"{"cache_mib":1024}"#;
+    const DAY: u64 = 20_000 * 86_400;
+
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, reader) = open_test_catalog(&directory, &root);
+    writer
+        .write(|transaction| add_photo(transaction, "p1"))
+        .unwrap();
+    let mut schedule = DailyBackup::default();
+    let destination = |name| BackupDestination { root: &root, name };
+    writer
+        .write(|transaction| {
+            transaction.execute(
+                "UPDATE corrections SET value_json = json_quote('Provisoire') WHERE photo_id = 'p1'",
+                [],
+            )?;
+            let result = schedule
+                .save_if_due(DAY, &reader, SETTINGS, destination("day-one.pfb"))
+                .unwrap()
+                .unwrap();
+            assert_eq!(result.catalog_schema, SCHEMA_VERSION);
+            Ok(())
+        })
+        .unwrap();
+    let path = directory.join("day-one.pfb");
+    let saved = std::fs::read(&path).unwrap();
+    let archive = BackupArchive::from_bytes(&saved).unwrap();
+    assert_eq!(archive.settings, SETTINGS);
+    let mut snapshot = Connection::open_in_memory().unwrap();
+    snapshot
+        .deserialize_read_exact(rusqlite::MAIN_DB, archive.catalog, archive.catalog.len(), true)
+        .unwrap();
+    let title: String = snapshot
+        .query_row(
+            "SELECT json_extract(value_json, '$') FROM corrections",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(title, "Titre");
+
+    let mut restarted = DailyBackup::from_latest(&archive);
+    assert!(restarted
+        .save_if_due(DAY + 60, &reader, SETTINGS, destination("ignored.pfb"))
+        .unwrap()
+        .is_none());
+    assert!(!directory.join("ignored.pfb").exists());
+    assert!(matches!(
+        restarted.save_if_due(DAY + 86_400, &reader, SETTINGS, destination("day-one.pfb")),
+        Err(BackupError::UnsafeDestination)
+    ));
+    assert!(restarted
+        .save_if_due(DAY + 86_400, &reader, SETTINGS, destination("day-two.pfb"))
+        .unwrap()
+        .is_some());
+    assert_eq!(std::fs::read(path).unwrap(), saved);
+    assert!(BackupArchive::from_bytes(&saved[..saved.len() - 1]).is_err());
+    let mut corrupt = saved;
+    *corrupt.last_mut().unwrap() ^= 1;
+    assert!(BackupArchive::from_bytes(&corrupt).is_err());
+    restarted
+        .save_if_due(
+            DAY + 172_800,
+            &reader,
+            SETTINGS,
+            destination("day-three.pfb"),
+        )
+        .unwrap()
+        .unwrap();
+    let interrupted = directory.join("day-three.pfb");
+    let bytes = std::fs::read(&interrupted).unwrap();
+    std::fs::write(&interrupted, &bytes[..bytes.len() - 1]).unwrap();
+
+    let mut discovered = DailyBackup::discover(&registry, &directory, 8 * 1024 * 1024).unwrap();
+    assert!(discovered
+        .save_if_due(DAY + 86_400, &reader, SETTINGS, destination("ignored.pfb"))
+        .unwrap()
+        .is_none());
+    assert!(discovered
+        .save_if_due(DAY + 172_800, &reader, SETTINGS, destination("retry.pfb"))
+        .unwrap()
+        .is_some());
+    assert!(matches!(
+        DailyBackup::discover(&registry, &directory, 0),
+        Err(BackupError::Io(error)) if error.kind() == std::io::ErrorKind::FileTooLarge
+    ));
+    let unreserved = RootRegistry::new(&[], &[&directory]).unwrap();
+    assert!(matches!(
+        DailyBackup::discover(&unreserved, &directory, 8 * 1024 * 1024),
+        Err(BackupError::Io(error)) if error.kind() == std::io::ErrorKind::PermissionDenied
+    ));
+}
