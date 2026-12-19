@@ -2,7 +2,7 @@
 
 [Vision](00-product/product-vision.md) · [Glossaire](glossary.md) · [Matrice](traceability-matrix.md) · [Plan](../action-plan/implementation-plan.md)
 
-Les 76 fiches ont des identifiants stables. MUST est impératif, SHOULD est prioritaire, COULD est optionnel et WON’T V1 est différé. Les cases des critères décrivent les vérifications à effectuer. Le plan mesure la réalisation. [REQ-SEC-001](11-non-functional/original-files-immutability.md) est impérative dans toutes les versions.
+Les 77 fiches ont des identifiants stables. MUST est impératif, SHOULD est prioritaire, COULD est optionnel et WON’T V1 est différé. Les cases des critères décrivent les vérifications à effectuer. Le plan mesure la réalisation. [REQ-SEC-001](11-non-functional/original-files-immutability.md) est impérative dans toutes les versions.
 
 
 ## Outillage de développement
@@ -87,6 +87,7 @@ Les 76 fiches ont des identifiants stables. MUST est impératif, SHOULD est prio
 - [REQ-UI-003 — Visionneuse et détails](08-user-interface/photo-viewer.md)
 - [REQ-UI-004 — Barre unique et filtres modifiables](08-user-interface/search-interface.md)
 - [REQ-UI-008 — Réglages de la photothèque](08-user-interface/settings.md)
+- [REQ-UI-009 — Association rapide et en masse des visages](08-user-interface/face-bulk-association.md)
 - [REQ-UI-006 — Chronologie](08-user-interface/timeline.md)
 
 ## Moteur IA

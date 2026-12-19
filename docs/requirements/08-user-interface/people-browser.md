@@ -22,6 +22,7 @@ Pour chaque personne connue, afficher les photos associées automatiquement dans
 
 ## Traçabilité
 
-- [Tâches](../../action-plan/implementation-plan.md) · INT-005, FAC-007, FAC-008, FAC-009
+- [Tâches](../../action-plan/implementation-plan.md) · INT-005, FAC-007, FAC-008, FAC-009 · [Plan d’association rapide](../../action-plan/plan-association-rapide-visages.md)
+- Complété par [REQ-UI-009 — Association rapide et en masse des visages](face-bulk-association.md)
 - ADR · [ADR-0002](../../adr/0002-rust-tauri-react.md), [ADR-0008](../../adr/0008-face-recognition.md), [ADR-0014](../../adr/0014-non-destructive-annotations.md)
 - [REQ-SEC-001 — Intégrité des originaux](../11-non-functional/original-files-immutability.md)

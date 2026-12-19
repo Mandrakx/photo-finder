@@ -15,6 +15,8 @@ Le mode parallèle prépare jusqu’à trois lots compatibles en worktrees isol�
 
 Le [plan du menu contextuel de la visionneuse](plan-menu-contextuel-visionneuse.md) détaille les travaux ouverts pour les favoris, les albums et l’identification sur la photo active.
 
+Le [plan d’association rapide et en masse des visages](plan-association-rapide-visages.md) détaille la refonte ergonomique de l’écran Personnes (sélection par balayage/lasso, barre flottante, rail latéral drag & drop et grille « À vérifier »).
+
 Pour enchaîner des jalons avec un contexte neuf, lancer depuis un terminal PowerShell 7 externe la commande suivante. [Guide du lanceur long](lancement-long.md) · [TODO parallèle](todo-priorites.md)
 
 ```powershell
