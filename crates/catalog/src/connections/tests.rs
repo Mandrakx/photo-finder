@@ -2610,6 +2610,53 @@ fn check_sface_album(reference: &[f32; 128], same: &[f32; 128], unknown: &[f32; 
     assert_eq!(review[0].face_id, "same");
     assert_eq!(review[0].display_name, "Camille");
 
+    // Dépasser la première vingtaine et inclure une génération incompatible.
+    writer
+        .write(|tx| {
+            for n in 0..22 {
+                let id = format!("copie-{n:02}");
+                add_photo(tx, &id)?;
+                tx.execute(
+                    "INSERT INTO face_regions VALUES
+                     (?1,?1,?1,1,'c1','yunet','2023mar',0,0.1,0.2,0.3,0.4,0.95)",
+                    [&id],
+                )?;
+                tx.execute(
+                    "INSERT INTO face_embeddings SELECT ?1,
+                     CASE WHEN ?2=21 THEN 'ancienne' ELSE generation END, vector
+                     FROM face_embeddings WHERE face_id='same'",
+                    (&id, n),
+                )?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let review_faces = |reader: &mut CatalogReader| {
+        reader
+            .face_review_items()
+            .unwrap()
+            .into_iter()
+            .map(|item| (item.face_id, item.display_name))
+            .collect::<Vec<_>>()
+    };
+    let expected: Vec<_> = (0..21)
+        .map(|n| format!("copie-{n:02}"))
+        .chain(std::iter::once("same".to_owned()))
+        .map(|id| (id, "Camille".to_owned()))
+        .collect();
+    assert_eq!(review_faces(&mut reader), expected);
+    writer
+        .write(|tx| tx.execute_batch("REINDEX face_embeddings_by_generation"))
+        .unwrap();
+    drop(reader);
+    drop(writer);
+    let mut writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(review_faces(&mut reader), expected);
+
     writer
         .write(|tx| {
             tx.execute(
@@ -2619,7 +2666,7 @@ fn check_sface_album(reference: &[f32; 128], same: &[f32; 128], unknown: &[f32; 
             Ok(())
         })
         .unwrap();
-    assert!(reader.face_review_items().unwrap().is_empty());
+    assert_eq!(review_faces(&mut reader), expected[..21]);
     assert_eq!(reader.sface_candidate("same").unwrap(), None);
     writer
         .write(|tx| {
