@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| FAC-002 | A0 | `19150b8` | `.worktrees/plan-exec-couverture` · alignement SFace, recette des repères et pilote WebView2 · fiche FAC-002 et registre | 2026-12-19 22:40 UTC | 12 000 | DONE · produit `922a20a`, recette WebView2 `93221aa`, mesures CPU et impact sur copies vérifiés. Réservation libérée. |
 | FAC-001 | A0 | `264a262` | `.worktrees/plan-exec-couverture` · `src-tauri/src/{gallery.rs,library_tests.rs}` · fiche FAC-001 et registre | 2026-12-19 22:10 UTC | 12 000 | DONE · `495273d`, mesures CPU et recettes sur copies validées. Réservation libérée. |
 | PLAN-EXEC-COUVERTURE | A0 | `1135594` | `.worktrees/plan-exec-couverture` · traçabilité, plan unique, table des lots, aperçu du lanceur et recettes | 2026-12-19 21:40 UTC | 24 000 | DONE · 78 exigences rapprochées, 79 fiches ouvertes reliées à la clôture, 22 préparations déclarées. Recettes séquentielle et interjalons Codex et Claude réussies sur dépôts synthétiques. Réservation libérée. |
 | U00.3 | A0 | `21bf6ec` | `task/u00.3` · `.worktrees/u00.1` · indexation des dossiers, worker ExifTool, contrat d’erreur, suivi et recette WebView2 | 2026-12-19 20:30 UTC | 12 000 | DONE · Produit `6aaf445` et recette `a166d71` intégrés sur main. Panne et reprise validées sur copies, réservation libérée. |

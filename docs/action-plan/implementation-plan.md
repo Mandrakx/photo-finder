@@ -153,7 +153,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Infrastructure IA](#lot-ai) | A3 | 10 / 11 | 91 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 5 / 12 | 42 % |
-| [Visages](#lot-fac) | A5 | 1 / 13 | 8 % |
+| [Visages](#lot-fac) | A5 | 2 / 13 | 15 % |
 | [Objets et scènes](#lot-obj) | A6 | 4 / 8 | 50 % |
 | [Géographie](#lot-geo) | A7 | 3 / 10 | 30 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
@@ -161,7 +161,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **83 / 161** | **52 %** |
+| **V1 uniquement** | A0 | **84 / 161** | **52 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -913,11 +913,14 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-002
 
-- [ ] **Aligner les visages détectés** · A5 · P0 · M · TODO
+- [x] **Aligner les visages détectés** · A5 · P0 · M · DONE
   - Prérequis — [FAC-001](#fac-001)
   - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Chaque zone correspond aux coordonnées de l’image affichée après orientation, du cadrage réduit au plein écran. Vérifier les cinq repères et le recadrage aligné sur des portraits inclinés, à différentes échelles.
-  - Preuve — À renseigner.
+  - Preuve — `922a20a` partage le recadrage 112 × 112 entre l’encodeur SFace et la recette. Sur main à `93221aa`, WebView2 a vérifié deux cadres sur le JPEG de groupe stocké en orientation EXIF 6, à l’ajustement, en plein écran, au retour et au zoom ×1,5, puis après redémarrage. L’amorçage Rust ignoré par défaut a passé dans le profil `int014a8445290dcba4eb882757c74ea1edb76`. Copies intactes aux deux passages et aucun original utilisé.
+  - Mesure — YuNet 2023mar CPU a renvoyé les cinq repères à −20°, 0° et +20° sur le portrait U03-C annoté, à 384 × 240 et 512 × 320. Écarts observés de 1,04 à 13,02 px dans les aperçus. Écart médian d’échantillonnage du recadrage par rapport au recadrage annoté de 3,17 à 13,20 px dans le portrait 512 × 320. Six recadrages exploitables par SFace, six vecteurs finis non nuls de 128 composantes. Les écarts mesurent la précision du détecteur sur un seul portrait à trois inclinaisons. La qualification des seuils de reconnaissance relève de FAC-003. Manifeste U03-C identique.
+  - Rejeu — Contrôles sous `target/plan-unique/controles`. Suite `worker/faces` (15 succès) dans `Integration-391068d3-7aa3-4e59-8427-d969c90b327a.log`. Ajouter `--inclined` à la commande U03-BR de [rejeu SFace](plan-action-unique.md#p0--rendre-la-détection-et-lidentification-utilisables), journal `Recette-750275b4-a2f1-487f-979d-7d6db35ce0b1.log`. Exécuter `qualify-gallery-webview.ps1 -FaceFixtures target/priorites/fac-001-b/fixtures -FrontendDist dist` avec les assets FAC-001, journal `Recette-c33cff5b-4cd4-4b9f-8d26-db54b1efac61.log`.
+  - Reprise — FAC-002 est disponible pour FAC-003, FAC-012 et la revue FAC-011. La recette U06.3 reste une session distincte après FAC-006 et FAC-011. Réservation FAC-002 libérée.
 
 ### FAC-003
 
