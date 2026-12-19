@@ -326,6 +326,9 @@ impl Library {
                 if job.is_none() && worker::has_sface_runtime() {
                     job = reader.next_background_job("sface")?;
                 }
+                if job.is_none() {
+                    job = reader.next_encoded_face_match()?;
+                }
                 if let Some(job) = job {
                     return Ok(Some(BackgroundWork::Job(job)));
                 }
@@ -362,7 +365,9 @@ impl Library {
                 };
                 let spec = worker::FACES;
                 let encoding = job.spec.operation == "sface";
+                let matching = job.spec.operation == "face-match";
                 if !encoding
+                    && !matching
                     && (job.spec.operation != spec.kind
                         || job.spec.configuration
                             != format!("{}/{}/cpu", spec.model, spec.model_version))
@@ -374,6 +379,14 @@ impl Library {
                 };
                 *model = RestSampler::default();
                 publish(&running);
+                if matching {
+                    if let Some(finished) =
+                        self.write_background_jobs(|w| w.advance_face_match(&running))?
+                    {
+                        publish(&finished);
+                    }
+                    return Ok(DispatchStep::NextBatch);
+                }
                 let finished = if encoding {
                     self.run_sface_batch(&running)?
                 } else {

@@ -94,6 +94,7 @@ fn upgrades_v11_profile_once_and_preserves_person_links() {
         assert_eq!(version, photo_finder_catalog::SCHEMA_VERSION);
         db.execute_batch(
             "BEGIN;
+            DROP TABLE face_match_scores;
             DROP TABLE unknown_face_group_result;
             DROP TABLE unknown_group_progress;
             DROP TABLE face_separations;
@@ -1748,6 +1749,54 @@ fn proposes_known_person_from_application_previews() {
     drop(library);
 
     let library = Library::open(&profile).unwrap();
+    let score_count = |lib: &Library| {
+        lib.reader()
+            .unwrap()
+            .snapshot(|tx| {
+                tx.query_row("SELECT count(*) FROM face_match_scores", [], |row| {
+                    row.get::<_, i64>(0)
+                })
+            })
+            .unwrap()
+    };
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let mut tick = 0;
+    library
+        .dispatch_profile_face_jobs(
+            dispatcher,
+            || {
+                tick += 1;
+                match tick {
+                    1 => opening - chrono::TimeDelta::milliseconds(20),
+                    2 => {
+                        let pending = library
+                            .reader()
+                            .unwrap()
+                            .next_encoded_face_match()
+                            .unwrap()
+                            .unwrap();
+                        assert_eq!(pending.attempts, 0);
+                        assert_eq!(score_count(&library), 0);
+                        assert!(library.dispatched_job_wait().unwrap().is_some());
+                        opening
+                    }
+                    _ => panic!("le rapprochement aurait dû terminer en un lot"),
+                }
+            },
+            |job| {
+                assert_eq!(job.spec.operation, "face-match");
+                if job.checkpoint.state == JobState::Completed {
+                    assert_eq!(job.checkpoint.completed, 2);
+                    assert_eq!(job.checkpoint.total, Some(2));
+                    wake.stop();
+                }
+            },
+        )
+        .unwrap();
+    drop(library);
+    let library = Library::open(&profile).unwrap();
+    assert_eq!(score_count(&library), 2);
     let read_face = |lib: &Library, name: &str| {
         let (photo, face) = &faces[name];
         let result = lib.face_detections(photo).ok().unwrap().unwrap();

@@ -77,6 +77,51 @@ const JOB_SELECT: &str = "SELECT job_id, source_id, operation, target_id, target
     run_now_sequence IS sequence FROM main.background_jobs";
 
 impl CatalogWriter {
+    /// Calcule au plus 128 scores et valide le point de reprise dans la même transaction.
+    pub fn advance_face_match(&mut self, running: &StoredJob) -> Result<Option<StoredJob>> {
+        self.write(|tx| {
+            let id = &running.spec.job_id;
+            let Some(job) = load_job(tx, id).optional()? else {
+                return Ok(None); // La référence a été réattribuée après admission.
+            };
+            if job.sequence != running.sequence || job.checkpoint.state != JobState::Running
+                || job.spec.operation != "face-match"
+            {
+                return Ok(None);
+            }
+            let reference = tx.query_row(
+                "SELECT r.photo_id,e.vector FROM current_face_regions r
+                 JOIN confirmed_face_people USING(face_id)
+                 JOIN face_embeddings e USING(face_id)
+                 WHERE r.face_id=?1 AND e.generation=?2 AND e.generation=?3",
+                (&job.spec.target_id, &job.spec.configuration, crate::SFACE_GENERATION),
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?)),
+            ).optional()?;
+            if let Some((photo, vector)) = reference {
+                let added = tx.execute(
+                    "INSERT INTO face_match_scores(job_id,face_id,score)
+                     SELECT ?1,r.face_id,sface_cosine(?2,e.vector)
+                     FROM current_face_regions r JOIN face_embeddings e USING(face_id)
+                     WHERE e.generation=?3 AND r.photo_id<>?4
+                       AND NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)
+                       AND NOT EXISTS (SELECT 1 FROM face_match_scores s WHERE s.job_id=?1 AND s.face_id=r.face_id)
+                     ORDER BY e.face_id LIMIT 128",
+                    (id, vector, crate::SFACE_GENERATION, photo),
+                )?;
+                tx.execute(
+                    "UPDATE background_jobs SET sequence=sequence+1, completed=completed+?2,
+                     state=CASE WHEN ?2=128 THEN 'queued' ELSE 'completed' END,
+                     total=CASE WHEN ?2<128 THEN completed+?2 END WHERE job_id=?1",
+                    (id, added),
+                )?;
+            } else {
+                tx.execute("UPDATE background_jobs SET state='failed', failed=1, sequence=sequence+1
+                            WHERE job_id=?1", [id])?;
+            }
+            load_job(tx, id).map(Some)
+        })
+    }
+
     /// Inscrit une opération ou renvoie celle qui possède déjà la même clé.
     pub fn enqueue_job(&mut self, job: &JobSpec) -> Result<StoredJob> {
         self.write(|transaction| {
@@ -277,6 +322,16 @@ impl CatalogWriter {
 impl CatalogReader {
     pub fn unfinished_face_jobs(&mut self) -> Result<Vec<StoredJob>> {
         self.unfinished_jobs(Some("faces"))
+    }
+
+    pub fn next_encoded_face_match(&mut self) -> Result<Option<StoredJob>> {
+        self.snapshot(|db| {
+            db.query_row(&format!(
+                "{JOB_SELECT} WHERE operation='face-match' AND state='queued' AND configuration=?1
+                 AND EXISTS (SELECT 1 FROM face_embeddings e WHERE e.face_id=target_id AND e.generation=?1)
+                 ORDER BY (run_now_sequence IS sequence) DESC, job_id LIMIT 1"
+            ), [crate::SFACE_GENERATION], read_job).optional()
+        })
     }
 
     pub fn unfinished_jobs(&mut self, operation: Option<&str>) -> Result<Vec<StoredJob>> {

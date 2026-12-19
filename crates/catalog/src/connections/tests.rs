@@ -2922,6 +2922,53 @@ fn gallery_intersects_confirmed_people_after_reopen() {
 }
 
 #[test]
+fn matching_resumes_at_the_next_unscored_portrait() {
+    use crate::{JobCheckpoint, JobState};
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let ids: Vec<_> = (0..129).map(|i| format!("target-{i:03}")).collect();
+    let mut faces = vec![("ref", "portrait", Some([1.0; 128]))];
+    faces.extend(
+        ids.iter()
+            .map(|id| (id.as_str(), "group", Some([1.0; 128]))),
+    );
+    seed_group_faces(&mut writer, &faces, Some("ref"));
+    let path = directory.join("catalogue-synthetique.sqlite3");
+    for expected in [128, 129] {
+        let job = reader.next_encoded_face_match().unwrap().unwrap();
+        let running = writer
+            .checkpoint_job(
+                &job.spec.job_id,
+                job.sequence,
+                JobCheckpoint {
+                    state: JobState::Running,
+                    ..job.checkpoint
+                },
+                &[],
+            )
+            .unwrap();
+        let result = writer.advance_face_match(&running).unwrap().unwrap();
+        assert_eq!(result.checkpoint.completed, expected);
+        assert!(writer.advance_face_match(&running).unwrap().is_none());
+        drop(writer);
+        writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+    }
+    assert!(reader.next_encoded_face_match().unwrap().is_none());
+    let scored: usize = reader
+        .snapshot(|tx| {
+            tx.query_row(
+                "SELECT count(*) FROM face_match_scores WHERE abs(score-1)<0.000001",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    assert_eq!(scored, 129);
+}
+
+#[test]
 fn confirmation_enqueues_matching_atomically_for_preencoded_faces() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
