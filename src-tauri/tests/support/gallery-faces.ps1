@@ -253,22 +253,32 @@ function Check-FacePairAlbum([int]$pass) {
         }
         Write-Output "PID $($process.Id) · parcours des deux confirmations en $($total.ElapsedMilliseconds) ms."
         $null = Named $app 'Aucune proposition à vérifier.'
+        (Get-Pattern (Named $app 'Léa') $toggle).Toggle()
+        Set-Field (Named $app 'Nouveau nom') 'Alice'
+        Click-Control (Named $app 'Renommer')
+        $null = Named $app 'Alice'
+        Click-Control (Named $app 'Voir les photos')
+        Check-FaceGalleryResults 'Alice avant fermeture' @('P1.png','P2.png')
         return
     }
 
-    foreach ($selection in 'Léa','Paul','ensemble') {
+    Click-Control (Named $app 'Photothèque')
+    Check-FaceGallerySearch 'Alice' @('P1.png','P2.png')
+    Check-FaceGallerySearch 'Léa' @()
+    $null = Named $app 'Aucune photo chargée ne correspond à ces critères.'
+    foreach ($selection in 'Alice','Paul','ensemble') {
         Click-Control (Named $app 'Personnes')
-        foreach ($name in 'Léa','Paul') {
+        foreach ($name in 'Alice','Paul') {
             $box = Get-Pattern (Named $app $name) $toggle
             $wanted = $selection -in $name,'ensemble'
             if (($box.Current.ToggleState -eq 'On') -ne $wanted) { $box.Toggle() }
         }
         if ($selection -eq 'ensemble') {
             Click-Control (Named $app 'Voir les photos communes')
-            Check-FaceGalleryResults 'Léa et Paul' @('P1.png')
+            Check-FaceGalleryResults 'Alice et Paul' @('P1.png')
         } else {
             Click-Control (Named $app 'Voir les photos')
-            $single = if ($selection -eq 'Léa') { 'P2.png' } else { 'P3.png' }
+            $single = if ($selection -eq 'Alice') { 'P2.png' } else { 'P3.png' }
             Check-FaceGalleryResults $selection @('P1.png',$single)
         }
     }

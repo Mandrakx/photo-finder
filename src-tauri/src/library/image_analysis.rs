@@ -120,6 +120,27 @@ impl Library {
         self.read_faces(photo_id, None)
     }
 
+    pub fn rename_person(&self, person_id: &str, display_name: &str) -> Result<(), PublicError> {
+        if display_name.trim().is_empty() {
+            return Err(PublicError::from_code("INVALID_REQUEST"));
+        }
+        let registry = self.registry.lock().map_err(|_| internal())?;
+        let _destination = registry
+            .application_root(&self.profile)
+            .map_err(|_| PublicError::from_code("UNSAFE_DESTINATION"))?;
+        let mut writer =
+            CatalogWriter::configure(self.storage.open_writer().map_err(|_| internal())?)
+                .map_err(|_| internal())?;
+        if writer
+            .rename_person(person_id, display_name)
+            .map_err(|_| internal())?
+        {
+            Ok(())
+        } else {
+            Err(PublicError::from_code("REVISION_CONFLICT"))
+        }
+    }
+
     pub fn face_person_options(
         &self,
     ) -> Result<Vec<photo_finder_catalog::PersonOption>, PublicError> {

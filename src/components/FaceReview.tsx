@@ -13,6 +13,31 @@ type ReviewItem = {
   availability: PhotoSummary['availability'];
 };
 
+function RenamePerson({ person, onSaved }: { person: PersonOption; onSaved: () => void }) {
+  const [name, setName] = useState(person.display_name);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  return <form className="flex flex-wrap items-center gap-2" onSubmit={async event => {
+    event.preventDefault();
+    if (busy || !name.trim() || name.trim() === person.display_name) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await invoke('rename_person', { personId: person.person_id, displayName: name.trim() });
+      onSaved();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }}>
+    <label>Nouveau nom <input value={name} disabled={busy} onChange={event => setName(event.target.value)} /></label>
+    <ActionButton type="submit" disabled={busy || !name.trim() || name.trim() === person.display_name}>Renommer</ActionButton>
+    {failed && <span role="alert">Le renommage a échoué.</span>}
+  </form>;
+}
+
 export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRevision, onFindPeople }: {
   faceDetection: FaceDetection;
   loadPreview?: LoadPhotoImage;
@@ -86,6 +111,8 @@ export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRe
               </label>
             </li>
           ))}</ul>}
+        {selectedPeople.length === 1 && <RenamePerson key={JSON.stringify([selectedPeople[0].person_id, selectedPeople[0].display_name])}
+          person={selectedPeople[0]} onSaved={() => setRevision(value => value + 1)} />}
         {selectedPeople.length > 0 && <ActionButton onClick={() => onFindPeople(selectedPeople)}>
           {selectedPeople.length === 1 ? 'Voir les photos' : 'Voir les photos communes'}
         </ActionButton>}

@@ -667,6 +667,18 @@ pub(crate) async fn face_review_items(window: WebviewWindow) -> Result<Vec<Value
 }
 
 #[tauri::command]
+pub(crate) async fn rename_person(
+    window: WebviewWindow,
+    person_id: String,
+    display_name: String,
+) -> Result<(), PublicError> {
+    with_library(window, move |library| {
+        library.rename_person(&person_id, &display_name)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn face_person_options(
     window: WebviewWindow,
 ) -> Result<Vec<photo_finder_catalog::PersonOption>, PublicError> {

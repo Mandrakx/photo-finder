@@ -74,6 +74,7 @@ fn main() -> tauri::Result<()> {
             gallery::analyze_photo_faces,
             gallery::assign_face_person,
             gallery::assign_unknown_faces,
+            gallery::rename_person,
             gallery::face_person_options,
             gallery::face_review_items,
             gallery::unknown_face_groups,

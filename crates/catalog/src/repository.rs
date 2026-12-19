@@ -175,6 +175,16 @@ pub enum CatalogChange<'a> {
 }
 
 impl CatalogWriter {
+    pub fn rename_person(&mut self, person_id: &str, display_name: &str) -> Result<bool> {
+        self.write(|tx| {
+            let count = tx.execute(
+                "UPDATE main.people SET display_name = ?2 WHERE person_id = ?1",
+                (person_id, display_name.trim()),
+            )?;
+            Ok(count != 0)
+        })
+    }
+
     /// Première confirmation explicite sur un cadre du fichier principal courant.
     /// Une répétition conserve la révision. Une réattribution exige une action distincte.
     pub fn confirm_face_person(

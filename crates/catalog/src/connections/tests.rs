@@ -483,9 +483,9 @@ fn searches_catalog_names_and_effective_text_without_reindexing_vectors() {
     assert_eq!(reader.search_text("  ", limit).unwrap().len(), 2);
 
     writer.rename_album("album", "Séjour").unwrap();
+    assert!(writer.rename_person("person1", " Éléonore ").unwrap());
     writer.write(|transaction| transaction.execute_batch(
-        "UPDATE people SET display_name = 'Éléonore' WHERE person_id = 'person1';
-         INSERT INTO photo_place_overrides VALUES ('p1', 'place2');
+        "INSERT INTO photo_place_overrides VALUES ('p1', 'place2');
          INSERT INTO corrections VALUES ('desc', 'p1', 'description', json_quote('Mémoire révisée'));",
     )).unwrap();
     for old in ["randonnee", "elodie", "orleans", "legende"] {
