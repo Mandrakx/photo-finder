@@ -21,6 +21,8 @@ Les suggestions de lieu pour les photos sans GPS restent en V2. La [revue des li
 
 ## Exécution et suivi
 
+- [Travaux ouverts sur le menu contextuel de la visionneuse](plan-menu-contextuel-visionneuse.md)
+
 Pour préparer les lots indépendants dans des worktrees distincts, ajouter `-Parallele` à la commande de lancement. Combiner avec `-Simulation` pour voir la sélection. Le lanceur lit les [réservations exécutables](implementation-parallele.md#lots-exécutables-par-le-lanceur) du plan parallèle et confie la revue et l’intégration à une seule session A0.
 
 **Consignes pour chaque session, y compris lors d’une reprise.** Le lanceur appelle Codex directement avec le fournisseur OpenAI, le modèle `gpt-6.2-sol` et un effort initial `medium`. Pour une écriture Git dans un worktree dont le répertoire administratif est protégé, utiliser dès le premier essai l’approbation prévue pour la commande Git précise. Garder les verrous et les permissions en place. Pour les recettes pytest du plan, utiliser `-p no:cacheprovider` afin d’éviter les écritures dans les caches inaccessibles. Le lot à livrer est le prochain critère observable, avec les mesures complémentaires et les vérifications déjà prévues pour ce critère.

@@ -13,6 +13,8 @@ Le mode parallèle prépare jusqu’à trois lots compatibles en worktrees isol�
 
 ## Lanceurs spécialisés
 
+Le [plan du menu contextuel de la visionneuse](plan-menu-contextuel-visionneuse.md) détaille les travaux ouverts pour les favoris, les albums et l’identification sur la photo active.
+
 Pour enchaîner des jalons avec un contexte neuf, lancer depuis un terminal PowerShell 7 externe la commande suivante. [Guide du lanceur long](lancement-long.md) · [TODO parallèle](todo-priorites.md)
 
 ```powershell
