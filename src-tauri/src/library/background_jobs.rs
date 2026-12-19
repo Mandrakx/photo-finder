@@ -278,7 +278,7 @@ impl Library {
         dispatcher: BackgroundDispatcher,
         python: &std::path::Path,
     ) -> io::Result<()> {
-        use crate::background_policy::{BackgroundPolicy, ComputeBackend};
+        use crate::background_policy::ComputeBackend;
         use crate::worker::scheduler::RestSampler;
 
         const CUDA_CHECK: &str = r#"
@@ -288,15 +288,16 @@ product = matrix @ matrix
 assert product.is_cuda and (product == 1024).all().item()
 "#;
 
-        let mut policy = BackgroundPolicy::from_profile(&self.profile)?;
         let mut sampler = RestSampler::default();
         self.dispatch_background_jobs(
             dispatcher,
             "synthetic-cuda",
             || chrono::Local::now().naive_local(),
             |now, job| {
-                if let Some(wait) = sampler.wait_for_backend(&mut policy, now, ComputeBackend::Gpu)
-                {
+                let wait = self.with_background_policy(|policy| {
+                    sampler.wait_for_backend(policy, now, ComputeBackend::Gpu)
+                })?;
+                if let Some(wait) = wait {
                     return Ok(DispatchStep::Waiting(wait));
                 }
                 let running = self.checkpoint_background_job(

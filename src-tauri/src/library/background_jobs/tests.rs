@@ -912,3 +912,112 @@ fn unavailable_gpu_wait_is_scoped_until_profile_switches_to_hours() {
     assert!(pending.contains(&faces[0]));
     assert_eq!(source_manifest(&fixture.source), before);
 }
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires PHOTO_FINDER_GPU_TEST_PYTHON with CUDA-enabled torch"]
+fn cuda_adopts_schedule_edit_while_face_job_stays_paused() {
+    use serde_json::json;
+    use std::{path::PathBuf, sync::Arc, thread, time::Duration};
+
+    let python = PathBuf::from(std::env::var_os("PHOTO_FINDER_GPU_TEST_PYTHON").unwrap());
+    let fixture = Fixture::new();
+    let before = source_manifest(&fixture.source);
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let (events, published) = std::sync::mpsc::channel();
+    let library = Arc::new(
+        Library::open_for_gallery(&fixture.profile, wake.clone(), move |job| {
+            if job.spec.operation == "synthetic-cuda" {
+                events.send(job.checkpoint).unwrap();
+            }
+        })
+        .unwrap(),
+    );
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let faces = library.reader().unwrap().unfinished_face_jobs().unwrap();
+    assert_eq!(faces.len(), 1);
+    let paused = library
+        .pause_face_job(&faces[0].spec.job_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(paused.checkpoint.state, JobState::Paused);
+    let usage = |enabled| {
+        serde_json::from_value(json!({
+            "enabled": enabled, "idleSeconds": u32::MAX, "cpuResume": 20, "cpuSuspend": 40,
+            "gpuResume": 10, "gpuSuspend": 30
+        }))
+        .unwrap()
+    };
+    library
+        .save_background_settings(false, None, Some(usage(true)))
+        .unwrap();
+    let gpu = library
+        .enqueue_background_job(
+            &JobSpec {
+                job_id: "matrix-batch".into(),
+                operation: "synthetic-cuda".into(),
+                source_id: "album".into(),
+                target_id: "matrix".into(),
+                target_revision: 1,
+                configuration: "cuda:0".into(),
+            },
+            &wake,
+        )
+        .unwrap();
+    let consumer = Arc::clone(&library);
+    let worker =
+        thread::spawn(move || consumer.dispatch_qualification_cuda_jobs(dispatcher, &python));
+    let started = Instant::now();
+    loop {
+        if let Some(wait) = library.dispatched_job_wait().unwrap() {
+            assert_eq!(wait.job_ids, vec![gpu.spec.job_id.clone()]);
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(30) && !worker.is_finished());
+        thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(
+        library.reader().unwrap().job(&gpu.spec.job_id).unwrap().as_ref(),
+        Some(&gpu)
+    );
+    let mut windows = Vec::new();
+    for day in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] {
+        windows.push(json!({"day":day,"start":"00:00","end":"12:00"}));
+        windows.push(json!({"day":day,"start":"12:00","end":"00:00"}));
+    }
+    library
+        .save_background_settings(
+            true,
+            Some(serde_json::from_value(json!(windows)).unwrap()),
+            Some(usage(false)),
+        )
+        .unwrap();
+    let timeout = Duration::from_secs(30);
+    assert_eq!(
+        published.recv_timeout(timeout).unwrap().state,
+        JobState::Running
+    );
+    let done = published.recv_timeout(timeout).unwrap();
+    assert_eq!(
+        (done.state, done.completed, done.total),
+        (JobState::Completed, 1, Some(1))
+    );
+    assert!(library.dispatched_job_wait().unwrap().is_none());
+    wake.stop();
+    worker.join().unwrap().unwrap();
+    drop(library);
+
+    let reopened = Library::open(&fixture.profile).unwrap();
+    assert!(matches!(
+        BackgroundPolicy::from_profile(&fixture.profile).unwrap(),
+        BackgroundPolicy::Hours(_)
+    ));
+    let mut reader = reopened.reader().unwrap();
+    let stored = reader.job(&gpu.spec.job_id).unwrap().unwrap();
+    assert_eq!((stored.checkpoint, stored.attempts), (done, 1));
+    assert_eq!(reader.job(&paused.spec.job_id).unwrap(), Some(paused));
+    assert_eq!(source_manifest(&fixture.source), before);
+}

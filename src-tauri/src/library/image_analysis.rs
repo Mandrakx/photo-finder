@@ -206,7 +206,10 @@ impl Library {
         }
     }
 
-    fn with_face_policy<T>(&self, read: impl FnOnce(&mut BackgroundPolicy) -> T) -> io::Result<T> {
+    pub(super) fn with_background_policy<T>(
+        &self,
+        read: impl FnOnce(&mut BackgroundPolicy) -> T,
+    ) -> io::Result<T> {
         let mut active = self
             .face_policy
             .lock()
@@ -221,7 +224,7 @@ impl Library {
         &self,
         now: NaiveDateTime,
     ) -> io::Result<Option<super::FaceScheduleWait>> {
-        let decision = self.with_face_policy(|policy| {
+        let decision = self.with_background_policy(|policy| {
             policy.evaluate(std::time::Instant::now(), now, ComputeBackend::Cpu)
         })?;
         use super::profile_schedule::FaceWaitCondition;
@@ -295,7 +298,7 @@ impl Library {
         ) -> Option<BatchWait>,
     ) -> io::Result<()> {
         self.dispatch_face_jobs_with_admission(dispatcher, local_now, publish, |model, now| {
-            self.with_face_policy(|policy| sample(model, policy, now))
+            self.with_background_policy(|policy| sample(model, policy, now))
         })
     }
 
