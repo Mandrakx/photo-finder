@@ -36,3 +36,14 @@ rustc-ice-*.txt
 
 # Sorties graphify locales.
 /graphify-out/
+
+# Local development state and generated Python files.
+/.serena/
+/.agents/
+/.codex/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example

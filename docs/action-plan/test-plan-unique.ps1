@@ -9,6 +9,8 @@ $docs = New-Item -ItemType Directory -Path "$fixture/docs/action-plan" -Force
 $bin = New-Item -ItemType Directory -Path "$fixture/bin" -Force
 $npm = New-Item -ItemType Directory -Path "$bin/node_modules/@openai/codex/bin" -Force
 Copy-Item "$PSScriptRoot/lancer-plan-unique.ps1","$PSScriptRoot/contexte-lot.ps1","$PSScriptRoot/controler-lot.ps1","$PSScriptRoot/pilotage-plan-unique.ps1" $docs
+Copy-Item "$PSScriptRoot/contexte-parallele.ps1" $docs
+'## Lots exécutables par le lanceur' | Set-Content "$docs/implementation-parallele.md"
 1..12 | ForEach-Object { '- [ ] **U{0:D2} — Résultat synthétique**' -f $_ } | Set-Content "$docs/plan-action-unique.md"
 '' | Set-Content "$docs/agent-coordination.md","$docs/implementation-plan.md"
 'target/' | Set-Content "$fixture/.gitignore"
@@ -102,7 +104,10 @@ try {
     & $launcher -Pause
     & $launcher
     Assert-Equal (Test-Path target/plan-unique/calls) $false
-    & $launcher -Reprendre
+    $startMessages = & $launcher -Reprendre -Parallele 6>&1
+    if (($startMessages | Out-String) -notmatch 'U01 · session codex démarrée · mode séquentiel, moins de deux lots compatibles') {
+        throw 'Démarrage séquentiel silencieux après une demande de préparation parallèle.'
+    }
     $rows = @(Get-Content target/plan-unique/mesures.jsonl | ConvertFrom-Json)
     Assert-Equal ($rows.effort -join ',') 'medium,medium,high,low'
     Assert-Equal $rows[2].usage.cache 70

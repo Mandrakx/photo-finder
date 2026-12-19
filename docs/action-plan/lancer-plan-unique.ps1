@@ -432,6 +432,11 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
             $stderr = $process.StandardError.BaseStream.CopyToAsync($errorLog)
             $process.StandardInput.WriteLine($mission)
             $process.StandardInput.Close()
+            $mode = if ($parallelBrief) { 'revue des propositions' }
+                elseif ($Parallele -and !$batch.Count) { 'mode séquentiel, moins de deux lots compatibles' }
+                elseif ($Parallele) { 'mode séquentiel, aucune proposition recevable' }
+                else { 'mode séquentiel' }
+            Write-Host "$lotId · session $Moteur démarrée · $mode"
             do {
                 if (Test-PlanStop) { throw "Arrêt demandé pendant $id. Travaux et journaux conservés : $report" }
                 $waitMs = [Math]::Min(1000, [Math]::Max(0, $nextMinute * 60000 - $clock.ElapsedMilliseconds))
@@ -439,8 +444,8 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
                 if ($clock.Elapsed.TotalMinutes -ge $nextMinute) {
                     $elapsed = $clock.Elapsed
                     $done = @(Get-ValidatedResults $id | Where-Object { $_ -notin $before })
-                    Write-Output ('{0:00}:{1:00}:{2:00} écoulées · résultats validés pendant le lot {3}' -f
-                        [int][Math]::Floor($elapsed.TotalHours), $elapsed.Minutes, $elapsed.Seconds, $done.Count)
+                    Write-Output ('{0:00}:{1:00}:{2:00} écoulées · {3} en cours · {4} résultat(s) validé(s) pour ce lot' -f
+                        [int][Math]::Floor($elapsed.TotalHours), $elapsed.Minutes, $elapsed.Seconds, $lotId, $done.Count)
                     $nextMinute = [Math]::Floor($clock.Elapsed.TotalMinutes) + 1
                     Publish-PlanState
                 }
