@@ -568,7 +568,7 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [IDX-011](#idx-011)
   - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-API-003](../requirements/12-interfaces/indexing-events.md), [REQ-NFR-005](../requirements/11-non-functional/reliability.md), [REQ-IDX-003](../requirements/01-indexing/filesystem-scanning.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md) · [ADR-0015](../adr/0015-background-jobs.md)
   - Résultat attendu — Le dernier lot validé est conservé après arrêt et un redémarrage ne le rejoue pas.
-  - Preuve — À renseigner.
+  - Preuve partielle — Préparation indexeur `ff269a3` intégrée. Suite indexeur `Integration-9a496876-a7f4-4d6d-881e-ff12c4a3d891.log`, suivi Node `Integration-9c058fea-8212-40a2-b367-9b12761e7740.log` et recette synthétique `Recette-09fe8873-21ee-42f5-957d-207f296f1d35.log`. Un point temporaire laissé avant le renommage ne valide aucun lot. Une publication sans point de reprise sera répétée et doit rester idempotente. Reprendre le raccordement Tauri par travail d’import, puis qualifier la pause persistante, la reprise explicite et le rattrapage du suivi après reconnexion.
 
 ### IDX-014
 
@@ -1559,7 +1559,7 @@ A11 · `crates/admin/ et packaging/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [AI-004](#ai-004), [AI-006](#ai-006)
   - Références — [REQ-ADM-005](../requirements/10-administration/installation.md) · [ADR-0029](../adr/0029-persistent-visual-inference.md), [ADR-0019](../adr/0019-windows-distribution.md)
   - Résultat attendu — Le processus démarre sans installation système de Python.
-  - Preuve — À renseigner.
+  - Preuve partielle — `611c39e`, release intégrée sur Windows x64 10.0.26300, paquet `target/d4release/release/bundle/nsis/Photo-Finder-x64-setup.exe`, SHA-256 `867D9F71EB4C947501619FF1C4787918AB39ED4C2253DC22A92B59977619148A`. Journaux de build `Integration-7cbac443-a318-4d7b-a4f0-e6d5248b5148.log` et d’empaquetage `Integration-d747dca0-6129-4d91-9833-dfd9b9185e69.log`. Recettes du runtime installé `Recette-94620205-9345-4925-a350-066fae64d659.log`, du transport Rust `Recette-883bed44-fc8d-44ac-92cd-e80cab515640.log` et du manifeste des 1 150 fichiers et du refus NSIS `Recette-ce46d48e-255f-4dbc-806f-2c4b0728af4d.log`. Poste de développement équipé de Python système. Aucune VM Hyper-V locale disponible. Reprendre avec une VM Windows x64 propre sans Python et exécuter le parcours galerie depuis le paquet installé.
 
 ### DIST-005
 
