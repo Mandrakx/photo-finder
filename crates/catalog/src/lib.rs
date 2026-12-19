@@ -25,7 +25,7 @@ pub use albums::Album;
 pub use annotations::{AnnotationEditError, TextEdit, TextEdits};
 pub use batch::{BatchEdits, SelectionEdit};
 pub use connections::{CatalogConnectionError, CatalogReader, CatalogWriter};
-pub use derived::{DerivedDatabase, DerivedDatabaseError};
+pub use derived::{DerivedDatabase, DerivedDatabaseError, DerivedRows, RebuildOutcome};
 pub use export::{AnnotationExport, AnnotationExportError, AnnotationFormat};
 pub use face_embeddings::{
     FaceGroupMember, FaceGroupMember as UnknownFacePortrait, FaceReviewItem, PendingFaceRegion,
