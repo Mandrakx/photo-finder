@@ -4,7 +4,7 @@ $fixture = Join-Path ([IO.Path]::GetTempPath()) ("photo-finder-vague-" + [guid]:
 $docs = New-Item -ItemType Directory -Path "$fixture/docs/action-plan" -Force
 $bin = New-Item -ItemType Directory -Path "$fixture/bin" -Force
 $npm = New-Item -ItemType Directory -Path "$bin/node_modules/@openai/codex/bin" -Force
-Copy-Item "$PSScriptRoot/lancer-plan-unique.ps1","$PSScriptRoot/contexte-lot.ps1","$PSScriptRoot/contexte-parallele.ps1" $docs
+Copy-Item "$PSScriptRoot/lancer-plan-unique.ps1","$PSScriptRoot/contexte-lot.ps1","$PSScriptRoot/contexte-parallele.ps1","$PSScriptRoot/pilotage-plan-unique.ps1" $docs
 $plan = "$docs/plan-action-unique.md"
 1..12 | ForEach-Object {
     '- [ ] **U{0:D2} — Résultat synthétique**' -f $_
@@ -110,6 +110,24 @@ try {
     if (!(Get-ChildItem .worktrees -Directory -Filter 'parallel-u01.3-*' | Where-Object {
         Test-Path (Join-Path $_.FullName 'src/outside.txt')
     })) { throw 'Proposition écartée non conservée.' }
+    $requestPath = Join-Path $fixture 'target/priority.json'
+    @{type='priorite'; criteres=@('U01.6')} | ConvertTo-Json | Set-Content -LiteralPath $requestPath
+    $priority = & $launcher -Demande $requestPath | ConvertFrom-Json
+    & $launcher -Avis $priority.id -Decision acceptee -Motif 'Lot indépendant dans la fixture.'
+    $before = & $launcher -Etat -Json | ConvertFrom-Json
+    if ($before.demandes[0].decision) { throw 'Priorité appliquée hors frontière.' }
+
+    $requestPath = Join-Path $fixture 'target/addition.json'
+    @{type='ajout'; criteres=@('U01.9'); objectif='Vérifier le suivi'; validation='Lire le rapport'
+        prerequis=@(); prioritaire=$false} | ConvertTo-Json | Set-Content -LiteralPath $requestPath
+    $addition = & $launcher -Demande $requestPath | ConvertFrom-Json
+    $lines = [Collections.Generic.List[string]]::new([IO.File]::ReadAllLines($plan))
+    $lines.Insert(9,"  - [ ] **U01.9** Vérifier le suivi. Lire le rapport. Demande $($addition.id)")
+    [IO.File]::WriteAllLines($plan,$lines)
+    git add -- $plan
+    git commit -qm 'Inscrire la demande synthétique'
+    if ($LASTEXITCODE) { throw 'Inscription synthétique impossible.' }
+    & $launcher -Avis $addition.id -Decision acceptee -Motif 'Critère inscrit dans le plan synthétique.'
     $env:PLAN_TEST_ARRET = '1'
     $child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-File',$launcher,'-Reprendre','-Parallele') -WorkingDirectory $fixture -PassThru -WindowStyle Hidden
     try {
@@ -119,6 +137,12 @@ try {
             if ($markers.Count -lt 3) { Start-Sleep -Milliseconds 100 }
         } while ($markers.Count -lt 3 -and [DateTime]::UtcNow -lt $deadline)
         if ($markers.Count -ne 3) { throw 'Les trois préparations de test ne démarrent pas.' }
+        $status = & $launcher -Etat -Json | ConvertFrom-Json
+        if (@($status.demandes | Where-Object { $_.decision.etat -eq 'acceptee' }).Count -ne 2) {
+            throw 'Décisions absentes après la frontière.'
+        }
+        if ($status.lots.'U01.6'.debut -gt $status.lots.'U01.1'.debut) { throw 'Nouvelle priorité ignorée.' }
+        if ('U01.9' -notin $status.attente.Id) { throw 'Nouvelle action absente de la file.' }
         $pidsToCheck = @($markers | ForEach-Object { [int](Get-Content $_.FullName) })
         & $launcher -Arreter
         if (!$child.WaitForExit(10000)) { throw "Le lanceur ne s'est pas arrêté." }

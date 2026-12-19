@@ -10,7 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
-| PLAN-EXEC-PILOTAGE | A0 | 533c494 | docs/action-plan/lancer-plan-unique.ps1, contexte-lot.ps1, contexte-parallele.ps1, nouveaux outils de pilotage et recettes ; docs/requirements/lanceur-plan-unique.md ; suivi | 2026-12-19 15:00 UTC | 30 000 | TODO · arrêt partiellement traité ; état consultable et demandes à implémenter |
+| PLAN-EXEC-PILOTAGE | A0 | 533c494 | lanceur, contexte, contrôleur, pilotage, recettes, spécification et ADR-0036 | 2026-12-19 15:00 UTC | 30 000 | DONE · état, priorités et ajouts examinés à la frontière, arrêt pendant une vague et un contrôle natif vérifiés sur dépôts synthétiques dans la branche dédiée |
 | PLAN-EXEC-LOTS | A0 | 232da09 | lanceur du plan unique, contrôles et consignes | 2026-12-19 10:50 UTC | 8 000 | DONE · recette sur dépôt synthétique, simulation U06 et vérification Git |
 | PLAN-EXEC-SOL | A0 | 3ae16ad | lancer-plan-unique.ps1 et ses consignes dans plan-action-unique.md | 2026-12-19 10:30 UTC | 3 000 | DONE · arguments, mission UTF-8 et rapport vérifiés sur dépôt synthétique |
 | U06-AX | A0 | dbd5f03 | runtime-check · catalogue (empreintes, travaux), worker Rust, analyse et recette Tauri, suivi FAC-011 | 2026-12-19 10:00 UTC | 10 000 | DONE · réservé à 09:46 UTC après U06-AS/AU/AV/AW, libéré à 09:53 UTC après validation Windows sur main en `9f7d7c0` |

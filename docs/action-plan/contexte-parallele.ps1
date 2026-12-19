@@ -49,7 +49,7 @@ function Get-PlanParallelBatch([string]$Jalon, [int]$Limit) {
     }
 
     $batch = [Collections.Generic.List[object]]::new()
-    foreach ($id in $criteria.Keys) {
+    foreach ($id in (Get-PlanOrder $Jalon).Id) {
         if (!$id.StartsWith("$Jalon.") -or $criteria[$id].Done) { continue }
         if (!$rows.Contains($id)) { break } # Une action non déclarée est une frontière séquentielle.
         $row = $rows[$id]
@@ -122,6 +122,9 @@ function Invoke-PlanParallelBatch($Batch, [string]$Level) {
             $info = New-PlanStartInfo $tree $report $Level
             $info.Environment['CARGO_TARGET_DIR'] = Join-Path $tree 'target'
             $info.Environment['CUDA_VISIBLE_DEVICES'] = '-1'
+            $tracking = Join-Path $planState.historique "$name-controles"
+            $info.Environment['PHOTO_FINDER_PLAN_CONTROLES'] = $tracking
+            $info.Environment['PHOTO_FINDER_PLAN_ARRET'] = $stopFile
             $outPath = [IO.Path]::ChangeExtension($report, '.stdout.log')
             $errPath = [IO.Path]::ChangeExtension($report, '.stderr.log')
             $end = [DateTimeOffset]::UtcNow.AddMinutes(30)
@@ -136,9 +139,11 @@ Si un changement hors réservation est nécessaire, arrête et explique la dépe
 Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la branche $branch. Décris résultats, commandes, limites et effet sur l'intégrité des originaux dans le rapport. A0 effectuera la revue et l'intégration.
 "@
             $run = [pscustomobject]@{
-                Lot=$lot; Tree=$tree; Report=$report; Deadline=$end; Process=$null; Out=$null; Err=$null; Streams=$null
+                Lot=$lot; Tree=$tree; Report=$report; Deadline=$end; Process=$null; Out=$null; Err=$null; Streams=$null; Candidate=$null; Tracking=$tracking
             }
             $runs.Add($run)
+            Set-PlanLot $lot.Id 'preparation' 'reserve' @{ objectif=$lot.Objective; chemins=$lot.Paths
+                base=$base; worktree=$tree; echeance=$end.ToString('o'); rapport=$report; stdout=$outPath; stderr=$errPath; controles=$tracking }
             $run.Out = [IO.File]::Create($outPath)
             $run.Err = [IO.File]::Create($errPath)
             $run.Process = [Diagnostics.Process]::Start($info)
@@ -148,28 +153,41 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
             )
             $run.Process.StandardInput.WriteLine($mission)
             $run.Process.StandardInput.Close()
+            Set-PlanLot $lot.Id 'preparation' 'en_cours'
             Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $($lot.Id) · préparation $branch · base $base · échéance $end · chemins $($lot.Paths -join ', ') · stdout $outPath · stderr $errPath" -Encoding utf8
         }
-        foreach ($run in $runs) {
+        $heartbeat = [Diagnostics.Stopwatch]::StartNew()
+        $pendingRuns = @($runs)
+        while ($pendingRuns.Count) {
             if (Test-PlanStop) { throw "Arrêt demandé pendant la revue de la vague. Worktrees et journaux conservés." }
-            do {
-                if (Test-PlanStop) { throw "Arrêt demandé pendant la vague. Worktrees et journaux conservés." }
-                $remaining = [Math]::Max(0, ($run.Deadline - [DateTimeOffset]::UtcNow).TotalMilliseconds)
-                $exited = $run.Process.WaitForExit([int][Math]::Min(1000, $remaining))
-            } until ($exited -or $remaining -le 0)
-            if (!$exited) {
-                $run.Process.Kill($true)
-                $run.Process.WaitForExit()
-                Write-Warning "$($run.Lot.Id) · budget de 30 min atteint. Worktree conservé : $($run.Tree)."
-                continue
+            foreach ($run in $pendingRuns) {
+                if (!$run.Process.HasExited -and [DateTimeOffset]::UtcNow -lt $run.Deadline) { continue }
+                try {
+                    if (!$run.Process.HasExited) {
+                        $run.Process.Kill($true)
+                        $run.Process.WaitForExit()
+                        throw 'Budget de 30 min atteint.'
+                    }
+                    $run.Streams.GetAwaiter().GetResult() | Out-Null
+                    $run.Candidate = Get-PlanCandidate $run $base
+                    Set-PlanLot $run.Lot.Id 'preparation' 'proposition'
+                } catch {
+                    Set-PlanLot $run.Lot.Id 'preparation' 'ecarte' @{ erreur=$_.Exception.Message; code=$run.Process.ExitCode }
+                    Write-Warning "$($run.Lot.Id) · proposition écartée. $_ Worktree conservé : $($run.Tree)."
+                }
             }
-            $run.Streams.GetAwaiter().GetResult() | Out-Null
-            try { Get-PlanCandidate $run $base }
-            catch { Write-Warning "$($run.Lot.Id) · proposition écartée. $_ Worktree conservé : $($run.Tree)." }
+            $pendingRuns = @($pendingRuns | Where-Object { $planState.lots[$_.Lot.Id].etat -eq 'en_cours' })
+            if ($heartbeat.Elapsed.TotalSeconds -ge 30) { Publish-PlanState; $heartbeat.Restart() }
+            if ($pendingRuns.Count) { Start-Sleep -Milliseconds 250 }
         }
+        foreach ($run in $runs) { if ($run.Candidate) { $run.Candidate } }
     } finally {
         foreach ($run in $runs) {
             if ($run.Process) {
+                if (Test-PlanStop) {
+                    try { Stop-TrackedPlanControls $run.Tracking }
+                    catch { Set-PlanLot $run.Lot.Id 'preparation' 'en_cours' @{ erreurNettoyage=$_.Exception.Message } }
+                }
                 if (!$run.Process.HasExited) { $run.Process.Kill($true); $run.Process.WaitForExit() }
                 $run.Process.Dispose()
             }

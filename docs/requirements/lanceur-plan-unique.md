@@ -2,7 +2,7 @@
 
 **Périmètre.** Outil de développement de Photo Finder sous Windows. Le lanceur conduit le plan U01 à U12, un lot à la fois, depuis la sélection du prochain résultat jusqu’au rapport de l’agent. Cette spécification décrit la version de référence `4856a10`. Elle complète les 76 exigences produit. [Plan piloté](../action-plan/plan-action-unique.md) · [Lanceur PowerShell](../action-plan/lancer-plan-unique.ps1)
 
-La section 9 décrit une évolution demandée, à implémenter et à qualifier ; elle ne décrit pas une capacité déjà disponible dans la version de référence.
+La section 9 décrit le pilotage ajouté par PLAN-EXEC-PILOTAGE.
 
 ## 1. Responsabilités et prérequis
 
@@ -146,9 +146,24 @@ La [recette parallèle](../action-plan/test-plan-parallele.ps1) vérifie la simu
 | Trois lots ordinaires sans résultat intégré, deux diagnostics consécutifs, diagnostic à effort fixe | Arrêt avec le motif propre à chaque cas. | Contrat à vérifier sur dépôt synthétique |
 | Appel réel au fournisseur | Le CLI authentifié peut exécuter le modèle avec l’effort demandé. | Dépend de l’installation et de l’accès de l’opérateur |
 
-## 9. Évolution demandée : consultation et pilotage pendant l’exécution
+## 9. Consultation et pilotage pendant l’exécution
 
-**Objectif.** Depuis une autre session Codex ou Claude, l’opérateur peut demander où en est le lanceur, comprendre ses erreurs, proposer un nouvel ordre pour les travaux non engagés ou ajouter une action, sans interrompre le travail engagé. La même interface locale est utilisable directement dans PowerShell ; aucun service distant ni fournisseur d’agent particulier n’est nécessaire. Les capacités et états décrits dans cette section restent à réaliser.
+Depuis une autre session Codex ou Claude, l’opérateur peut consulter le lanceur et déposer une demande. Les commandes suivantes s’exécutent depuis la racine du checkout qui a lancé le plan.
+
+```powershell
+$lanceur = '.\docs\action-plan\lancer-plan-unique.ps1'
+& $lanceur -Etat
+& $lanceur -Etat -Json
+& $lanceur -Demande chemin-vers-demande.json
+& $lanceur -Avis $id -Decision acceptee -Motif 'Conditions vérifiées par A0'
+& $lanceur -Arreter
+```
+
+Le fichier de priorité contient par exemple `{"type":"priorite","criteres":["U06.9","U06.8"]}`. Pour un ajout, renseigner `type: ajout`, un seul identifiant dans `criteres`, le texte `objectif`, le texte `validation`, le tableau `prerequis` et le booléen `prioritaire`. L’identifiant indique le jalon de rattachement. A0 inscrit l’action et sa recette dans le plan à un moment où aucune vague n’utilise le checkout. La ligne intégrée porte la mention `Demande <identifiant de la demande>`. Pour une préparation parallèle, A0 complète la table du plan parallèle avant l’avis.
+
+A0 désigne le coordinateur du dépôt. Sa session enregistre un avis motivé parmi `acceptee`, `differee` et `refusee` après revue. Le lanceur publie la décision à sa prochaine frontière, dans l’ordre des demandes. Une demande différée ou refusée peut être redéposée. L’ordre des jalons demeure celui du plan. Les priorités départagent les critères du jalon actif dont les dépendances déclarées sont satisfaites.
+
+L’état courant se trouve dans `target/plan-unique/etat.json`. Le champ `historique` pointe vers les événements de l’exécution. Les dossiers `demandes`, `avis` et `decisions` conservent les échanges, indépendamment de l’exécution. Après un arrêt demandé, inspecter les lots signalés, les worktrees et les opérations Git en cours, puis retirer le marqueur `target/plan-unique/arret` et relancer explicitement avec `-Reprendre`.
 
 ### État et diagnostic consultables
 

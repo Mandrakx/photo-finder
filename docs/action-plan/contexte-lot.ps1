@@ -9,7 +9,8 @@ function Get-LotBrief([string]$Id) {
         if ($inside -and $line -match '^## ') { break }
         if ($inside -and $line.Trim()) { $section.Add($line) }
     }
-    $critere = $section | Where-Object { $_ -match '^  - \[ \] \*\*U\d+\.\d+' } | Select-Object -First 1
+    $selected = Get-PlanOrder $Id | Select-Object -First 1
+    $critere = if ($selected) { "  - [ ] **$($selected.Id)** $($selected.Objective)" }
     $objectif = if ($critere) { $critere.Trim() } else { $section[0] }
     $preuves = @($section | Where-Object { $_ -match '^  - \*\*' } | Select-Object -Last 2)
     $fiches = @([regex]::Matches(($section[0] + ' ' + $objectif),'\b[A-Z]{2,5}-\d{3}\b').Value | Select-Object -Unique)
@@ -34,6 +35,7 @@ function Get-LotBrief([string]$Id) {
         $passation = "Extrait final de $($precedent.Name) : " + $passation.Substring($passation.Length - 3000)
     }
     [pscustomobject]@{
+        id=$(if ($selected) { $selected.Id } else { $Id })
         objectif=$objectif; prerequis=($preconditions -join "`n"); revision=$head; preuves=($preuves -join "`n")
         reservations=($actives -join "`n"); passation=$passation
     }

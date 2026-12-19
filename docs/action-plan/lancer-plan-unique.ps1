@@ -4,6 +4,12 @@ param(
     [Parameter(ParameterSetName='Simulation')][switch]$Simulation,
     [Parameter(Mandatory,ParameterSetName='Pause')][switch]$Pause,
     [Parameter(Mandatory,ParameterSetName='Arret')][switch]$Arreter,
+    [Parameter(Mandatory,ParameterSetName='Etat')][switch]$Etat,
+    [Parameter(ParameterSetName='Etat')][switch]$Json,
+    [Parameter(Mandatory,ParameterSetName='Demande')][string]$Demande,
+    [Parameter(Mandatory,ParameterSetName='Avis')][string]$Avis,
+    [Parameter(Mandatory,ParameterSetName='Avis')][ValidateSet('acceptee','differee','refusee')][string]$Decision,
+    [Parameter(Mandatory,ParameterSetName='Avis')][string]$Motif,
     [Parameter(ParameterSetName='Execution')][switch]$Reprendre,
     [Parameter(ParameterSetName='Simulation')]
     [Parameter(ParameterSetName='Execution')][switch]$Parallele,
@@ -56,6 +62,26 @@ if ($Parallele) { . (Join-Path $PSScriptRoot 'contexte-parallele.ps1') }
 $logs = Join-Path $repo 'target/plan-unique'
 $pauseFile = Join-Path $logs 'pause'
 $stopFile = Join-Path $logs 'arret'
+. (Join-Path $PSScriptRoot 'pilotage-plan-unique.ps1')
+if ($Etat) {
+    $snapshot = Get-PlanStatus
+    if ($Json) { $snapshot | ConvertTo-Json -Depth 16 }
+    else {
+        "Lanceur : $($snapshot.etat) · $($snapshot.actualise) · $($snapshot.revision)"
+        if ($snapshot.motif) { $snapshot.motif }
+        foreach ($lot in $snapshot.lots.Values) { "$($lot.id) · $($lot.phase) · $($lot.etat) · $($lot.objectif) · $($lot.worktree)" }
+        foreach ($item in $snapshot.attente) { "$($item.Id) · en attente · $($item.Objective)" }
+        foreach ($request in $snapshot.demandes) {
+            $status = if ($request.decision) { $request.decision.etat } else { 'recue' }
+            "$($request.id) · $($request.type) · $status · $($request.decision.motif)"
+        }
+        if ($snapshot.erreur) { $snapshot.erreur | ConvertTo-Json -Depth 8 }
+        if ($snapshot.historique) { "Historique : $($snapshot.historique)" }
+    }
+    return
+}
+if ($Demande) { Submit-PlanRequest ((Resolve-Path -LiteralPath $Demande).Path); return }
+if ($Avis) { Submit-PlanReview $Avis $Decision $Motif; return }
 if ($Arreter) {
     [void][IO.Directory]::CreateDirectory($logs)
     [IO.File]::WriteAllText($stopFile,"Arrêt demandé à $([DateTimeOffset]::UtcNow.ToString('o')). Vérifier les travaux interrompus avant reprise.")
@@ -123,8 +149,14 @@ $coord = Join-Path $repo 'target/priorites'
 [void][IO.Directory]::CreateDirectory($logs)
 [void][IO.Directory]::CreateDirectory($coord)
 $lock = [IO.File]::Open((Join-Path $coord 'session.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+$planState = $null
 try {
     if (Test-PlanStop) { throw "Arrêt précédent ou demandé : vérifier les worktrees et intégrations interrompus, puis retirer explicitement $stopFile avant reprise." }
+    $runId = [guid]::NewGuid().ToString('N')
+    $planState = [ordered]@{ version=1; id=$runId; pid=$PID; demarragePid=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks
+        etat='en_cours'; revision=(& git -C $repo rev-parse HEAD); lots=[ordered]@{}; valides=@(); erreur=$null
+        historique=(Join-Path $logs "executions/$runId") }
+    Publish-PlanState 'demarrage'
     if ($Reprendre -and (Test-Path -LiteralPath $pauseFile)) { Remove-Item -LiteralPath $pauseFile }
     $retry = 0
     $diagnostic = $false
@@ -135,11 +167,14 @@ try {
     $candidates = @()
     while ($pending = @(Get-Pending)) {
         if (Test-PlanStop) { throw "Arrêt demandé. Travaux conservés ; vérifier les worktrees avant reprise. Signal : $stopFile" }
-        if (Test-Path -LiteralPath $pauseFile) { Write-Output 'Plan en pause. Reprise avec -Reprendre.'; break }
+        if (Test-Path -LiteralPath $pauseFile) { $planState.etat='en_pause'; Write-Output 'Plan en pause. Reprise avec -Reprendre.'; break }
+        Invoke-PlanRequests
         $id = $pending[0].Matches[0].Groups['id'].Value
         $before = @(Get-ValidatedResults $id)
         $report = Join-Path $logs ("{0}-{1}-{2}.md" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'), $PID, $id)
         $brief = Get-LotBrief $id
+        $lotId = $brief.id
+        $planState.revision = $brief.revision
         $parallelBrief = ''
         if ($Parallele) {
             $batch = @(Get-PlanParallelBatch $id 3)
@@ -160,6 +195,11 @@ Tu es seul à intégrer. Lis le diff et utilise le rapport comme preuve à véri
             }
         }
         if (Test-PlanStop) { throw "Arrêt demandé avant la session A0. Travaux et journaux conservés : $logs" }
+        $phase = if ($parallelBrief) { 'revue_integration' } else { 'realisation_integration' }
+        foreach ($proposal in $planState.lots.Values | Where-Object etat -eq 'proposition') {
+            $proposal.phase = 'revue_integration'
+            $proposal.etat = 'en_cours'
+        }
         $mission = @"
 Tu es A0. Livre le résultat observable ci-dessous en une session, de la modification aux tests et à l’intégration locale sur main. Respecte AGENTS.md, les prérequis, le budget et les réservations. Reprends le worktree existant. Sources photo strictement en lecture seule. Pas de lanceur imbriqué.
 Objectif courant (prioritaire sur les anciennes passations) : $($brief.objectif)
@@ -176,6 +216,14 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         $process = $null
         $outPath = [IO.Path]::ChangeExtension($report, '.stdout.log')
         $errPath = [IO.Path]::ChangeExtension($report, '.stderr.log')
+        $controlTracking = Join-Path $planState.historique "$([IO.Path]::GetFileNameWithoutExtension($report))-controles"
+        $startInfo.Environment['PHOTO_FINDER_PLAN_CONTROLES'] = $controlTracking
+        $startInfo.Environment['PHOTO_FINDER_PLAN_ARRET'] = $stopFile
+        $preparation = if ($parallelBrief -and $planState.lots[$lotId]) { $planState.lots[$lotId].Clone() }
+        $planState.erreur = $null
+        Set-PlanLot $lotId $phase 'en_cours' @{ objectif=$brief.objectif; base=$brief.revision; worktree=$repo
+            chemins=@(); reservations=$brief.reservations; rapport=$report; stdout=$outPath; stderr=$errPath
+            controles=$controlTracking; preparation=$preparation }
         $outputLog = $errorLog = $null
         try {
             $outputLog = [IO.File]::Create($outPath)
@@ -195,14 +243,18 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
                     Write-Output ('{0:00}:{1:00}:{2:00} écoulées · actions accomplies {3}' -f
                         [int][Math]::Floor($elapsed.TotalHours), $elapsed.Minutes, $elapsed.Seconds, $done.Count)
                     $nextMinute = [Math]::Floor($clock.Elapsed.TotalMinutes) + 1
+                    Publish-PlanState
                 }
             } until ($exited)
             [Threading.Tasks.Task]::WhenAll($stdout, $stderr).GetAwaiter().GetResult() | Out-Null
             $exitCode = $process.ExitCode
         } finally {
             if ($process) {
-                if (!$process.HasExited) { $process.Kill($true); $process.WaitForExit() }
-                $process.Dispose()
+                try { if (Test-PlanStop) { Stop-TrackedPlanControls $controlTracking } }
+                finally {
+                    if (!$process.HasExited) { $process.Kill($true); $process.WaitForExit() }
+                    $process.Dispose()
+                }
             }
             if ($outputLog) { $outputLog.Dispose() }
             if ($errorLog) { $errorLog.Dispose() }
@@ -223,10 +275,18 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
             modele=$model; effort=$niveau; code=$exitCode; rapport=$reportState; valides=$newResults
             usage=$events.usage }
         Add-Content -LiteralPath (Join-Path $logs 'mesures.jsonl') -Value ($entry | ConvertTo-Json -Compress -Depth 4)
+        $planState.revision = $entry.fin
+        $planState.valides = @($planState.valides + $newResults | Sort-Object -Unique)
+        foreach ($finished in @($planState.lots.Values | Where-Object etat -eq 'en_cours')) {
+            $finished.etat = if ($finished.id -in $newResults) { 'valide' } else { 'non_valide' }
+        }
+        Publish-PlanState 'session terminee'
         if ($exitCode -ne 0) {
             $reason = if ($events.erreur) { $events.erreur } else { (Get-Content -LiteralPath $errPath -Tail 8) -join ' ' }
             if ($retry -eq 0 -and $reason -match '(?i)\b(429|502|503|504)\b|connection reset|stream disconnected|temporarily unavailable') {
                 $retry++
+                $planState.erreur = @{lot=$lotId; phase=$phase; code=$exitCode; motif=$reason; decision='relance'; stdout=$outPath; stderr=$errPath; rapport=$report}
+                Publish-PlanState 'incident transitoire'
                 Write-Warning "$summary · incident transitoire, une nouvelle tentative"
                 Start-Sleep -Seconds 2
                 continue
@@ -260,6 +320,18 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
             throw "Trois sessions sans nouveau résultat validé sur $id (dernier code $exitCode). Voir $logs."
         }
     }
+    if ($planState.etat -eq 'en_cours') { $planState.etat = 'terminee' }
+} catch {
+    if ($planState) {
+        $planState.etat = if (Test-PlanStop) { 'arretee' } else { 'erreur' }
+        $planState.erreur = @{motif=$_.Exception.Message; lot=$lotId; phase=$phase; code=$exitCode; decision=$planState.etat
+            stdout=$outPath; stderr=$errPath; rapport=$report; date=[DateTimeOffset]::UtcNow.ToString('o')}
+        foreach ($interrupted in $planState.lots.Values | Where-Object { $_.etat -in @('en_cours','reserve','proposition') }) {
+            $interrupted.etat = 'interrompu'
+        }
+    }
+    throw
 } finally {
-    $lock.Dispose()
+    try { if ($planState) { Publish-PlanState 'sortie' } }
+    finally { $lock.Dispose() }
 }

@@ -8,7 +8,7 @@ $fixture = Join-Path ([IO.Path]::GetTempPath()) ("photo-finder-plan-" + [guid]::
 $docs = New-Item -ItemType Directory -Path "$fixture/docs/action-plan" -Force
 $bin = New-Item -ItemType Directory -Path "$fixture/bin" -Force
 $npm = New-Item -ItemType Directory -Path "$bin/node_modules/@openai/codex/bin" -Force
-Copy-Item "$PSScriptRoot/lancer-plan-unique.ps1","$PSScriptRoot/contexte-lot.ps1","$PSScriptRoot/controler-lot.ps1" $docs
+Copy-Item "$PSScriptRoot/lancer-plan-unique.ps1","$PSScriptRoot/contexte-lot.ps1","$PSScriptRoot/controler-lot.ps1","$PSScriptRoot/pilotage-plan-unique.ps1" $docs
 1..12 | ForEach-Object { '- [ ] **U{0:D2} — Résultat synthétique**' -f $_ } | Set-Content "$docs/plan-action-unique.md"
 '' | Set-Content "$docs/agent-coordination.md","$docs/implementation-plan.md"
 'target/' | Set-Content "$fixture/.gitignore"
@@ -28,7 +28,13 @@ const path = require('path');
 const dir = path.dirname(report);
 if (process.env.PLAN_TEST_ARRET === '1') {
   fs.writeFileSync(path.join(dir, 'en-cours'), String(process.pid));
-  setInterval(() => {}, 1000);
+  const marker = path.join(dir, 'controle-actif');
+  const program = "require('fs').writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000)";
+  const script = './docs/action-plan/controler-lot.ps1';
+  const quote = value => "'" + value.replaceAll("'", "''") + "'";
+  const command = "& " + quote(script) + " -Phase Integration -Commande " + quote(process.execPath) +
+    " -Arguments @('-e'," + quote(program) + "," + quote(marker) + ")";
+  require('child_process').execFileSync(process.env.PLAN_TEST_PWSH, ['-NoProfile', '-Command', command]);
   return;
 }
 const file = path.join(dir,'calls');
@@ -78,21 +84,32 @@ try {
     try { & $check -Phase Cible -Commande $node -Arguments @('-e','process.exit(7)'); throw 'Échec ignoré.' }
     catch { if ($_.Exception.Message -notmatch 'Échec 7') { throw } }
     $env:PLAN_TEST_ARRET = '1'
+    $env:PLAN_TEST_PWSH = (Get-Process -Id $PID).Path
     $child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-File', $launcher) -WorkingDirectory $fixture -PassThru -WindowStyle Hidden
     try {
         $deadline = [DateTime]::UtcNow.AddSeconds(20)
-        while (!(Test-Path target/plan-unique/en-cours) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 100 }
-        if (!(Test-Path target/plan-unique/en-cours)) { throw 'La session de test ne démarre pas.' }
+        while (!(Test-Path target/plan-unique/controle-actif) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 100 }
+        if (!(Test-Path target/plan-unique/controle-actif)) { throw 'Le contrôle de test ne démarre pas.' }
         $codexPid = [int](Get-Content target/plan-unique/en-cours)
+        $controlPid = [int](Get-Content target/plan-unique/controle-actif)
+        $snapshot = & $launcher -Etat -Json | ConvertFrom-Json
+        Assert-Equal $snapshot.etat 'en_cours'
+        Assert-Equal $snapshot.lots.U01.etat 'en_cours'
+        Assert-Equal $snapshot.lots.U01.phase 'controle'
         & $launcher -Arreter
         if (!$child.WaitForExit(10000)) { throw "Le lanceur ne s'est pas arrêté." }
-        if (Get-Process -Id $codexPid -ErrorAction SilentlyContinue) { throw 'Le processus enfant est encore actif.' }
+        if (Get-Process -Id $codexPid,$controlPid -ErrorAction SilentlyContinue) { throw 'Un processus enfant est encore actif.' }
         if (!(Test-Path target/plan-unique/arret)) { throw 'Le signal persistant manque.' }
+        $snapshot = & $launcher -Etat -Json | ConvertFrom-Json
+        Assert-Equal $snapshot.etat 'arretee'
+        Assert-Equal $snapshot.lots.U01.etat 'interrompu'
+        Assert-Equal $snapshot.lots.U01.suiviControles[0].etat 'interrompu'
         try { & $launcher -Reprendre; throw 'Reprise après arrêt sans vérification acceptée.' }
         catch { if ($_.Exception.Message -notmatch 'Arrêt précédent ou demandé') { throw } }
     } finally {
         if (!$child.HasExited) { $child.Kill($true); $child.WaitForExit() }
         Remove-Item Env:PLAN_TEST_ARRET -ErrorAction SilentlyContinue
+        Remove-Item Env:PLAN_TEST_PWSH -ErrorAction SilentlyContinue
     }
     Write-Output "Recette réussie · $fixture"
 } finally { $env:PATH=$originalPath; Pop-Location }

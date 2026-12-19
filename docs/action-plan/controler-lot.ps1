@@ -44,8 +44,58 @@ if ($key) {
     # Un rejeu qui échoue invalide le succès précédent.
     if (Test-Path -LiteralPath $proof) { Remove-Item -LiteralPath $proof }
 }
-& $exe @Arguments *> $journal
-$code = $LASTEXITCODE
+$tracking = $env:PHOTO_FINDER_PLAN_CONTROLES
+if ($tracking) {
+    . (Join-Path $PSScriptRoot 'pilotage-plan-unique.ps1')
+    $trackingFile = Join-Path $tracking "$([guid]::NewGuid().ToString('N')).json"
+    $control = @{ phase=$Phase; etat='en_cours'; journal=$journal; worktree=$repo; revision=$revision
+        debut=[DateTimeOffset]::UtcNow.ToString('o') }
+}
+try {
+    if (!$tracking -or [IO.Path]::GetExtension($exe) -in @('.cmd','.bat')) {
+        if ($tracking) { Write-PlanJson $trackingFile $control }
+        & $exe @Arguments *> $journal
+        $code = $LASTEXITCODE
+    } else {
+        $info = [Diagnostics.ProcessStartInfo]::new($exe)
+        $info.WorkingDirectory = (Get-Location).Path
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        foreach ($arg in $Arguments) { $info.ArgumentList.Add($arg) }
+        $output = [IO.File]::Create($journal)
+        try {
+            $errStream = [IO.File]::Create("$journal.stderr")
+            try {
+                $native = [Diagnostics.Process]::Start($info)
+                $control.pid = $native.Id
+                $control.demarragePid = $native.StartTime.ToUniversalTime().Ticks
+                $control.stderr = "$journal.stderr"
+                Write-PlanJson $trackingFile $control
+                $stdoutCopy = $native.StandardOutput.BaseStream.CopyToAsync($output)
+                $stderrCopy = $native.StandardError.BaseStream.CopyToAsync($errStream)
+                while (!$native.WaitForExit(250)) {
+                    if (Test-Path -LiteralPath $env:PHOTO_FINDER_PLAN_ARRET) {
+                        $native.Kill($true)
+                        $native.WaitForExit()
+                        throw 'Contrôle interrompu sur demande.'
+                    }
+                }
+                [Threading.Tasks.Task]::WhenAll($stdoutCopy,$stderrCopy).GetAwaiter().GetResult()
+                $code = $native.ExitCode
+            } finally { $errStream.Dispose() }
+        } finally { $output.Dispose() }
+    }
+} finally {
+    if ($tracking) {
+        $control.code = $code
+        $control.etat = if ($null -eq $code -or (Test-Path -LiteralPath $env:PHOTO_FINDER_PLAN_ARRET)) {
+            'interrompu'
+        } elseif ($code) { 'erreur' } else { 'termine' }
+        Write-PlanJson $trackingFile $control
+    }
+}
 $record = [ordered]@{
     revision=$revision; repertoire=(Get-Location).Path; commande=$exe; arguments=$Arguments
     contexte=$ContexteStable; phase=$Phase; code=$code; journal=$journal
@@ -53,6 +103,7 @@ $record = [ordered]@{
 [IO.File]::WriteAllText("$journal.json",($record | ConvertTo-Json))
 if ($code) {
     Get-Content -LiteralPath $journal -Tail 16
+    if ($tracking) { Get-Content -LiteralPath "$journal.stderr" -Tail 16 }
     throw "Échec $code ($Phase, $revision) · $journal"
 }
 if ($key -and $key -eq (Get-ProofKey)) {
