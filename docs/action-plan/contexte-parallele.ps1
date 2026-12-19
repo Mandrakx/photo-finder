@@ -110,6 +110,7 @@ function Invoke-PlanParallelBatch($Batch, [string]$Level) {
     }
     $base = Invoke-PlanGit $repo @('rev-parse','HEAD')
     $wave = [guid]::NewGuid().ToString('N').Substring(0,12)
+    $waveClock = [Diagnostics.Stopwatch]::StartNew()
     $runs = [Collections.Generic.List[object]]::new()
     try {
         foreach ($lot in $Batch) {
@@ -144,8 +145,8 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
             $runs.Add($run)
             Set-PlanLot $lot.Id 'preparation' 'reserve' @{ objectif=$lot.Objective; chemins=$lot.Paths
                 base=$base; worktree=$tree; echeance=$end.ToString('o'); rapport=$report; stdout=$outPath; stderr=$errPath; controles=$tracking }
-            $run.Out = [IO.File]::Create($outPath)
-            $run.Err = [IO.File]::Create($errPath)
+            $run.Out = Open-PlanProcessLog $outPath
+            $run.Err = Open-PlanProcessLog $errPath
             $run.Process = [Diagnostics.Process]::Start($info)
             $run.Streams = [Threading.Tasks.Task]::WhenAll(
                 $run.Process.StandardOutput.BaseStream.CopyToAsync($run.Out),
@@ -154,6 +155,7 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
             $run.Process.StandardInput.WriteLine($mission)
             $run.Process.StandardInput.Close()
             Set-PlanLot $lot.Id 'preparation' 'en_cours'
+            Write-Host "$($lot.Id) · préparation Codex démarrée · échéance $($end.ToLocalTime().ToString('HH:mm:ss'))"
             Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $($lot.Id) · préparation $branch · base $base · échéance $end · chemins $($lot.Paths -join ', ') · stdout $outPath · stderr $errPath" -Encoding utf8
         }
         $heartbeat = [Diagnostics.Stopwatch]::StartNew()
@@ -161,6 +163,7 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
         while ($pendingRuns.Count) {
             if (Test-PlanStop) { throw "Arrêt demandé pendant la revue de la vague. Worktrees et journaux conservés." }
             foreach ($run in $pendingRuns) {
+                if (Test-PlanStop) { throw "Arrêt demandé pendant la préparation de la vague. Worktrees et journaux conservés." }
                 if (!$run.Process.HasExited -and [DateTimeOffset]::UtcNow -lt $run.Deadline) { continue }
                 try {
                     if (!$run.Process.HasExited) {
@@ -171,13 +174,26 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
                     $run.Streams.GetAwaiter().GetResult() | Out-Null
                     $run.Candidate = Get-PlanCandidate $run $base
                     Set-PlanLot $run.Lot.Id 'preparation' 'proposition'
+                    Write-Host "$($run.Lot.Id) · proposition prête pour la revue A0"
                 } catch {
                     Set-PlanLot $run.Lot.Id 'preparation' 'ecarte' @{ erreur=$_.Exception.Message; code=$run.Process.ExitCode }
                     Write-Warning "$($run.Lot.Id) · proposition écartée. $_ Worktree conservé : $($run.Tree)."
                 }
             }
             $pendingRuns = @($pendingRuns | Where-Object { $planState.lots[$_.Lot.Id].etat -eq 'en_cours' })
-            if ($heartbeat.Elapsed.TotalSeconds -ge 30) { Publish-PlanState; $heartbeat.Restart() }
+            if ($pendingRuns.Count -and $heartbeat.Elapsed.TotalSeconds -ge 30) {
+                Publish-PlanState
+                $states = foreach ($run in $runs) {
+                    $status = switch ($planState.lots[$run.Lot.Id].etat) {
+                        'proposition' { 'proposition prête' }
+                        'ecarte' { 'proposition écartée' }
+                        default { 'préparation en cours' }
+                    }
+                    "$($run.Lot.Id) $status"
+                }
+                Write-Host ('{0:hh\:mm\:ss} écoulées · {1}' -f $waveClock.Elapsed, ($states -join ' · '))
+                $heartbeat.Restart()
+            }
             if ($pendingRuns.Count) { Start-Sleep -Milliseconds 250 }
         }
         foreach ($run in $runs) { if ($run.Candidate) { $run.Candidate } }
