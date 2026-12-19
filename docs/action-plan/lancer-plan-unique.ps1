@@ -76,7 +76,8 @@ Si le jalon porte des critères numérotés, coche et intègre chaque critère a
         $startInfo.RedirectStandardError = $true
         $startInfo.StandardInputEncoding = $OutputEncoding
         $startInfo.Environment['PYTEST_ADDOPTS'] = ($env:PYTEST_ADDOPTS + ' -p no:cacheprovider').Trim()
-        foreach ($arg in @('launch','codex','exec','--approve-for-me','--cd',$repo,'--output-last-message',$report,'-')) {
+        $metadataTools = 'mcp_servers.edgee.disabled_tools=["setSessionGitRepo","setSessionName"]'
+        foreach ($arg in @('launch','codex','exec','--approve-for-me','-c',$metadataTools,'--cd',$repo,'--output-last-message',$report,'-')) {
             $startInfo.ArgumentList.Add($arg)
         }
         $process = $null
