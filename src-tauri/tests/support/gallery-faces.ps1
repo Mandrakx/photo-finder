@@ -59,6 +59,18 @@ function Check-AmbiguousFace([int]$pass) {
     Write-Output "PID $($process.Id) · temoin.png · visage 1 sans proposition et sans association."
 }
 
+function Check-UnknownPortraits([string]$heading, [string[]]$names) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $condition = [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $heading)
+    while (!$app.FindFirst($scope, $condition)) {
+        if ($timer.Elapsed.TotalSeconds -ge 90) { throw "Groupes inconnus : $heading introuvable." }
+        Click-Control (Named $app 'Actualiser les groupes')
+        Start-Sleep -Milliseconds 1000
+    }
+    foreach ($name in $names) { $null = Named $app "Portrait de $name · Visage 1" }
+    Write-Output "PID $($process.Id) · $heading · portraits affichés : $($names -join ', ')."
+}
+
 function Check-FaceAlbum([int]$pass) {
     if ($pass -eq 1) {
         New-FaceAlbumReference 'img1' 'Camille'
@@ -77,6 +89,7 @@ function Check-FaceAlbum([int]$pass) {
         $witness = @($items | Where-Object { $_.Current.Name -eq 'Camille · temoin.png · Visage 1' })
         if ($items.Count -ne 2 -or $witness.Count -ne 1) { throw 'Les deux propositions initiales de Camille sont attendues.' }
         Write-Output "PID $($process.Id) · temoin.png et la seconde vue sont proposés pour Camille."
+        Check-UnknownPortraits 'Groupe 1 · 2 visages · 2 photos' @('img6.png','temoin.png')
         Click-Control ($items | Where-Object { $_.Current.Name -ne $witness[0].Current.Name })
         $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
         $null = Named $viewer 'img6.png'
@@ -88,6 +101,7 @@ function Check-FaceAlbum([int]$pass) {
         $null = Named $status 'Dominique'
         Click-Control (Named $viewer 'Fermer')
         $null = Named $app 'Aucune proposition à vérifier.'
+        Check-UnknownPortraits 'Visages isolés (1)' @('temoin.png')
         Write-Output "PID $($process.Id) · img6.png découverte depuis Personnes, Camille confirmée puis corrigée en Dominique, liste vide."
         Click-Control (Named $app 'Photothèque')
         Check-AmbiguousFace $pass

@@ -72,6 +72,7 @@ fn main() -> tauri::Result<()> {
             gallery::assign_face_person,
             gallery::face_person_options,
             gallery::face_review_items,
+            gallery::unknown_face_groups,
             gallery::edit_personal_tag,
             gallery::set_personal_text,
             gallery::photo_thumbnail,

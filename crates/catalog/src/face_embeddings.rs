@@ -169,7 +169,53 @@ pub struct FaceReviewItem {
     pub name: String,
 }
 
+#[derive(Debug, serde::Serialize)]
+pub struct UnknownFacePortrait {
+    pub face_id: String,
+    pub detection_index: usize,
+    pub name: String,
+    #[serde(flatten)]
+    pub portrait: crate::FacePortrait,
+}
+
 impl CatalogReader {
+    /// Portraits et fichiers de la même révision que les groupes publiés.
+    pub fn unknown_group_portraits(&mut self) -> Result<Option<Vec<Vec<UnknownFacePortrait>>>> {
+        self.snapshot(|db| {
+            let Some(groups) = current_published_groups(db)? else {
+                return Ok(None);
+            };
+            let mut query = db.prepare(
+                "SELECT r.photo_id,r.detection_index,f.relative_path,r.x,r.y,r.width,r.height
+                 FROM face_regions r JOIN files f USING(file_id) WHERE r.face_id=?1",
+            )?;
+            let mut portraits = Vec::with_capacity(groups.len());
+            for group in groups {
+                let mut members = Vec::with_capacity(group.len());
+                for face_id in group {
+                    let member = query.query_row([&face_id], |row| {
+                        let path: String = row.get(2)?;
+                        Ok(UnknownFacePortrait {
+                            face_id: face_id.clone(),
+                            detection_index: row.get(1)?,
+                            name: path.rsplit('/').next().unwrap_or(&path).to_owned(),
+                            portrait: crate::FacePortrait {
+                                photo_id: row.get(0)?,
+                                x: row.get(3)?,
+                                y: row.get(4)?,
+                                width: row.get(5)?,
+                                height: row.get(6)?,
+                            },
+                        })
+                    })?;
+                    members.push(member);
+                }
+                portraits.push(members);
+            }
+            Ok(Some(portraits))
+        })
+    }
+
     pub fn face_review_items(&mut self) -> Result<Vec<FaceReviewItem>> {
         self.snapshot(|db| {
             let mut query = db.prepare(include_str!("statements/sface_candidate.sql"))?;
@@ -197,13 +243,7 @@ impl CatalogReader {
 
     /// None tant que le résultat publié ne correspond pas aux entrées courantes.
     pub fn completed_unknown_face_groups(&mut self) -> Result<Option<Vec<Vec<String>>>> {
-        self.snapshot(|db| {
-            let (ids, signature) = grouping_inputs(db)?;
-            if ids.is_empty() {
-                return Ok(Some(Vec::new()));
-            }
-            published_groups(db, &signature)
-        })
+        self.snapshot(|db| current_published_groups(db))
     }
 
     pub fn has_unknown_faces(&mut self) -> Result<bool> {
@@ -339,6 +379,14 @@ fn grouping_inputs(db: &Connection) -> Result<(Vec<String>, Vec<u8>)> {
         field(row.get_ref(1)?.as_str()?.as_bytes());
     }
     Ok((ids, hash.finalize().to_vec()))
+}
+
+fn current_published_groups(db: &Connection) -> Result<Option<Vec<Vec<String>>>> {
+    let (ids, signature) = grouping_inputs(db)?;
+    if ids.is_empty() {
+        return Ok(Some(Vec::new()));
+    }
+    published_groups(db, &signature)
 }
 
 fn published_groups(db: &Connection, signature: &[u8]) -> Result<Option<Vec<Vec<String>>>> {

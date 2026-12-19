@@ -1169,6 +1169,12 @@ fn unknown_groups_resume_between_admitted_face_batches() {
             .unwrap()
     };
     run(&library, 1);
+    assert!(library
+        .reader()
+        .unwrap()
+        .unknown_group_portraits()
+        .unwrap()
+        .is_none());
     assert_eq!(cursor(&library), (0, 1));
     assert_eq!(
         library
@@ -1183,6 +1189,33 @@ fn unknown_groups_resume_between_admitted_face_batches() {
     let library = Library::open(&fixture.profile).unwrap();
     assert_eq!(cursor(&library), (0, 1));
     run(&library, 2);
+    let groups = library
+        .reader()
+        .unwrap()
+        .unknown_group_portraits()
+        .unwrap()
+        .unwrap();
+    assert_eq!(groups.len(), 128);
+    for (group, expected_ids) in groups.iter().zip(&expected) {
+        assert_eq!(
+            group.iter().map(|m| &m.face_id).collect::<Vec<_>>(),
+            expected_ids.iter().collect::<Vec<_>>()
+        );
+        for member in group {
+            let file = &files[usize::from(member.detection_index == 128)].file;
+            assert_eq!(member.portrait.photo_id, file.photo_id);
+            assert!(file.relative_path.ends_with(&member.name));
+            assert_eq!(
+                (
+                    member.portrait.x,
+                    member.portrait.y,
+                    member.portrait.width,
+                    member.portrait.height
+                ),
+                (0.1, 0.1, 0.2, 0.2)
+            );
+        }
+    }
     assert_eq!(cursor(&library), (2, 2));
     assert_eq!(
         library

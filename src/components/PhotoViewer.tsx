@@ -43,13 +43,13 @@ type ViewerProps = {
   onClose: () => void;
 };
 
-function FacePortrait({ portrait, load }: { portrait: NonNullable<PersonOption['portrait']>; load: LoadPhotoImage }) {
+export function FacePortrait({ portrait, load, alt = 'Portrait' }: { portrait: NonNullable<PersonOption['portrait']>; load: LoadPhotoImage; alt?: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => load(portrait.photo_id, setUrl), [load, portrait.photo_id]);
   if (!url) return null;
   const { x, y, width, height } = portrait;
   const crop = `inset(${y * 100}% ${(1 - x - width) * 100}% ${(1 - y - height) * 100}% ${x * 100}%)`;
-  return <img alt="Portrait" className="h-12 w-12 object-contain" src={url} style={{ objectViewBox: crop }} />;
+  return <img alt={alt} className="h-12 w-12 object-contain" src={url} style={{ objectViewBox: crop }} />;
 }
 
 function FacePersonEditor({ personOptions, previousPersonId, proposal, loadPortrait, onAssign }: {

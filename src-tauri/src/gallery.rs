@@ -589,6 +589,20 @@ pub(crate) async fn analyze_photo_faces(
 }
 
 #[tauri::command]
+pub(crate) async fn unknown_face_groups(
+    window: WebviewWindow,
+) -> Result<Option<Vec<Vec<photo_finder_catalog::UnknownFacePortrait>>>, PublicError> {
+    with_library(window, |library| {
+        library
+            .reader()
+            .map_err(io_error)?
+            .unknown_group_portraits()
+            .map_err(|_| internal())
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn face_review_items(window: WebviewWindow) -> Result<Vec<Value>, PublicError> {
     with_library(window, |library| {
         let mut reader = library.reader().map_err(|_| internal())?;

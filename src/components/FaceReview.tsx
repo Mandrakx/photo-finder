@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { FaceDetection } from '../face-detection';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import { ActionButton } from './ActionButton';
+import { UnknownFaceGroups } from './UnknownFaceGroups';
 import { PhotoViewer } from './PhotoViewer';
 import type { PhotoSummary } from './VirtualPhotoGrid';
 
@@ -36,34 +37,37 @@ export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRe
 
   const selected = index !== null && items ? items[index] : null;
   return (
-    <section aria-labelledby="face-review-title" className="grid gap-3">
-      <header className="flex items-center gap-3">
-        <h2 id="face-review-title" className="text-lg font-semibold">À vérifier</h2>
-        <ActionButton onClick={() => setRevision((value) => value + 1)}>Actualiser les propositions</ActionButton>
-      </header>
-      {failed ? <p role="alert">Les propositions sont indisponibles.</p>
-        : !items ? <p role="status">Recherche des visages…</p>
-        : items.length === 0 && <p role="status">Aucune proposition à vérifier.</p>}
-      {items && items.length > 0 && (
-        <ul className="grid gap-2">
-          {items.map(({ face }, position) => (
-            <li key={face.face_id}>
-              <ActionButton onClick={() => setIndex(position)}>
-                {face.display_name} · {face.name} · Visage {face.detection_index + 1}
-              </ActionButton>
-            </li>
-          ))}
-        </ul>
-      )}
-      {selected && items && index !== null && (
-        <PhotoViewer key={selected.face.face_id}
-          photo={{ id: selected.face.photo_id, title: selected.face.name,
-            availability: selected.availability, thumbnailRef: selected.face.photo_id }}
-          initialFaceId={selected.face.face_id} loadPreview={loadPreview}
-          loadThumbnail={loadThumbnail} faceDetection={faceDetection}
-          index={index} count={items.length} onClose={() => setIndex(null)}
-          onStep={(step) => setIndex(Math.max(0, Math.min(items.length - 1, index + step)))} />
-      )}
-    </section>
+    <div className="grid gap-4">
+      <section aria-labelledby="face-review-title" className="grid gap-3">
+        <header className="flex items-center gap-3">
+          <h2 id="face-review-title" className="text-lg font-semibold">À vérifier</h2>
+          <ActionButton onClick={() => setRevision((value) => value + 1)}>Actualiser les propositions</ActionButton>
+        </header>
+        {failed ? <p role="alert">Les propositions sont indisponibles.</p>
+          : !items ? <p role="status">Recherche des visages…</p>
+          : items.length === 0 && <p role="status">Aucune proposition à vérifier.</p>}
+        {items && items.length > 0 && (
+          <ul className="grid gap-2">
+            {items.map(({ face }, position) => (
+              <li key={face.face_id}>
+                <ActionButton onClick={() => setIndex(position)}>
+                  {face.display_name} · {face.name} · Visage {face.detection_index + 1}
+                </ActionButton>
+              </li>
+            ))}
+          </ul>
+        )}
+        {selected && items && index !== null && (
+          <PhotoViewer key={selected.face.face_id}
+            photo={{ id: selected.face.photo_id, title: selected.face.name,
+              availability: selected.availability, thumbnailRef: selected.face.photo_id }}
+            initialFaceId={selected.face.face_id} loadPreview={loadPreview}
+            loadThumbnail={loadThumbnail} faceDetection={faceDetection}
+            index={index} count={items.length} onClose={() => setIndex(null)}
+            onStep={(step) => setIndex(Math.max(0, Math.min(items.length - 1, index + step)))} />
+        )}
+      </section>
+      <UnknownFaceGroups loadThumbnail={loadThumbnail} importRevision={importRevision} viewing={viewing} />
+    </div>
   );
 }
