@@ -1375,8 +1375,8 @@ fn face_cpu_search_and_suspension_between_batches() {
 
 #[test]
 fn unknown_groups_resume_between_admitted_face_batches() {
-    use crate::worker::scheduler::{BackgroundDispatcher, BatchWait};
-    use std::cell::Cell;
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use serde_json::json;
 
     let fixture = Fixture::new();
     let setup = RootRegistry::new(&[], &[]).unwrap();
@@ -1427,34 +1427,34 @@ fn unknown_groups_resume_between_admitted_face_batches() {
     let expected = library.reader().unwrap().unknown_face_groups(&ids).unwrap();
     assert_eq!(expected[0], ["id000", "id128"]);
 
-    let run = |lib: &Library, admitted: usize| {
+    let windows = json!([{"day":"Mon","start":"22:00","end":"07:00"}]);
+    library
+        .save_background_schedule(true, Some(serde_json::from_value(windows).unwrap()))
+        .unwrap();
+    let opening = chrono::NaiveDate::from_ymd_opt(2026, 12, 21)
+        .unwrap()
+        .and_hms_opt(22, 0, 0)
+        .unwrap();
+    let closing = opening + chrono::TimeDelta::hours(9);
+    let run = |lib: &Library, times: &[chrono::NaiveDateTime]| {
         let dispatcher = BackgroundDispatcher::default();
         let wake = dispatcher.waker();
-        let attempts = Cell::new(0);
-        let mut ticks = 0;
-        lib.dispatch_profile_face_jobs_with_sampler(
+        let mut ticks = times.iter().copied();
+        lib.dispatch_profile_face_jobs(
             dispatcher,
             || {
-                ticks += 1;
-                assert!(ticks <= admitted + 1);
-                // Réveils déterministes, y compris si aucun travail n'est sélectionné.
-                if ticks == admitted + 1 {
+                let now = ticks.next().expect("unexpected dispatch");
+                if ticks.len() == 0 {
                     wake.stop();
                 } else {
                     wake.notify();
                 }
-                chrono::Local::now().naive_local()
+                now
             },
             |_| panic!("unexpected inference"),
-            |_, _, _| {
-                let attempt = attempts.get();
-                attempts.set(attempt + 1);
-                // Refuser le dernier passage pour contrôler la frontière du bloc.
-                (attempt == admitted).then_some(BatchWait::WorkerBusy)
-            },
         )
         .unwrap();
-        assert_eq!(attempts.get(), admitted + 1);
+        assert_eq!(ticks.len(), 0);
     };
     let cursor = |lib: &Library| {
         lib.reader()
@@ -1468,7 +1468,7 @@ fn unknown_groups_resume_between_admitted_face_batches() {
             })
             .unwrap()
     };
-    run(&library, 1);
+    run(&library, &[closing - chrono::TimeDelta::seconds(1), closing]);
     assert!(library
         .reader()
         .unwrap()
@@ -1488,7 +1488,10 @@ fn unknown_groups_resume_between_admitted_face_batches() {
 
     let library = Library::open(&fixture.profile).unwrap();
     assert_eq!(cursor(&library), (0, 1));
-    run(&library, 2);
+    run(&library, &[closing + chrono::TimeDelta::minutes(1)]);
+    assert_eq!(cursor(&library), (0, 1));
+    let next_opening = opening + chrono::TimeDelta::weeks(1);
+    run(&library, &[next_opening, next_opening, next_opening]);
     let groups = library
         .reader()
         .unwrap()
