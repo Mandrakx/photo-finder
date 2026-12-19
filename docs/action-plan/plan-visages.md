@@ -60,9 +60,9 @@ Dans `library/image_analysis.rs`, le répartiteur facial consulte la politique d
 | Rapprochement | U06-S à V suivent les demandes jusqu’aux scores publiés puis à la proposition visible dans la liste déjà ouverte. |
 | Regroupement des inconnus | U06-W exerce `advance_unknown_face_groups` via le répartiteur ordinaire. Sur 129 cadres synthétiques, un bloc termine avant 7 h. Le curseur (0, 1) reste identique à la fermeture puis après réouverture du profil hors plage. À l’ouverture suivante, le curseur atteint (2, 2) et les 128 groupes attendus sont publiés. |
 
-Le regroupement avance par curseur, sans identifiant de tâche dans `dispatch_selected_jobs` pour afficher son motif d’attente. Les commandes de galerie pour les objets et l’encodage SigLIP passent par `interactive_model` puis directement par l’inférence. Ce verrou sérialise les modèles sans appliquer la politique du profil. La recette matricielle CUDA qualifie un second calcul intensif du pilote. Le raccordement des opérations de galerie reste ouvert au titre d’AI-011.
+U06-X a raccordé RT-DETR à la file persistante. Le répartiteur applique la politique du fournisseur configuré (CPU ou DirectML). La recette Windows observe les régions publiées dans la visionneuse après ouverture du créneau sur DirectML. U06-Y couvre la commande SigLIP CPU et la persistance des vecteurs après réouverture. Le frontend reste à raccorder pour proposer cette commande. La recette matricielle CUDA qualifie un second calcul intensif du pilote.
 
-Depuis U06-X (`6aa20fb`), la visionneuse soumet RT-DETR à la file persistante. Le répartiteur applique la politique correspondant au fournisseur configuré (CPU ou DirectML). La recette sur DirectML couvre les horaires et la publication après attente. La commande d’encodage SigLIP reste à raccorder. [Preuves U06](plan-action-unique.md).
+U06-Z expose la décision du répartiteur pour le regroupement dans Indexation. Le panneau peut ainsi afficher sa prochaine ouverture même quand la file des demandes individuelles est vide. [Preuves U06](plan-action-unique.md)
 
 ## Ordre de livraison
 
