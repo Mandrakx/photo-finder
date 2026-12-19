@@ -82,6 +82,8 @@ fn upgrades_v11_profile_once_and_preserves_person_links() {
         assert_eq!(version, photo_finder_catalog::SCHEMA_VERSION);
         db.execute_batch(
             "BEGIN;
+            DROP VIEW current_face_regions;
+            DROP TABLE face_embeddings;
             DROP TABLE rejected_face_people;
             DROP TABLE confirmed_face_people;
             DROP TABLE face_regions;
