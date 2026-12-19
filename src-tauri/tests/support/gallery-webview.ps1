@@ -171,8 +171,10 @@ if ($ScheduledObjectsRoot) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'pause.jpg')
     }
 } elseif ($AdjacentIndex) {
+    $adjacentFolder = 'JPEG de recette'
+    $copies = New-Item -ItemType Directory -Path (Join-Path $source.FullName $adjacentFolder)
     foreach ($name in 'vision-horizon.jpg','vision-portrait.jpg') {
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "../fixtures/$name") -Destination $source.FullName
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "../fixtures/$name") -Destination $copies.FullName
     }
 } elseif ($FolderTree) {
     foreach ($name in 'Inclus','Exclus') {
@@ -387,8 +389,9 @@ function Check-Gallery {
 }
 
 function Invoke-AdjacentIndex {
-    $root = Get-Pattern (Named $app "Indexer $($source.FullName)") ([Windows.Automation.TogglePattern]::Pattern)
-    if ($root.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { $root.Toggle() }
+    Click-Control (Named $app $source.FullName)
+    $selection = Get-Pattern (Named $app "Indexer $adjacentFolder") ([Windows.Automation.TogglePattern]::Pattern)
+    if ($selection.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { $selection.Toggle() }
     Click-Control (Named $app 'Indexer la sélection')
     $null = Named $app '2 photos vérifiées' 90
     $null = Named $app 'Indexation terminée.'
@@ -419,6 +422,7 @@ function Assert-IndexCounts([int]$indexed, [int]$unchanged) {
 function Check-AdjacentPhotos {
     Click-Control (Named $app 'Dossiers')
     Click-Control (Named $app $source.FullName)
+    Click-Control (Named $app $adjacentFolder)
     $null = Named $app 'vision-horizon.jpg'
     $null = Named $app 'vision-portrait.jpg'
     Click-Control (Named $app 'Photothèque')

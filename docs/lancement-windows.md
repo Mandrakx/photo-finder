@@ -36,8 +36,9 @@ Sous Windows x64, définissez `PHOTO_FINDER_METADATA_RUNTIME` sur un dossier `wo
 $env:PHOTO_FINDER_METADATA_RUNTIME = 'C:/chemin/worker-runtime'
 $env:PHOTO_FINDER_FACE_ASSETS = 'C:/chemin/face-assets'
 npm run build
-cargo build --offline --locked --target-dir target/recette-index --bin photo-finder
+$env:CARGO_TARGET_DIR = 'target/recette-index'
+cargo build --offline --locked --bin photo-finder
 pwsh -NoProfile -File src-tauri/tests/qualify-gallery-webview.ps1 -IndexingExecutable target/recette-index/debug/photo-finder.exe
 ```
 
-Cargo copie les composants de métadonnées dans `worker-runtime`, à côté du binaire. La recette vérifie les fichiers attendus, enregistre un dossier de deux copies de JPEG synthétiques dans un profil sans catalogue, puis sélectionne ce dossier dans l’arbre. Elle contrôle les vignettes dans la galerie, puis rouvre le profil et vérifie que les deux photos sont déjà à jour au second passage. Utilisez une sortie Cargo neuve pour changer de version du runtime.
+Cargo copie les composants de métadonnées dans `worker-runtime`, à côté du binaire. La recette vérifie les fichiers attendus, enregistre un dossier de deux copies de JPEG synthétiques dans un profil sans catalogue, puis sélectionne le sous-dossier contenant les copies dans l’arbre. Elle contrôle les vignettes dans la galerie, puis rouvre le profil et vérifie que les deux photos sont déjà à jour au second passage. Utilisez une sortie Cargo neuve pour changer de version du runtime.
