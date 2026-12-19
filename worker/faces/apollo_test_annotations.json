@@ -1,0 +1,22 @@
+[
+  {
+    "file": "S69-31739.jpg",
+    "sha256": "dc2b34c63550b50f4b62f49757b7d9d580bee50d6ae049163c751c4be537d5b4",
+    "partition": "test",
+    "event": "apollo11-crew-portrait-may-1969",
+    "faces": [
+      {"person": "neil-armstrong", "role": "reference", "box": [123, 170, 186, 250]},
+      {"person": "michael-collins", "role": "reference", "box": [278, 79, 340, 152]},
+      {"person": "buzz-aldrin", "role": "reference", "box": [436, 177, 503, 255]}
+    ]
+  },
+  {
+    "file": "as11-37-5528.jpg",
+    "sha256": "de1152e72233e0fcec2b472c299a9c17dbf4d673cc664a9b14dc91085d61deb6",
+    "partition": "test",
+    "event": "apollo11-lunar-module-after-eva-july-1969",
+    "faces": [
+      {"person": "neil-armstrong", "role": "query", "box": [226, 186, 386, 403]}
+    ]
+  }
+]
