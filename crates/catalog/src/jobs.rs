@@ -206,11 +206,21 @@ impl CatalogWriter {
     }
 
     pub fn run_face_job_now(&mut self, job_id: &str) -> Result<Option<StoredJob>> {
+        self.grant_scheduled_job(job_id, None)
+    }
+
+    /// A dispatched wait identifies one queued sequence. Face detection can
+    /// also be requested from any queued card, before the dispatcher selects it.
+    pub fn grant_scheduled_job(
+        &mut self,
+        job_id: &str,
+        waiting_sequence: Option<i64>,
+    ) -> Result<Option<StoredJob>> {
         self.write(|tx| {
             let changed = tx.execute(
                 "UPDATE main.background_jobs SET run_now_sequence=sequence
-                 WHERE job_id=?1 AND operation='faces' AND state='queued'",
-                [job_id],
+                 WHERE job_id=?1 AND state='queued' AND (operation='faces' OR sequence=?2)",
+                params![job_id, waiting_sequence],
             )?;
             if changed == 0 {
                 return Ok(None);
@@ -311,14 +321,12 @@ impl CatalogReader {
             if let Some(running) = first(JobState::Running)? {
                 return Ok(Some(running));
             }
-            if operation == "faces" {
-                let mut granted = connection.prepare_cached(&format!(
-                    "{JOB_SELECT} WHERE operation='faces' AND state='queued'
-                     AND run_now_sequence=sequence ORDER BY job_id LIMIT 1"
-                ))?;
-                if let Some(job) = granted.query_row([], read_job).optional()? {
-                    return Ok(Some(job));
-                }
+            let mut granted = connection.prepare_cached(&format!(
+                "{JOB_SELECT} WHERE operation=?1 AND state='queued'
+                 AND run_now_sequence=sequence ORDER BY job_id LIMIT 1"
+            ))?;
+            if let Some(job) = granted.query_row([operation], read_job).optional()? {
+                return Ok(Some(job));
             }
             if let Some(photo_id) = open_photo {
                 let mut preferred = connection.prepare_cached(&format!(

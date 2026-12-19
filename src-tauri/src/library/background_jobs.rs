@@ -98,7 +98,27 @@ impl Library {
     }
 
     pub fn run_face_job_now(&self, job_id: &str) -> io::Result<Option<StoredJob>> {
-        let job = self.write_background_jobs(|writer| writer.run_face_job_now(job_id))?;
+        self.grant_scheduled_job(job_id, None)
+    }
+
+    pub fn run_scheduled_job_now(&self, job_id: &str) -> io::Result<Option<StoredJob>> {
+        let sequence = self
+            .dispatched_wait
+            .lock()
+            .unwrap()
+            .as_ref()
+            .filter(|wait| wait.job_id == job_id)
+            .map(|wait| wait.sequence);
+        self.grant_scheduled_job(job_id, sequence)
+    }
+
+    fn grant_scheduled_job(
+        &self,
+        job_id: &str,
+        sequence: Option<i64>,
+    ) -> io::Result<Option<StoredJob>> {
+        let job =
+            self.write_background_jobs(|writer| writer.grant_scheduled_job(job_id, sequence))?;
         if job.is_some() {
             if let Some(wake) = &self.face_import_wake {
                 wake.notify();
@@ -311,11 +331,13 @@ assert product.is_cuda and (product == 1024).all().item()
             "synthetic-cuda",
             || chrono::Local::now().naive_local(),
             |now, job| {
-                let wait = self.with_background_policy(|policy| {
-                    sampler.wait_for_backend(policy, now, ComputeBackend::Gpu)
-                })?;
-                if let Some(wait) = wait {
-                    return Ok(DispatchStep::Waiting(wait));
+                if !job.run_now {
+                    let wait = self.with_background_policy(|policy| {
+                        sampler.wait_for_backend(policy, now, ComputeBackend::Gpu)
+                    })?;
+                    if let Some(wait) = wait {
+                        return Ok(DispatchStep::Waiting(wait));
+                    }
                 }
                 let running = self.checkpoint_background_job(
                     &job,

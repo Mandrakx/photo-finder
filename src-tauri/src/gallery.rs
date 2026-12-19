@@ -438,6 +438,11 @@ pub(crate) async fn run_face_job_now(window: WebviewWindow, request: Request) ->
 }
 
 #[tauri::command]
+pub(crate) async fn run_scheduled_job_now(window: WebviewWindow, request: Request) -> Value {
+    control_face_job(window, request, Library::run_scheduled_job_now).await
+}
+
+#[tauri::command]
 pub(crate) async fn pause_job(window: WebviewWindow, request: Request) -> Value {
     control_face_job(window, request, Library::pause_face_job).await
 }

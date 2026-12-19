@@ -81,7 +81,7 @@ fn upgrades_v11_profile_once_and_preserves_person_links() {
             .write_background_jobs(|writer| {
                 writer.write(|tx| {
                     tx.execute_batch(
-                        "DROP INDEX queued_face_run_now;
+                        "DROP INDEX queued_scheduled_run_now;
                          ALTER TABLE background_jobs DROP COLUMN run_now_sequence;",
                     )
                 })
@@ -696,13 +696,14 @@ fn seed_cuda_webview_catalog() {
     let wake = BackgroundDispatcher::default().waker();
     for (job_id, operation) in [
         ("matrix-batch", "synthetic-cuda"),
+        ("matrix-next", "synthetic-cuda"),
         ("other-batch", "another-operation"),
     ] {
         let job = JobSpec {
             job_id: job_id.into(),
             operation: operation.into(),
             source_id: "source".into(),
-            target_id: "matrix".into(),
+            target_id: job_id.into(),
             target_revision: 1,
             configuration: "cuda:0".into(),
         };

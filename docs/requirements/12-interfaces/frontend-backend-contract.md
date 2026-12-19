@@ -11,7 +11,7 @@ Les commandes Tauri utilisent des objets JSON en snake_case, versionnés par `ve
 |---|---|---|
 | `add_source` | `{ selection_token }`, émis par la sélection native | `{ source_id }` |
 | `start_indexing` | `{ source_id }` | `{ job_id }` |
-| `pause_job`, `resume_job`, `run_face_job_now`, `get_job` | `{ job_id }` | [Instantané de progression V1](indexing-events.md) |
+| `pause_job`, `resume_job`, `run_face_job_now`, `run_scheduled_job_now`, `get_job` | `{ job_id }` | [Instantané de progression V1](indexing-events.md) |
 | `search` | `{ query, limit, cursor? }` ou `{ filters, visual_text, limit, cursor? }` | `{ visual_text, filters, suggestions, items, next_cursor }` |
 | `get_photo` | `{ photo_id }` | `{ photo_id, annotation_revision, metadata, thumbnail_ref, preview_ref }` |
 | `update_annotations` | `{ photo_id, annotation_revision, changes }` | `{ annotation_revision }` |

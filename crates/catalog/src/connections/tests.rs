@@ -1484,6 +1484,32 @@ fn open_photo_prefers_its_current_queued_face_job_between_batches() {
     assert_eq!(next(&mut reader).spec.job_id, "b");
     assert_eq!(reader.job("c").unwrap().unwrap(), paused);
     assert!(!writer.resume_face_job("c").unwrap().unwrap().run_now);
+
+    let first = JobSpec {
+        job_id: "gpu-a".into(),
+        operation: "gpu".into(),
+        ..album.spec
+    };
+    let other = writer.enqueue_job(&first).unwrap();
+    let selected = writer
+        .enqueue_job(&JobSpec {
+            job_id: "gpu-b".into(),
+            target_id: "matrix-b".into(),
+            ..first
+        })
+        .unwrap();
+    let id = &selected.spec.job_id;
+    assert!(writer.grant_scheduled_job(id, None).unwrap().is_none());
+    assert!(writer
+        .grant_scheduled_job(id, Some(selected.sequence - 1))
+        .unwrap()
+        .is_none());
+    let granted = writer
+        .grant_scheduled_job(id, Some(selected.sequence))
+        .unwrap()
+        .unwrap();
+    assert_eq!(reader.next_background_job("gpu").unwrap(), Some(granted));
+    assert_eq!(reader.job(&other.spec.job_id).unwrap(), Some(other));
 }
 
 #[test]

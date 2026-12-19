@@ -191,7 +191,9 @@ if ($FaceJobFixtures) {
     if ($FaceReference) {
         [IO.File]::Copy((Resolve-Path -LiteralPath $FaceReference).Path, (Join-Path $source 'visage-reference.jpg'), $false)
     }
-} elseif (!$ScheduleSettings -and !$CudaPython) {
+} elseif ($CudaPython) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/grid-orientation-6.jpg') -Destination (Join-Path $source 'pause.jpg')
+} elseif (!$ScheduleSettings) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'balise.jpg')
     $png = Join-Path $Project 'qa/corpus/reference-v1/sources/local/sans-gps.png'
     [IO.File]::Copy($png, (Join-Path $source 'grille-ete-temoin.png'), $false)
@@ -311,7 +313,7 @@ function Check-Gallery {
     Submit-Search 'ete' 'Ét' 'Aucune photo ne correspond à la recherche.'
 }
 
-function Read-FaceJobs {
+function Read-JobRows([string]$python, [string]$query) {
     $catalog = @(Get-ChildItem -LiteralPath $profile -Filter 'catalog-*.sqlite3' -File)
     if ($catalog.Count -ne 1) { throw 'Catalogue de recette ambigu.' }
     $rows = @'
@@ -326,20 +328,32 @@ with tempfile.TemporaryDirectory() as folder:
     db = sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)
     try:
         db.row_factory = sqlite3.Row
-        rows = db.execute("""
-            SELECT f.relative_path, j.job_id, j.state, j.attempts, j.sequence, a.rowid AS published
+        rows = db.execute(sys.argv[2])
+        print(json.dumps([dict(row) for row in rows]))
+    finally:
+        db.close()
+'@ | & $python - $catalog[0].FullName $query
+    if ($LASTEXITCODE) { throw 'Lecture des travaux impossible.' }
+    $rows | ConvertFrom-Json
+}
+
+function Read-CudaJobs {
+    $jobs = @{}
+    $rows = Read-JobRows $CudaPython 'SELECT job_id, operation, state, attempts FROM background_jobs'
+    foreach ($row in $rows) { $jobs.Add($row.job_id, $row) }
+    $jobs
+}
+
+function Read-FaceJobs {
+    $rows = Read-JobRows (Join-Path $runtime 'python.exe') @'
+SELECT f.relative_path, j.job_id, j.state, j.attempts, j.sequence, a.rowid AS published
             FROM background_jobs j JOIN files f ON f.file_id = j.target_id
             AND f.file_revision = j.target_revision
             LEFT JOIN analyses a ON a.content_id = f.content_id AND a.kind = 'faces'
             WHERE j.operation = 'faces'
-        """)
-        print(json.dumps([dict(row) for row in rows]))
-    finally:
-        db.close()
-'@ | & (Join-Path $runtime 'python.exe') - $catalog[0].FullName
-    if ($LASTEXITCODE) { throw 'Lecture des travaux faciaux impossible.' }
+'@
     $jobs = @{}
-    foreach ($row in ($rows | ConvertFrom-Json)) { $jobs.Add($row.relative_path, $row) }
+    foreach ($row in $rows) { $jobs.Add($row.relative_path, $row) }
     $expected = if ($FaceJobRunNow) { 3 } else { 2 }
     if ($jobs.Count -ne $expected -or !$jobs['S69-31739.jpg'] -or !$jobs['iss045e019776.jpg']) {
         throw 'Travaux Apollo et ISS attendus.'
@@ -566,14 +580,37 @@ try {
                 $controlLabel = $witness.Current.Name
                 if (!$gpu.Current.Name.Contains('En file') -or !$controlLabel.Contains('En file') -or
                     $controlLabel.Contains('Hors créneau')) { throw "Attente horaire imprévue. $controlLabel" }
-                Write-Output "PID $($process.Id) · GPU $($gpu.Current.Name) · témoin $controlLabel"
+                $settingsPath = Join-Path $config 'settings.json'
+                $settingsHash = (Get-FileHash -LiteralPath $settingsPath).Hash
+                $snapshot = Read-CudaJobs
+                $face = @($snapshot.Values | Where-Object operation -eq 'faces')[0]
+                $held = Find-Control $app $elementType::AutomationIdProperty "job-$($face.job_id)"
+                Click-Control (Named $held 'Mettre en pause')
+                $null = Named $held 'Reprendre'
+                Click-Control (Named $gpu 'Exécuter maintenant')
+                $next = Find-Control $app $elementType::AutomationIdProperty 'job-matrix-next'
+                $timer.Restart()
+                while ($gpu.Current.Name -notmatch 'Terminé.*1 / 1 réussis · 0 en erreur' -or !$next.Current.Name.Contains($opening)) {
+                    if ($timer.Elapsed.TotalSeconds -gt 60) { throw "Dérogation CUDA inachevée. $($gpu.Current.Name) · $($next.Current.Name)" }
+                    Start-Sleep -Milliseconds 200
+                }
+                $snapshot = Read-CudaJobs
+                $face = $snapshot[$face.job_id]
+                if ($snapshot['matrix-batch'].attempts -ne 1 -or $snapshot['matrix-next'].attempts -ne 0 -or
+                    $face.state -ne 'paused' -or $face.attempts -ne 0 -or !$next.Current.Name.Contains('En file') -or
+                    $witness.Current.Name -ne $controlLabel -or (Get-FileHash -LiteralPath $settingsPath).Hash -ne $settingsHash) {
+                    throw 'La dérogation a modifié un témoin ou les réglages.'
+                }
+                Assert-Source
+                Write-Output "PID $($process.Id) · dérogation $($gpu.Current.Name) · suivant $($next.Current.Name) · pause.jpg en pause à zéro tentative · réglages identiques."
+
                 Click-Control (Named $app 'Paramètres')
                 $hours = Get-Pattern (Named $app 'Limiter les analyses de visages aux plages horaires') ([Windows.Automation.TogglePattern]::Pattern)
                 $hours.Toggle()
                 Click-Control (Named $app 'Enregistrer les réglages')
                 $null = Named $app 'Réglages enregistrés.'
                 Click-Control (Named $app 'Indexation')
-                $gpu = Find-Control $app $elementType::AutomationIdProperty 'job-matrix-batch'
+                $gpu = Find-Control $app $elementType::AutomationIdProperty 'job-matrix-next'
                 $witness = Find-Control $app $elementType::AutomationIdProperty 'job-other-batch'
                 $gpuWait = "En attente d’une charge GPU durablement faible."
                 $timer.Restart()
