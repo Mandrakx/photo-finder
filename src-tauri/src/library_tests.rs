@@ -786,6 +786,24 @@ fn import_later_face_webview_album() {
 }
 
 #[test]
+#[ignore = "invalidation du cache YuNet entre deux lancements WebView U04"]
+fn expire_webview_album_detections() {
+    let (_, profile) = webview_case_paths();
+    let library = Library::open(&profile).unwrap();
+    // Use the application's VFS so the latest decisions in its WAL are visible.
+    let mut db = library.storage.open_writer().unwrap();
+    let tx = db.transaction().unwrap();
+    let removed = tx
+        .execute(
+            "DELETE FROM analyses WHERE kind='faces' AND model_id='yunet' AND model_version='2023mar'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(removed, 5);
+    tx.commit().unwrap();
+}
+
+#[test]
 fn backfills_registered_albums_across_pages_and_preserves_a_pause() {
     use crate::worker::scheduler::BackgroundDispatcher;
     use photo_finder_catalog::{JobCheckpoint, JobState};

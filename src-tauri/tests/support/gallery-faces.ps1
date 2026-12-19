@@ -16,8 +16,7 @@ function Open-FaceFixture([string]$stem, [string]$extension = 'jpg') {
     $viewer
 }
 
-function New-FaceAlbumReference([string]$stem, [string]$name) {
-    $viewer = Open-FaceFixture $stem 'png'
+function Wait-FaceAlbumAnalysis($viewer) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
         $analyze = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
@@ -32,6 +31,11 @@ function New-FaceAlbumReference([string]$stem, [string]$name) {
         Start-Sleep -Milliseconds 100
     } while ($timer.Elapsed.TotalSeconds -lt 15)
     $null = Named $viewer '1 visage détecté.' 60
+}
+
+function New-FaceAlbumReference([string]$stem, [string]$name) {
+    $viewer = Open-FaceFixture $stem 'png'
+    Wait-FaceAlbumAnalysis $viewer
     (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
     Set-Field (Named $viewer 'Nom de la nouvelle personne') $name
     Click-Control (Named $viewer 'Créer et associer')
@@ -40,8 +44,9 @@ function New-FaceAlbumReference([string]$stem, [string]$name) {
     Click-Control (Named $viewer 'Fermer')
 }
 
-function Check-AmbiguousFace {
+function Check-AmbiguousFace([int]$pass) {
     $viewer = Open-FaceFixture 'temoin' 'png'
+    if ($pass -eq 3) { Wait-FaceAlbumAnalysis $viewer }
     (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
     # This field is only available for an unassigned face.
     $null = Named $viewer 'Nom de la nouvelle personne'
@@ -85,7 +90,7 @@ function Check-FaceAlbum([int]$pass) {
         $null = Named $app 'Aucune proposition à vérifier.'
         Write-Output "PID $($process.Id) · img6.png découverte depuis Personnes, Camille confirmée puis corrigée en Dominique, liste vide."
         Click-Control (Named $app 'Photothèque')
-        Check-AmbiguousFace
+        Check-AmbiguousFace $pass
         return
     }
 
@@ -93,10 +98,11 @@ function Check-FaceAlbum([int]$pass) {
     if ($pass -eq 2) { Confirm-LaterFaceProposal }
     $null = Named $app 'Aucune proposition à vérifier.'
     Click-Control (Named $app 'Photothèque')
-    Check-AmbiguousFace
+    Check-AmbiguousFace $pass
     $expected = [ordered]@{ img1 = 'Camille'; img6 = 'Dominique'; img13 = 'Dominique'; nouvelle = 'Dominique' }
     foreach ($stem in $expected.Keys) {
         $viewer = Open-FaceFixture $stem 'png'
+        if ($pass -eq 3) { Wait-FaceAlbumAnalysis $viewer }
         (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
         $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
         $null = Named $status $expected[$stem]
