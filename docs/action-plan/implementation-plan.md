@@ -929,6 +929,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Relier chaque empreinte à sa zone, sa révision, ses poids et son prétraitement. Une analyse interrompue reprend sans doublon. Vérifier un groupe dépassant 64 Kio de résultats sans perte de visage ni dépassement de trame du worker.
   - Revue U06-AE — U04-B à F vérifie la reprise par cadre et génération. Sur trois visages, arrêt à 1/3 puis arrivée à 3/3 après réouverture (`a40ffd1`). La recette de groupe dont les résultats SFace cumulés dépassent 64 Kio reste à produire.
+  - Recette U06-AF (`288a9b4`) — 48 zones de test sur une copie, 131 904 octets cumulés. Après fermeture à 1/48 et reprise, une empreinte courante par identifiant. [Preuves sous U06](plan-action-unique.md).
 
 ### FAC-005
 
