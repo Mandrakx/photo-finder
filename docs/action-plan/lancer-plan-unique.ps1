@@ -138,9 +138,10 @@ with Image.new("RGB", (112, 112), (63, 117, 153)) as image:
     result = encoder.infer_batch("arcface", "", [item])["probe"]
     if not isinstance(result, dict) or "embedding" not in result:
         raise ValueError("ArcFace doit produire 512 composantes finies et un vecteur non nul.")
-'@ | & (Join-Path $modelRuntime 'python.exe') -B - $modelRuntime 2>&1
+'@
+    $probeOutput = $probe | & (Join-Path $modelRuntime 'python.exe') -B - $modelRuntime 2>&1
     if ($LASTEXITCODE -ne 0) {
-        "Vérification Python/OpenCV des modèles échouée (code $LASTEXITCODE). $($probe -join ' ')"
+        "Vérification Python/OpenCV des modèles échouée (code $LASTEXITCODE). $($probeOutput -join ' ')"
     }
 }
 
@@ -186,7 +187,7 @@ function Show-StartupDiagnostics([string]$ModeName) {
         } catch [IO.IOException] { Write-Host '[BLOQUANT POUR EXÉCUTION] Une session détient le verrou du lanceur.' }
         catch { Write-Host "[À VÉRIFIER] État du verrou indisponible : $($_.Exception.Message)" }
     } else { Write-Host '[OK] Aucun verrou de session.' }
-    if (Test-Path -LiteralPath $stopFile) { Write-Host '[BLOQUANT POUR EXÉCUTION] Un marqueur d’arrêt demande une inspection avant reprise.' }
+    if (Test-Path -LiteralPath $stopFile) { Write-Host "[BLOQUANT POUR EXÉCUTION] Un marqueur d'arrêt demande une inspection avant reprise." }
     elseif (Test-Path -LiteralPath $pauseFile) {
         if ($Reprendre) { Write-Host '[INFO] Une pause est enregistrée ; -Reprendre la retirera avant le prochain lot.' }
         else { Write-Host '[INFO] Une pause est enregistrée ; reprendre avec -Reprendre pour lancer un lot.' }
@@ -201,12 +202,19 @@ function Show-StartupDiagnostics([string]$ModeName) {
         Write-Host "[INFO] Prochain jalon : $id · $($brief.objectif)"
         if ($Parallele) {
             $batch = @(Get-PlanParallelBatch $id 3)
-            if ($batch.Count) { Write-Host "[INFO] Lots parallèles proposés : $($batch.Id -join ', ')." }
-            else { Write-Host '[INFO] Aucun groupe parallèle compatible ; le lanceur traitera le lot en séquence.' }
+            if ($batch.Count) {
+                $batchNames = [string]::Join(' ', [string[]]$batch.Id)
+                Write-Host ("[INFO] Lots parallèles proposés : " + $batchNames + ".")
+            } else {
+                Write-Host "[INFO] Aucun groupe parallèle compatible ; le lanceur traitera le lot en séquence."
+            }
         }
         if ($brief.id -eq 'U06.2') {
             $issues = @(Get-ModelPrerequisiteErrors $brief.id -Rapide)
-            if ($issues.Count) { Write-Host "[BLOQUANT POUR U06.2] $($issues -join ' ')" }
+            if ($issues.Count) {
+                $issueSummary = [string]::Join(' ', [string[]]$issues)
+                Write-Host "[BLOQUANT POUR U06.2] $issueSummary"
+            }
             else { Write-Host "[INFO] Fichiers non vides et structure du manifeste U06.2 présents ; empreintes et sonde Python/OpenCV seront vérifiées avant le lot." }
         }
     } catch { Write-Host "[À VÉRIFIER] Lecture du prochain lot incomplète : $($_.Exception.Message)" }
