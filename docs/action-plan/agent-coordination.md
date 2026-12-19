@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-CD | A0 | 85f458a | runtime-check · annotations de calibration et recette sous worker/faces, copies et preuves target/plan-unique/u03-cd*, suivi U03.2, CPU | 2026-12-19 01:20 UTC | 8 000 | DONE · réservé à 01:05 UTC après CC, libéré à 01:07 UTC après rejeu de 288a2ac sur main |
 | U03-CC | A0 | 78060ab | runtime-check · annotations du témoin inconnu sous worker/faces, copies et recette target/plan-unique/u03-cc*, suivi U03.2, CPU | 2026-12-19 01:12 UTC | 6 000 | DONE · après CB, libéré à 01:03 UTC après rejeu de ac7f806 sur main |
 | U03-CB | A0 | 0941f4e | runtime-check · recette interséance Apollo sous worker/faces, copies isolées target/plan-unique/u03-cb, suivi U03 | 2026-12-19 01:10 UTC | 6 000 | DONE · réservé après CA, libéré à 00:59 UTC après le rejeu de 8b8307f sur main |
 | U03-CA | A0 | 7175a32 | runtime-check · worker/faces/{prepare_sface_corpus,qualify_sface_retrieval,test_sface_retrieval}.py, suivi U03.2, CPU | 2026-12-19 01:04 UTC | 8 000 | DONE · après BY et BZ, libéré à 00:56 UTC après revue de 28e2e41 sur main |
