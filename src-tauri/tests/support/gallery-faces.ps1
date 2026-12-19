@@ -424,6 +424,18 @@ function Check-Faces([int]$pass) {
     } else {
         $null = Named $status 'Camille U02'
     }
+    $measurements = @(Read-FaceAssignments 'visage-groupe.jpg' |
+        Select-Object face_id, min_side_px, laplacian_variance, score)
+    if ($measurements.Count -ne 2) { throw 'Deux cadres nommés attendus.' }
+    foreach ($row in $measurements) {
+        if ($row.min_side_px -le 0 -or $row.laplacian_variance -le 0 -or $row.score -lt 0.9) {
+            throw 'Indicateurs de qualité manquants sur le portrait de groupe.'
+        }
+    }
+    $quality = ConvertTo-Json -Compress -InputObject $measurements
+    if ($pass -eq 1) { $script:firstQuality = $quality }
+    if ($quality -ne $script:firstQuality) { throw 'La qualité par cadre a changé au redémarrage.' }
+    "Passage $pass, PID $($process.Id), qualité des cadres nommés · $quality"
     Click-Control (Named $viewer 'Fermer')
 
     $viewer = Open-FaceFixture 'visage-vide'
@@ -536,7 +548,13 @@ import json, pathlib, sqlite3, sys
 db = sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True)
 db.row_factory = sqlite3.Row
 rows = db.execute("""
-    SELECT r.x, p.person_id, p.display_name FROM face_regions r
+    SELECT r.x, r.face_id, p.person_id, p.display_name, box.value ->> '$.score' AS score,
+           box.value ->> '$.quality.min_side_px' AS min_side_px,
+           box.value ->> '$.quality.laplacian_variance' AS laplacian_variance
+    FROM face_regions r
+    JOIN analyses a ON a.content_id=r.content_id AND a.kind='faces'
+        AND a.model_id=r.model_id AND a.model_version=r.model_version
+    JOIN json_each(a.payload_json,'$.faces') box ON box.key=r.detection_index
     JOIN confirmed_face_people c USING (face_id)
     JOIN people p USING (person_id)
     JOIN files f USING (file_id, file_revision)
