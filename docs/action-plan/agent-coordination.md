@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-BZ | A0 | c2b968f | runtime-check · worker/faces/prepare_sface_corpus.py, suivi U03.2, CPU | 2026-12-19 01:01 UTC | 8 000 | DONE · après BR et BY, libéré à 00:52 UTC après revue de 6b15825 sur main |
 | U03-BY | A0 | dfcd316 | runtime-check · worker/faces/{qualify,test}_sface_retrieval.py et suivi U03.2, CPU | 2026-12-19 00:56 UTC | 8 000 | DONE · après BX, libéré à 00:48 UTC après revue de b632ea4 sur main |
 | U03-BX | A0 | 80e37d5 | runtime-check · worker/faces/qualify_sface_pipeline.py, suivi U03.2, RTX exclusive | 2026-12-19 00:51 UTC | 8 000 | DONE · après BW, libéré à 00:44 UTC après revue de 4d2af7c sur main |
 | U03-BW | A0 | db06174 | runtime-check · worker/faces/qualify_sface_pipeline.py et suivi U03.2, RTX exclusive | 2026-12-19 00:48 UTC | 8 000 | DONE · après BV, libéré à 00:39 UTC après revue de ad4f572 sur main |
