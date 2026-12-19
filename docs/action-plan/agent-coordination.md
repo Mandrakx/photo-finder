@@ -10,7 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
-| U06.2 | A0 | `38b8206` | `.worktrees/u06.10`, branche `task/u06.2` · pilotes WebView2 Visages et suivi FAC-011 | 2026-12-19 16:15 UTC | 10 000 | IN_PROGRESS · recette fonctionnelle après U06.1. FAC-002 reste ouverte. |
+| U06.2 | A0 | `38b8206` | `.worktrees/u06.10`, branche `task/u06.2` · préchargement catalogue de recette, pilotes WebView2 Visages et suivi FAC-011 | 2026-12-19 16:15 UTC | 10 000 | BLOCKED · recette WebView2 synthétique intégrée en `de3bfa7` et validée sur main. Poids entraînés autorisés à fournir. Réservation libérée à 15:57 UTC. FAC-002 reste ouverte. |
 | U06.1 | A0 | `d0a06c6` | `.worktrees/u06.10`, branche `task/u06.1` · file et publication catalogue, producteur et consommateur Tauri, recette et suivi | 2026-12-19 16:04 UTC | 10 000 | DONE · réservé à 15:34 UTC après U06.10 et U06-AX, intégré en `3d8bb44` et libéré à 15:42 UTC après la suite et les quatre recettes Windows. FAC-002 reste requise pour clôturer FAC-011. |
 | U06.10 | A0 | `fce2c10` | `.worktrees/u06.10` · manifests Cargo, catalog-storage, jobs du catalogue, indexer/decode, source-access, Library, galerie et dossiers Tauri, recettes et suivi | 2026-12-19 15:53 UTC | 10 000 | DONE · réservé à 15:24 UTC après U06.8/U06.9, CPU. Intégré en 768e755 et réservation libérée après les suites et les recettes Windows |
 | U06.8 | A0 | `ee7101b` | Worktree existant, branche `task/u06.8` · FolderTree, galerie Tauri, recettes ciblées et suivi | 2026-12-19 15:27 UTC | 10 000 | DONE · prérequis U06.7 validé, `6536890` intégré et vérifié sur main, réservation libérée |
