@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U05-C | A0 | b5e297c | diag-004 · voisinage inter-lots, recette catalogue et suivi U05 | 2026-12-19 03:54 UTC | 8 000 | IN_PROGRESS · U05-A et B validées |
 | U05-B | A0 | 344974b | diag-004 · migration des séparations, API catalogue, requête de voisinage, recette catalogue et suivi U05 | 2026-12-19 03:48 UTC | 8 000 | DONE · aebb3b7 vérifié sur main, réservation libérée |
 | U05-A | A0 | 09a695e | diag-004 · catalogue, recette de voisinage SFace et suivi U05 | 2026-12-19 03:43 UTC | 8 000 | DONE · 72a3348 validé sur main, 53 tests catalogue, réservation libérée |
 | U04-K | A0 | e4aebd7 | runtime-check · recette gallery-{faces,webview}.ps1, seed library_tests.rs, preuves u04-k et suivi U04.2 | 2026-12-19 03:18 UTC | 10 000 | DONE · 62e6fe4 vérifié sur main, libéré à 03:11 UTC |

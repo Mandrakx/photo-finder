@@ -201,22 +201,34 @@ impl CatalogReader {
     }
 }
 
-/// Regroupe les cadres inconnus d’un lot dans un même instantané du catalogue.
-/// Les groupes restent des propositions. Le demandeur fournit au plus 128 identifiants.
+/// Regroupe les cadres demandés dans un même instantané, par blocs de 128 cadres.
 impl CatalogReader {
     pub fn unknown_face_groups(&mut self, face_ids: &[String]) -> Result<Vec<Vec<String>>> {
-        if face_ids.len() > 128 {
-            return Err(rusqlite::Error::InvalidQuery);
-        }
-        let ids = serde_json::to_string(face_ids).map_err(|_| rusqlite::Error::InvalidQuery)?;
+        let mut ordered: Vec<_> = face_ids.iter().collect();
+        ordered.sort_unstable();
+        ordered.dedup();
+        let pages = ordered
+            .chunks(128)
+            .map(serde_json::to_string)
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|_| rusqlite::Error::InvalidQuery)?;
         self.snapshot(|db| {
             let mut query = db.prepare(include_str!("statements/unknown_face_neighbors.sql"))?;
-            let mut rows = query.query((&ids, GENERATION, THRESHOLD))?;
             let mut neighbors = std::collections::BTreeMap::<String, Vec<(String, f64)>>::new();
-            while let Some(row) = rows.next()? {
-                let list = neighbors.entry(row.get(0)?).or_default();
-                if let Some(other) = row.get::<_, Option<String>>(1)? {
-                    list.push((other, row.get(2)?));
+            // Pages triées et disjointes : chaque paire est visitée exactement une fois.
+            for (index, left) in pages.iter().enumerate() {
+                for right in &pages[index..] {
+                    let mut rows = query.query((left, GENERATION, THRESHOLD, right))?;
+                    while let Some(row) = rows.next()? {
+                        let list = neighbors.entry(row.get(0)?).or_default();
+                        if let Some(other) = row.get::<_, Option<String>>(1)? {
+                            list.push((other, row.get(2)?));
+                            list.sort_unstable_by(|a, b| {
+                                b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0))
+                            });
+                            list.truncate(8);
+                        }
+                    }
                 }
             }
 

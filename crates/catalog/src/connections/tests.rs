@@ -2827,6 +2827,30 @@ fn explicit_separation_survives_regrouping_and_reopen() {
 }
 
 #[test]
+fn unknown_groups_rank_neighbors_across_page_boundaries() {
+    let ids: Vec<_> = (0..138).map(|i| format!("id{i:03}")).collect();
+    // Dix voisins à égalité, répartis sur deux pages. Seuls les neuf premiers
+    // ont chacun les huit autres dans leur voisinage réciproque.
+    let faces: Vec<_> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| {
+            let vector = (i == 0 || (128..137).contains(&i)).then_some([1.0; 128]);
+            (id.as_str(), id.as_str(), vector)
+        })
+        .collect();
+    let groups = group_album(&faces, None);
+    let mut expected = vec![ids[0].clone()];
+    expected.extend_from_slice(&ids[128..136]);
+    assert_eq!(groups[0], expected);
+    assert_eq!(groups.len(), 130);
+    assert!(groups.iter().skip(1).all(|group| group.len() == 1));
+    let mut returned: Vec<_> = groups.into_iter().flatten().collect();
+    returned.sort();
+    assert_eq!(returned, ids);
+}
+
+#[test]
 fn unknown_groups_require_pairwise_agreement_and_keep_isolates() {
     let vector = |angle: f32| {
         let mut v = [0.0; 128];
