@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-T | A0 | 3d08606 | diag-004 · face_embeddings.rs, connections/tests.rs et suivi U06 | 2026-12-19 06:28 UTC | 6 000 | DONE · réservé après U06-S à 06:15 UTC, vérifié sur main en e9678b7 et libéré à 06:17 UTC |
 | U06-S | A0 | 33b582d | diag-004 · migrations et rapprochement catalogue, répartiteur facial, recette album et suivi | 2026-12-19 06:22 UTC | 8 000 | DONE · réservé à 06:09 UTC après U06-P/Q/R, validé sur main en c14f5f1 et libéré à 06:13 UTC |
 | U06-R | A0 | 85044da | diag-004 · migrations catalogue, recette de migration et suivi U06 | 2026-12-19 06:17 UTC | 6 000 | DONE · réservé après U06-P/Q à 06:05 UTC, validé sur main en 5eda3b7 et libéré à 06:07 UTC |
 | U06-Q | A0 | 5debc0e | diag-004 · crates/catalog/src/repository.rs, connections/tests.rs et suivi U06 | 2026-12-19 06:12 UTC | 6 000 | DONE · réservé à 06:00 UTC après U06-P, vérifié sur main en 856d5c3, libéré à 06:03 UTC |
