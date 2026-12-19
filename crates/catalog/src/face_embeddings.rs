@@ -4,13 +4,13 @@ use crate::{CatalogReader, CatalogWriter, FileLocation};
 
 /// Entrée d’alignement dans le repère normalisé de l’aperçu orienté.
 #[derive(Debug, PartialEq)]
-pub struct PendingSfaceRegion {
+pub struct PendingFaceRegion {
     pub face_id: String,
-    /// Ordre YuNet : œil droit, œil gauche, nez, bouche droite, bouche gauche.
+    /// Ordre YuNet et SCRFD : œil droit, œil gauche, nez, bouche droite, bouche gauche.
     pub landmarks: [[f64; 2]; 5],
 }
 
-fn yunet_landmarks(json: &str) -> Option<[[f64; 2]; 5]> {
+fn face_landmarks(json: &str) -> Option<[[f64; 2]; 5]> {
     let points: serde_json::Value = serde_json::from_str(json).ok()?;
     let mut result = [[0.0; 2]; 5];
     for (point, name) in
@@ -59,24 +59,15 @@ impl CatalogWriter {
         alignment_version: &str,
         vector: &[f32; 512],
     ) -> Result<()> {
-        if vector.iter().any(|v| !v.is_finite()) || vector.iter().all(|v| *v == 0.0) {
-            return Err(rusqlite::Error::InvalidQuery);
-        }
-        let bytes: Vec<u8> = vector.iter().flat_map(|v| v.to_le_bytes()).collect();
-        self.write(|tx| {
-            let current: String = tx.query_row(
-                "SELECT face_id FROM visible_face_regions
-                 WHERE face_id=?1 AND model_id='scrfd' AND model_version=?2",
-                (face_id, detector_version),
-                |row| row.get(0),
-            )?;
-            tx.execute(
-                "INSERT INTO arcface_embeddings (face_id,weights_sha256,alignment_version,vector)
-                 VALUES (?1,?2,?3,?4)
-                 ON CONFLICT (face_id,weights_sha256,alignment_version) DO NOTHING",
-                (current, &weights_sha256[..], alignment_version, bytes),
-            )?;
-            Ok(())
+        self.write(|db| {
+            store_arcface_embedding(
+                db,
+                face_id,
+                detector_version,
+                weights_sha256,
+                alignment_version,
+                vector,
+            )
         })
     }
 
@@ -97,6 +88,35 @@ impl CatalogWriter {
     pub fn store_sface_embedding(&mut self, face_id: &str, vector: &[f32; 128]) -> Result<()> {
         self.write(|tx| insert_embedding(tx, face_id, vector))
     }
+}
+
+pub const ARCFACE_ALIGNMENT: &str = "arcface-112-rgb-similarity-v1";
+
+pub(crate) fn store_arcface_embedding(
+    tx: &Connection,
+    face_id: &str,
+    detector_version: &str,
+    weights_sha256: &[u8; 32],
+    alignment_version: &str,
+    vector: &[f32; 512],
+) -> Result<()> {
+    if vector.iter().any(|v| !v.is_finite()) || vector.iter().all(|v| *v == 0.0) {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    let bytes: Vec<u8> = vector.iter().flat_map(|v| v.to_le_bytes()).collect();
+    let current: String = tx.query_row(
+        "SELECT face_id FROM visible_face_regions
+                 WHERE face_id=?1 AND model_id='scrfd' AND model_version=?2",
+        (face_id, detector_version),
+        |row| row.get(0),
+    )?;
+    tx.execute(
+        "INSERT INTO arcface_embeddings (face_id,weights_sha256,alignment_version,vector)
+                 VALUES (?1,?2,?3,?4)
+                 ON CONFLICT (face_id,weights_sha256,alignment_version) DO NOTHING",
+        (current, &weights_sha256[..], alignment_version, bytes),
+    )?;
+    Ok(())
 }
 
 pub(crate) fn insert_embedding(tx: &Connection, face_id: &str, vector: &[f32; 128]) -> Result<()> {
@@ -133,7 +153,7 @@ pub(crate) fn insert_embedding(tx: &Connection, face_id: &str, vector: &[f32; 12
     Ok(())
 }
 
-fn pending_regions(db: &Connection, file: &FileLocation) -> Result<Vec<PendingSfaceRegion>> {
+fn pending_regions(db: &Connection, file: &FileLocation) -> Result<Vec<PendingFaceRegion>> {
     let mut query = db.prepare(
         "SELECT r.face_id, box.value -> 'landmarks'
                  FROM analyses a JOIN json_each(a.payload_json,'$.faces') box
@@ -156,8 +176,8 @@ fn pending_regions(db: &Connection, file: &FileLocation) -> Result<Vec<PendingSf
     let mut pending = Vec::new();
     while let Some(row) = rows.next()? {
         let json: Option<String> = row.get(1)?;
-        if let Some(landmarks) = json.as_deref().and_then(yunet_landmarks) {
-            pending.push(PendingSfaceRegion {
+        if let Some(landmarks) = json.as_deref().and_then(face_landmarks) {
+            pending.push(PendingFaceRegion {
                 face_id: row.get(0)?,
                 landmarks,
             });
@@ -294,11 +314,44 @@ impl CatalogReader {
         })
     }
 
-    /// Reprend une révision précise, même après réouverture du catalogue.
-    pub fn pending_sface_regions(
+    pub fn arcface_region(
         &mut self,
         file: &FileLocation,
-    ) -> Result<Vec<PendingSfaceRegion>> {
+        face_id: &str,
+        detector: &str,
+    ) -> Result<Option<PendingFaceRegion>> {
+        self.snapshot(|db| {
+            let landmarks: Option<String> = db
+                .query_row(
+                    "SELECT box.value -> 'landmarks' FROM visible_face_regions r
+                 JOIN analyses a ON a.content_id=r.content_id AND a.kind='faces'
+                   AND a.model_id=r.model_id AND a.model_version=r.model_version
+                 JOIN json_each(a.payload_json,'$.faces') box ON box.key=r.detection_index
+                 WHERE r.face_id=?1 AND r.model_id='scrfd' AND r.model_version=?2
+                   AND r.file_id=?3 AND r.file_revision=?4 AND r.content_id=?5",
+                    (
+                        face_id,
+                        detector,
+                        &file.file_id,
+                        file.revision,
+                        &file.content_id,
+                    ),
+                    |row| row.get(0),
+                )
+                .optional()?
+                .flatten();
+            Ok(landmarks
+                .as_deref()
+                .and_then(face_landmarks)
+                .map(|landmarks| PendingFaceRegion {
+                    face_id: face_id.into(),
+                    landmarks,
+                }))
+        })
+    }
+
+    /// Reprend une révision précise, même après réouverture du catalogue.
+    pub fn pending_sface_regions(&mut self, file: &FileLocation) -> Result<Vec<PendingFaceRegion>> {
         self.snapshot(|db| pending_regions(db, file))
     }
 

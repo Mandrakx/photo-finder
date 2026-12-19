@@ -220,8 +220,36 @@ pub(crate) fn has_sface_runtime() -> bool {
 #[cfg(windows)]
 pub(crate) fn encode_sface_region(
     preview: Vec<u8>,
-    region: &photo_finder_catalog::PendingSfaceRegion,
+    region: &photo_finder_catalog::PendingFaceRegion,
 ) -> Result<[f32; 128], PublicError> {
+    let output = encode_region(preview, region, "--sface-preview", "sface", "2021dec")?;
+    embedding_values(output)
+}
+
+#[cfg(windows)]
+pub(crate) fn encode_arcface_region(
+    preview: Vec<u8>,
+    region: &photo_finder_catalog::PendingFaceRegion,
+    weights: &str,
+) -> Result<[f32; 512], PublicError> {
+    let output = encode_region(preview, region, "--arcface-preview", "arcface", weights)?;
+    if output.get("weights_sha256").and_then(|v| v.as_str()) != Some(weights)
+        || output.get("alignment_version").and_then(|v| v.as_str())
+            != Some(photo_finder_catalog::ARCFACE_ALIGNMENT)
+    {
+        return Err(PublicError::from_code("VERSION_MISMATCH"));
+    }
+    embedding_values(output)
+}
+
+#[cfg(windows)]
+fn encode_region(
+    preview: Vec<u8>,
+    region: &photo_finder_catalog::PendingFaceRegion,
+    mode: &str,
+    model: &str,
+    model_version: &str,
+) -> Result<serde_json::Map<String, serde_json::Value>, PublicError> {
     let runtime =
         installed_runtime().ok_or_else(|| PublicError::from_code("UNSAFE_DESTINATION"))?;
     let token = uuid::Uuid::new_v4();
@@ -230,14 +258,19 @@ pub(crate) fn encode_sface_region(
     let invalid = || PublicError::from_code("INTERNAL_ERROR");
     let mut prelude = serde_json::to_vec(&regions).map_err(|_| invalid())?;
     prelude.push(b'\n');
-    let session =
-        windows::start_preview_with_prelude(&runtime, "--sface-preview", token, preview, &prelude)?;
-    if session.capabilities().devices != ["cpu"] {
+    let session = windows::start_preview_with_prelude(&runtime, mode, token, preview, &prelude)?;
+    if session.capabilities().devices != ["cpu"]
+        || !session
+            .capabilities()
+            .models
+            .iter()
+            .any(|m| m.model == model && m.model_version == model_version)
+    {
         return Err(PublicError::from_code("VERSION_MISMATCH"));
     }
     let batch = InferenceBatch {
-        model: "sface",
-        model_version: "2021dec",
+        model,
+        model_version,
         items: &[InferenceItem {
             item_id: &region.face_id,
             input: InferenceInput::InputRef(&reference),
@@ -247,10 +280,17 @@ pub(crate) fn encode_sface_region(
         .infer(&batch, None, Duration::from_secs(60))
         .and_then(WorkerRequest::wait_items)
         .map_err(preview_worker_error)?;
-    let mut output = replies
+    replies
         .remove(&region.face_id)
         .ok_or_else(invalid)?
-        .map_err(preview_worker_error)?;
+        .map_err(preview_worker_error)
+}
+
+#[cfg(windows)]
+fn embedding_values<const N: usize>(
+    mut output: serde_json::Map<String, serde_json::Value>,
+) -> Result<[f32; N], PublicError> {
+    let invalid = || PublicError::from_code("INTERNAL_ERROR");
     let vector: Vec<f32> = serde_json::from_value(output.remove("embedding").ok_or_else(invalid)?)
         .map_err(|_| invalid())?;
     if vector.iter().any(|v| !v.is_finite()) || vector.iter().all(|v| *v == 0.0) {

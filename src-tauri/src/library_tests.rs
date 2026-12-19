@@ -2906,3 +2906,112 @@ fn queued_face_detection_keeps_its_generation_after_profile_switch() {
     );
     assert_eq!(source_manifest(&f.source), before);
 }
+
+#[test]
+#[ignore = "runtime CPU adjacent avec les graphes de recette SCRFD et ArcFace"]
+fn configured_scrfd_regions_receive_versioned_arcface_embeddings() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::JobState;
+    const SCRFD: &str = "289618d96683353c97bd9da427346ce128b0f0db7af2288bbfc3c1c237c13dd4";
+    const ARCFACE: &str = "c84b93ab784f4956078d6e5a9d77979696408fc8572b8f422563c30902c6e60d";
+    let f = Fixture::with_image(include_bytes!("../tests/fixtures/scrfd-two-cells.jpg"));
+    let before = source_manifest(&f.source);
+    let lib = Library::open(&f.profile).unwrap();
+    lib.import_with("one", &f.source, &f.identity, extract)
+        .unwrap();
+    let file = lib
+        .reader()
+        .unwrap()
+        .indexed_files("one", f.source.to_str().unwrap())
+        .unwrap()
+        .remove(0)
+        .file;
+    let config = f.profile.join("face-engine.json");
+    fs::write(
+        &config,
+        serde_json::json!({"engine":"insightface","scrfd_sha256":SCRFD,"arcface_sha256":ARCFACE})
+            .to_string(),
+    )
+    .unwrap();
+    let frames = serde_json::to_value(
+        lib.analyze_faces(&file.photo_id)
+            .map_err(|e| e.code())
+            .unwrap(),
+    )
+    .unwrap();
+    let faces = frames["faces"].as_array().unwrap();
+    assert_eq!(faces.len(), 2);
+    lib.analyze_faces(&file.photo_id)
+        .map_err(|e| e.code())
+        .unwrap();
+    assert_eq!(
+        lib.reader()
+            .unwrap()
+            .unfinished_jobs(Some("arcface"))
+            .unwrap()
+            .len(),
+        2
+    );
+    fs::write(&config, r#"{"engine":"opencv"}"#).unwrap();
+    drop(lib);
+    let run_one = |lib: &Library| {
+        let dispatcher = BackgroundDispatcher::default();
+        let wake = dispatcher.waker();
+        lib.dispatch_profile_face_jobs_with_sampler(
+            dispatcher,
+            || chrono::Local::now().naive_local(),
+            |job| {
+                assert_eq!(job.spec.operation, "arcface");
+                if job.checkpoint.state != JobState::Running {
+                    assert_eq!(job.checkpoint.state, JobState::Completed);
+                    wake.stop();
+                }
+            },
+            |_, _, _, _| None,
+        )
+        .unwrap();
+    };
+    let lib = Library::open(&f.profile).unwrap();
+    run_one(&lib);
+    assert_eq!(count(&mut lib.reader().unwrap(), "arcface_embeddings"), 1);
+    drop(lib);
+    let lib = Library::open(&f.profile).unwrap();
+    run_one(&lib);
+    let mut reader = lib.reader().unwrap();
+    assert_eq!(count(&mut reader, "arcface_embeddings"), 2);
+    for face in faces {
+        let vector: Vec<u8> = reader.snapshot(|tx| tx.query_row(
+            "SELECT vector FROM arcface_embeddings WHERE face_id=?1 AND lower(hex(weights_sha256))=?2 AND alignment_version=?3",
+            (face["face_id"].as_str().unwrap(),ARCFACE,photo_finder_catalog::ARCFACE_ALIGNMENT),|row| row.get(0)
+        )).unwrap();
+        assert_eq!(vector.len(), 512 * 4);
+        let values: Vec<_> = vector
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|bytes| f32::from_le_bytes(*bytes))
+            .collect();
+        assert!(values.iter().all(|v| v.is_finite()));
+        assert!(values.iter().any(|v| *v != 0.0));
+    }
+    fs::write(&config, serde_json::json!({"engine":"insightface","scrfd_sha256":SCRFD,"arcface_sha256":"0".repeat(64)}).to_string()).unwrap();
+    lib.analyze_faces(&file.photo_id)
+        .map_err(|e| e.code())
+        .unwrap();
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    lib.dispatch_profile_face_jobs_with_sampler(
+        dispatcher,
+        || chrono::Local::now().naive_local(),
+        |job| {
+            if job.checkpoint.state != JobState::Running {
+                assert_eq!(job.checkpoint.state, JobState::Failed);
+                wake.stop();
+            }
+        },
+        |_, _, _, _| None,
+    )
+    .unwrap();
+    assert_eq!(count(&mut reader, "arcface_embeddings"), 2);
+    assert_eq!(before, source_manifest(&f.source));
+}

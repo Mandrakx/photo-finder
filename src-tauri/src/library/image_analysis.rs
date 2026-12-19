@@ -323,7 +323,22 @@ impl Library {
         let engine = worker::FaceEngine::from_profile(&self.profile)?;
         let spec = engine.detector()?;
         let analysis = self.face_analysis_for(&location, spec)?;
-        self.publish_image_analysis(file, &analysis)?;
+        let mut changes = vec![CatalogChange::PublishAnalysis {
+            file,
+            analysis: &analysis,
+        }];
+        if let worker::FaceEngine::Insightface {
+            scrfd_sha256,
+            arcface_sha256: Some(weights),
+        } = &engine
+        {
+            changes.push(CatalogChange::QueueArcface {
+                file,
+                detector: scrfd_sha256,
+                weights,
+            });
+        }
+        self.publish_analysis_changes(&changes)?;
         if let Some(wake) = &self.face_import_wake {
             wake.notify();
         }
@@ -480,6 +495,9 @@ impl Library {
                 if job.is_none() {
                     job = reader.next_background_job(worker::IMAGE_VECTOR.kind)?;
                 }
+                if job.is_none() {
+                    job = reader.next_background_job("arcface")?;
+                }
                 if job.is_none() && worker::has_sface_runtime() {
                     job = reader.next_background_job("sface")?;
                 }
@@ -546,6 +564,8 @@ impl Library {
                 }
                 let finished = if encoding {
                     self.run_sface_batch(&running)?
+                } else if running.spec.operation == "arcface" {
+                    self.run_arcface_batch(&running)?
                 } else {
                     self.run_image_batch(&running)?
                 };
@@ -650,6 +670,92 @@ impl Library {
     }
 
     /// Le consommateur détient le verrou du modèle pendant cette opération.
+    fn run_arcface_batch(&self, running: &StoredJob) -> io::Result<StoredJob> {
+        let mut reader = self.reader()?;
+        let location = reader
+            .gallery_original_by_file(&running.spec.target_id)
+            .map_err(io::Error::other)?;
+        let outcome = (|| {
+            let item = location
+                .as_ref()
+                .filter(|item| {
+                    item.file.revision == running.spec.target_revision
+                        && item.file.source_id == running.spec.source_id
+                })
+                .ok_or_else(|| PublicError::from_code("REVISION_CONFLICT"))?;
+            let mut fields = running.spec.configuration.split('/');
+            let mismatch = || PublicError::from_code("VERSION_MISMATCH");
+            let detector = fields.next().ok_or_else(mismatch)?;
+            let weights = fields.next().ok_or_else(mismatch)?;
+            if fields.next() != Some(photo_finder_catalog::ARCFACE_ALIGNMENT) {
+                return Err(mismatch());
+            }
+            let face_id = fields.next().ok_or_else(mismatch)?;
+            if fields.next().is_some() {
+                return Err(mismatch());
+            }
+            let mut digest = [0; 32];
+            hex::decode_to_slice(weights, &mut digest).map_err(|_| mismatch())?;
+            let Some(region) = reader
+                .arcface_region(&item.file, face_id, detector)
+                .map_err(|_| internal())?
+            else {
+                return Ok(None);
+            };
+            let vector =
+                worker::encode_arcface_region(self.analysis_preview(item)?, &region, weights)?;
+            Ok(Some((face_id, detector, digest, vector)))
+        })();
+        let checkpoint = JobCheckpoint {
+            state: JobState::Completed,
+            completed: 1,
+            ..running.checkpoint
+        };
+        match outcome {
+            Ok(Some((face_id, detector, digest, vector))) => {
+                let published = self.store_job_checkpoint(
+                    running,
+                    checkpoint,
+                    &[CatalogChange::PublishArcfaceEmbedding {
+                        face_id,
+                        detector,
+                        weights: &digest,
+                        vector: &vector,
+                    }],
+                );
+                // Un cadre peut être masqué pendant le calcul. Le catalogue refuse alors le vecteur.
+                if published.as_ref().is_err_and(|e| {
+                    matches!(
+                        e.get_ref()
+                            .and_then(|e| e.downcast_ref::<rusqlite::Error>()),
+                        Some(rusqlite::Error::QueryReturnedNoRows)
+                    )
+                }) {
+                    self.store_job_checkpoint(running, checkpoint, &[])
+                } else {
+                    published
+                }
+            }
+            Ok(None) => self.store_job_checkpoint(running, checkpoint, &[]),
+            Err(error) => {
+                let offline = error.code() == "SOURCE_OFFLINE";
+                self.store_job_checkpoint(
+                    running,
+                    JobCheckpoint {
+                        state: if offline {
+                            JobState::WaitingSource
+                        } else {
+                            JobState::Failed
+                        },
+                        failed: i64::from(!offline),
+                        ..running.checkpoint
+                    },
+                    &[],
+                )
+            }
+        }
+    }
+
     fn run_image_batch(&self, running: &StoredJob) -> io::Result<StoredJob> {
         let location = self
             .reader()?
@@ -829,6 +935,10 @@ impl Library {
         file: &FileLocation,
         analysis: &Analysis,
     ) -> Result<(), PublicError> {
+        self.publish_analysis_changes(&[CatalogChange::PublishAnalysis { file, analysis }])
+    }
+
+    fn publish_analysis_changes(&self, changes: &[CatalogChange<'_>]) -> Result<(), PublicError> {
         // Ne pas tenir le verrou d'écriture du catalogue pendant l'inférence.
         let registry = self.registry.lock().map_err(|_| internal())?;
         let _destination = registry
@@ -837,12 +947,10 @@ impl Library {
         let mut writer =
             CatalogWriter::configure(self.storage.open_writer().map_err(|_| internal())?)
                 .map_err(|_| internal())?;
-        writer
-            .apply_changes(&[CatalogChange::PublishAnalysis { file, analysis }])
-            .map_err(|error| match error {
-                rusqlite::Error::QueryReturnedNoRows => PublicError::from_code("REVISION_CONFLICT"),
-                _ => internal(),
-            })
+        writer.apply_changes(changes).map_err(|error| match error {
+            rusqlite::Error::QueryReturnedNoRows => PublicError::from_code("REVISION_CONFLICT"),
+            _ => internal(),
+        })
     }
 
     fn stored_image_analysis(

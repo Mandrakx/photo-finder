@@ -2480,6 +2480,7 @@ dependencies = [
  "blake3",
  "catalog-storage",
  "chrono",
+ "hex",
  "libloading",
  "photo-finder-catalog",
  "photo-finder-indexer",

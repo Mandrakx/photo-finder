@@ -14,7 +14,10 @@ pub const FACES: AnalysisSpec<'static> = AnalysisSpec {
 #[serde(tag = "engine", rename_all = "lowercase", deny_unknown_fields)]
 pub(crate) enum FaceEngine {
     Opencv,
-    Insightface { scrfd_sha256: String },
+    Insightface {
+        scrfd_sha256: String,
+        arcface_sha256: Option<String>,
+    },
 }
 
 impl FaceEngine {
@@ -45,7 +48,12 @@ impl FaceEngine {
     pub(crate) fn detector(&self) -> Result<AnalysisSpec<'_>, crate::PublicError> {
         match self {
             Self::Opencv => Ok(FACES),
-            Self::Insightface { scrfd_sha256 } if is_weight_digest(scrfd_sha256) => {
+            Self::Insightface {
+                scrfd_sha256,
+                arcface_sha256,
+            } if is_weight_digest(scrfd_sha256)
+                && arcface_sha256.as_deref().is_none_or(is_weight_digest) =>
+            {
                 Ok(AnalysisSpec {
                     model: "scrfd",
                     model_version: scrfd_sha256,

@@ -28,7 +28,8 @@ pub use connections::{CatalogConnectionError, CatalogReader, CatalogWriter};
 pub use derived::{DerivedDatabase, DerivedDatabaseError};
 pub use export::{AnnotationExport, AnnotationExportError, AnnotationFormat};
 pub use face_embeddings::{
-    FaceGroupMember, FaceGroupMember as UnknownFacePortrait, FaceReviewItem, PendingSfaceRegion, GENERATION as SFACE_GENERATION,
+    FaceGroupMember, FaceGroupMember as UnknownFacePortrait, FaceReviewItem, PendingFaceRegion,
+    PendingFaceRegion as PendingSfaceRegion, ARCFACE_ALIGNMENT, GENERATION as SFACE_GENERATION,
 };
 pub use gallery::{GalleryOriginal, GalleryPage, GalleryPhoto, GalleryPhotoDetails};
 pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};

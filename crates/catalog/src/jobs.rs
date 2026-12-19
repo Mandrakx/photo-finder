@@ -280,12 +280,12 @@ impl CatalogWriter {
         self.write(|tx| {
             let changed = tx.execute(
                 "UPDATE main.background_jobs SET state='paused', sequence=sequence+1
-                 WHERE job_id=?1 AND operation IN ('faces','sface','objects','image_vector') AND state IN ('queued','waiting_source')",
+                 WHERE job_id=?1 AND operation IN ('faces','sface','arcface','objects','image_vector') AND state IN ('queued','waiting_source')",
                 [job_id],
             )?;
             Ok(load_job(tx, job_id)
                 .optional()?
-                .filter(|job| matches!(job.spec.operation.as_str(), "faces" | "sface" | "objects" | "image_vector"))
+                .filter(|job| matches!(job.spec.operation.as_str(), "faces" | "sface" | "arcface" | "objects" | "image_vector"))
                 .map(|job| (job, changed == 1)))
         })
     }
@@ -297,8 +297,8 @@ impl CatalogWriter {
             let changed = tx.execute(
                 "UPDATE main.background_jobs SET state='queued', sequence=sequence+1,
                      failed=CASE WHEN state='failed' THEN 0 ELSE failed END
-                 WHERE job_id=?1 AND operation IN ('faces','sface','objects','image_vector')
-                   AND (state IN ('paused','failed') OR (operation IN ('objects','image_vector') AND state='waiting_source'))",
+                 WHERE job_id=?1 AND operation IN ('faces','sface','arcface','objects','image_vector')
+                   AND (state IN ('paused','failed') OR (operation IN ('objects','image_vector','arcface') AND state='waiting_source'))",
                 [job_id],
             )?;
             if changed == 0 {

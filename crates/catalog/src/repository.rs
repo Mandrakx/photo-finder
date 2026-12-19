@@ -207,6 +207,17 @@ pub enum CatalogChange<'a> {
         face_id: &'a str,
         vector: &'a [f32; 128],
     },
+    QueueArcface {
+        file: &'a FileLocation,
+        detector: &'a str,
+        weights: &'a str,
+    },
+    PublishArcfaceEmbedding {
+        face_id: &'a str,
+        detector: &'a str,
+        weights: &'a [u8; 32],
+        vector: &'a [f32; 512],
+    },
     AddCorrection(&'a Correction),
     UpdateCorrection(&'a Correction),
     RemoveCorrection {
@@ -661,6 +672,40 @@ pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Resu
         }
         CatalogChange::PublishSfaceEmbedding { face_id, vector } => {
             crate::face_embeddings::insert_embedding(connection, face_id, vector)?;
+        }
+        CatalogChange::QueueArcface {
+            file,
+            detector,
+            weights,
+        } => {
+            connection.execute(
+                "INSERT INTO background_jobs
+                 (job_id,source_id,operation,target_id,target_revision,configuration,stage,total)
+                 SELECT lower(hex(randomblob(16))),?1,'arcface',?2,?3,
+                        ?4||'/'||?5||'/'||?6||'/'||r.face_id,'analysis',1
+                 FROM visible_face_regions r
+                 WHERE r.file_id=?2 AND r.file_revision=?3 AND r.model_id='scrfd'
+                   AND r.model_version=?4 AND r.content_id=?7
+                   AND NOT EXISTS (SELECT 1 FROM arcface_embeddings e WHERE e.face_id=r.face_id
+                     AND lower(hex(e.weights_sha256))=?5 AND e.alignment_version=?6)
+                 ON CONFLICT(source_id,operation,target_id,target_revision,configuration) DO NOTHING",
+                params![file.source_id,file.file_id,file.revision,detector,weights,crate::ARCFACE_ALIGNMENT,file.content_id],
+            )?;
+        }
+        CatalogChange::PublishArcfaceEmbedding {
+            face_id,
+            detector,
+            weights,
+            vector,
+        } => {
+            crate::face_embeddings::store_arcface_embedding(
+                connection,
+                face_id,
+                detector,
+                weights,
+                crate::ARCFACE_ALIGNMENT,
+                vector,
+            )?;
         }
         CatalogChange::AddCorrection(correction) => {
             connection.execute(
