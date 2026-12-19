@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U00.2 | A0 | `c4ed05e` | `.worktrees/u00.1` · préparation Cargo et runtime Windows, recettes ExifTool et galerie, documentation de lancement et suivi U00 | 2026-12-19 20:10 UTC | 12 000 | DONE · `869b268` et `f87446e` intégrés sur main, suites et recette sur copies validées, réservation libérée. |
 | U00.1 | A0 | `e673990` | `.worktrees/u00.1` · démarrage Tauri, diagnostic, recettes Windows et suivi | 2026-12-19 19:45 UTC | 12 000 | DONE · produit `605e4d9` intégré sur main, suites et recette sur catalogue copié réussies, réservation libérée. |
 | INTEGRATION-BRANCHES | A0 | `272f36c` | `.worktrees/integration-branches` · résolution des fusions CAT-010, DIST-001, IDX-002 et UI-010 | 2026-12-19 18:55 UTC | 12 000 | DONE · compilation du frontend et contrôle Cargo de toutes les cibles réussis. Aucune recette native exécutée. Les critères V1 et ceux de U00 gardent leur statut. |
 | PLAN-BUGS | A0 | `889df35` | `.worktrees/fix-first-plan` · lanceur unique, spécification, plan unique, post-mortem et plan correctif d’indexation | 2026-12-19 18:35 UTC | 8 000 | DONE · diagnostic en lecture seule, priorité U00.1 observée en simulation, réservation libérée. Les corrections produit U00 restent ouvertes. |
