@@ -723,6 +723,9 @@ fn seed_face_webview_catalog() {
             Path::new("temoin.png"),
         ];
     }
+    if source.join("P1.png").is_file() {
+        expected = vec![Path::new("P1.png"), Path::new("P2.png"), Path::new("P3.png")];
+    }
     assert_eq!(names, expected);
     let library = Library::open(&profile).unwrap();
     let identity = library

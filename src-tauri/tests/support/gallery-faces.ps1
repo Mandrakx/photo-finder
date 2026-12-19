@@ -16,7 +16,7 @@ function Open-FaceFixture([string]$stem, [string]$extension = 'jpg') {
     $viewer
 }
 
-function Wait-FaceAlbumAnalysis($viewer) {
+function Wait-FaceAlbumAnalysis($viewer, [string]$expected = '1 visage détecté.') {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
         $analyze = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
@@ -26,11 +26,11 @@ function Wait-FaceAlbumAnalysis($viewer) {
             break
         }
         $ready = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
-            $elementType::NameProperty, '1 visage détecté.'))
+            $elementType::NameProperty, $expected))
         if ($ready) { break }
         Start-Sleep -Milliseconds 100
     } while ($timer.Elapsed.TotalSeconds -lt 15)
-    $null = Named $viewer '1 visage détecté.' 60
+    $null = Named $viewer $expected 60
 }
 
 function New-FaceAlbumReference([string]$stem, [string]$name) {
@@ -125,7 +125,7 @@ function Check-FaceAlbum([int]$pass) {
     }
 
     Click-Control (Named $app 'Personnes')
-    if ($pass -eq 2) { Confirm-LaterFaceProposal }
+    if ($pass -eq 2) { Confirm-FaceProposal 'Dominique' 'nouvelle.png' }
     $null = Named $app 'Aucune proposition à vérifier.'
     Click-Control (Named $app 'Photothèque')
     Check-AmbiguousFace $pass
@@ -141,22 +141,69 @@ function Check-FaceAlbum([int]$pass) {
     }
 }
 
-function Confirm-LaterFaceProposal {
-    $label = 'Dominique · nouvelle.png · Visage 1'
+function Confirm-FaceProposal([string]$name, [string]$file, [Diagnostics.Stopwatch]$latency) {
+    $label = "$name · $file · Visage 1"
     $condition = [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $label)
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while (!$app.FindFirst($scope, $condition) -and $timer.Elapsed.TotalSeconds -lt 90) {
         Click-Control (Named $app 'Actualiser les propositions')
         Start-Sleep -Seconds 1
     }
-    Click-Control (Named $app $label)
+    $proposal = Named $app $label
+    if ($latency) { Write-Output "$name · proposition visible après $($latency.ElapsedMilliseconds) ms, navigation comprise." }
+    Click-Control $proposal
     $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
-    $null = Named $viewer 'nouvelle.png'
-    Click-Control (Named $viewer 'Confirmer Dominique')
+    $null = Named $viewer $file
+    Click-Control (Named $viewer "Confirmer $name")
     $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
-    $null = Named $status 'Dominique'
+    $null = Named $status $name
     Click-Control (Named $viewer 'Fermer')
-    Write-Output "PID $($process.Id) · proposition Dominique confirmée sur le nouvel import."
+    Write-Output "PID $($process.Id) · proposition $name confirmée sur $file."
+}
+
+function Check-FacePairAlbum([int]$pass) {
+    $toggle = [Windows.Automation.TogglePattern]::Pattern
+    if ($pass -eq 1) {
+        $total = [Diagnostics.Stopwatch]::StartNew()
+        foreach ($index in 0..1) {
+            $viewer = Open-FaceFixture 'P1' 'png'
+            if ($index -eq 0) { Wait-FaceAlbumAnalysis $viewer '2 visages détectés.' }
+            $frames = @(1..2 | ForEach-Object { Named $viewer "Visage $_" } | Sort-Object { $_.Current.BoundingRectangle.Left })
+            $name = @('Léa','Paul')[$index]
+            (Get-Pattern $frames[$index] $toggle).Toggle()
+            Set-Field (Named $viewer 'Nom de la nouvelle personne') $name
+            Click-Control (Named $viewer 'Créer et associer')
+            $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+            $null = Named $status $name
+            $latency = [Diagnostics.Stopwatch]::StartNew()
+            Click-Control (Named $viewer 'Fermer')
+            Click-Control (Named $app 'Personnes')
+            $file = @('P2.png','P3.png')[$index]
+            Confirm-FaceProposal $name $file $latency
+            if ($index -eq 0) { Click-Control (Named $app 'Photothèque') }
+        }
+        Write-Output "PID $($process.Id) · parcours des deux confirmations en $($total.ElapsedMilliseconds) ms."
+        $null = Named $app 'Aucune proposition à vérifier.'
+        return
+    }
+
+    foreach ($selection in 'Léa','Paul','ensemble') {
+        Click-Control (Named $app 'Personnes')
+        foreach ($name in 'Léa','Paul') {
+            $box = Get-Pattern (Named $app $name) $toggle
+            $wanted = $selection -in $name,'ensemble'
+            if (($box.Current.ToggleState -eq 'On') -ne $wanted) { $box.Toggle() }
+        }
+        if ($selection -eq 'ensemble') {
+            Click-Control (Named $app 'Voir les photos communes')
+            Check-FaceGalleryResults 'Léa et Paul' @('P1.png')
+        } else {
+            Click-Control (Named $app 'Voir les photos')
+            $single = if ($selection -eq 'Léa') { 'P2.png' } else { 'P3.png' }
+            Check-FaceGalleryResults $selection @('P1.png',$single)
+        }
+    }
+    Write-Output "PID $($process.Id) · listes individuelles et intersection relues."
 }
 
 function Get-FaceBounds($viewer, [double]$aspect) {

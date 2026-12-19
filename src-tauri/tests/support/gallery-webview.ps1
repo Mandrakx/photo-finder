@@ -7,6 +7,7 @@ param(
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
     [string]$FaceAlbum,
+    [string]$FacePairAlbum,
     [switch]$GroupSelection,
     [string]$FaceJobFixtures,
     [string]$CudaPython,
@@ -128,7 +129,7 @@ Assert-DirectPath $exe
 if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains($identifier)) {
     throw 'Identifiant isolé absent du binaire.'
 }
-if (!$FaceAlbum -and !$FaceFixtures -and !$ScheduleSettings -and !$CudaPython) {
+if (!$FacePairAlbum -and !$FaceAlbum -and !$FaceFixtures -and !$ScheduleSettings -and !$CudaPython) {
     Assert-DirectPath $RuntimeRoot
     if (Get-ChildItem -LiteralPath $RuntimeRoot -Recurse -Force -Attributes ReparsePoint) { throw 'Runtime indirect.' }
     $runtime = Join-Path $base 'worker-runtime'
@@ -147,6 +148,24 @@ if ($FaceJobFixtures) {
         $dst = New-Item -ItemType Directory -Path (Join-Path $source.FullName $name)
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $dst.FullName "$name.jpg")
     }
+} elseif ($FacePairAlbum) {
+    # Two distinct portraits on P1 and a second photograph of each person on P2/P3.
+    $left = [Drawing.Bitmap]::new((Resolve-Path (Join-Path $FacePairAlbum 'img1.png')).Path)
+    $right = [Drawing.Bitmap]::new((Resolve-Path (Join-Path $FacePairAlbum 'img13.png')).Path)
+    $pair = [Drawing.Bitmap]::new(800, 400)
+    $graphics = [Drawing.Graphics]::FromImage($pair)
+    try {
+        $graphics.DrawImage($left, [Drawing.Rectangle]::new(0,0,400,400), 40,0,400,400, [Drawing.GraphicsUnit]::Pixel)
+        $graphics.DrawImage($right, [Drawing.Rectangle]::new(400,0,400,400), 120,0,400,400, [Drawing.GraphicsUnit]::Pixel)
+        $pair.Save((Join-Path $source 'P1.png'), [Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+        $graphics.Dispose()
+        $pair.Dispose()
+        $right.Dispose()
+        $left.Dispose()
+    }
+    [IO.File]::Copy((Join-Path $FacePairAlbum 'img6.png'), (Join-Path $source 'P2.png'))
+    [IO.File]::Copy((Join-Path $FacePairAlbum 'img14.png'), (Join-Path $source 'P3.png'))
 } elseif ($FaceAlbum) {
     foreach ($name in 'img1.png','img6.png','img13.png') {
         [IO.File]::Copy((Resolve-Path -LiteralPath (Join-Path $FaceAlbum $name)).Path, (Join-Path $source $name), $false)
@@ -250,7 +269,7 @@ function Submit-Search([string]$text, [string]$exact, [string]$expected) {
 . (Join-Path $PSScriptRoot 'gallery-viewer.ps1')
 . (Join-Path $PSScriptRoot 'gallery-tags.ps1')
 . (Join-Path $PSScriptRoot 'gallery-text.ps1')
-if ($FaceFixtures -or $FaceAlbum) {
+if ($FacePairAlbum -or $FaceFixtures -or $FaceAlbum) {
     . (Join-Path $PSScriptRoot 'gallery-faces.ps1')
     $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
     try {
@@ -588,6 +607,10 @@ try {
                     throw 'Conditions de faible utilisation inattendues.'
                 }
                 Write-Output "PID $($process.Id) · passage $pass, horaires, inactivité et seuils vérifiés."
+                continue
+            }
+            if ($FacePairAlbum) {
+                Check-FacePairAlbum $pass
                 continue
             }
             if ($FaceAlbum) {
