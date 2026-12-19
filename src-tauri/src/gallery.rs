@@ -6,6 +6,7 @@ use photo_finder_catalog::{GalleryPhotoDetails, StoredJob};
 use photo_finder_indexer::ScanReport;
 use serde_json::{json, Value};
 use source_access::{open_original, RootRegistry, SourceRef};
+use std::collections::HashMap;
 use std::io;
 use std::num::NonZeroU16;
 use std::path::{Component, Path};
@@ -322,6 +323,38 @@ fn import_selected(
 }
 
 pub(crate) fn availability(location: Option<(String, Vec<u8>, String)>) -> &'static str {
+    availability_with_root_check(location, |root, identity| root_matches(&root, &identity))
+}
+
+#[derive(Default)]
+struct AvailabilityCheck {
+    roots: HashMap<(String, Vec<u8>), bool>,
+}
+
+impl AvailabilityCheck {
+    fn for_location(&mut self, location: Option<(String, Vec<u8>, String)>) -> &'static str {
+        availability_with_root_check(location, |root, identity| {
+            *self
+                .roots
+                .entry((root, identity))
+                .or_insert_with_key(|(root, identity)| root_matches(root, identity))
+        })
+    }
+}
+
+fn root_matches(root: &str, identity: &[u8]) -> bool {
+    let Ok(mut registry) = RootRegistry::new(&[], &[]) else {
+        return false;
+    };
+    registry
+        .prepare_local_source(Path::new(root))
+        .is_ok_and(|pin| pin.catalog_key() == identity)
+}
+
+fn availability_with_root_check(
+    location: Option<(String, Vec<u8>, String)>,
+    check_root: impl FnOnce(String, Vec<u8>) -> bool,
+) -> &'static str {
     let Some((root, identity, relative)) = location else {
         return "source_offline";
     };
@@ -333,17 +366,11 @@ pub(crate) fn availability(location: Option<(String, Vec<u8>, String)>) -> &'sta
     {
         return "source_offline";
     }
-    let root = Path::new(&root);
-    let Ok(mut registry) = RootRegistry::new(&[], &[]) else {
-        return "source_offline";
-    };
-    let Ok(pin) = registry.prepare_local_source(root) else {
-        return "source_offline";
-    };
-    if pin.catalog_key() != identity {
+    let path = Path::new(&root).join(relative);
+    if !check_root(root, identity) {
         return "source_offline";
     }
-    match SourceRef::from_path(root.join(relative)).and_then(|s| open_original(&s)) {
+    match SourceRef::from_path(path).and_then(|s| open_original(&s)) {
         Ok(_) => "available",
         Err(e) if e.kind() == io::ErrorKind::NotFound => "missing",
         Err(_) => "source_offline",
@@ -371,6 +398,7 @@ fn search_page(library: &Library, params: SearchParams) -> Result<Value, PublicE
         )
         .map_err(|_| internal())?;
     let mut items = Vec::with_capacity(page.entries.len());
+    let mut availability = AvailabilityCheck::default();
     for photo in page.entries {
         let location = reader
             .gallery_location(&photo.photo_id)
@@ -378,7 +406,7 @@ fn search_page(library: &Library, params: SearchParams) -> Result<Value, PublicE
         items.push(json!({
             "photo_id": photo.photo_id,
             "thumbnail_ref": photo.photo_id,
-            "availability": availability(location),
+            "availability": availability.for_location(location),
             "score": 1.0,
         }));
     }
@@ -658,13 +686,14 @@ pub(crate) async fn face_review_items(window: WebviewWindow) -> Result<Vec<Value
     with_library(window, |library| {
         let mut reader = library.reader().map_err(|_| internal())?;
         let items = reader.face_review_items().map_err(|_| internal())?;
+        let mut availability = AvailabilityCheck::default();
         items
             .into_iter()
             .map(|item| {
                 let location = reader
                     .gallery_location(&item.photo_id)
                     .map_err(|_| internal())?;
-                Ok(json!({ "face": item, "availability": availability(location) }))
+                Ok(json!({ "face": item, "availability": availability.for_location(location) }))
             })
             .collect()
     })
@@ -1174,26 +1203,28 @@ mod tests {
         let locate = |key: Vec<u8>, name: &str| {
             Some((fixtures.to_str().unwrap().to_owned(), key, name.to_owned()))
         };
-        assert_eq!(availability(None), "source_offline");
+        let mut check = AvailabilityCheck::default();
+        assert_eq!(check.for_location(None), "source_offline");
         assert_eq!(
-            availability(locate(vec![0], "exiftool-qualification.jpg")),
+            check.for_location(locate(vec![0], "exiftool-qualification.jpg")),
             "source_offline"
         );
         assert_eq!(
-            availability(locate(
+            check.for_location(locate(
                 identity.clone(),
                 "../fixtures/exiftool-qualification.jpg"
             )),
             "source_offline"
         );
         assert_eq!(
-            availability(locate(identity.clone(), "absent.jpg")),
+            check.for_location(locate(identity.clone(), "absent.jpg")),
             "missing"
         );
         assert_eq!(
-            availability(locate(identity, "exiftool-qualification.jpg")),
+            check.for_location(locate(identity, "exiftool-qualification.jpg")),
             "available"
         );
+        assert_eq!(check.roots.len(), 2);
     }
 
     #[test]

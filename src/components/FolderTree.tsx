@@ -202,7 +202,7 @@ export function FolderTree({ viewportRef, readDetails, loadThumbnail, loadPrevie
     }
     void check();
     return () => { current = false; };
-  }, [overview, importRevision]);
+  }, [overview]);
 
   async function addFolder() {
     setChoosing(true);

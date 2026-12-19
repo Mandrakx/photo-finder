@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06.8 | A0 | `ee7101b` | Worktree existant, branche `task/u06.8` · FolderTree, galerie Tauri, recettes ciblées et suivi | 2026-12-19 15:27 UTC | 10 000 | IN_PROGRESS · prérequis U06.7 validé |
 | U06.7 | A0 | `f29bbca` | `parallel-u06.5-57d1649a475c`, branche `task/u06.7` · indexeur, inventaire source, galerie Tauri, message d’import et recettes associées, suivi | 2026-12-19 15:10 UTC | 10 000 | DONE · prérequis U06.6 validé, `fdb953b` intégré en `b2570ce`, réservation libérée après recette sur main |
 | U06.5 | A0 | `d697590` → `3d94af5` | `parallel-u06.5-57d1649a475c` · catalogue `face_embeddings.rs`, `lib.rs`, `connections/tests.rs`, Tauri `library.rs` et `library/image_analysis.rs`, suivi | 2026-12-19 14:46 UTC | 10 000 | DONE · chemins Tauri repris après U06.6, `ac27ee6` et `081b71d` validés sur main, réservation libérée |
 | U06.6 | A0 | `d697590` | `parallel-u06.6-57d1649a475c` · `src-tauri/src/library.rs`, `library_tests.rs` | 2026-12-19 14:46 UTC | Vague | DONE · `205ee40` intégré en `a6a58d1`, suite et recette validées, réservation libérée |
