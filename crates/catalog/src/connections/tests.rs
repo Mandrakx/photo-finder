@@ -2733,3 +2733,153 @@ fn sface_candidates_on_isolated_album() {
         &vector("df-13-studio-white"),
     );
 }
+
+fn group_album(
+    faces: &[(&str, &str, Option<[f32; 128]>)],
+    confirmed: Option<&str>,
+) -> Vec<Vec<String>> {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let mut photos = std::collections::BTreeSet::new();
+    writer
+        .write(|tx| {
+            for (index, (id, photo, _)) in faces.iter().enumerate() {
+                if photos.insert(photo) {
+                    add_photo(tx, photo)?;
+                    tx.execute("INSERT INTO contents VALUES (?1,42,NULL)", [photo])?;
+                    tx.execute("UPDATE files SET content_id=?1 WHERE file_id=?1", [photo])?;
+                }
+                tx.execute(
+                    "INSERT INTO face_regions VALUES
+                (?1,?2,?2,1,?2,'yunet','2023mar',?3,0.1,0.2,0.3,0.4,0.95)",
+                    (id, photo, index),
+                )?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    for (id, photo, vector) in faces {
+        if let Some(vector) = vector {
+            writer.store_sface_embedding(id, vector).unwrap();
+        }
+        if Some(*id) == confirmed {
+            writer.create_person_for_face(photo, id, "Camille").unwrap();
+        }
+    }
+    reader
+        .unknown_face_groups(
+            &faces
+                .iter()
+                .rev()
+                .map(|(id, _, _)| id.to_string())
+                .collect::<Vec<_>>(),
+        )
+        .unwrap()
+}
+
+#[test]
+fn unknown_groups_require_pairwise_agreement_and_keep_isolates() {
+    let vector = |angle: f32| {
+        let mut v = [0.0; 128];
+        (v[1], v[0]) = angle.to_radians().sin_cos();
+        Some(v)
+    };
+    let chain = [
+        ("a", "p1", vector(0.0)),
+        ("b", "p2", vector(25.0)),
+        ("c", "p3", vector(58.0)),
+        ("d", "p4", None),
+        ("e", "p5", vector(0.0)),
+    ];
+    assert_eq!(
+        group_album(&chain, Some("e")),
+        [vec!["a", "b"], vec!["c"], vec!["d"]]
+    );
+    let shared = [
+        ("a", "p1", vector(0.0)),
+        ("b", "p2", vector(2.0)),
+        ("c", "p1", vector(5.0)),
+    ];
+    assert_eq!(group_album(&shared, None), [vec!["a", "b"], vec!["c"]]);
+    let ids: Vec<_> = (0..10).map(|i| format!("f{i}")).collect();
+    let ties: Vec<_> = ids
+        .iter()
+        .map(|id| (id.as_str(), id.as_str(), vector(0.0)))
+        .collect();
+    assert_eq!(
+        group_album(&ties, None),
+        [ids[..9].to_vec(), ids[9..].to_vec()]
+    );
+}
+
+#[test]
+#[ignore = "recette U05-A sur empreintes des copies CL"]
+fn unknown_groups_on_isolated_album() {
+    let path = std::env::var_os("PHOTO_FINDER_U04_ALBUM_VECTORS").unwrap();
+    let corpus: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let faces: Vec<_> = corpus["test"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            let event = row["event"].as_str().unwrap();
+            let vector: Vec<f32> = serde_json::from_value(row["embedding"].clone()).unwrap();
+            (event, event, Some(vector.try_into().unwrap()))
+        })
+        .collect();
+    assert_eq!(
+        group_album(&faces, None),
+        [
+            vec!["df-1-black-collar", "df-1-comic-panel"],
+            vec!["df-13-studio-white"]
+        ]
+    );
+}
+
+#[test]
+#[ignore = "mesure U05-A sur les 25 copies CL"]
+fn unknown_groups_measure_annotated_album() {
+    let path = std::env::var_os("PHOTO_FINDER_U05_CL_VECTORS").unwrap();
+    let corpus: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let annotations: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../worker/faces/deepface_test_annotations.json"
+    ))
+    .unwrap();
+    let rows = corpus["test"].as_array().unwrap();
+    let photos = annotations.as_array().unwrap();
+    assert_eq!((photos.len(), rows.len()), (25, 25));
+    let mut labels = std::collections::BTreeMap::new();
+    let mut faces = Vec::new();
+    for (row, photo) in rows.iter().zip(photos) {
+        assert_eq!(photo["faces"].as_array().unwrap().len(), 1);
+        assert_eq!(row["event"], photo["event"]);
+        assert_eq!(row["person"], photo["faces"][0]["person"]);
+        let id = photo["file"].as_str().unwrap();
+        labels.insert(id, row["person"].as_str().unwrap());
+        let vector: Vec<f32> = serde_json::from_value(row["embedding"].clone()).unwrap();
+        faces.push((id, id, Some(vector.try_into().unwrap())));
+    }
+    let groups = group_album(&faces, None);
+    let mut membership = std::collections::BTreeMap::new();
+    for (index, group) in groups.iter().enumerate() {
+        for id in group {
+            assert!(membership.insert(id.as_str(), index).is_none());
+        }
+    }
+    assert_eq!(membership.len(), labels.len());
+    let (mut correct, mut merged, mut split, mut separate) = (0, 0, 0, 0);
+    for (i, (a, person)) in labels.iter().enumerate() {
+        for (b, other) in labels.iter().skip(i + 1) {
+            match (person == other, membership[a] == membership[b]) {
+                (true, true) => correct += 1,
+                (false, true) => merged += 1,
+                (true, false) => split += 1,
+                (false, false) => separate += 1,
+            }
+        }
+    }
+    println!("{} groupes dont {} isolés ; paires correctes réunies {correct}, fusions erronées {merged}, séparations abusives {split}, paires différentes séparées {separate}",groups.len(),groups.iter().filter(|g| g.len()==1).count());
+    assert_eq!((correct, merged, split, separate), (30, 0, 8, 262));
+}

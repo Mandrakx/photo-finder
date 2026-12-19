@@ -187,3 +187,58 @@ impl CatalogReader {
         self.snapshot(|tx| Ok(candidate_person(tx, face_id)?.map(|person| person.person_id)))
     }
 }
+
+/// Regroupe les cadres inconnus d’un lot dans un même instantané du catalogue.
+/// Les groupes restent des propositions. Le demandeur fournit au plus 128 identifiants.
+impl CatalogReader {
+    pub fn unknown_face_groups(&mut self, face_ids: &[String]) -> Result<Vec<Vec<String>>> {
+        if face_ids.len() > 128 {
+            return Err(rusqlite::Error::InvalidQuery);
+        }
+        let ids = serde_json::to_string(face_ids).map_err(|_| rusqlite::Error::InvalidQuery)?;
+        self.snapshot(|db| {
+            let mut query = db.prepare(include_str!("statements/unknown_face_neighbors.sql"))?;
+            let mut rows = query.query((&ids, GENERATION, THRESHOLD))?;
+            let mut neighbors = std::collections::BTreeMap::<String, Vec<(String, f64)>>::new();
+            while let Some(row) = rows.next()? {
+                let list = neighbors.entry(row.get(0)?).or_default();
+                if let Some(other) = row.get::<_, Option<String>>(1)? {
+                    list.push((other, row.get(2)?));
+                }
+            }
+
+            // Une paire doit figurer dans les deux voisinages. Commencer par les plus proches.
+            let mutual = |a: &str, b: &str| neighbors[b].iter().any(|(id, _)| id == a);
+            let mut edges = Vec::new();
+            for (face, list) in &neighbors {
+                for (other, score) in list {
+                    if face < other && mutual(face, other) {
+                        edges.push((*score, face, other));
+                    }
+                }
+            }
+            edges.sort_by(|a, b| {
+                b.0.total_cmp(&a.0)
+                    .then_with(|| (a.1, a.2).cmp(&(b.1, b.2)))
+            });
+            let mut groups: Vec<Vec<String>> =
+                neighbors.keys().map(|id| vec![id.clone()]).collect();
+            for (_, left, right) in edges {
+                let locate = |id: &String| groups.iter().position(|g| g.contains(id)).unwrap();
+                let (a, b) = (locate(left), locate(right));
+                if a != b
+                    && groups[a]
+                        .iter()
+                        .all(|x| groups[b].iter().all(|y| mutual(x, y) && mutual(y, x)))
+                {
+                    let members = groups.remove(a.max(b));
+                    groups[a.min(b)].extend(members);
+                }
+            }
+            for group in &mut groups {
+                group.sort();
+            }
+            Ok(groups)
+        })
+    }
+}
