@@ -49,6 +49,14 @@ if (scenario) {
       ['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qam','U01']);
     fs.writeFileSync(path.join(dir,'pause'),'pause');
   }
+  if (scenario === 'criteres') {
+    const text = fs.readFileSync(plan, 'utf8');
+    const criterion = text.includes('[ ] **U01.1**') ? 'U01.1' : 'U01.2';
+    fs.writeFileSync(plan, text.replace('[ ] **' + criterion + '**', '[x] **' + criterion + '**'));
+    require('child_process').execFileSync('git.exe',
+      ['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qam',criterion]);
+    if (criterion === 'U01.2') fs.writeFileSync(path.join(dir,'pause'),'pause');
+  }
   const reports = { diagnostic: 'DIAGNOSTIC_REQUIS\nTest T.' };
   fs.writeFileSync(report, reports[scenario] || 'Rapport ordinaire');
   return;
@@ -198,6 +206,24 @@ try {
     $count += 1
     if ((& $launcher -Simulation | Select-Object -First 1) -notmatch '\*\*U02 —') { throw 'La sélection ne suit pas le checkout.' }
     git checkout -q -- $planFile
+
+    @($lines[0], '  - [ ] **U01.1** Résultat synthétique 1.', '  - [ ] **U01.2** Résultat synthétique 2.') + $lines[1..11] |
+        Set-Content $planFile
+    git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qam 'Critères numérotés'
+    $env:PLAN_TEST_SCENARIO = 'criteres'
+    $progress = (& $launcher -Reprendre 6>&1) | Out-String
+    foreach ($expected in @(
+        'U01.1 · session codex démarrée · mode séquentiel · total depuis le démarrage : 0 tâche(s) validée(s)'
+        'U01.2 · session codex démarrée · mode séquentiel · total depuis le démarrage : 1 tâche(s) validée(s)'
+        'Total depuis le démarrage : 2 tâche(s) validée(s)'
+    )) {
+        if (!$progress.Contains($expected)) { throw "Progression absente : $expected" }
+    }
+    Assert-Equal ((Get-NewMeasures $count).valides -join ',') 'U01.1,U01.2'
+    $count += 2
+    $lines | Set-Content $planFile
+    git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qam 'Jalons sans critères numérotés'
+
     $env:PLAN_TEST_SCENARIO = 'integrer'
     & $launcher -Reprendre
     Assert-Equal ((Get-NewMeasures $count).valides -join ',') 'U01'

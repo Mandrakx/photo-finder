@@ -60,6 +60,8 @@ function Get-ValidatedResults([string]$Id) {
     } else {
         Get-CompletedActions | Where-Object { $_ -like "$Id-*" }
     }
+    # Sans « — » : la sortie de Git est décodée avec la page de code de la console.
+    if ($rows -match "^- \[x\] \*\*$Id\b") { $Id }
 }
 
 . (Join-Path $PSScriptRoot 'contexte-lot.ps1')
@@ -437,7 +439,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
                 elseif ($Parallele -and !$batch.Count) { 'mode séquentiel, moins de deux lots compatibles' }
                 elseif ($Parallele) { 'mode séquentiel, aucune proposition recevable' }
                 else { 'mode séquentiel' }
-            Write-Host "$lotId · session $Moteur démarrée · $mode"
+            Write-Host "$lotId · session $Moteur démarrée · $mode · total depuis le démarrage : $($planState.valides.Count) tâche(s) validée(s)"
             do {
                 if (Test-PlanStop) { throw "Arrêt demandé pendant $id. Travaux et journaux conservés : $report" }
                 $waitMs = [Math]::Min(1000, [Math]::Max(0, $nextMinute * 60000 - $clock.ElapsedMilliseconds))
@@ -445,8 +447,9 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
                 if ($clock.Elapsed.TotalMinutes -ge $nextMinute) {
                     $elapsed = $clock.Elapsed
                     $done = @(Get-ValidatedResults $id | Where-Object { $_ -notin $before })
-                    Write-Output ('{0:00}:{1:00}:{2:00} écoulées · {3} en cours · {4} résultat(s) validé(s) pour ce lot' -f
-                        [int][Math]::Floor($elapsed.TotalHours), $elapsed.Minutes, $elapsed.Seconds, $lotId, $done.Count)
+                    $total = @($planState.valides + $done | Sort-Object -Unique).Count
+                    Write-Output ('{0:00}:{1:00}:{2:00} écoulées · {3} en cours · total depuis le démarrage : {4} tâche(s) validée(s)' -f
+                        [int][Math]::Floor($elapsed.TotalHours), $elapsed.Minutes, $elapsed.Seconds, $lotId, $total)
                     $nextMinute = [Math]::Floor($clock.Elapsed.TotalMinutes) + 1
                     Publish-PlanState
                 }
@@ -473,10 +476,6 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         $events = Get-SessionEvents $outPath
         $after = @(Get-ValidatedResults $id)
         $newResults = @($after | Where-Object { $_ -notin $before })
-        $committedPlan = & git -C $repo show HEAD:docs/action-plan/plan-action-unique.md
-        if ($LASTEXITCODE) { throw 'Impossible de vérifier le jalon intégré.' }
-        # Sans « — » : la sortie de Git est décodée avec la page de code de la console.
-        if ($committedPlan -match "^- \[x\] \*\*$id\b") { $newResults += $id }
         $entry = [ordered]@{ session=[IO.Path]::GetFileNameWithoutExtension($report); phase=$phase; jalon=$id
             objectif=$brief.objectif; depart=$brief.revision; fin=(& git -C $repo rev-parse --short HEAD)
             moteur=$Moteur; modele=$model; effort=$niveau; code=$exitCode; rapport=$reportState; valides=$newResults
@@ -506,6 +505,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         if ($result -match '(?m)^BLOCAGE_EXTERNE\s*$') { throw "Blocage sur $id. Voir $report." }
         if ($newResults.Count) {
             foreach ($validated in $newResults) { Write-Host "Tâche terminée et intégrée : $validated" }
+            Write-Host "Total depuis le démarrage : $($planState.valides.Count) tâche(s) validée(s)"
         } else {
             Write-Host "Session terminée pour $lotId ; aucun nouveau résultat n’est validé dans Git."
         }

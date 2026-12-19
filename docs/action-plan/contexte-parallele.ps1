@@ -209,7 +209,8 @@ Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la bra
                     }
                     "$($run.Lot.Id) $status"
                 }
-                Write-Host ('{0:hh\:mm\:ss} écoulées · {1}' -f $waveClock.Elapsed, ($states -join ' · '))
+                Write-Host ('{0:hh\:mm\:ss} écoulées · {1} · total depuis le démarrage : {2} tâche(s) validée(s)' -f
+                    $waveClock.Elapsed, ($states -join ' · '), $planState.valides.Count)
                 $heartbeat.Restart()
             }
             if ($pendingRuns.Count) { Start-Sleep -Milliseconds 250 }
