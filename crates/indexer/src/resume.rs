@@ -32,13 +32,36 @@ impl ResumePoint {
     /// Charge le point de reprise publié. Un fichier temporaire laissé par un
     /// arrêt avant le renommage ne valide aucun lot supplémentaire.
     /// Absent, illisible ou d’une autre tâche : départ à zéro.
+    /// Utiliser `try_open` pour suspendre un travail si son point est illisible.
     pub fn open(app_dir: &Path, job_id: &str) -> Self {
+        Self::try_open(app_dir, job_id)
+            .unwrap_or_else(|_| Self::new(app_dir.join(FILE_NAME), job_id, 0))
+    }
+
+    /// Charge le point publié avant une reprise explicite.
+    ///
+    /// Un point absent ou appartenant à un autre travail donne un départ à
+    /// zéro. Une erreur de lecture ou un JSON invalide bloque la reprise pour
+    /// éviter de rejouer des lots déjà validés.
+    pub fn try_open(app_dir: &Path, job_id: &str) -> io::Result<Self> {
         let path = app_dir.join(FILE_NAME);
-        let validated = fs::read(&path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Stored>(&bytes).ok())
-            .filter(|stored| stored.job_id == job_id)
-            .map_or(0, |stored| stored.validated);
+        let validated = match fs::read(&path) {
+            Ok(bytes) => {
+                let stored: Stored = serde_json::from_slice(&bytes)
+                    .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+                if stored.job_id == job_id {
+                    stored.validated
+                } else {
+                    0
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
+            Err(error) => return Err(error),
+        };
+        Ok(Self::new(path, job_id, validated))
+    }
+
+    fn new(path: PathBuf, job_id: &str, validated: usize) -> Self {
         Self {
             path,
             job_id: job_id.to_owned(),

@@ -18,7 +18,7 @@ fn pause_finishes_current_batch_and_resumes_without_replay() {
     let items: Vec<u32> = (0..10).collect(); // lots de 3 : 4 lots
     let mut seen: Vec<u32> = Vec::new();
 
-    let mut point = ResumePoint::open(&d, "job");
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
     let paused = Cell::new(false);
     let n = process_in_batches(
         &items,
@@ -37,13 +37,27 @@ fn pause_finishes_current_batch_and_resumes_without_replay() {
     assert_eq!(n, 2);
     assert_eq!(seen, vec![0, 1, 2, 3, 4, 5]);
 
-    let mut point = ResumePoint::open(&d, "job");
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
     assert_eq!(point.next_batch(), 2);
+    assert_eq!(
+        process_in_batches(
+            &items,
+            3,
+            &mut point,
+            || true,
+            |_| panic!("Lot lancé en pause")
+        )
+        .unwrap(),
+        0
+    );
+    assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 2);
+
+    paused.set(false);
     let n = process_in_batches(
         &items,
         3,
         &mut point,
-        || false,
+        || paused.get(),
         |b| {
             assert!(b[0] >= 6, "lot rejoué : {b:?}");
             seen.extend_from_slice(b);

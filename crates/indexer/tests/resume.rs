@@ -9,7 +9,7 @@ fn dir(name: &str) -> PathBuf {
 }
 
 fn run(dir: &std::path::Path, stop_after: usize) -> Vec<usize> {
-    let mut point = ResumePoint::open(dir, "job");
+    let mut point = ResumePoint::try_open(dir, "job").unwrap();
     let mut done = Vec::new();
     for (index, _) in point.pending(vec!["a"; 6]).collect::<Vec<_>>() {
         if done.len() == stop_after {
@@ -32,7 +32,7 @@ fn resume_does_not_replay_validated_batches() {
 #[test]
 fn no_point_starts_from_zero() {
     let d = dir("none");
-    assert_eq!(ResumePoint::open(&d, "job").next_batch(), 0);
+    assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 0);
 }
 
 #[test]
@@ -41,13 +41,39 @@ fn corrupt_point_restarts_from_zero() {
     run(&d, 2);
     fs::write(d.join("indexing-resume.json"), b"{ not json").unwrap();
     assert_eq!(ResumePoint::open(&d, "job").next_batch(), 0);
+    assert_eq!(
+        ResumePoint::try_open(&d, "job").unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
+    assert_eq!(
+        fs::read(d.join("indexing-resume.json")).unwrap(),
+        b"{ not json"
+    );
 }
 
 #[test]
 fn other_job_restarts_from_zero() {
     let d = dir("other");
     run(&d, 2);
-    assert_eq!(ResumePoint::open(&d, "autre").next_batch(), 0);
+    assert_eq!(ResumePoint::try_open(&d, "autre").unwrap().next_batch(), 0);
+    assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 2);
+}
+
+#[cfg(windows)]
+#[test]
+fn temporarily_unreadable_checkpoint_blocks_resume_until_reopened() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let d = dir("read-error");
+    run(&d, 2);
+    let reader = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(d.join("indexing-resume.json"))
+        .unwrap();
+    assert!(ResumePoint::try_open(&d, "job").is_err());
+    drop(reader);
+    assert_eq!(run(&d, 10), [2, 3, 4, 5]);
 }
 
 #[test]
