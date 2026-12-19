@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)][string]$Installer,
     [Parameter(Mandatory)][string]$RecipeRoot,
     [string]$FaceProbe = (Join-Path $PSScriptRoot '../../src-tauri/tests/qualify-image-runtime.ps1'),
-    [ValidatePattern('\A[0-9a-fA-F]{64}\z')][string]$ExpectedInstallerSha256
+    [ValidatePattern('\A[0-9a-fA-F]{64}\z')][string]$ExpectedInstallerSha256,
+    [ValidateNotNullOrWhiteSpace()][string]$CleanWindowsSnapshot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,6 +22,22 @@ if ($setup.PSIsContainer -or $setup.Extension -ne '.exe' -or !$profile.PSIsConta
 $installerHash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash
 if ($ExpectedInstallerSha256 -and $installerHash -ne $ExpectedInstallerSha256) {
     throw "Empreinte SHA-256 du paquet incorrecte. Attendue $ExpectedInstallerSha256, mesurée $installerHash."
+}
+if ($CleanWindowsSnapshot) {
+    if (!$ExpectedInstallerSha256) {
+        throw 'Fournir le SHA-256 relevé à la construction pour la recette sur poste vierge.'
+    }
+    # Contrôler le PATH de la session avant de lancer les sondes au PATH isolé.
+    $names = 'python.exe', 'python3.exe', 'py.exe'
+    $pythonCommands = Get-Command -Name $names -CommandType Application -All -ErrorAction SilentlyContinue
+    if ($pythonCommands) {
+        $paths = ($pythonCommands | Select-Object -ExpandProperty Source -Unique) -join ', '
+        throw "Python ou alias détecté dans le PATH de la session de recette : $paths"
+    }
+    Write-Host "Instantané Windows déclaré par l'opérateur : $CleanWindowsSnapshot."
+    Write-Host 'Aucune commande python.exe, python3.exe ou py.exe visible dans le PATH de la session.'
+} else {
+    Write-Host 'Recette locale avec environnement du worker isolé.'
 }
 Write-Host "Windows $([Environment]::OSVersion.Version) x64, PowerShell $($PSVersionTable.PSVersion)."
 Write-Host "SHA-256 du paquet testé $installerHash."
