@@ -65,6 +65,17 @@ impl CatalogReader {
         after: Option<&str>,
         size: NonZeroU16,
     ) -> Result<GalleryPage> {
+        self.search_gallery_with_people(text, exact_keyword, &[], after, size)
+    }
+
+    pub fn search_gallery_with_people(
+        &mut self,
+        text: &str,
+        exact_keyword: Option<&str>,
+        people: &[String],
+        after: Option<&str>,
+        size: NonZeroU16,
+    ) -> Result<GalleryPage> {
         let query = literal_fts_query(text);
         let keyword = exact_keyword.map(normalize).filter(|s| !s.is_empty());
         let after = after.unwrap_or("");
@@ -86,6 +97,23 @@ impl CatalogReader {
                 SELECT k.photo_id FROM main.gallery_keywords k WHERE k.label_key=catalog_keyword_key(?)
             )");
             args.push(label);
+        }
+        let people_json;
+        if !people.is_empty() {
+            people_json = serde_json::Value::from(people.to_vec()).to_string();
+            sql.push_str(
+                " AND p.photo_id IN (
+                WITH wanted AS (SELECT DISTINCT value FROM json_each(?))
+                SELECT r.photo_id FROM main.confirmed_face_people c
+                JOIN wanted w ON w.value=c.person_id
+                JOIN main.face_regions r USING(face_id)
+                JOIN main.gallery_primary_file g USING(photo_id,file_id,file_revision)
+                JOIN main.files f USING(file_id,content_id)
+                GROUP BY r.photo_id
+                HAVING count(DISTINCT c.person_id)=(SELECT count(*) FROM wanted)
+            )",
+            );
+            args.push(&people_json);
         }
         sql.push_str(" ORDER BY p.photo_id LIMIT ?");
         args.push(&limit);

@@ -83,6 +83,7 @@ export function createLibrarySearch(transport: SearchTransport, publish: (state:
         ? run({ filters: { person_ids: [], objects: [keyword] }, visual_text: query.trim() })
         : run({ query: query.trim() });
     },
+    people: (personIds: string[]) => run({ filters: { person_ids: personIds, objects: [] }, visual_text: '' }),
     edit: (filters: SearchPage['filters'], page: SearchPage, handled?: SearchPage['suggestions'][number]) =>
       run(
         { filters, visual_text: page.visual_text },

@@ -320,6 +320,15 @@ function Check-Faces([int]$pass) {
 
     if ($FaceReference -and $pass -eq 2) {
         Check-FaceNameIndex
+        Click-Control (Named $app 'Personnes')
+        foreach ($id in $script:firstCamille, $script:rightPaul) {
+            $option = Find-Control $app $elementType::AutomationIdProperty "known-person-$id"
+            (Get-Pattern $option ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        }
+        Click-Control (Named $app 'Voir les photos communes')
+        $null = Named $app 'Retirer la personne Camille U02'
+        $null = Named $app 'Retirer la personne Paul U02'
+        Check-FaceGalleryResults 'Camille et Paul de droite' @('visage-groupe.jpg')
         Check-FaceGallerySearch 'Camille U02' @('visage-groupe.jpg')
         Check-FaceGallerySearch 'Paul U02' @('visage-groupe.jpg', 'visage-reference.jpg')
         Check-SecondFaceCorrection 'Lou U02' 'lou-u02'
@@ -351,6 +360,10 @@ function Check-SecondFaceCorrection([string]$name, [string]$personId) {
 function Check-FaceGallerySearch([string]$name, [string[]]$expected) {
     Set-Field (Named $app 'Rechercher des photos') $name
     Click-Control (Named $app 'Rechercher')
+    Check-FaceGalleryResults $name $expected
+}
+
+function Check-FaceGalleryResults([string]$name, [string[]]$expected) {
     $buttons = [Windows.Automation.PropertyCondition]::new(
         $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
     $timer = [Diagnostics.Stopwatch]::StartNew()

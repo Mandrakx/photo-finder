@@ -2795,6 +2795,56 @@ fn seed_group_faces(
 }
 
 #[test]
+fn gallery_intersects_confirmed_people_after_reopen() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, reader) = open_test_catalog(&directory, &root);
+    seed_group_faces(
+        &mut writer,
+        &[
+            ("a", "p1", None),
+            ("b", "p1", None),
+            ("c", "p2", None),
+            ("d", "p3", None),
+            ("e", "p1", None),
+            ("f", "p4", None),
+        ],
+        None,
+    );
+    let lea = writer
+        .create_person_for_faces(&[("p1", "a"), ("p2", "c"), ("p1", "e")], "Léa")
+        .unwrap();
+    let paul = writer
+        .create_person_for_faces(&[("p1", "b"), ("p3", "d")], "Paul")
+        .unwrap();
+    drop((writer, reader));
+    let path = directory.join("catalogue-synthetique.sqlite3");
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    )
+    .unwrap();
+    let mut photos = |people: &[String]| {
+        reader
+            .search_gallery_with_people(
+                "",
+                None,
+                people,
+                None,
+                std::num::NonZeroU16::new(10).unwrap(),
+            )
+            .unwrap()
+            .entries
+            .into_iter()
+            .map(|p| p.photo_id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(photos(std::slice::from_ref(&lea)), ["p1", "p2"]);
+    assert_eq!(photos(std::slice::from_ref(&paul)), ["p1", "p3"]);
+    assert_eq!(photos(&[lea, paul]), ["p1"]);
+}
+
+#[test]
 fn partial_group_assignment_commits_only_the_selection() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();

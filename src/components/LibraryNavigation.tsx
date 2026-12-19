@@ -414,7 +414,16 @@ export function LibraryNavigation({
             )}
             {section === 'personnes' && faceDetection && (
               <FaceReview faceDetection={faceDetection} loadPreview={loadPreview}
-                loadThumbnail={loadThumbnail} importRevision={importRevision} />
+                loadThumbnail={loadThumbnail} importRevision={importRevision} onFindPeople={(people) => {
+                  setQuery('');
+                  setKeyword('');
+                  setFilterLabels(new Map(people.map(person => [person.person_id, person.display_name])));
+                  setGalleries(previous => ({
+                    ...previous, phototheque: { ...emptyGallery, availability: 'all' },
+                  }));
+                  window.location.hash = 'phototheque';
+                  void search.people(people.map(person => person.person_id));
+                }} />
             )}
             {section === 'dossiers' && (
               <FolderTree viewportRef={viewport} readDetails={readDetails} loadThumbnail={loadThumbnail}

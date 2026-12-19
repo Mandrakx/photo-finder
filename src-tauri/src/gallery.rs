@@ -329,20 +329,17 @@ fn search_page(library: &Library, params: SearchParams) -> Result<Value, PublicE
         SearchParams::Text(p) => (p.query, Filters::default(), p.limit, p.cursor),
         SearchParams::Edited(p) => (p.visual_text, p.filters, p.limit, p.cursor),
     };
-    if !filters.person_ids.is_empty()
-        || filters.place_id.is_some()
-        || filters.dates.is_some()
-        || filters.objects.len() > 1
-    {
+    if filters.place_id.is_some() || filters.dates.is_some() || filters.objects.len() > 1 {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }
     let size = NonZeroU16::new(u16::from(limit))
         .ok_or_else(|| PublicError::from_code("INVALID_REQUEST"))?;
     let mut reader = library.reader().map_err(|_| internal())?;
     let page = reader
-        .search_gallery(
+        .search_gallery_with_people(
             &text,
             filters.objects.first().map(String::as_str),
+            &filters.person_ids,
             cursor.as_deref(),
             size,
         )
