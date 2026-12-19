@@ -14,6 +14,9 @@ Proposer « Analyser la photo » dans les détails de la sélection et dans la v
 - [x] Le panneau distingue les valeurs extraites, suggérées, corrigées et absentes. Une date de fichier affichée en secours est identifiée comme telle.
 - [ ] L’action analyse la photo active uniquement. L’avancement, le résultat vide et l’analyse indisponible sont distinguables. Changer de photo conserve chaque résultat sur la fiche analysée.
 - [ ] Pour chaque visage détecté, le panneau permet de confirmer une personne connue sur la zone correspondante. Le panneau de mots-clés présente les libellés suggérés par le moteur et permet l’ajout manuel.
+- [ ] Un clic droit sur la photo dans la visionneuse ouvre un menu contextuel permettant d’ajouter ou de retirer la photo des favoris, de l’ajouter à un album et d’identifier une personne ou un objet.
+- [ ] Le menu contextuel se ferme lorsqu’on clique en dehors. Son étoile de favori a deux états visuels, sélectionné et non sélectionné ; un clic bascule immédiatement le statut favori de la photo.
+- [ ] L’action d’ajout à un album permet de choisir un album existant. Si aucun album n’existe, une modale demande son nom et le crée ; la photo active y est immédiatement ajoutée, puis la modale se ferme et la visionneuse reprend son affichage.
 
 ## Traçabilité
 

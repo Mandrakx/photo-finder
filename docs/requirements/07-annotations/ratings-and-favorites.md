@@ -8,6 +8,7 @@ Attribuer une note entière de 0 à 5 étoiles et marquer une photo comme favori
 
 - [ ] La note zéro se distingue de l’absence de note. Une valeur hors plage est refusée.
 - [ ] Ajouter puis retirer le statut favori conserve la note initiale.
+- [ ] Depuis une photo sélectionnée dans la galerie ou affichée dans la visionneuse, l’utilisateur peut activer ou retirer le statut favori par une commande clairement identifiable (icône ou libellé) ; l’état courant est visible et la modification est persistée dans le catalogue.
 - [ ] Un filtre combinant favoris et note minimale ne retourne que les photos répondant aux deux conditions.
 
 ## Traçabilité
