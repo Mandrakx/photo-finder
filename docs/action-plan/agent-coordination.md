@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-C | A0 | 2c40e4d | diag-004 · background_jobs.rs et ses tests, GPU de qualification, suivi U06 et registre | 2026-12-19 04:53 UTC | 8 000 | DONE · U06-A et B validées, 8915827 vérifié sur main à 04:42 UTC, réservation libérée |
 | U06-B | A0 | 61f7b90 | diag-004 · pilote WebView CUDA, suivi U06 et registre | 2026-12-19 04:47 UTC | 8 000 | DONE · U03-BQ et U06-A intégrées, 5bf9407 vérifié sur main à 04:36 UTC, réservation libérée |
 | U06-A | A0 | f429f0d | diag-004 · admission CUDA, réglages partagés, recette native et suivi | 2026-12-19 04:45 UTC | 8 000 | DONE · prérequis AI-009, AI-010, CAT-008 et UI-003 validés, f686f8c vérifié sur main, réservation libérée |
 | U05-I | A0 | 5e9ee08 | diag-004 · recette Personnes P1/P2/P3, seed WebView et suivi | 2026-12-19 04:35 UTC | 8 000 | DONE · après U05-H, 74678c8 intégré, deux propositions confirmées et trois listes relues après redémarrage, réservation libérée |
