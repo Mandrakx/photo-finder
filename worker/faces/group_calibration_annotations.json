@@ -1,0 +1,21 @@
+[
+  {
+    "file": "two_people.jpg",
+    "sha256": "536b29cd513fb618e4d5aa79d51a279948daa804ce359463449cce5f9dc68aa7",
+    "partition": "calibration",
+    "event": "obama-biden-joint-appearance",
+    "faces": [
+      {"person": "barack-obama", "role": "query", "box": [218, 16, 390, 240]},
+      {"person": "joe-biden", "role": "query", "box": [775, 15, 954, 268]}
+    ]
+  },
+  {
+    "file": "alex-lacamoire.png",
+    "sha256": "affd4bba70510b20286c5b392e6a73ef149f4dff02105a09e19ce80d7d138707",
+    "partition": "calibration",
+    "event": "lacamoire-portrait",
+    "faces": [
+      {"person": "alex-lacamoire", "role": "query", "box": [155, 94, 331, 337]}
+    ]
+  }
+]
