@@ -2604,6 +2604,11 @@ fn check_sface_album(reference: &[f32; 128], same: &[f32; 128], unknown: &[f32; 
     );
     assert_eq!(reader.sface_candidate("unknown").unwrap(), None);
     assert_eq!(reader.sface_candidate("reference").unwrap(), None);
+    let review = reader.face_review_items().unwrap();
+    assert_eq!(review.len(), 1);
+    assert_eq!(review[0].photo_id, "same");
+    assert_eq!(review[0].face_id, "same");
+    assert_eq!(review[0].display_name, "Camille");
 
     writer
         .write(|tx| {
@@ -2614,6 +2619,7 @@ fn check_sface_album(reference: &[f32; 128], same: &[f32; 128], unknown: &[f32; 
             Ok(())
         })
         .unwrap();
+    assert!(reader.face_review_items().unwrap().is_empty());
     assert_eq!(reader.sface_candidate("same").unwrap(), None);
     writer
         .write(|tx| {

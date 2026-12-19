@@ -17,43 +17,58 @@ function Open-FaceFixture([string]$stem, [string]$extension = 'jpg') {
 }
 
 function Check-FaceAlbum([int]$pass) {
-    foreach ($stem in 'img1','img6') {
-        $viewer = Open-FaceFixture $stem 'png'
-        if ($pass -eq 1) {
-            $timer = [Diagnostics.Stopwatch]::StartNew()
-            do {
-                $analyze = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
-                    $elementType::NameProperty, 'Analyser les visages'))
-                if ($analyze -and $analyze.Current.IsEnabled) {
-                    Click-Control $analyze
-                    break
-                }
-                $ready = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
-                    $elementType::NameProperty, '1 visage détecté.'))
-                if ($ready) { break }
-                Start-Sleep -Milliseconds 100
-            } while ($timer.Elapsed.TotalSeconds -lt 15)
-        }
+    if ($pass -eq 1) {
+        $viewer = Open-FaceFixture 'img1' 'png'
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            $analyze = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
+                $elementType::NameProperty, 'Analyser les visages'))
+            if ($analyze -and $analyze.Current.IsEnabled) {
+                Click-Control $analyze
+                break
+            }
+            $ready = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
+                $elementType::NameProperty, '1 visage détecté.'))
+            if ($ready) { break }
+            Start-Sleep -Milliseconds 100
+        } while ($timer.Elapsed.TotalSeconds -lt 15)
         $null = Named $viewer '1 visage détecté.' 60
         (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
-        if ($pass -eq 1 -and $stem -eq 'img1') {
-            Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Camille'
-            Click-Control (Named $viewer 'Créer et associer')
-        } elseif ($pass -eq 1) {
-            # La file SFace reprend quand la visionneuse libère le moteur.
-            Click-Control (Named $viewer 'Fermer')
-            $timer = [Diagnostics.Stopwatch]::StartNew()
-            do {
-                Start-Sleep -Milliseconds 500
-                $viewer = Open-FaceFixture $stem 'png'
-                (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
-                try { $confirm = Named $viewer 'Confirmer Camille' 2 } catch { $confirm = $null }
-                if ($confirm) { break }
-                Click-Control (Named $viewer 'Fermer')
-            } while ($timer.Elapsed.TotalSeconds -lt 60)
-            if (!$confirm) { throw 'Proposition Camille absente sur img6.png.' }
-            Click-Control $confirm
-        }
+        Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Camille'
+        Click-Control (Named $viewer 'Créer et associer')
+        $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+        $null = Named $status 'Camille'
+        Click-Control (Named $viewer 'Fermer')
+
+        Click-Control (Named $app 'Personnes')
+        $buttons = [Windows.Automation.PropertyCondition]::new(
+            $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+        $timer.Restart()
+        do {
+            $items = @($app.FindAll($scope, $buttons) | Where-Object { $_.Current.Name -like 'Camille · *' })
+            if ($items.Count -gt 0) { break }
+            Click-Control (Named $app 'Actualiser les propositions')
+            Start-Sleep -Milliseconds 1000
+        } while ($timer.Elapsed.TotalSeconds -lt 90)
+        if ($items.Count -ne 1) { throw "Nombre de propositions pour Camille : $($items.Count)." }
+        Click-Control $items[0]
+        $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
+        $null = Named $viewer 'img6.png'
+        Click-Control (Named $viewer 'Confirmer Camille')
+        $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+        $null = Named $status 'Camille'
+        Click-Control (Named $viewer 'Fermer')
+        $null = Named $app 'Aucune proposition à vérifier.'
+        Write-Output "PID $($process.Id) · img6.png découverte depuis Personnes, cadre sélectionné et liste vide après confirmation."
+        return
+    }
+
+    Click-Control (Named $app 'Personnes')
+    $null = Named $app 'Aucune proposition à vérifier.'
+    Click-Control (Named $app 'Photothèque')
+    foreach ($stem in 'img1','img6') {
+        $viewer = Open-FaceFixture $stem 'png'
+        (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
         $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
         $null = Named $status 'Camille'
         Click-Control (Named $viewer 'Fermer')

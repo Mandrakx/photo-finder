@@ -3,6 +3,7 @@ import { createLibrarySearch, type SearchState, type SearchTransport } from '../
 import type { DetailLookup, PhotoDetails, UpdatePersonalTag, UpdatePersonalText } from '../photo-details';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import { usePhotoDetails } from '../use-photo-details';
+import { FaceReview } from './FaceReview';
 import { FolderTree } from './FolderTree';
 import { ActionButton } from './ActionButton';
 import { Icon } from './Icons';
@@ -142,7 +143,7 @@ export function LibraryNavigation({
   }, [section]);
 
   const title = sections.find(({ id }) => id === section)?.label ?? sections[0].label;
-  const gallery = section === 'indexation' || section === 'parametres' || section === 'dossiers' ? null : section;
+  const gallery = section === 'indexation' || section === 'parametres' || section === 'dossiers' || section === 'personnes' ? null : section;
   const context = (gallery && galleries[gallery]) || emptyGallery;
   const searching = gallery === 'phototheque' && searchState.status !== 'idle';
   const page = searchState.status === 'idle' ? undefined : searchState.page;
@@ -410,6 +411,10 @@ export function LibraryNavigation({
                   </ActionButton>
                 )}
               </>
+            )}
+            {section === 'personnes' && faceDetection && (
+              <FaceReview faceDetection={faceDetection} loadPreview={loadPreview}
+                loadThumbnail={loadThumbnail} importRevision={importRevision} />
             )}
             {section === 'dossiers' && (
               <FolderTree viewportRef={viewport} readDetails={readDetails} loadThumbnail={loadThumbnail}

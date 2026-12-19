@@ -29,6 +29,7 @@ type FaceState =
 
 type ViewerProps = {
   photo: PhotoSummary;
+  initialFaceId?: string;
   index: number;
   count: number;
   loadThumbnail?: LoadPhotoImage;
@@ -119,7 +120,7 @@ function FacePersonEditor({ personOptions, previousPersonId, proposal, loadPortr
 }
 
 function ViewerContents({
-  photo, index, count, loadThumbnail, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
+  photo, initialFaceId, index, count, loadThumbnail, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
   panel, onTogglePanel, personalKeywords, personalText, objectDetection, faceDetection,
 }: ViewerProps & {
   panel: ViewerPanel | null;
@@ -163,7 +164,7 @@ function ViewerContents({
     }
   }
   const [faceState, setFaceState] = useState<FaceState>({ status: 'loading' });
-  const [selectedFaceId, selectFace] = useState<string>();
+  const [selectedFaceId, selectFace] = useState(initialFaceId);
   const [correctingFaceId, setCorrectingFaceId] = useState<string>();
   useEffect(() => {
     if (!faceDetection) return;
@@ -513,7 +514,7 @@ export function PhotoViewer(props: ViewerProps) {
   const screen = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
-  const [panel, setPanel] = useState<ViewerPanel | null>(null);
+  const [panel, setPanel] = useState<ViewerPanel | null>(props.initialFaceId ? 'faces' : null);
   const available = (panel === 'objects' && !props.objectDetection) || (panel === 'faces' && !props.faceDetection)
     ? null : panel;
 
