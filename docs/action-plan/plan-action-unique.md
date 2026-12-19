@@ -4,7 +4,7 @@
 
 ## Exécution et suivi
 
-**Consignes pour chaque session, y compris lors d’une reprise.** Edgee sert au lancement local. Omettre l’association du dépôt à Edgee et le renommage distant de la session. Pour une écriture Git dans un worktree dont le répertoire administratif est protégé, utiliser dès le premier essai l’approbation prévue pour la commande Git précise. Garder les verrous et les permissions en place. Pour les recettes pytest du plan, utiliser `-p no:cacheprovider` afin d’éviter les écritures dans les caches inaccessibles. Le lot à livrer est le prochain critère observable, avec les mesures complémentaires et les vérifications déjà prévues pour ce critère.
+**Consignes pour chaque session, y compris lors d’une reprise.** Le lanceur appelle Codex directement avec le fournisseur OpenAI, le modèle `gpt-6.2-sol` et l’effort de raisonnement `medium`. Pour une écriture Git dans un worktree dont le répertoire administratif est protégé, utiliser dès le premier essai l’approbation prévue pour la commande Git précise. Garder les verrous et les permissions en place. Pour les recettes pytest du plan, utiliser `-p no:cacheprovider` afin d’éviter les écritures dans les caches inaccessibles. Le lot à livrer est le prochain critère observable, avec les mesures complémentaires et les vérifications déjà prévues pour ce critère.
 
 Depuis la racine du dépôt, dans PowerShell 7, lancer une fois
 
@@ -12,7 +12,7 @@ Depuis la racine du dépôt, dans PowerShell 7, lancer une fois
 pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1
 ```
 
-Après chaque session, `target/plan-unique/sessions.log` donne le code de sortie d’Edgee, l’état du rapport et les chemins des journaux stdout et stderr. Le lanceur affiche ce bilan dès la fin du processus enfant. Une modification du script PowerShell prend effet au lancement suivant. Les nouvelles sessions du lanceur déjà ouvert peuvent appliquer les consignes en relisant ce plan.
+Après chaque session, `target/plan-unique/sessions.log` donne le code de sortie de Codex, l’état du rapport et les chemins des journaux stdout et stderr. Le lanceur affiche ce bilan dès la fin du processus enfant. Une modification du script PowerShell prend effet au lancement suivant. Les nouvelles sessions du lanceur déjà ouvert peuvent appliquer les consignes en relisant ce plan.
 
 Le lanceur suit les cases U01 à U12. L’unité de travail est un résultat observable du jalon. Dans une même session, A0 réserve les chemins puis groupe les changements du catalogue, du moteur et de la visionneuse nécessaires à ce résultat. Avant de coder, comparer le critère ouvert aux preuves déjà intégrées. Si elles suffisent, les référencer et passer au critère suivant. À la fin du lot, consigner en une entrée le SHA, le résultat, les limites et le prochain critère. Cocher après revue. Les fiches V1 et leur registre restent les références pour la clôture complète.
 

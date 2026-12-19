@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| PLAN-EXEC-SOL | A0 | 3ae16ad | lancer-plan-unique.ps1 et ses consignes dans plan-action-unique.md | 2026-12-19 10:30 UTC | 3 000 | DONE · arguments, mission UTF-8 et rapport vérifiés sur dépôt synthétique |
 | U06-AX | A0 | dbd5f03 | runtime-check · catalogue (empreintes, travaux), worker Rust, analyse et recette Tauri, suivi FAC-011 | 2026-12-19 10:00 UTC | 10 000 | DONE · réservé à 09:46 UTC après U06-AS/AU/AV/AW, libéré à 09:53 UTC après validation Windows sur main en `9f7d7c0` |
 | U06-AW | A0 | 630b1f5 | runtime-check · worker/faces.rs, library/{image_analysis,background_jobs}.rs, library_tests.rs et suivi FAC-011 | 2026-12-19 09:55 UTC | 10 000 | DONE · réservé à 09:40 UTC après U03.1 et U06-AV, libéré à 09:44 UTC après recette CPU sur main en `2309733` |
 | U06-AV | A0 | c421ef7 | runtime-check · worker.rs, worker/faces.rs, library/image_analysis.rs, library_tests.rs, JPEG synthétique de recette et suivi FAC-011 | 2026-12-19 09:44 UTC | 10 000 | DONE · réservé à 09:34 UTC après U03.1 et U06-AT/AU, libéré à 09:39 UTC après recette sur main en `6b5ba14` |

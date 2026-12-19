@@ -48,7 +48,23 @@ if ($Simulation) {
     return
 }
 if (!(Get-Pending)) { return }
-$edgee = (Get-Command edgee.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$codex = Get-Command codex.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$codexPrefix = @()
+if ($codex) {
+    $executable = $codex.Source
+} else {
+    # L’installation npm fournit un shim .cmd. Appeler son point d’entrée avec Node
+    # conserve les arguments distincts et les trois flux redirigés du processus.
+    $shim = Get-Command codex.cmd -CommandType Application -ErrorAction Stop | Select-Object -First 1
+    $npmDir = Split-Path $shim.Source
+    $codexPrefix = @((Get-Item (Join-Path $npmDir 'node_modules/@openai/codex/bin/codex.js')).FullName)
+    $executable = Join-Path $npmDir 'node.exe'
+    if (!(Test-Path -LiteralPath $executable)) {
+        $executable = (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
+}
+$model = 'gpt-6.2-sol'
+$effort = 'medium'
 $logs = Join-Path $repo 'target/plan-unique'
 $coord = Join-Path $repo 'target/priorites'
 [void][IO.Directory]::CreateDirectory($logs)
@@ -67,7 +83,7 @@ Tu es A0. Livre le prochain résultat observable de $id défini dans docs/action
 Reprends les commits et worktrees existants avant de créer une branche. Relis le dernier rapport de $id dans target/plan-unique si présent. Conserve les changements indépendants. Intègre le résultat vérifié localement sur la branche principale. Consigne les preuves et le point de reprise sous la case de $id dans le plan du checkout de lancement. Coche cette case uniquement si toute sa recette est validée. Enregistre le suivi avec le résultat. En cas d'erreur récupérable, corrige et poursuis.
 Si le jalon porte des critères numérotés, coche et intègre chaque critère après sa recette. Un commit de suivi seul ne suffit pas. Si une dépendance externe empêche tout progrès sur ce jalon, termine par la ligne BLOCAGE_EXTERNE suivie sur la ligne suivante de la cause précise et du point de reprise. À la fin du lot, consigne le critère atteint ou la difficulté restante.
 "@
-        $startInfo = [Diagnostics.ProcessStartInfo]::new($edgee)
+        $startInfo = [Diagnostics.ProcessStartInfo]::new($executable)
         $startInfo.WorkingDirectory = $repo
         $startInfo.UseShellExecute = $false
         $startInfo.CreateNoWindow = $true
@@ -76,8 +92,8 @@ Si le jalon porte des critères numérotés, coche et intègre chaque critère a
         $startInfo.RedirectStandardError = $true
         $startInfo.StandardInputEncoding = $OutputEncoding
         $startInfo.Environment['PYTEST_ADDOPTS'] = ($env:PYTEST_ADDOPTS + ' -p no:cacheprovider').Trim()
-        $metadataTools = 'mcp_servers.edgee.disabled_tools=["setSessionGitRepo","setSessionName"]'
-        foreach ($arg in @('launch','codex','exec','--approve-for-me','-c',$metadataTools,'--cd',$repo,'--output-last-message',$report,'-')) {
+        foreach ($arg in ($codexPrefix + @('exec','--model',$model,'-c','model_provider="openai"',
+            '-c',"model_reasoning_effort=`"$effort`"",'--approve-for-me','--cd',$repo,'--output-last-message',$report,'-'))) {
             $startInfo.ArgumentList.Add($arg)
         }
         $process = $null
@@ -116,7 +132,7 @@ Si le jalon porte des critères numérotés, coche et intègre chaque critère a
         $reportState = if (![IO.File]::Exists($report)) { 'absent' }
             elseif ([string]::IsNullOrWhiteSpace([IO.File]::ReadAllText($report))) { 'vide' }
             else { 'présent' }
-        $summary = "$id · Edgee $exitCode · rapport $reportState ($report) · stdout $outPath · stderr $errPath"
+        $summary = "$id · Codex $model $effort · code $exitCode · rapport $reportState ($report) · stdout $outPath · stderr $errPath"
         Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $summary" -Encoding utf8
         if ($exitCode -ne 0 -or $reportState -ne 'présent') { Write-Warning $summary }
         else { Write-Output $summary }
