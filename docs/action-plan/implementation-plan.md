@@ -819,7 +819,7 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
   - Prérequis — [SRC-001](#src-001)
   - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0007](../adr/0007-semantic-search.md)
   - Résultat attendu — Le texte et les images partagent la même version et la même dimension.
-  - Preuve — À renseigner.
+  - Preuve worker — U07.1 `45c982b`. Une phrase française produit 768 composantes FP32 normalisées compatibles avec l’encodeur image de la même génération. Écart absolu maximal de 5,96 × 10⁻⁸ avec PyTorch. Le worker accepte 64 jetons, jeton final compris, puis renvoie `INVALID_REQUEST` à 65. Suite protocole et recette de référence réussies. Reprise avec le parcours de recherche U07.3.
 
 ### SRC-004
 
@@ -827,7 +827,7 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
   - Prérequis — [SRC-002](#src-002)
   - Références — [REQ-SRC-002](../requirements/03-search/semantic-search.md), [REQ-NFR-002](../requirements/11-non-functional/scalability.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0030](../adr/0030-hybrid-photo-search.md)
   - Résultat attendu — Reconstituer la matrice FP32 par génération compatible, vérifier les résultats exacts après mise à jour et mesurer le coût à 60 000 et 500 000 entrées. Évaluer USearch seulement si le balayage exact dépasse les objectifs de ressources ou de latence.
-  - Preuve — À renseigner.
+  - Preuve moteur — U07.2 `8f9e4ae`. La matrice exacte FP32 couvre les égalités, les remplacements, les retraits, la reconstruction et l’exclusion des générations incompatibles. P95 CPU à chaud de 54 ms pour 60 000 lignes et de 404 ms pour 500 000 lignes synthétiques. Reprise avec la publication des révisions depuis le catalogue et la mesure en situation dans U07.3.
 
 ### SRC-005
 
@@ -909,7 +909,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Preuve — [FAC-001-A/B](todo-priorites.md#reprise-après-fac-001-a) intègre YuNet CPU sur aperçu JPEG en mémoire, avec cadres normalisés, scores et cinq repères. Rejeu WebView2 sur `264a262`, profil `int014f30806af826a432a84f5620ef2db2aee` : deux cadres alignés sur le JPEG orienté par EXIF, sélection et zoom, états avant analyse, vide et aperçu illisible, mêmes cadres après redémarrage.
   - Mesure — Rejeu des copies indépendantes réservées et annotées avant inférence (U03-P/Q/R, `3944401`, `f0fa950`, `2961cbf`) sur YuNet 2023mar CPU, appariement un à un à IoU ≥ 0,5. À 384/512 px et au seuil applicatif 0,90, Apollo donne 3/3 aux deux largeurs et ISS manque 4/4 petits visages aux deux largeurs. Zéro cadre parasite sur les deux scènes et les deux témoins négatifs à chaque largeur. À 0,75, ISS manque 4/4 puis 2/4, toujours sans cadre parasite sur ce lot. Le petit corpus et les faux positifs déjà observés en calibration à 0,75 ne justifient pas de modifier le seuil applicatif.
   - Rattrapage — `495273d` sépare le profil de test préimporté, sans travaux, du profil de visionneuse dont les travaux sont mis en pause. Sur main, suite Rust catalogue et application réussie. Les trois recettes ignorées ont réussi : pause et reprise des copies Apollo/ISS après réouverture, préparation autonome, puis rattrapage automatique à l’ouverture de la galerie (deux résultats et une erreur attendue, une tentative par copie). Les manifestes des copies concordent. Aucun original utilisé.
-  - Rejeu et reprise — Depuis main, suivre les commandes U03-P/Q/R et U03-S/T/U du [plan unique](plan-action-unique.md#u03--qualifier-yunet-et-sface). Pour U03-Y, utiliser désormais `library::tests::seed_face_backfill_catalog` avant `gallery::tests::opening_gallery_queues_the_seeded_face_album` dans le même profil isolé. Recette WebView2 via `qualify-gallery-webview.ps1 -FaceFixtures` sur les copies FAC-001-B. Le comparatif CUDA et la recette de bascule U06.3 gardent leurs propres critères.
+  - Rejeu et reprise — Depuis main, suivre les commandes U03-P/Q/R et U03-S/T/U du [plan unique](plan-action-unique.md#p0--rendre-la-détection-et-lidentification-utilisables). Pour U03-Y, utiliser désormais `library::tests::seed_face_backfill_catalog` avant `gallery::tests::opening_gallery_queues_the_seeded_face_album` dans le même profil isolé. Recette WebView2 via `qualify-gallery-webview.ps1 -FaceFixtures` sur les copies FAC-001-B. La suite Python `faces` réussit aussi (15 tests). Le comparatif CUDA et la recette de bascule U06.3 gardent leurs propres critères.
 
 ### FAC-002
 
@@ -1079,6 +1079,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
   - Qualification complémentaire — [OBJ-005-B](../../worker/semantic/evaluation.md#obj-005-b--abstention-sur-des-scènes-photographiques). Deux lots de vingt copies photographiques couvrent chacun les huit catégories. Sur la validation, le seuil recalibré à 0,08 donne sept vrais positifs, un faux positif et douze omissions. Ce seuil est écarté pour la publication locale. Comparer les formulations ou les seuils par catégorie sur la calibration avant une nouvelle validation indépendante.
 
   - Décision complémentaire — [OBJ-005-C](../../worker/semantic/evaluation.md#obj-005-c--décision-sur-les-seuils-par-catégorie). Les seuils par catégorie donnent 14 vrais positifs, 5 faux positifs et 5 omissions sur la validation d’OBJ-005-B. Trois témoins sur cinq reçoivent un libellé. Les seuils sont écartés pour l’usage local. Comparer les formulations et valider sur un lot inédit avant de publier.
+  - Qualification U07.4 — `c6761c4`. Comparaison des formulations sur 26 copies de calibration et rejeu sur 26 vues indépendantes. Les seuils descriptifs par catégorie reproduisent 21 vrais positifs, 2 faux positifs, 17 omissions et 11 abstentions. Activités, événements et combinaison ville + montagne restent manqués. Les seuils sont écartés pour l’activation. [Rapport](../../worker/semantic/evaluation.md#u074--qualification-cpu-des-scènes-vis-06-et-obj-005)
 
 ### OBJ-006
 
