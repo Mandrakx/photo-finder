@@ -24,14 +24,15 @@ impl Library {
         Ok(model)
     }
 
-    /// Programme YuNet CPU pour le fichier principal et la révision lus dans le catalogue.
+    /// Programme le détecteur CPU configuré pour le fichier principal et la révision lus dans le catalogue.
     /// Une nouvelle demande identique conserve le travail et son état, même en pause.
     pub fn enqueue_face_detection(
         &self,
         photo_id: &str,
         wake: &BackgroundWake,
     ) -> Result<StoredJob, PublicError> {
-        self.enqueue_image_job(photo_id, worker::FACES, "cpu", wake)
+        let engine = worker::FaceEngine::from_profile(&self.profile)?;
+        self.enqueue_image_job(photo_id, engine.detector()?, "cpu", wake)
     }
 
     pub fn request_object_detection(&self, photo_id: &str) -> Result<(), PublicError> {
@@ -74,7 +75,7 @@ impl Library {
     fn enqueue_image_job(
         &self,
         photo_id: &str,
-        spec: worker::AnalysisSpec<'static>,
+        spec: worker::AnalysisSpec<'_>,
         provider: &str,
         wake: &BackgroundWake,
     ) -> Result<StoredJob, PublicError> {
@@ -528,19 +529,8 @@ impl Library {
                         DispatchStep::NextBatch
                     });
                 };
-                let spec = worker::FACES;
                 let encoding = job.spec.operation == "sface";
                 let matching = job.spec.operation == "face-match";
-                if job.spec.operation != worker::OBJECTS.kind
-                    && job.spec.operation != worker::IMAGE_VECTOR.kind
-                    && !encoding
-                    && !matching
-                    && (job.spec.operation != spec.kind
-                        || job.spec.configuration
-                            != format!("{}/{}/cpu", spec.model, spec.model_version))
-                {
-                    return Err(io::Error::other("Configuration de détection incompatible."));
-                }
                 let Some(running) = self.claim_face_batch(&job)? else {
                     return Ok(DispatchStep::NextBatch);
                 };
@@ -691,7 +681,8 @@ impl Library {
                     }
                     self.object_analysis_for(item)?
                 } else {
-                    self.face_analysis_for(item, worker::FACES)?
+                    let spec = worker::FaceEngine::queued_detector(&running.spec.configuration)?;
+                    self.face_analysis_for(item, spec)?
                 };
                 Ok((&item.file, analysis))
             });

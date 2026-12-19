@@ -2831,3 +2831,78 @@ fn configured_scrfd_detects_and_restores_corrected_regions() {
     assert_eq!(previous["prior_confirmations"][0]["face_id"], first);
     assert_eq!(before, source_manifest(&f.source));
 }
+
+#[test]
+#[ignore = "runtime de recette adjacent avec le graphe scrfd_rgb_probe.onnx"]
+fn queued_face_detection_keeps_its_generation_after_profile_switch() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::JobState;
+
+    const VERSION: &str = "289618d96683353c97bd9da427346ce128b0f0db7af2288bbfc3c1c237c13dd4";
+    let f = Fixture::with_image(include_bytes!("../tests/fixtures/scrfd-two-cells.jpg"));
+    let before = source_manifest(&f.source);
+    let config = f.profile.join("face-engine.json");
+    let lib = Library::open(&f.profile).unwrap();
+    lib.import_with("one", &f.source, &f.identity, extract)
+        .unwrap();
+    let file = lib
+        .reader()
+        .unwrap()
+        .indexed_files("one", f.source.to_str().unwrap())
+        .unwrap()
+        .remove(0)
+        .file;
+    let scrfd = serde_json::json!({"engine":"insightface","scrfd_sha256":VERSION}).to_string();
+    fs::write(&config, &scrfd).unwrap();
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    lib.enqueue_imported_face_jobs(&wake).unwrap();
+    let queued = lib
+        .reader()
+        .unwrap()
+        .next_background_job("faces")
+        .unwrap()
+        .unwrap();
+    assert_eq!(queued.spec.configuration, format!("scrfd/{VERSION}/cpu"));
+    let explicit = lib
+        .enqueue_face_detection(&file.photo_id, &wake)
+        .map_err(|e| e.code())
+        .unwrap();
+    assert_eq!(explicit.spec.job_id, queued.spec.job_id);
+    fs::write(&config, r#"{"engine":"opencv"}"#).unwrap();
+    drop(lib);
+
+    let lib = Library::open(&f.profile).unwrap();
+    lib.dispatch_profile_face_jobs_with_sampler(
+        dispatcher,
+        || chrono::Local::now().naive_local(),
+        |job| {
+            assert_eq!(job.spec.job_id, queued.spec.job_id);
+            if job.checkpoint.state != JobState::Running {
+                assert_eq!(job.checkpoint.state, JobState::Completed);
+                wake.stop();
+            }
+        },
+        |_, _, _, _| None,
+    )
+    .unwrap();
+    assert!(lib
+        .face_detections(&file.photo_id)
+        .map_err(|e| e.code())
+        .unwrap()
+        .is_none());
+    fs::write(config, scrfd).unwrap();
+    let result = lib
+        .face_detections(&file.photo_id)
+        .map_err(|e| e.code())
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(result).unwrap()["faces"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(source_manifest(&f.source), before);
+}

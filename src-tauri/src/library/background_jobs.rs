@@ -189,7 +189,9 @@ impl Library {
         size: NonZeroU16,
         wake: &BackgroundWake,
     ) -> io::Result<Option<String>> {
-        let spec = crate::worker::FACES;
+        let config_error = |error: crate::PublicError| io::Error::other(error.code());
+        let engine = crate::worker::FaceEngine::from_profile(&self.profile).map_err(config_error)?;
+        let spec = engine.detector().map_err(config_error)?;
         let last = self.write_background_jobs(|writer| {
             let (last, queued) = writer.enqueue_missing_face_page(
                 source,

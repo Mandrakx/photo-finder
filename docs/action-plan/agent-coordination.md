@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-AW | A0 | 630b1f5 | runtime-check · worker/faces.rs, library/{image_analysis,background_jobs}.rs, library_tests.rs et suivi FAC-011 | 2026-12-19 09:55 UTC | 10 000 | IN_PROGRESS · réservé à 09:40 UTC après U03.1 et U06-AV, CPU |
 | U06-AV | A0 | c421ef7 | runtime-check · worker.rs, worker/faces.rs, library/image_analysis.rs, library_tests.rs, JPEG synthétique de recette et suivi FAC-011 | 2026-12-19 09:44 UTC | 10 000 | DONE · réservé à 09:34 UTC après U03.1 et U06-AT/AU, libéré à 09:39 UTC après recette sur main en `6b5ba14` |
 | U06-AU | A0 | 2de0e7c | runtime-check · repository.rs, connections/tests.rs du catalogue, fiche FAC-011 et suivi | 2026-12-19 09:45 UTC | 8 000 | DONE · réservé à 09:30 UTC après U03.1 et U06-AR/AT, 8f42a89 vérifié sur main et libéré à 09:32 UTC |
 | U06-AT | A0 | 6b5f2a9 | runtime-check · worker/core, worker/faces, recette SCRFD et suivi | 2026-12-19 09:38 UTC | 8 000 | DONE · réservé à 09:23 UTC après U06-AS, entrée orientée U03.1, dd73a94 vérifié sur main et réservation libérée |

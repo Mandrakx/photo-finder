@@ -27,6 +27,21 @@ impl FaceEngine {
         }
     }
 
+    pub(crate) fn queued_detector(
+        configuration: &str,
+    ) -> Result<AnalysisSpec<'_>, crate::PublicError> {
+        let (model, version) = configuration
+            .strip_suffix("/cpu")
+            .and_then(|generation| generation.split_once('/'))
+            .filter(|(model, version)| supported_detector(model, version))
+            .ok_or_else(|| crate::PublicError::from_code("VERSION_MISMATCH"))?;
+        Ok(AnalysisSpec {
+            model,
+            model_version: version,
+            ..FACES
+        })
+    }
+
     pub(crate) fn detector(&self) -> Result<AnalysisSpec<'_>, crate::PublicError> {
         match self {
             Self::Opencv => Ok(FACES),
