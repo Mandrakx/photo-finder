@@ -991,6 +991,8 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-011
 
+**FIX-VIEWER-FACES** · DONE après U06.2 · La compilation Windows rétablit les droits de lecture et d’exécution du processus isolé sur le moteur réutilisé. Fermeture 0xc0000135 reproduite puis corrigée sur JPEG synthétique. Le test probe_yunet_viewer_on_installed_runtime valide la détection et la relecture sans modifier les sources. Les 11 tests actifs filtrés par face passent.
+
 - [ ] **Isoler le moteur de visages derrière une interface interchangeable** · A5 · P1 · M · TODO
   - Prérequis — [FAC-002](#fac-002)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)

@@ -2472,6 +2472,28 @@ fn resumes_imported_face_copies_after_reopen() {
 }
 
 #[test]
+#[ignore = "nécessite le worker-runtime YuNet adjacent au binaire de test Windows"]
+fn probe_yunet_viewer_on_installed_runtime() {
+    let f = Fixture::with_image(include_bytes!("../tests/fixtures/scrfd-two-cells.jpg"));
+    let before = source_manifest(&f.source);
+    let lib = Library::open(&f.profile).unwrap();
+    lib.import_with("one", &f.source, &f.identity, extract)
+        .unwrap();
+    let file = lib
+        .reader()
+        .unwrap()
+        .indexed_files("one", f.source.to_str().unwrap())
+        .unwrap()
+        .remove(0)
+        .file;
+    lib.analyze_faces(&file.photo_id)
+        .map_err(|error| error.code().to_owned())
+        .unwrap();
+    assert!(matches!(lib.face_detections(&file.photo_id), Ok(Some(_))));
+    assert_eq!(before, source_manifest(&f.source));
+}
+
+#[test]
 fn viewer_reads_the_same_face_ids_after_analysis_and_reopen() {
     use photo_finder_catalog::{Analysis, CatalogChange};
     use serde_json::json;

@@ -46,6 +46,19 @@ fn prepare_face_runtime() {
     let mut command = Command::new("pwsh");
     command.args(["-NoProfile", "-NonInteractive", "-File"]);
     if runtime.exists() {
+        // Une copie du runtime peut avoir perdu les droits hérités nécessaires
+        // au chargement de python312.dll par le processus Windows isolé.
+        assert!(
+            Command::new("pwsh")
+                .args(["-NoProfile", "-NonInteractive", "-File"])
+                .arg(repo.join("worker/distribution/grant-worker-read.ps1"))
+                .arg("-Runtime")
+                .arg(&runtime)
+                .status()
+                .expect("PowerShell 7.4 requis")
+                .success(),
+            "Impossible de rétablir les droits de lecture du moteur facial"
+        );
         // Une sortie Cargo réutilisée doit embarquer les modules faciaux du checkout courant.
         for module in [
             "worker/faces/stdio_detector.py",
