@@ -747,6 +747,23 @@ fn seed_face_webview_catalog() {
             )
             .unwrap();
     }
+    if source.join("visage-groupe.jpg").is_file() {
+        // This fixture verifies first analysis by a viewer click. Keep the imported
+        // jobs paused across both launches so the dispatcher cannot win the race.
+        use crate::worker::scheduler::BackgroundDispatcher;
+        use photo_finder_catalog::JobState;
+        let wake = BackgroundDispatcher::default().waker();
+        library.enqueue_imported_face_jobs(&wake).unwrap();
+        let jobs = library
+            .reader()
+            .unwrap()
+            .jobs_by_state(JobState::Queued, None, std::num::NonZeroU16::MAX)
+            .unwrap();
+        assert_eq!(jobs.len(), expected.len());
+        for job in jobs {
+            library.pause_face_job(&job.spec.job_id).unwrap().unwrap();
+        }
+    }
     drop(library);
 
     let library = Library::open(&profile).unwrap();
