@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-AP | A0 | e2444bf | runtime-check · catalogue, recette de retour de moteur et suivi | 2026-12-19 09:14 UTC | 8 000 | DONE · réservé à 08:56 UTC après U06-AO, 5233814 vérifié sur main, libéré à 08:59 UTC |
 | U06-AO | A0 | 4c11e58 | runtime-check · catalogue, IPC, visionneuse, recette de correspondance ambiguë et suivi | 2026-12-19 09:07 UTC | 8 000 | DONE · réservé à 08:48 UTC après U06-AN, 48b2ab0 validé sur main, libéré à 08:54 UTC |
 | U06-AN | A0 | 3d5794f | runtime-check · catalogue, lecture Tauri, visionneuse, recette de changement de génération et suivi | 2026-12-19 08:58 UTC | 8 000 | DONE · réservé après U06-AL/AM à 08:39 UTC, d3f39a7 validé sur main, libéré à 08:46 UTC |
 | U06-AM | A0 | 7ca2788 | runtime-check · ajout manuel sur aperçu analysé, catalogue, visionneuse, recette et suivi | 2026-12-19 08:49 UTC | 8 000 | DONE · réservé après U06-AL à 08:29 UTC, c716f59 validé sur main, libéré à 08:37 UTC |
