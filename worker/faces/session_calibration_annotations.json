@@ -1,0 +1,210 @@
+[
+  {
+    "file": "obama.jpg",
+    "sha256": "0930e3aa8cae5920329c0c8cbc6a2ab70f47b0e67b432875beaa95cbf7e741f6",
+    "partition": "calibration",
+    "event": "obama-seated-official-portrait",
+    "faces": [
+      {
+        "person": "barack-obama",
+        "role": "reference",
+        "box": [
+          350,
+          68,
+          617,
+          435
+        ]
+      }
+    ]
+  },
+  {
+    "file": "biden.jpg",
+    "sha256": "3c17508bb91554c637a2eabddfae790e5bb1caba93130814fc2ac50be9760c4c",
+    "partition": "calibration",
+    "event": "biden-standing-portrait",
+    "faces": [
+      {
+        "person": "joe-biden",
+        "role": "reference",
+        "box": [
+          400,
+          130,
+          720,
+          590
+        ]
+      }
+    ]
+  },
+  {
+    "file": "obama2.jpg",
+    "sha256": "a7efcc907375274796f39646510704aa86672d59f6d5469d69af3c85590976a6",
+    "partition": "calibration",
+    "event": "obama-lectern-address",
+    "faces": [
+      {
+        "person": "barack-obama",
+        "role": "query",
+        "box": [
+          199,
+          213,
+          520,
+          675
+        ]
+      }
+    ]
+  },
+  {
+    "file": "lin-manuel-miranda.png",
+    "sha256": "1f29c132951d7741431b32aaaf569d79a11bc690b04b843f12b7e306f080599a",
+    "partition": "calibration",
+    "event": "miranda-handheld-microphone",
+    "faces": [
+      {
+        "person": "lin-manuel-miranda",
+        "role": "query",
+        "box": [
+          228,
+          104,
+          550,
+          480
+        ]
+      }
+    ]
+  },
+  {
+    "file": "alex-lacamoire.png",
+    "sha256": "affd4bba70510b20286c5b392e6a73ef149f4dff02105a09e19ce80d7d138707",
+    "partition": "calibration",
+    "event": "lacamoire-portrait",
+    "faces": [
+      {
+        "person": "alex-lacamoire",
+        "role": "query",
+        "box": [
+          155,
+          94,
+          331,
+          337
+        ]
+      }
+    ]
+  },
+  {
+    "file": "biden2.jpg",
+    "sha256": "593ae76f7fdafe582535e288751e665f0533d5c9d5dc7264db24d7e6b6ce4730",
+    "partition": "calibration",
+    "event": "biden-landscape-backdrop",
+    "faces": [
+      {
+        "person": "joe-biden",
+        "role": "query",
+        "box": [
+          374,
+          87,
+          895,
+          856
+        ]
+      }
+    ]
+  },
+  {
+    "file": "obama1.jpg",
+    "sha256": "a2840cf4fd84072fc998e54033665793ca78fc5be77da0aba6e6b95d99d0ad15",
+    "partition": "calibration",
+    "event": "obama-white-house-press-room",
+    "faces": [
+      {
+        "person": "barack-obama",
+        "role": "query",
+        "box": [
+          455,
+          60,
+          910,
+          685
+        ]
+      }
+    ]
+  },
+  {
+    "file": "rose1.jpg",
+    "sha256": "0f3903bcc72a9c54ea8fb2075464fd6dc74a4fe55a09e8095ab948020b697baa",
+    "partition": "calibration",
+    "event": "leslie-indoor-portrait",
+    "faces": [
+      {
+        "person": "rose-leslie",
+        "role": "reference",
+        "box": [
+          629,
+          12,
+          891,
+          420
+        ]
+      }
+    ]
+  },
+  {
+    "file": "rose2.jpg",
+    "sha256": "274a9c97300ed1657faa1c293979c75013f2998ee0403c79fbbc10be67b442d2",
+    "partition": "calibration",
+    "event": "leslie-comic-con",
+    "faces": [
+      {
+        "person": "rose-leslie",
+        "role": "query",
+        "box": [
+          177,
+          100,
+          418,
+          493
+        ]
+      }
+    ]
+  },
+  {
+    "file": "kit_with_rose.jpg",
+    "sha256": "b8ecc2e34fe0af3101cf7b7dc0502c51d3b48d972b200462e7f5359a7c609fec",
+    "partition": "calibration",
+    "event": "leslie-harington-hbo-event",
+    "faces": [
+      {
+        "person": "rose-leslie",
+        "role": "query",
+        "box": [
+          76,
+          99,
+          151,
+          226
+        ]
+      },
+      {
+        "person": "kit-harington",
+        "role": "query",
+        "box": [
+          252,
+          62,
+          361,
+          209
+        ]
+      }
+    ]
+  },
+  {
+    "file": "johnsnow.jpg",
+    "sha256": "eb08fa837c8a86051eb6ca5370b76bb926a7f7deef8c449d06f9a280267f80b5",
+    "partition": "calibration",
+    "event": "harington-snow-costume",
+    "faces": [
+      {
+        "person": "kit-harington",
+        "role": "query",
+        "box": [
+          228,
+          100,
+          451,
+          382
+        ]
+      }
+    ]
+  }
+]
