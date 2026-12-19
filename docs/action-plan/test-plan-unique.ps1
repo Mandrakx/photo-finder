@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+#Requires -Version 7.2
 # Dépôt synthétique et doublure locale du CLI, sans requête au modèle.
 $ErrorActionPreference = 'Stop'
 function Assert-Equal($actual,$expected) {
@@ -37,6 +37,20 @@ if (process.env.PLAN_TEST_ARRET === '1') {
   require('child_process').execFileSync(process.env.PLAN_TEST_PWSH, ['-NoProfile', '-Command', command]);
   return;
 }
+const scenario = process.env.PLAN_TEST_SCENARIO;
+if (scenario) {
+  fs.appendFileSync(path.join(dir,'scenario-calls'), scenario + '\n');
+  const plan = 'docs/action-plan/plan-action-unique.md';
+  if (scenario === 'cocher' || scenario === 'integrer') {
+    fs.writeFileSync(plan, fs.readFileSync(plan,'utf8').replace('- [ ] **U01 —','- [x] **U01 —'));
+    if (scenario === 'integrer') require('child_process').execFileSync('git.exe',
+      ['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qam','U01']);
+    fs.writeFileSync(path.join(dir,'pause'),'pause');
+  }
+  const reports = { diagnostic: 'DIAGNOSTIC_REQUIS\nTest T.' };
+  fs.writeFileSync(report, reports[scenario] || 'Rapport ordinaire');
+  return;
+}
 const file = path.join(dir,'calls');
 const n = fs.existsSync(file) ? Number(fs.readFileSync(file))+1 : 1;
 fs.writeFileSync(file,String(n));
@@ -53,7 +67,7 @@ try {
     # Le PATH de la recette ne doit jamais résoudre un vrai client Codex.
     $env:PATH = "$bin;$(Split-Path $git);$(Split-Path $node);$env:SystemRoot/system32"
     if (Get-Command codex.exe -ErrorAction SilentlyContinue) { throw 'Fixture non isolée du CLI réel.' }
-    git init -q
+    git init -q -b main
     git add .
     git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm initial
     if ($LASTEXITCODE) { throw 'Initialisation Git de la fixture impossible.' }
@@ -111,5 +125,56 @@ try {
         Remove-Item Env:PLAN_TEST_ARRET -ErrorAction SilentlyContinue
         Remove-Item Env:PLAN_TEST_PWSH -ErrorAction SilentlyContinue
     }
+
+    # Contrats de la section 8 sur dépôt synthétique.
+    Remove-Item -LiteralPath target/plan-unique/arret
+    $planFile = 'docs/action-plan/plan-action-unique.md'
+    function Get-NewMeasures([int]$Skip) { @(Get-Content target/plan-unique/mesures.jsonl | Select-Object -Skip $Skip | ConvertFrom-Json) }
+    function Assert-LauncherError([string]$Pattern, [hashtable]$Arguments = @{}) {
+        try { & $launcher @Arguments; throw "Erreur attendue : $Pattern" }
+        catch { if ($_.Exception.Message -notmatch $Pattern) { throw } }
+    }
+    git switch -q -c autre
+    Assert-LauncherError "branche actuelle : 'autre'"
+    git switch -q main
+    $held = [IO.File]::Open((Join-Path $fixture 'target/priorites/session.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+    try { Assert-LauncherError 'détient le verrou' } finally { $held.Dispose() }
+    $lines = Get-Content $planFile
+    @($lines[1], $lines[0]) + $lines[2..11] | Set-Content $planFile
+    Assert-LauncherError 'ordre des jalons invalide' @{ Reprendre=$true }
+    git checkout -q -- $planFile
+    $count = @(Get-Content target/plan-unique/mesures.jsonl).Count
+
+    $env:PLAN_TEST_SCENARIO = 'ordinaire'
+    Assert-LauncherError 'Trois sessions sans nouveau résultat validé sur U01' @{ Reprendre=$true }
+    Assert-Equal (Get-NewMeasures $count).Count 3
+    $count += 3
+    $env:PLAN_TEST_SCENARIO = 'diagnostic'
+    Assert-LauncherError 'Diagnostic à reprendre sur U01' @{ Reprendre=$true }
+    Assert-Equal ((Get-NewMeasures $count).effort -join ',') 'medium,high'
+    $count += 2
+    Assert-LauncherError 'Diagnostic à reprendre sur U01' @{ Reprendre=$true; Effort='medium' }
+    Assert-Equal (Get-NewMeasures $count).Count 1
+    $count += 1
+
+    # Coché dans le checkout seulement : la sélection avance, la mesure ne valide rien.
+    $env:PLAN_TEST_SCENARIO = 'cocher'
+    & $launcher -Reprendre
+    $row = Get-NewMeasures $count
+    Assert-Equal "$($row.jalon) [$($row.valides -join ',')]" 'U01 []'
+    $count += 1
+    if ((& $launcher -Simulation | Select-Object -First 1) -notmatch '\*\*U02 —') { throw 'La sélection ne suit pas le checkout.' }
+    git checkout -q -- $planFile
+    $env:PLAN_TEST_SCENARIO = 'integrer'
+    & $launcher -Reprendre
+    Assert-Equal ((Get-NewMeasures $count).valides -join ',') 'U01'
+    $count += 1
+
+    # Plan terminé : aucune session.
+    (Get-Content $planFile) -replace '^- \[ \]','- [x]' | Set-Content $planFile
+    & $launcher -Reprendre
+    Assert-Equal @(Get-Content target/plan-unique/mesures.jsonl).Count $count
+    git checkout -q -- $planFile
+    Remove-Item Env:PLAN_TEST_SCENARIO
     Write-Output "Recette réussie · $fixture"
-} finally { $env:PATH=$originalPath; Pop-Location }
+} finally { $env:PATH=$originalPath; Remove-Item Env:PLAN_TEST_SCENARIO -ErrorAction SilentlyContinue; Pop-Location }

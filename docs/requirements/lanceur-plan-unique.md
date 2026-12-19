@@ -1,6 +1,6 @@
 # Spécification du lanceur du plan d’action unique
 
-**Périmètre.** Outil de développement de Photo Finder sous Windows. Le lanceur conduit le plan U01 à U12, un lot à la fois, depuis la sélection du prochain résultat jusqu’au rapport de l’agent. Cette spécification décrit la version de référence `4856a10`. Elle complète les 76 exigences produit. [Plan piloté](../action-plan/plan-action-unique.md) · [Lanceur PowerShell](../action-plan/lancer-plan-unique.ps1)
+**Périmètre.** Outil de développement de Photo Finder sous Windows. Le lanceur conduit le plan U01 à U12, un lot à la fois, depuis la sélection du prochain résultat jusqu’au rapport de l’agent. Cette spécification décrit la version courante du lanceur ; l’historique Git des scripts cités en donne les révisions. Elle complète les 76 exigences produit. [Plan piloté](../action-plan/plan-action-unique.md) · [Lanceur PowerShell](../action-plan/lancer-plan-unique.ps1)
 
 La section 9 décrit le pilotage ajouté par PLAN-EXEC-PILOTAGE.
 
@@ -8,7 +8,7 @@ La section 9 décrit le pilotage ajouté par PLAN-EXEC-PILOTAGE.
 
 | Acteur | Responsabilité |
 |---|---|
-| Opérateur | Choisir le checkout de lancement, démarrer, simuler, demander une pause ou reprendre. Fournir PowerShell 7+, Git, un client Codex compatible et un accès OpenAI autorisé au modèle. |
+| Opérateur | Choisir le checkout de lancement, démarrer, simuler, demander une pause ou reprendre. Lancer depuis le checkout de la branche `main`, où A0 intègre. Fournir PowerShell 7.2+, Git, un client Codex compatible et un accès OpenAI autorisé au modèle. |
 | Lanceur | Lire le plan, sélectionner un lot, préparer la mission, exécuter Codex, conserver les flux, mesurer les résultats intégrés et décider de la suite. |
 | Agent A0 | Vérifier les prérequis, le budget et les réservations, reprendre le worktree pertinent, implémenter et vérifier le résultat, intégrer localement sur `main`, mettre à jour les preuves et libérer la réservation. |
 | Contrôleur de tests | Exécuter la commande native choisie par A0 dans le checkout à vérifier, conserver les preuves et décider si un succès antérieur peut être réutilisé. |
@@ -33,15 +33,15 @@ $lanceur = '.\docs\action-plan\lancer-plan-unique.ps1'
 | `& $lanceur -Reprendre` | Pour un plan ouvert, prend le verrou, retire le marqueur s’il existe et relit le premier jalon ouvert. Les résultats Git et les rapports précédents servent de point de reprise. |
 | `& $lanceur -Effort medium` | Fixe l’effort pour cette exécution. Valeurs admises : `auto` (défaut), `low`, `medium`, `high`. Compatible avec `-Reprendre`. |
 
-Simulation, demande de pause et reprise sont des modes distincts. Un plan intégralement coché termine l’appel d’exécution avant la création d’une session. Pendant une exécution, le lanceur détient un accès exclusif à `target/priorites/session.lock`. Une seconde exécution dans le même checkout échoue à la prise du verrou. Un fichier de verrou déjà présent peut être rouvert après libération. Le marqueur de pause est consulté avant chaque nouvelle mission, y compris une relance. La pause prend donc effet à la frontière du lot. Les compteurs de stagnation, de relance et de diagnostic sont propres à chaque invocation.
+Simulation, demande de pause et reprise sont des modes distincts. Un plan intégralement coché termine l’appel d’exécution avant la création d’une session. Pendant une exécution, le lanceur détient un accès exclusif à `target/priorites/session.lock`. Une exécution hors de la branche `main` est refusée avant la prise du verrou. Une seconde exécution dans le même checkout échoue à la prise du verrou avec un message qui le signale. Un fichier de verrou déjà présent peut être rouvert après libération. Le marqueur de pause est consulté avant chaque nouvelle mission, y compris une relance. La pause prend donc effet à la frontière du lot. Les compteurs de stagnation, de relance et de diagnostic sont propres à chaque invocation.
 
 ### Préparation parallèle
 
 `-Parallele` est compatible avec l’exécution, `-Reprendre` et `-Simulation`. La simulation lit la [table des lots exécutables](../action-plan/implementation-parallele.md#lots-exécutables-par-le-lanceur) sans créer de branche, worktree ou journal. Sans ce paramètre, la sélection reste séquentielle.
 
-- Le lanceur part du premier critère ouvert du jalon actif. Il retient jusqu’à trois critères déclarés dont les prérequis sont validés, les chemins disjoints et les ressources exclusives distinctes. Les chemins sont comparés sans distinction de casse, y compris les recouvrements parent/enfant. Un critère non déclaré forme une frontière séquentielle. Avec moins de deux lots compatibles, A0 traite le lot courant en séquence.
-- Avant une vague réelle, le checkout de départ doit être propre et le registre sans réservation active. Sous le même verrou, le lanceur crée une branche de travail par lot et des worktrees à la même base. Il démarre les préparations Codex en parallèle avec des répertoires Cargo distincts et un budget de 30 minutes par préparation. Les recettes GPU et celles qui exigent le premier plan Windows restent en intégration. Le journal des sessions enregistre les chemins, la base, l’échéance et les sorties de chaque préparation.
-- Pour proposer un résultat à A0, il faut un rapport exploitable et un worktree propre avec un seul commit, directement issu de la base commune. Le lanceur contrôle les chemins du diff et écarte les changements hors réservation. Il interrompt la vague si le checkout de départ a changé en cours de préparation.
+- Le lanceur part du premier critère ouvert du jalon actif. Il retient jusqu’à trois critères déclarés dont les prérequis sont validés, les chemins disjoints et les ressources exclusives distinctes. Les chemins sont comparés sans distinction de casse, y compris les recouvrements parent/enfant. Un critère non déclaré forme une frontière séquentielle. Avec moins de deux lots compatibles, y compris lorsque le premier critère attend encore un prérequis, A0 traite le lot courant en séquence.
+- Avant une vague réelle, le checkout de départ doit être propre et le registre sans réservation active. Sous le même verrou, le lanceur crée une branche de travail par lot et des worktrees à la même base. Il démarre les préparations Codex en parallèle avec un budget de 30 minutes par préparation. Chaque emplacement de la vague dispose de son répertoire Cargo, `target/parallele-1` à `target/parallele-3`, distinct des préparations simultanées et réutilisé d’une vague à l’autre. Les recettes GPU et celles qui exigent le premier plan Windows restent en intégration. Le journal des sessions enregistre les chemins, la base, l’échéance et les sorties de chaque préparation, puis son code, l’état de son rapport et son statut (`proposition` ou `ecarte`). Chaque préparation ajoute une ligne `phase: preparation` à `mesures.jsonl`.
+- Pour proposer un résultat à A0, il faut un rapport exploitable et un worktree propre avec un seul commit, directement issu de la base commune. Le lanceur contrôle les chemins du diff et écarte les changements hors réservation. Il interrompt la vague si le checkout de départ a changé en cours de préparation. Les préparations écartées sont transmises à A0 avec leur motif, leur worktree et leur rapport, pour revue seulement.
 - Une seule session A0 reçoit les propositions et les examine dans l’ordre du plan. Elle recontrôle le diff et les recouvrements avec les changements déjà intégrés avant chaque application, puis passe les tests et la recette concernés. Elle seule intègre et coche un résultat. Le lanceur préserve les worktrees et leurs journaux, y compris en cas d’échec. La pause s’applique après la vague et sa revue. Si une invocation s’arrête avant l’intégration, les branches restent disponibles pour revue.
 - La console affiche le démarrage et le résultat de chaque préparation. Tant qu’un lot tourne, elle récapitule environ toutes les 30 secondes le temps écoulé et l’état de chaque lot. Les événements émis par Codex sont lisibles dans les journaux pendant l’exécution.
 
@@ -67,7 +67,7 @@ Le lanceur appelle Codex directement avec le fournisseur `openai` et le modèle 
 codex exec --json --model gpt-6.2-sol -c model_provider="openai" -c model_reasoning_effort="<effort>" --approve-for-me --cd <racine> --output-last-message <rapport.md> -
 ```
 
-Les arguments sont transmis séparément. La mission est écrite en UTF-8 sur l’entrée standard puis le flux est fermé. Le processus enfant travaille à la racine du dépôt. Ses sorties standard et d’erreur sont collectées séparément et vidées avant la lecture du rapport. Le lanceur conserve les options pytest héritées et y ajoute `-p no:cacheprovider`. Pendant l’attente, il affiche environ chaque minute le temps écoulé et le nombre d’identifiants d’actions nouvellement intégrés en `DONE` depuis le démarrage.
+Les arguments sont transmis séparément. La mission est écrite en UTF-8 sur l’entrée standard puis le flux est fermé. Le processus enfant travaille à la racine du dépôt. Ses sorties standard et d’erreur sont collectées séparément et vidées avant la lecture du rapport. Le lanceur conserve les options pytest héritées et y ajoute `-p no:cacheprovider`. Pendant l’attente, il affiche environ chaque minute le temps écoulé et le nombre de résultats validés depuis le début du lot, selon la mesure de la section 5.
 
 En mode automatique, une nouvelle exécution commence en `medium`. Une ligne autonome `EFFORT_SUIVANT=low` demande `low` pour le prochain lot du même jalon lorsqu’une modification est bornée et son test connu. Un rapport ordinaire sans cette directive, y compris avec `EFFORT_SUIVANT=medium`, conduit à `medium`. Le passage normal au jalon suivant rétablit `medium`. Un diagnostic documenté peut ouvrir une session en `high` selon les règles ci-dessous. En mode fixe, l’effort choisi s’applique à tous les lots.
 
@@ -85,7 +85,7 @@ Les marqueurs du rapport sont reconnus sur une ligne autonome. Après la fin du 
 | Même jalon, nouveau résultat intégré | Remettre le compteur de stagnation à zéro et préparer le lot suivant. |
 | Même jalon, aucun nouveau résultat intégré | Incrémenter le compteur. Arrêter à la troisième session ordinaire consécutive dans cet état. |
 
-La sélection du travail lit le checkout courant. **La mesure du progrès lit les documents intégrés dans Git à `HEAD`.** Pour un jalon à critères numérotés, elle compare les critères cochés avant et après le lot. Pour un jalon sans critères numérotés, elle compare les actions `Uxx-…` du registre intégrées en `DONE`. Elle ajoute l’identifiant du jalon si sa case est cochée à la révision finale. Une simple affirmation dans le rapport ne suffit pas pour compter une validation. Une erreur de préparation (plan illisible, Git, CLI absent, verrou occupé) peut intervenir avant la création des mesures de session. À la sortie, le lanceur libère les flux et le verrou détenus. Si son nettoyage rencontre un enfant encore actif, il en termine l’arbre de processus.
+La sélection du travail lit le checkout courant. **La mesure du progrès lit les documents intégrés dans Git à `HEAD`.** Pour un jalon à critères numérotés, elle compare les critères cochés avant et après le lot. Pour un jalon sans critères numérotés, elle compare les actions `Uxx-…` du registre intégrées en `DONE`. Elle ajoute l’identifiant du jalon si sa case est cochée à la révision finale. Cette lecture ne dépend que de l’identifiant, car la sortie de Git est décodée avec la page de code de la console. Une simple affirmation dans le rapport ne suffit pas pour compter une validation. Une erreur de préparation (plan illisible, Git, CLI absent, verrou occupé) peut intervenir avant la création des mesures de session. À la sortie, le lanceur libère les flux et le verrou détenus. Si son nettoyage rencontre un enfant encore actif, il en termine l’arbre de processus.
 
 ## 6. Exécution des contrôles et réutilisation des preuves
 
@@ -122,7 +122,8 @@ Les chemins ci-dessous sont relatifs à la racine du checkout de lancement. Les 
 
 | Champs de `mesures.jsonl` | Signification |
 |---|---|
-| `session`, `jalon`, `objectif` | Identifiant local du lot, jalon sélectionné et texte de l’objectif. |
+| `session`, `phase`, `jalon`, `objectif` | Identifiant local du lot, phase (`preparation`, `realisation_integration` ou `revue_integration`), jalon sélectionné et texte de l’objectif. |
+| `lot`, `statut` | Préparations seulement : critère préparé et statut final du lot. Leur `valides` reste vide ; seule A0 valide. |
 | `depart`, `fin`, `valides` | SHA courts initial et final, tableau des identifiants validés selon la section 5. |
 | `modele`, `effort`, `code`, `rapport` | Paramètres effectifs, code du processus et état du rapport parmi `absent`, `vide`, `présent`. |
 | `usage` | Somme des usages des événements `turn.completed` reconnus : `input`, `cache`, `sortie`. Valeur `null` lorsqu’aucun événement exploitable ne fournit l’usage. |
@@ -133,7 +134,7 @@ Pour un bilan, additionner `input + sortie` sur les tentatives mesurées. Le cac
 
 La recette locale s’exécute avec `pwsh -NoProfile -File .\docs\action-plan\test-plan-unique.ps1`. Elle utilise Git, Node.js, un dépôt temporaire et une doublure Codex. La simulation du dépôt réel permet de relire l’objectif et la passation courants. [Recette automatisée](../action-plan/test-plan-unique.ps1)
 
-La [recette parallèle](../action-plan/test-plan-parallele.ps1) vérifie la simulation, la sélection des lots, le chevauchement effectif des processus, le refus d’un commit hors réservation et l’intégration en séquence par la doublure A0.
+La [recette parallèle](../action-plan/test-plan-parallele.ps1) vérifie la simulation, la sélection des lots, le chevauchement effectif des processus, le repli séquentiel lorsqu’un prérequis manque, le répertoire Cargo par emplacement, le refus d’un commit hors réservation transmis à A0, la mesure des trois préparations et l’intégration en séquence par la doublure A0.
 
 | Scénario | Résultat observable | Couverture de référence |
 |---|---|---|
@@ -142,9 +143,9 @@ La [recette parallèle](../action-plan/test-plan-parallele.ps1) vérifie la simu
 | Rapport manquant, identifiants invalides ou blocage externe | Arrêt avec le motif correspondant. | Recette automatisée |
 | Événement d’usage présent ou absent | Cache mesuré pour la tentative renseignée et `usage: null` pour la tentative sans mesure. | Recette automatisée |
 | Contrôle inchangé, rejeu, modification du checkout, commande en échec | Réutilisation, exécution forcée, nouvelle exécution sur arbre modifié, restitution du code d’échec. | Recette automatisée |
-| Ordre invalide, douze jalons terminés, verrou déjà détenu | Respectivement erreur de plan, sortie sans session et refus d’une deuxième exécution. | Contrat à vérifier sur dépôt synthétique |
-| Critère coché seulement dans le checkout, puis intégré | La sélection suit le fichier courant. La mesure de validation suit la révision intégrée. | Contrat à vérifier sur dépôt synthétique |
-| Trois lots ordinaires sans résultat intégré, deux diagnostics consécutifs, diagnostic à effort fixe | Arrêt avec le motif propre à chaque cas. | Contrat à vérifier sur dépôt synthétique |
+| Ordre invalide, douze jalons terminés, verrou déjà détenu, branche autre que `main` | Respectivement erreur de plan, sortie sans session, refus d’une deuxième exécution et refus avant le verrou. | Recette automatisée |
+| Critère coché seulement dans le checkout, puis intégré | La sélection suit le fichier courant. La mesure de validation suit la révision intégrée. | Recette automatisée |
+| Trois lots ordinaires sans résultat intégré, deux diagnostics consécutifs, diagnostic à effort fixe | Arrêt avec le motif propre à chaque cas. | Recette automatisée |
 | Appel réel au fournisseur | Le CLI authentifié peut exécuter le modèle avec l’effort demandé. | Dépend de l’installation et de l’accès de l’opérateur |
 
 ## 9. Consultation et pilotage pendant l’exécution

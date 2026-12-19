@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+#Requires -Version 7.2
 [CmdletBinding(DefaultParameterSetName='Execution')]
 param(
     [Parameter(ParameterSetName='Simulation')][switch]$Simulation,
@@ -112,6 +112,9 @@ if ($Simulation) {
     return
 }
 if (!(Get-Pending)) { return }
+# La mesure du progrès lit HEAD : elle n'a de sens que sur la branche où A0 intègre.
+$branche = & git -C $repo branch --show-current
+if ($branche -ne 'main') { throw "Lancer depuis le checkout de main (branche actuelle : '$branche')." }
 $codex = Get-Command codex.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 $codexPrefix = @()
 if ($codex) {
@@ -148,7 +151,9 @@ function New-PlanStartInfo([string]$Directory, [string]$Report, [string]$Level) 
 $coord = Join-Path $repo 'target/priorites'
 [void][IO.Directory]::CreateDirectory($logs)
 [void][IO.Directory]::CreateDirectory($coord)
-$lock = [IO.File]::Open((Join-Path $coord 'session.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+$lockPath = Join-Path $coord 'session.lock'
+try { $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None') }
+catch [IO.IOException] { throw "Une autre exécution du lanceur détient le verrou $lockPath." }
 $planState = $null
 try {
     if (Test-PlanStop) { throw "Arrêt précédent ou demandé : vérifier les worktrees et intégrations interrompus, puis retirer explicitement $stopFile avant reprise." }
@@ -160,11 +165,11 @@ try {
     if ($Reprendre -and (Test-Path -LiteralPath $pauseFile)) { Remove-Item -LiteralPath $pauseFile }
     $retry = 0
     $diagnostic = $false
-    $initial = @(Get-CompletedActions)
     $nextMinute = 1
     $stagnations = 0
     $batchKey = $null
     $candidates = @()
+    $rejected = @()
     while ($pending = @(Get-Pending)) {
         if (Test-PlanStop) { throw "Arrêt demandé. Travaux conservés ; vérifier les worktrees avant reprise. Signal : $stopFile" }
         if (Test-Path -LiteralPath $pauseFile) { $planState.etat='en_pause'; Write-Output 'Plan en pause. Reprise avec -Reprendre.'; break }
@@ -176,6 +181,7 @@ try {
         $lotId = $brief.id
         $planState.revision = $brief.revision
         $parallelBrief = ''
+        $rejectedBrief = ''
         if ($Parallele) {
             $batch = @(Get-PlanParallelBatch $id 3)
             if ($batch.Count) {
@@ -183,7 +189,12 @@ try {
                 if ($key -ne $batchKey) {
                     Write-Output ("Préparation en parallèle · {0}" -f ($batch.Id -join ', '))
                     $candidates = @(Invoke-PlanParallelBatch $batch $niveau)
+                    $rejected = @($planState.lots.Values | Where-Object { $_.id -in $batch.Id -and $_.etat -eq 'ecarte' } |
+                        ForEach-Object { "$($_.id) · écartée : $($_.erreur) · worktree : $($_.worktree) · rapport : $($_.rapport)" })
                     $batchKey = $key
+                }
+                if ($rejected.Count) {
+                    $rejectedBrief = "Préparations écartées par le lanceur, branches et worktrees conservés. Ne les reprends qu'après revue complète :`n$($rejected -join "`n")"
                 }
                 if ($candidates.Count) {
                     $parallelBrief = @"
@@ -209,6 +220,7 @@ Dernières preuves du jalon : $($brief.preuves)
 Réservations actives : $($brief.reservations)
 Dernière passation : $($brief.passation)
 $parallelBrief
+$rejectedBrief
 Consulte les sections utiles du plan, des dépendances et des exigences. Groupe les modifications et mesures du même résultat. Utilise "$PSScriptRoot/controler-lot.ps1" pour exécuter les commandes de test depuis le checkout concerné (-Phase Cible, Integration ou Recette, -Commande et -Arguments). Pendant le développement, cible le comportement changé et corrige les tests rouges ici. À l’intégration, exécute une fois la suite applicable et la recette explicite, y compris les tests ignorés requis. Si les entrées externes et l’environnement sont entièrement identifiés, passe leur signature à -ContexteStable. Utilise -Rejouer pour les répétitions exigées. Lis le détail du journal seulement si nécessaire.
 Intègre le produit et les preuves, consigne SHA, résultat, limites et point de reprise dans le plan et libère la réservation. Coche seulement après validation. Rapport bref. Si un prérequis externe empêche tout progrès, termine avec BLOCAGE_EXTERNE sur une ligne puis sa cause et la reprise. Si une correction ciblée échoue encore et qu’un diagnostic complexe est nécessaire, termine avec DIAGNOSTIC_REQUIS sur une ligne puis le test, le diff et les hypothèses éliminées. Pour le prochain lot du même jalon, indique EFFORT_SUIVANT=low sur une ligne seulement pour une modification locale bornée avec test connu, ou EFFORT_SUIVANT=medium pour les changements transversaux.
 "@
@@ -239,13 +251,14 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
                 $exited = $process.WaitForExit([int]$waitMs)
                 if ($clock.Elapsed.TotalMinutes -ge $nextMinute) {
                     $elapsed = $clock.Elapsed
-                    $done = @(Get-CompletedActions | Sort-Object -Unique | Where-Object { $_ -notin $initial })
-                    Write-Output ('{0:00}:{1:00}:{2:00} écoulées · actions accomplies {3}' -f
+                    $done = @(Get-ValidatedResults $id | Where-Object { $_ -notin $before })
+                    Write-Output ('{0:00}:{1:00}:{2:00} écoulées · résultats validés pendant le lot {3}' -f
                         [int][Math]::Floor($elapsed.TotalHours), $elapsed.Minutes, $elapsed.Seconds, $done.Count)
                     $nextMinute = [Math]::Floor($clock.Elapsed.TotalMinutes) + 1
                     Publish-PlanState
                 }
             } until ($exited)
+            # Le processus peut finir pendant une demande d’arrêt.
             if (Test-PlanStop) { throw "Arrêt demandé à la fin de $lotId. Travaux et journaux conservés : $report" }
             [Threading.Tasks.Task]::WhenAll($stdout, $stderr).GetAwaiter().GetResult() | Out-Null
             $exitCode = $process.ExitCode
@@ -260,9 +273,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
             if ($outputLog) { $outputLog.Dispose() }
             if ($errorLog) { $errorLog.Dispose() }
         }
-        $reportState = if (![IO.File]::Exists($report)) { 'absent' }
-            elseif ([string]::IsNullOrWhiteSpace([IO.File]::ReadAllText($report))) { 'vide' }
-            else { 'présent' }
+        $reportState = Get-ReportState $report
         $summary = "$id · Codex $model $niveau · code $exitCode · rapport $reportState ($report) · stdout $outPath · stderr $errPath"
         Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $summary" -Encoding utf8
         $events = Get-SessionEvents $outPath
@@ -270,8 +281,9 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         $newResults = @($after | Where-Object { $_ -notin $before })
         $committedPlan = & git -C $repo show HEAD:docs/action-plan/plan-action-unique.md
         if ($LASTEXITCODE) { throw 'Impossible de vérifier le jalon intégré.' }
-        if ($committedPlan -match "^- \[x\] \*\*$id —") { $newResults += $id }
-        $entry = [ordered]@{ session=[IO.Path]::GetFileNameWithoutExtension($report); jalon=$id
+        # Sans « — » : la sortie de Git est décodée avec la page de code de la console.
+        if ($committedPlan -match "^- \[x\] \*\*$id\b") { $newResults += $id }
+        $entry = [ordered]@{ session=[IO.Path]::GetFileNameWithoutExtension($report); phase=$phase; jalon=$id
             objectif=$brief.objectif; depart=$brief.revision; fin=(& git -C $repo rev-parse --short HEAD)
             modele=$model; effort=$niveau; code=$exitCode; rapport=$reportState; valides=$newResults
             usage=$events.usage }
