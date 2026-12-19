@@ -1,0 +1,452 @@
+[
+  {
+    "file": "img1.png",
+    "sha256": "864fdf0546ece1b5bd3e933025dd729a161f220ec522fe4430e281900c96ff4e",
+    "partition": "test",
+    "event": "df-1-comic-panel",
+    "faces": [
+      {
+        "person": "df-group-1",
+        "role": "reference",
+        "box": [
+          139,
+          59,
+          352,
+          358
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img2.png",
+    "sha256": "e9e7cdff6e30d7aa3091584ef4b977f6267d900ee3cbc1771ec3181545fe0fa2",
+    "partition": "test",
+    "event": "df-1-netflix",
+    "faces": [
+      {
+        "person": "df-group-1",
+        "role": "query",
+        "box": [
+          243,
+          74,
+          419,
+          298
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img3.png",
+    "sha256": "fbd9b74eea94eb8cc638ac86bfb2938e8b6602e5b6874aa900a2f28b343b30f9",
+    "partition": "test",
+    "event": "df-3-black-dress",
+    "faces": [
+      {
+        "person": "df-group-3",
+        "role": "reference",
+        "box": [
+          143,
+          77,
+          359,
+          406
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img4.png",
+    "sha256": "70a2383cd234f13f96382ff88cb3b837e9dcf07135e05bb8a9725bd97092d8db",
+    "partition": "test",
+    "event": "df-1-awards-wall",
+    "faces": [
+      {
+        "person": "df-group-1",
+        "role": "query",
+        "box": [
+          141,
+          61,
+          333,
+          307
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img5.png",
+    "sha256": "3117497c516416bee0a4378fec3c99132c0c31070cd40e6b18f7241374096723",
+    "partition": "test",
+    "event": "df-1-patterned-wall",
+    "faces": [
+      {
+        "person": "df-group-1",
+        "role": "query",
+        "box": [
+          67,
+          79,
+          275,
+          374
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img6.png",
+    "sha256": "e16dfa1cd795e2a4c65aaeaca6cc1f823c034d509989abc54a09f350d6e3f3af",
+    "partition": "test",
+    "event": "df-1-black-collar",
+    "faces": [
+      {
+        "person": "df-group-1",
+        "role": "query",
+        "box": [
+          110,
+          121,
+          358,
+          446
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img7.png",
+    "sha256": "afe74ea852ce4e29582cc95d0fdff366dcf45a8dfe097beecdb4f3996dfee376",
+    "partition": "test",
+    "event": "df-1-white-top",
+    "faces": [
+      {
+        "person": "df-group-1",
+        "role": "query",
+        "box": [
+          121,
+          121,
+          319,
+          391
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img8.png",
+    "sha256": "360ebdb0f68981dd9a5cc1a6b832ecc25199bf6c59ad1c68127bd93db3423b65",
+    "partition": "test",
+    "event": "df-8-premiere",
+    "faces": [
+      {
+        "person": "df-group-8",
+        "role": "query",
+        "box": [
+          110,
+          81,
+          286,
+          322
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img9.png",
+    "sha256": "928f59b9f5293222a70abdebddf1b758f2f26a34530960737cfa145ae44cfe2b",
+    "partition": "test",
+    "event": "df-8-blue-backdrop",
+    "faces": [
+      {
+        "person": "df-group-8",
+        "role": "query",
+        "box": [
+          85,
+          88,
+          279,
+          340
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img10.png",
+    "sha256": "e083d33ac6326ecaef7a13c326edd0b8682a276b0aa885396282dfd0888abd54",
+    "partition": "test",
+    "event": "df-1-blue-floral",
+    "faces": [
+      {
+        "person": "df-group-1",
+        "role": "query",
+        "box": [
+          88,
+          95,
+          316,
+          404
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img11.png",
+    "sha256": "3dbd65c5944c03453864f51e2c861508266f02ef27491c388625ce0e165f0597",
+    "partition": "test",
+    "event": "df-1-casual",
+    "faces": [
+      {
+        "person": "df-group-1",
+        "role": "query",
+        "box": [
+          125,
+          58,
+          352,
+          373
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img12.png",
+    "sha256": "a834c295a9a23b208b55df2166e22e1ac2e2250309d346d15fc5721cb49d0b91",
+    "partition": "test",
+    "event": "df-3-studio-blue",
+    "faces": [
+      {
+        "person": "df-group-3",
+        "role": "query",
+        "box": [
+          227,
+          70,
+          356,
+          266
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img13.png",
+    "sha256": "44c7b107c167b20727d899c3545193cd9c2ec3d7424fdd0089309be1600e50cd",
+    "partition": "test",
+    "event": "df-13-studio-white",
+    "faces": [
+      {
+        "person": "df-group-13",
+        "role": "query",
+        "box": [
+          246,
+          51,
+          381,
+          243
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img14.png",
+    "sha256": "e24088ead1fc69ff8f89c5b6ab922d9fa293bdae9516bb3cdf9d33af7db886d4",
+    "partition": "test",
+    "event": "df-13-studio-white",
+    "faces": [
+      {
+        "person": "df-group-13",
+        "role": "query",
+        "box": [
+          259,
+          51,
+          390,
+          228
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img15.png",
+    "sha256": "777da9366a60929f15e07c8b597ab33b03860d10eff6248455142b2ac7387b10",
+    "partition": "test",
+    "event": "df-13-hoodie",
+    "faces": [
+      {
+        "person": "df-group-13",
+        "role": "query",
+        "box": [
+          248,
+          114,
+          401,
+          310
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img16.png",
+    "sha256": "255c38a16a484481b4f9bc0dcfa1a76fc04ea9eb2866b641c245c6f3e443aa84",
+    "partition": "test",
+    "event": "df-16-suit-hearing",
+    "faces": [
+      {
+        "person": "df-group-16",
+        "role": "reference",
+        "box": [
+          214,
+          26,
+          429,
+          301
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img17.png",
+    "sha256": "7a046d20c02f0abbdff350aa3a76d04b1f2252fc028ec82fa2e7525d0a742265",
+    "partition": "test",
+    "event": "df-16-black-tee",
+    "faces": [
+      {
+        "person": "df-group-16",
+        "role": "query",
+        "box": [
+          218,
+          48,
+          378,
+          276
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img18.png",
+    "sha256": "d53fdbb0fe1676db33b5a17287921bd91fc7766545a768a0437d58bdbc74f9c8",
+    "partition": "test",
+    "event": "df-18-studio-grey",
+    "faces": [
+      {
+        "person": "df-group-18",
+        "role": "reference",
+        "box": [
+          190,
+          99,
+          479,
+          443
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img19.png",
+    "sha256": "ca3b3a028a65d77a1d1764303854ec7262815629e26561d251f59d68e9cf4c2e",
+    "partition": "test",
+    "event": "df-18-stage-jacket",
+    "faces": [
+      {
+        "person": "df-group-18",
+        "role": "query",
+        "box": [
+          103,
+          95,
+          363,
+          417
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img20.png",
+    "sha256": "ecc458830e7292158222d9ff804de7d7fa60b8b6cf093f769e230f86376d974c",
+    "partition": "test",
+    "event": "df-20-grey-wall",
+    "faces": [
+      {
+        "person": "df-group-20",
+        "role": "reference",
+        "box": [
+          194,
+          48,
+          425,
+          366
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img21.png",
+    "sha256": "1817263795dfd84748cea32c4440fe1c2e0db6fcb818d4a6aafa8c9eace7333c",
+    "partition": "test",
+    "event": "df-20-red-wall",
+    "faces": [
+      {
+        "person": "df-group-20",
+        "role": "query",
+        "box": [
+          53,
+          66,
+          310,
+          410
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img22.png",
+    "sha256": "bd30d954d536cb914efb2355aea68cd87f60b518816e72908145637cdbd2e1dc",
+    "partition": "test",
+    "event": "df-22-window",
+    "faces": [
+      {
+        "person": "df-group-22",
+        "role": "query",
+        "box": [
+          403,
+          80,
+          554,
+          282
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img23.png",
+    "sha256": "97430c9fb06c4c92413dfe3e10e7a732ee1d9edce5065725b15756ebee0dc6e8",
+    "partition": "test",
+    "event": "df-22-prize",
+    "faces": [
+      {
+        "person": "df-group-22",
+        "role": "query",
+        "box": [
+          221,
+          90,
+          387,
+          317
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img24.png",
+    "sha256": "61eaacfc81aac77e04b41c6d6647b6fda81a2d398e2ce95e409e868daf204543",
+    "partition": "test",
+    "event": "df-24-blue-headshot",
+    "faces": [
+      {
+        "person": "df-group-24",
+        "role": "reference",
+        "box": [
+          137,
+          92,
+          476,
+          495
+        ]
+      }
+    ]
+  },
+  {
+    "file": "img25.png",
+    "sha256": "649c2a587bb887666bc9b7dd388f2698fc3dc356c866c891fb3f68aefc1af343",
+    "partition": "test",
+    "event": "df-24-purple-shirt",
+    "faces": [
+      {
+        "person": "df-group-24",
+        "role": "query",
+        "box": [
+          112,
+          69,
+          304,
+          322
+        ]
+      }
+    ]
+  }
+]
