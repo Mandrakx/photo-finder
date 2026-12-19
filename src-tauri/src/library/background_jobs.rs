@@ -309,6 +309,18 @@ impl Library {
         dispatcher: BackgroundDispatcher,
         python: &std::path::Path,
     ) -> io::Result<()> {
+        self.dispatch_qualification_cuda_jobs_at(dispatcher, python, || {
+            chrono::Local::now().naive_local()
+        })
+    }
+
+    #[cfg(all(windows, any(test, feature = "webview-face-job-qualification")))]
+    fn dispatch_qualification_cuda_jobs_at(
+        &self,
+        dispatcher: BackgroundDispatcher,
+        python: &std::path::Path,
+        local_now: impl FnMut() -> NaiveDateTime,
+    ) -> io::Result<()> {
         use crate::background_policy::ComputeBackend;
         use crate::worker::scheduler::RestSampler;
 
@@ -326,58 +338,53 @@ assert product.is_cuda and (product == 1024).all().item()
 "#;
 
         let mut sampler = RestSampler::default();
-        self.dispatch_background_jobs(
-            dispatcher,
-            "synthetic-cuda",
-            || chrono::Local::now().naive_local(),
-            |now, job| {
-                if !job.run_now {
-                    let wait = self.with_background_policy(|policy| {
-                        sampler.wait_for_backend(policy, now, ComputeBackend::Gpu)
-                    })?;
-                    if let Some(wait) = wait {
-                        return Ok(DispatchStep::Waiting(wait));
-                    }
+        self.dispatch_background_jobs(dispatcher, "synthetic-cuda", local_now, |now, job| {
+            if !job.run_now {
+                let wait = self.with_background_policy(|policy| {
+                    sampler.wait_for_backend(policy, now, ComputeBackend::Gpu)
+                })?;
+                if let Some(wait) = wait {
+                    return Ok(DispatchStep::Waiting(wait));
                 }
-                let running = self.checkpoint_background_job(
-                    &job,
-                    JobCheckpoint {
-                        state: JobState::Running,
-                        ..job.checkpoint
+            }
+            let running = self.checkpoint_background_job(
+                &job,
+                JobCheckpoint {
+                    state: JobState::Running,
+                    ..job.checkpoint
+                },
+                &[],
+            )?;
+            let result = std::process::Command::new(python)
+                .args(["-B", "-c", CUDA_CHECK])
+                .status()
+                .and_then(|status| {
+                    if status.success() {
+                        Ok(())
+                    } else {
+                        Err(io::Error::other("CUDA qualification failed."))
+                    }
+                });
+            let succeeded = result.is_ok();
+            self.checkpoint_background_job(
+                &running,
+                JobCheckpoint {
+                    state: if succeeded {
+                        JobState::Completed
+                    } else {
+                        JobState::Failed
                     },
-                    &[],
-                )?;
-                let result = std::process::Command::new(python)
-                    .args(["-B", "-c", CUDA_CHECK])
-                    .status()
-                    .and_then(|status| {
-                        if status.success() {
-                            Ok(())
-                        } else {
-                            Err(io::Error::other("CUDA qualification failed."))
-                        }
-                    });
-                let succeeded = result.is_ok();
-                self.checkpoint_background_job(
-                    &running,
-                    JobCheckpoint {
-                        state: if succeeded {
-                            JobState::Completed
-                        } else {
-                            JobState::Failed
-                        },
-                        completed: i64::from(succeeded),
-                        failed: i64::from(!succeeded),
-                        total: Some(1),
-                        ..running.checkpoint
-                    },
-                    &[],
-                )?;
-                result?;
-                sampler = RestSampler::default();
-                Ok(DispatchStep::NextBatch)
-            },
-        )
+                    completed: i64::from(succeeded),
+                    failed: i64::from(!succeeded),
+                    total: Some(1),
+                    ..running.checkpoint
+                },
+                &[],
+            )?;
+            result?;
+            sampler = RestSampler::default();
+            Ok(DispatchStep::NextBatch)
+        })
     }
 
     pub(super) fn write_background_jobs<T>(

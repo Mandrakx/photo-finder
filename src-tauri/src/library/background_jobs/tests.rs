@@ -1144,3 +1144,132 @@ fn cuda_adopts_schedule_edit_while_face_job_stays_paused() {
     assert_eq!(reader.job(&paused.spec.job_id).unwrap(), Some(paused));
     assert_eq!(source_manifest(&fixture.source), before);
 }
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires PHOTO_FINDER_GPU_TEST_PYTHON with CUDA-enabled torch"]
+fn cuda_rechecks_local_time_after_sleep_and_clock_rollback() {
+    let python =
+        std::path::PathBuf::from(std::env::var_os("PHOTO_FINDER_GPU_TEST_PYTHON").unwrap());
+    let fixture = Fixture::new();
+    let before = source_manifest(&fixture.source);
+    let wake = BackgroundDispatcher::default().waker();
+    let library = Library::open_for_gallery(&fixture.profile, wake.clone(), |_| {}).unwrap();
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let faces = library.reader().unwrap().unfinished_face_jobs().unwrap();
+    assert_eq!(faces.len(), 1);
+    let paused = library
+        .pause_face_job(&faces[0].spec.job_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (paused.checkpoint.state, paused.attempts),
+        (JobState::Paused, 0)
+    );
+    let enqueue = |id: &str, operation: &str| {
+        library
+            .enqueue_background_job(
+                &JobSpec {
+                    job_id: id.into(),
+                    operation: operation.into(),
+                    source_id: "album".into(),
+                    target_id: id.into(),
+                    target_revision: 1,
+                    configuration: "qualification".into(),
+                },
+                &wake,
+            )
+            .unwrap()
+    };
+    let matrix = enqueue("matrix-batch", "synthetic-cuda");
+    let witness = enqueue("other-batch", "synthetic-control");
+    let windows = serde_json::json!([{"day":"Sun","start":"02:00","end":"02:15"}]);
+    library
+        .save_background_schedule(true, Some(serde_json::from_value(windows).unwrap()))
+        .unwrap();
+    drop(library);
+
+    let opening = NaiveDate::from_ymd_opt(2026, 10, 25)
+        .unwrap()
+        .and_hms_opt(2, 0, 0)
+        .unwrap();
+    let after_sleep = opening + TimeDelta::minutes(59);
+    let mut times = [opening - TimeDelta::milliseconds(20), after_sleep, opening].into_iter();
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let (send, events) = std::sync::mpsc::channel();
+    let library = Library::open_for_gallery(&fixture.profile, wake.clone(), move |job| {
+        send.send((job.spec.job_id.clone(), job.checkpoint.state, job.sequence))
+            .unwrap();
+    })
+    .unwrap();
+    let read = |job: &StoredJob| {
+        library
+            .reader()
+            .unwrap()
+            .job(&job.spec.job_id)
+            .unwrap()
+            .unwrap()
+    };
+    library
+        .dispatch_qualification_cuda_jobs_at(dispatcher, &python, || {
+            if let Some(local) = times.next() {
+                assert_eq!(read(&matrix), matrix);
+                assert_eq!(read(&witness), witness);
+                assert_eq!(read(&paused), paused);
+                if local == after_sleep {
+                    wake.notify();
+                }
+                return local;
+            }
+            wake.stop();
+            opening
+        })
+        .unwrap();
+    let changes: Vec<_> = events.try_iter().collect();
+    assert_eq!(changes.len(), 2);
+    let finished = read(&matrix);
+    assert_eq!(changes[0].0, matrix.spec.job_id);
+    assert_eq!(changes[0].1, JobState::Running);
+    assert_eq!(
+        changes[1],
+        (
+            matrix.spec.job_id.clone(),
+            JobState::Completed,
+            finished.sequence
+        )
+    );
+    assert_eq!(
+        (
+            finished.checkpoint.state,
+            finished.checkpoint.completed,
+            finished.attempts
+        ),
+        (JobState::Completed, 1, 1)
+    );
+    drop(library);
+
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let library = Library::open_for_gallery(&fixture.profile, wake.clone(), |_| {
+        panic!("unexpected publication after reopen")
+    })
+    .unwrap();
+    library
+        .dispatch_qualification_cuda_jobs_at(dispatcher, &python, || {
+            wake.stop();
+            opening
+        })
+        .unwrap();
+    let mut reader = library.reader().unwrap();
+    assert!(reader
+        .next_background_job("synthetic-cuda")
+        .unwrap()
+        .is_none());
+    for expected in [finished, paused, witness] {
+        assert_eq!(reader.job(&expected.spec.job_id).unwrap(), Some(expected));
+    }
+    assert_eq!(source_manifest(&fixture.source), before);
+}
