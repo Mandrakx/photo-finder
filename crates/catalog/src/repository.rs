@@ -48,6 +48,12 @@ pub struct ConfirmedPerson {
 }
 
 #[derive(Debug, serde::Serialize)]
+pub struct PersonMergePreview {
+    pub photos: u64,
+    pub faces: u64,
+}
+
+#[derive(Debug, serde::Serialize)]
 pub struct PersonOption {
     #[serde(flatten)]
     pub person: ConfirmedPerson,
@@ -606,6 +612,29 @@ pub(crate) fn literal_fts_query(text: &str) -> String {
 }
 
 impl CatalogReader {
+    pub fn person_merge_preview(
+        &mut self,
+        first: &str,
+        second: &str,
+    ) -> Result<PersonMergePreview> {
+        self.snapshot(|tx| {
+            tx.query_row(
+                "SELECT (SELECT COUNT(DISTINCT photo_id) FROM photo_people
+                         WHERE person_id IN (?1, ?2)),
+                        (SELECT COUNT(*) FROM confirmed_face_people
+                         WHERE person_id IN (?1, ?2))
+                 WHERE (SELECT COUNT(*) FROM people WHERE person_id IN (?1, ?2)) = 2",
+                (first, second),
+                |row| {
+                    Ok(PersonMergePreview {
+                        photos: row.get(0)?,
+                        faces: row.get(1)?,
+                    })
+                },
+            )
+        })
+    }
+
     /// Liste chaque identité, avec une zone confirmée sur une photo visible si disponible.
     pub fn person_options(&mut self) -> Result<Vec<PersonOption>> {
         self.snapshot(|db| {

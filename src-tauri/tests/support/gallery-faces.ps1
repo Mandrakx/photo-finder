@@ -257,6 +257,14 @@ function Check-FacePairAlbum([int]$pass) {
         Set-Field (Named $app 'Nouveau nom') 'Alice'
         Click-Control (Named $app 'Renommer')
         $null = Named $app 'Alice'
+        (Get-Pattern (Named $app 'Paul') $toggle).Toggle()
+        Click-Control (Named $app 'Aperçu de fusion')
+        $null = Named $app 'Alice et Paul'
+        $null = Named $app '4 visages · 3 photos distinctes'
+        Click-Control (Named $app 'Annuler')
+        $null = Named $app 'Aperçu de fusion'
+        (Get-Pattern (Named $app 'Paul') $toggle).Toggle()
+        Write-Output 'Aperçu Alice et Paul vérifié, 4 visages et 3 photos distinctes. Annulation effectuée.'
         Click-Control (Named $app 'Voir les photos')
         Check-FaceGalleryResults 'Alice avant fermeture' @('P1.png','P2.png')
         return

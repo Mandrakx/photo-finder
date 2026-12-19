@@ -40,7 +40,7 @@ pub use preferences::{PhotoPreferences, PreferenceEdits, PreferenceFilter, Ratin
 pub use region_notes::RegionNote;
 pub use repository::{
     Analysis, CatalogChange, CatalogFace, ConfirmedPerson, Correction, FacePortrait, FileLocation,
-    FileMetadata, PersonOption, PhotoDetails, PhotoEntry, PhotoPage, PrimaryFaceAnalysis,
-    SourceKind,
+    FileMetadata, PersonMergePreview, PersonOption, PhotoDetails, PhotoEntry, PhotoPage,
+    PrimaryFaceAnalysis, SourceKind,
 };
 pub use sources::SourceRegistrationError;

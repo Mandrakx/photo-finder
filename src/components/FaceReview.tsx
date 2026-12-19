@@ -38,6 +38,35 @@ function RenamePerson({ person, onSaved }: { person: PersonOption; onSaved: () =
   </form>;
 }
 
+function PersonMergePreview({ first, second }: { first: PersonOption; second: PersonOption }) {
+  const [preview, setPreview] = useState<{ photos: number; faces: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  if (preview) return <section aria-label="Aperçu de fusion" className="grid gap-2">
+    <h3>{first.display_name} et {second.display_name}</h3>
+    <p>{`${preview.faces} visage${preview.faces > 1 ? 's' : ''} · ${preview.photos} photo${preview.photos > 1 ? 's distinctes' : ' distincte'}`}</p>
+    <ActionButton onClick={() => setPreview(null)}>Annuler</ActionButton>
+  </section>;
+
+  return <div>
+    <ActionButton busy={busy} onClick={async () => {
+      setBusy(true);
+      setFailed(false);
+      try {
+        setPreview(await invoke<{ photos: number; faces: number }>('person_merge_preview', {
+          first: first.person_id, second: second.person_id,
+        }));
+      } catch {
+        setFailed(true);
+      } finally {
+        setBusy(false);
+      }
+    }}>Aperçu de fusion</ActionButton>
+    {failed && <p role="alert">Impossible de charger l’aperçu de fusion.</p>}
+  </div>;
+}
+
 export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRevision, onFindPeople }: {
   faceDetection: FaceDetection;
   loadPreview?: LoadPhotoImage;
@@ -113,6 +142,8 @@ export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRe
           ))}</ul>}
         {selectedPeople.length === 1 && <RenamePerson key={JSON.stringify([selectedPeople[0].person_id, selectedPeople[0].display_name])}
           person={selectedPeople[0]} onSaved={() => setRevision(value => value + 1)} />}
+        {selectedPeople.length === 2 && <PersonMergePreview key={JSON.stringify(selectedIds)}
+          first={selectedPeople[0]} second={selectedPeople[1]} />}
         {selectedPeople.length > 0 && <ActionButton onClick={() => onFindPeople(selectedPeople)}>
           {selectedPeople.length === 1 ? 'Voir les photos' : 'Voir les photos communes'}
         </ActionButton>}

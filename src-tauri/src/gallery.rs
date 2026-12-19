@@ -667,6 +667,22 @@ pub(crate) async fn face_review_items(window: WebviewWindow) -> Result<Vec<Value
 }
 
 #[tauri::command]
+pub(crate) async fn person_merge_preview(
+    window: WebviewWindow,
+    first: String,
+    second: String,
+) -> Result<photo_finder_catalog::PersonMergePreview, PublicError> {
+    with_library(window, move |library| {
+        library
+            .reader()
+            .map_err(|_| internal())?
+            .person_merge_preview(&first, &second)
+            .map_err(|_| internal())
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn rename_person(
     window: WebviewWindow,
     person_id: String,
