@@ -5,6 +5,7 @@ fn main() {
 
     if cfg!(windows) && env::var("TARGET").unwrap() == "x86_64-pc-windows-msvc" {
         prepare_face_runtime();
+        prepare_metadata_runtime();
     }
 }
 
@@ -91,5 +92,47 @@ fn prepare_face_runtime() {
     assert!(
         command.status().expect("PowerShell 7.4 requis").success(),
         "Préparation du runtime facial en échec"
+    );
+}
+
+fn prepare_metadata_runtime() {
+    println!("cargo:rerun-if-env-changed=PHOTO_FINDER_METADATA_RUNTIME");
+    let Some(source) = env::var_os("PHOTO_FINDER_METADATA_RUNTIME") else {
+        return;
+    };
+    let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
+    let repo = manifest.parent().unwrap();
+    let source = repo.join(source);
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let profile = out.ancestors().nth(3).expect("Cargo profile directory");
+    let runtime = profile.join("worker-runtime");
+    let script = repo.join("worker/distribution/copy-exiftool-runtime.ps1");
+    let grant = repo.join("worker/distribution/grant-worker-read.ps1");
+    for path in [
+        &script,
+        &grant,
+        &source.join("exiftool"),
+        &source.join("strawberry/perl"),
+    ] {
+        println!("cargo:rerun-if-changed={}", path.display());
+    }
+    for file in ["strawberry/perl/bin/perl.exe", "exiftool/exiftool"] {
+        println!("cargo:rerun-if-changed={}", runtime.join(file).display());
+    }
+    assert!(
+        Command::new("pwsh")
+            .args(["-NoProfile", "-NonInteractive", "-File"])
+            .arg(script)
+            .arg("-StrawberryRoot")
+            .arg(source.join("strawberry"))
+            .arg("-ExifToolRoot")
+            .arg(source.join("exiftool"))
+            .arg("-Destination")
+            .arg(runtime)
+            .arg("-GrantWorkerRead")
+            .status()
+            .expect("PowerShell 7.4 requis")
+            .success(),
+        "Préparation du runtime Perl et ExifTool en échec"
     );
 }

@@ -2,6 +2,7 @@
 # RuntimeRoot is the already-qualified worker-runtime containing Strawberry Perl and ExifTool.
 [CmdletBinding(DefaultParameterSetName='Gallery')]
 param(
+    [Parameter(Mandatory, ParameterSetName='AdjacentIndex')][string]$IndexingExecutable,
     [Parameter(Mandatory, ParameterSetName='Gallery')]
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$RuntimeRoot,
     [Parameter(Mandatory, ParameterSetName='FaceJobs')][string]$FaceJobFixtures,
@@ -59,6 +60,18 @@ $profile = Join-Path $profileParent $identifier
 if (Test-Path -LiteralPath $profile) { throw 'Profil de recette déjà présent.' }
 $base = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) $case)
 Write-Output "Recette $case"
+if ($IndexingExecutable) {
+    $exe = (Resolve-Path -LiteralPath $IndexingExecutable).Path
+    $runtime = Join-Path (Split-Path $exe) 'worker-runtime'
+    foreach ($file in 'strawberry/perl/bin/perl.exe','exiftool/exiftool','python.exe','yunet/model.onnx','sface/model.onnx') {
+        if (!(Test-Path -LiteralPath (Join-Path $runtime $file) -PathType Leaf)) {
+            throw "Fichier manquant dans le runtime adjacent : $file"
+        }
+    }
+    Write-Output "Binaire Cargo : $exe · runtime : $runtime"
+    & (Join-Path $PSScriptRoot 'support/gallery-webview.ps1') -Case $case -Project $Project -AppExecutable $exe -AdjacentIndex
+    return
+}
 $previousConfig = $env:TAURI_CONFIG
 try {
     $frontend = [IO.Path]::GetRelativePath((Join-Path $Project 'src-tauri'), (Resolve-Path -LiteralPath $FrontendDist).Path)

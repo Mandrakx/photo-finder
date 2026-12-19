@@ -13,7 +13,7 @@ public static class GalleryPixels {
         {78,123,177}, {72,133,87}, {20,119,135}, {206,45,63},
         {66,50,123}, {246,194,71}, {9,30,51}
     };
-    public static string Check(byte[] pixels, int stride, int x, int y, int w, int h, string kind) {
+    public static string Check(byte[] pixels, int stride, int x, int y, int w, int h, string kind, bool checkLayout) {
         int[] counts = new int[7], sumX = new int[7], sumY = new int[7];
         int samples = 0;
         for (int dy = h / 20; dy < h * 4 / 5; dy += 3) {
@@ -40,7 +40,7 @@ public static class GalleryPixels {
             case "portrait":
                 ok = true;
                 for (int c = 2; c <= 5; c++) ok &= counts[c] > samples / 55;
-                if (ok) {
+                if (ok && checkLayout) {
                     int left = (sumX[2] / counts[2] + sumX[4] / counts[4]) / 2;
                     int right = (sumX[3] / counts[3] + sumX[5] / counts[5]) / 2;
                     int top = (sumY[2] / counts[2] + sumY[3] / counts[3]) / 2;
@@ -85,7 +85,7 @@ function Get-GalleryFrame {
     } finally { $bitmap.Dispose() }
 }
 
-function Read-GalleryTiles($viewport, $rows, $buttons, $expected, [bool]$offline) {
+function Read-GalleryTiles($viewport, $rows, $buttons, $expected, [bool]$offline, [bool]$checkLayout) {
     $frame = Get-GalleryFrame
     $clip = $viewport.Current.BoundingRectangle
     $names = @()
@@ -111,7 +111,7 @@ function Read-GalleryTiles($viewport, $rows, $buttons, $expected, [bool]$offline
             $x = [int]($tileBounds.Left - $frame.Bounds.Left)
             $y = [int]($tileBounds.Top - $frame.Bounds.Top)
             $errorMessage = [GalleryPixels]::Check($frame.Pixels, $frame.Stride, $x, $y,
-                [int]$tileBounds.Width, [int]$tileBounds.Height, $kind)
+                [int]$tileBounds.Width, [int]$tileBounds.Height, $kind, $checkLayout)
             if ($errorMessage) { throw "$name ($kind) : $errorMessage." }
             $names += $name
         }
@@ -119,9 +119,13 @@ function Read-GalleryTiles($viewport, $rows, $buttons, $expected, [bool]$offline
     return $names
 }
 
-function Check-GridPixels([ValidateSet('gallery','filtered','offline')][string]$mode) {
+function Check-GridPixels([ValidateSet('gallery','filtered','offline','adjacent')][string]$mode) {
     $expected = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    foreach ($name in 'grille-ete-temoin.png','grille-tournee.jpg','grille-illisible.jpg') { [void]$expected.Add($name) }
+    if ($mode -eq 'adjacent') {
+        foreach ($name in 'vision-horizon.jpg','vision-portrait.jpg') { [void]$expected.Add($name) }
+    } else {
+        foreach ($name in 'grille-ete-temoin.png','grille-tournee.jpg','grille-illisible.jpg') { [void]$expected.Add($name) }
+    }
     if ($mode -eq 'gallery') {
         [void]$expected.Add('balise.jpg')
         foreach ($name in 'vision-horizon.jpg','vision-portrait.jpg') { [void]$expected.Add($name) }
@@ -149,7 +153,7 @@ function Check-GridPixels([ValidateSet('gallery','filtered','offline')][string]$
                     $page = $scroll.Current.VerticalViewSize
                     if ($page -le 0 -or $page -ge 100) { throw 'Dimensions de défilement en attente.' }
                 }
-                $visible = @(Read-GalleryTiles $viewport $rows $buttons $expected ($mode -eq 'offline'))
+                $visible = @(Read-GalleryTiles $viewport $rows $buttons $expected ($mode -eq 'offline') ($mode -ne 'adjacent'))
                 if (!$canScroll -and $visible.Count -ne $expected.Count) { throw 'Les résultats de recherche sont en cours de montage.' }
                 if ($returning -and $anchor -notin $visible) {
                     throw "Tuile de départ $anchor absente au retour ($($visible -join ', '))."

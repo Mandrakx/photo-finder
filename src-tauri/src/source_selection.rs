@@ -181,6 +181,25 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "registers the dedicated synthetic copies for the adjacent-runtime WebView recipe"]
+    fn register_adjacent_index_fixture() {
+        let case = std::env::var("PHOTO_FINDER_ADJACENT_INDEX_CASE").unwrap();
+        let token = case.strip_prefix("int014").unwrap();
+        assert_eq!(token.len(), 32);
+        assert!(token.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        let root = photo_finder::library::local_app_data_dir()
+            .unwrap()
+            .join(format!("io.github.mandrakx.recette.{case}"));
+        let source = std::env::temp_dir().join(case).join("photos-recette");
+        assert!(!root.exists() && source.is_dir());
+        std::fs::create_dir(&root).unwrap();
+        let selection = SourceSelection::new(root.clone());
+        let registration = add_checked(&selection, &source, &[&root]);
+        assert!(registration.is_ok());
+        assert_eq!(selection.snapshot().ok().unwrap().len(), 1);
+    }
+
+    #[test]
     fn keeps_only_distinct_local_candidates_outside_the_application_root() {
         let worktree = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let profile = worktree.join("target").join(format!("source-selection-{}", Uuid::new_v4()));

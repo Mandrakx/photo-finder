@@ -27,3 +27,17 @@ La recette compare le binaire de référence et le candidat sur un catalogue log
 Dans le checkout du candidat, définissez `PHOTO_FINDER_PROFILE_FIXTURE` sur un répertoire temporaire encore absent et `PHOTO_FINDER_PROFILE_COPY` sur le profil LocalAppData de la recette, encore absent. Lancez le test ignoré `seed_profile_update_catalog` avec `cargo test --locked -p photo-finder --lib seed_profile_update_catalog -- --ignored` via `controler-lot.ps1`. Le test conserve le catalogue de référence et un instantané SQLite dans le répertoire temporaire.
 
 Exécutez ensuite `src-tauri/tests/qualify-profile-update.ps1` via le même contrôleur, phase `Recette`, commande `pwsh`, arguments `-NoProfile -File` suivis du chemin du script et de `-Reference`, `-Candidate`, `-Fixture` et `-Case`. L’option `-Distribution` ajoute la vérification du profil habituel du binaire installé.
+
+## Préparer l’indexation dans une sortie Cargo neuve
+
+Sous Windows x64, définissez `PHOTO_FINDER_METADATA_RUNTIME` sur un dossier `worker-runtime` qualifié selon IDX-005. Il doit contenir `strawberry/perl/bin`, `strawberry/perl/lib`, `exiftool/exiftool` et `exiftool/lib`. Pour réunir le moteur facial et celui de métadonnées, configurez aussi `PHOTO_FINDER_FACE_ASSETS` avec les archives et modèles locaux avant le premier build de cette sortie.
+
+```powershell
+$env:PHOTO_FINDER_METADATA_RUNTIME = 'C:/chemin/worker-runtime'
+$env:PHOTO_FINDER_FACE_ASSETS = 'C:/chemin/face-assets'
+npm run build
+cargo build --offline --locked --target-dir target/recette-index --bin photo-finder
+pwsh -NoProfile -File src-tauri/tests/qualify-gallery-webview.ps1 -IndexingExecutable target/recette-index/debug/photo-finder.exe
+```
+
+Cargo copie les composants de métadonnées dans `worker-runtime`, à côté du binaire. La recette vérifie les fichiers attendus, enregistre un dossier de deux copies de JPEG synthétiques dans un profil sans catalogue, puis sélectionne ce dossier dans l’arbre. Elle contrôle les vignettes dans la galerie, puis rouvre le profil et vérifie que les deux photos sont déjà à jour au second passage. Utilisez une sortie Cargo neuve pour changer de version du runtime.

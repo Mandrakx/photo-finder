@@ -34,13 +34,14 @@ param(
     [switch]$FaceJobViewerClose,
     [string]$FaceReference,
     [ValidateSet('Runtime','Weights')][string]$FaceOmission,
+    [switch]$AdjacentIndex,
     [switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
 if ($Case -cnotmatch '^int014[0-9a-f]{32}$') { throw 'Identifiant de recette invalide.' }
 $base = Join-Path ([IO.Path]::GetTempPath()) $Case
 $exe = $AppExecutable
-$identifier = "io.github.mandrakx.$Case"
+$identifier = if ($AdjacentIndex) { "io.github.mandrakx.recette.$Case" } else { "io.github.mandrakx.$Case" }
 $profile = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) $identifier
 if (Test-Path -LiteralPath $profile) { throw 'Le profil de recette existe déjà.' }
 Add-Type -TypeDefinition @"
@@ -145,10 +146,10 @@ function Assert-DirectPath([string]$path) {
 }
 
 Assert-DirectPath $exe
-if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains($identifier)) {
+if (!$AdjacentIndex -and ![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains($identifier)) {
     throw 'Identifiant isolé absent du binaire.'
 }
-if (!$FacePairAlbum -and !$FaceAlbum -and !$FaceFixtures -and !$ScheduleSettings -and !$CudaPython) {
+if (!$AdjacentIndex -and !$FacePairAlbum -and !$FaceAlbum -and !$FaceFixtures -and !$ScheduleSettings -and !$CudaPython) {
     Assert-DirectPath $RuntimeRoot
     if (Get-ChildItem -LiteralPath $RuntimeRoot -Recurse -Force -Attributes ReparsePoint) { throw 'Runtime indirect.' }
     $runtime = Join-Path $base 'worker-runtime'
@@ -168,6 +169,10 @@ if ($ScheduledObjectsRoot) {
     }
     if ($FaceJobRunNow) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'pause.jpg')
+    }
+} elseif ($AdjacentIndex) {
+    foreach ($name in 'vision-horizon.jpg','vision-portrait.jpg') {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "../fixtures/$name") -Destination $source.FullName
     }
 } elseif ($FolderTree) {
     foreach ($name in 'Inclus','Exclus') {
@@ -268,6 +273,16 @@ function Assert-Source {
     if ($diff.Count) { throw ("Source synthétique modifiée : " + (($diff | Format-List | Out-String -Width 400).Trim())) }
 }
 
+if ($AdjacentIndex) {
+    $previousCase = $env:PHOTO_FINDER_ADJACENT_INDEX_CASE
+    try {
+        $env:PHOTO_FINDER_ADJACENT_INDEX_CASE = $Case
+        cargo test --offline --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --bin photo-finder source_selection::tests::register_adjacent_index_fixture -- --ignored --exact
+        if ($LASTEXITCODE) { throw 'Enregistrement des copies de recette impossible.' }
+    } finally { $env:PHOTO_FINDER_ADJACENT_INDEX_CASE = $previousCase }
+    Assert-Source
+}
+
 $elementType = [Windows.Automation.AutomationElement]
 $scope = [Windows.Automation.TreeScope]::Descendants
 function Find-Control($parent, $property, $value, [int]$seconds = 15) {
@@ -353,10 +368,10 @@ function Check-Gallery {
     Check-GridPixels 'gallery'
     Submit-Search 'grille' '' '3 photos trouvées.'
     Check-GridPixels 'filtered'
-    Submit-Search '!!!' '' 'Aucune photo ne correspond à la recherche.'
+    Submit-Search '!!!' '' 'La photothèque est vide.'
     Submit-Search 'balise' '' '1 photo trouvée.'
     $null = Named $app 'balise.jpg'
-    Submit-Search 'absentsansresultat' '' 'Aucune photo ne correspond à la recherche.'
+    Submit-Search 'absentsansresultat' '' 'La photothèque est vide.'
     Submit-Search 'Appareil' '' '1 photo trouvée.'
     $null = Named $app 'balise.jpg'
     Submit-Search 'ete' '' '2 photos trouvées.'
@@ -368,7 +383,47 @@ function Check-Gallery {
     Click-Control (Named $details 'Filtrer par le mot-clé exact Été')
     $null = Named $app '1 photo trouvée.'
     $null = Named $app 'balise.jpg'
-    Submit-Search 'ete' 'Ét' 'Aucune photo ne correspond à la recherche.'
+    Submit-Search 'ete' 'Ét' 'La photothèque est vide.'
+}
+
+function Invoke-AdjacentIndex {
+    $root = Get-Pattern (Named $app "Indexer $($source.FullName)") ([Windows.Automation.TogglePattern]::Pattern)
+    if ($root.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { $root.Toggle() }
+    Click-Control (Named $app 'Indexer la sélection')
+    $null = Named $app '2 photos vérifiées' 90
+    $null = Named $app 'Indexation terminée.'
+}
+
+function Assert-IndexCounts([int]$indexed, [int]$unchanged) {
+    $panel = Named $app "Suivi de l’indexation"
+    $elements = @($panel.FindAll($scope, [Windows.Automation.Condition]::TrueCondition))
+    foreach ($counter in @(
+        @{ Name='Fichiers ajoutés ou mis à jour'; Value=$indexed },
+        @{ Name='Fichiers déjà à jour'; Value=$unchanged }
+    )) {
+        # Chromium expose le terme, son texte statique puis la valeur de la définition.
+        $observed = $null
+        for ($i = 0; $i -lt $elements.Count - 2; $i++) {
+            if ($elements[$i].Current.ControlType -eq [Windows.Automation.ControlType]::ListItem -and
+                $elements[$i].Current.Name -eq $counter.Name) {
+                $observed = $elements[$i + 2].Current.Name
+                break
+            }
+        }
+        if ($observed -ne [string]$counter.Value) {
+            throw "Compteur $($counter.Name) : attendu $($counter.Value), lu $observed."
+        }
+    }
+}
+
+function Check-AdjacentPhotos {
+    Click-Control (Named $app 'Dossiers')
+    Click-Control (Named $app $source.FullName)
+    $null = Named $app 'vision-horizon.jpg'
+    $null = Named $app 'vision-portrait.jpg'
+    Click-Control (Named $app 'Photothèque')
+    Check-GridPixels 'adjacent'
+    Assert-Source
 }
 
 function Read-JobRows([string]$python, [string]$query) {
@@ -653,11 +708,13 @@ try {
             } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
         }
         $launchOptions = @{}
+        if ($AdjacentIndex) { $launchOptions.ArgumentList = @('--profil-recette', $Case) }
         if ($CudaPython) { $launchOptions.Environment = @{ PHOTO_FINDER_WEBVIEW_CUDA_PYTHON=$CudaPython } }
         $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden @launchOptions
         try {
             $app = $null
             foreach ($attempt in 1..150) {
+                if ($process.HasExited) { throw "Photo Finder a quitté avec le code $($process.ExitCode)." }
                 foreach ($window in [GalleryWindows]::OwnedBy($process.Id)) {
                     $candidate = $elementType::FromHandle($window)
                     if ($candidate.Current.ClassName -eq 'Tauri Window' -and $candidate.Current.Name -eq "Photo Finder — $identifier") {
@@ -899,6 +956,17 @@ try {
                 continue
             }
             if ($pass -eq 1) {
+                if ($AdjacentIndex) {
+                    Click-Control (Named $app 'Dossiers')
+                    $null = Named $app 'Fichiers indexés'
+                    $zero = [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, '0')
+                    if ($app.FindAll($scope, $zero).Count -lt 2) { throw 'Le profil de recette doit partir de zéro photo et zéro dossier indexés.' }
+                    Invoke-AdjacentIndex
+                    Assert-IndexCounts 2 0
+                    Check-AdjacentPhotos
+                    "PID $($process.Id) · deux JPEG ajoutés et deux miniatures affichées."
+                    continue
+                }
                 if ($FaceJobFixtures) {
                     Click-Control (Named $app 'Indexation')
                     $null = Named $app 'Aucun travail suivi.'
@@ -1286,6 +1354,15 @@ try {
                 $null = Named $app '60 photos trouvées.' 45
                 Assert-Source
             } else {
+                if ($AdjacentIndex) {
+                    Check-AdjacentPhotos
+                    Click-Control (Named $app 'Dossiers')
+                    Invoke-AdjacentIndex
+                    Assert-IndexCounts 0 2
+                    Check-AdjacentPhotos
+                    "PID $($process.Id) · deux JPEG retrouvés, deux déjà à jour au rejeu, aucun doublon."
+                    continue
+                }
                 if ($FolderTree) {
                     $null = Named $app '1 photo trouvée.' 45
                     Click-Control (Named $app 'Dossiers')
@@ -1328,7 +1405,7 @@ try {
                     Submit-Search 'grille' '' '3 photos trouvées.'
                     Check-GridPixels 'offline'
                 } finally { $sourceLock.Dispose() }
-                Submit-Search 'absentsansresultat' '' 'Aucune photo ne correspond à la recherche.'
+                Submit-Search 'absentsansresultat' '' 'La photothèque est vide.'
                 Submit-Search 'grille' '' '3 photos trouvées.'
                 Check-GridPixels 'filtered'
                 Assert-Source

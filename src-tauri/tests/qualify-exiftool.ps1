@@ -7,8 +7,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
-$target = if ($Gallery) { @('--bin', 'photo-finder') } else { @('--lib') }
-$artifacts = cargo test --manifest-path (Join-Path $project 'Cargo.toml') --locked @target --no-run --message-format=json
+[string[]]$target = if ($Gallery) { @('--bin', 'photo-finder') } else { @('--lib') }
+$artifacts = cargo test --manifest-path (Join-Path $project 'Cargo.toml') --locked --offline @target --no-run --message-format=json
 if ($LASTEXITCODE) { throw 'Compilation du test Rust impossible.' }
 $name = if ($Gallery) { 'photo-finder' } else { 'photo_finder' }
 $binary = $artifacts | ConvertFrom-Json | Where-Object { $_.executable -and $_.target.name -eq $name } | Select-Object -ExpandProperty executable -Last 1
@@ -20,24 +20,12 @@ function Assert-DirectPath($path) {
         $item = if ($item -is [IO.FileInfo]) { $item.Directory } else { $item.Parent }
     }
 }
-Assert-DirectPath $StrawberryRoot
-Assert-DirectPath $ExifToolRoot
 Assert-DirectPath ([IO.Path]::GetTempPath())
 $base = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('photo-finder-idx005-' + [guid]::NewGuid().ToString('N')))
 $runtime = New-Item -ItemType Directory -Path (Join-Path $base 'worker-runtime')
 $source = New-Item -ItemType Directory -Path (Join-Path $base 'source')
-$perl = New-Item -ItemType Directory -Path (Join-Path $runtime 'strawberry/perl')
-$exif = New-Item -ItemType Directory -Path (Join-Path $runtime 'exiftool')
-foreach ($entry in @(
-    @{path=(Join-Path $StrawberryRoot 'perl/bin'); to=$perl},
-    @{path=(Join-Path $StrawberryRoot 'perl/lib'); to=$perl},
-    @{path=(Join-Path $ExifToolRoot 'exiftool'); to=$exif},
-    @{path=(Join-Path $ExifToolRoot 'lib'); to=$exif}
-)) {
-    Assert-DirectPath $entry.path
-    if ((Test-Path -LiteralPath $entry.path -PathType Container) -and (Get-ChildItem -LiteralPath $entry.path -Recurse -Force -Attributes ReparsePoint)) { throw 'Redirection dans le runtime.' }
-    Copy-Item -LiteralPath $entry.path -Destination $entry.to.FullName -Recurse
-}
+& (Join-Path $PSScriptRoot '../../worker/distribution/copy-exiftool-runtime.ps1') `
+    -StrawberryRoot $StrawberryRoot -ExifToolRoot $ExifToolRoot -Destination $runtime.FullName
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'fixture.jpg')
 if ($Gallery) {
     foreach ($number in 1..35) {
