@@ -24,7 +24,7 @@ fn yunet_landmarks(json: &str) -> Option<[[f64; 2]; 5]> {
 }
 
 // Une nouvelle génération est nécessaire si le détecteur, les poids ou l’alignement changent.
-const GENERATION: &str = "yunet-2023mar/sface-2021dec/0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79/opencv-alignCrop-bgr-v1";
+pub(crate) const GENERATION: &str = "yunet-2023mar/sface-2021dec/0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79/opencv-alignCrop-bgr-v1";
 const THRESHOLD: f64 = 0.6926433019820208;
 const MARGIN: f64 = 0.509485483506866;
 
