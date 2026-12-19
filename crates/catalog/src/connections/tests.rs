@@ -3861,7 +3861,7 @@ fn unknown_groups_measure_twenty_thousand_faces() {
 
 #[test]
 fn daily_archive_contains_committed_wal_data_and_validates_retries() {
-    use crate::{BackupArchive, BackupDestination, BackupError, DailyBackup, SCHEMA_VERSION};
+    use crate::{BackupArchive, BackupDestination, BackupError, DailyBackup};
     const SETTINGS: &[u8] = br#"{"cache_mib":1024}"#;
     const DAY: u64 = 20_000 * 86_400;
 
@@ -3894,7 +3894,7 @@ fn daily_archive_contains_committed_wal_data_and_validates_retries() {
     assert_eq!(archive.settings, SETTINGS);
     let mut snapshot = Connection::open_in_memory().unwrap();
     snapshot
-        .deserialize_read_exact(rusqlite::MAIN_DB, archive.catalog, archive.catalog.len(), true)
+        .deserialize_read_exact(MAIN_DB, archive.catalog, archive.catalog.len(), true)
         .unwrap();
     let title: String = snapshot
         .query_row(
