@@ -147,6 +147,31 @@ function ViewerContextMenu({ x, y, onClose }: { x: number; y: number; onClose: (
     return () => window.removeEventListener('resize', placeMenu);
   }, [x, y]);
 
+  useLayoutEffect(() => {
+    const element = menu.current;
+    const dialog = element?.closest('dialog');
+    const fullscreen = document.fullscreenElement;
+
+    function cancelMenu(event: Event) {
+      event.preventDefault();
+      onClose();
+    }
+
+    function closeAfterFullscreenExit(event: Event) {
+      if (event.target === fullscreen && document.fullscreenElement !== fullscreen) onClose();
+    }
+
+    // The host can cancel the dialog or leave fullscreen without a page keydown.
+    dialog?.addEventListener('cancel', cancelMenu, true);
+    if (fullscreen?.contains(element)) {
+      document.addEventListener('fullscreenchange', closeAfterFullscreenExit, true);
+    }
+    return () => {
+      dialog?.removeEventListener('cancel', cancelMenu, true);
+      document.removeEventListener('fullscreenchange', closeAfterFullscreenExit, true);
+    };
+  }, [onClose]);
+
   function useMenuKey(event: KeyboardEvent<HTMLDivElement>) {
     event.stopPropagation();
     if (event.key === 'Tab' || event.key === 'Escape') {
@@ -811,7 +836,11 @@ export function PhotoViewer(props: ViewerProps) {
       ref={dialog}
       aria-labelledby="viewer-title"
       aria-describedby="viewer-help"
-      onCancel={(event) => { event.preventDefault(); dismiss(); }}
+      onCancel={(event) => {
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        dismiss();
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();

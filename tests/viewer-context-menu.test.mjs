@@ -167,6 +167,27 @@ test("VC-01 dans Chromium sans fenêtre", {
     await stage.focus();
 
     const transform = await image.evaluate(element => element.style.transform);
+    await page.keyboard.press("Shift+F10");
+    await menu.waitFor();
+    // L’hôte peut demander l’annulation du dialogue sans livrer de keydown au menu.
+    await dialog.evaluate(element => element.requestClose());
+    assert.equal(await dialog.isVisible(), true);
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(await isFocused(stage), true);
+    assert.equal(await image.evaluate(element => element.style.transform), transform);
+
+    await fullscreen.click();
+    await page.waitForFunction(() => document.fullscreenElement?.classList.contains("viewer-screen"));
+    await stage.focus();
+    await page.keyboard.press("Shift+F10");
+    await menu.waitFor();
+    // Une sortie gérée par l’hôte peut se produire sans événement clavier dans la page.
+    await page.evaluate(() => document.exitFullscreen());
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(await dialog.isVisible(), true);
+    assert.equal(await isFocused(stage), true);
+    assert.equal(await image.evaluate(element => element.style.transform), transform);
+
     await page.keyboard.press("ContextMenu");
     await menu.waitFor();
     assert.equal(await stage.getAttribute("aria-expanded"), "true");
