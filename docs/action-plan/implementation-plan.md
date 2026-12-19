@@ -153,7 +153,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Infrastructure IA](#lot-ai) | A3 | 10 / 11 | 91 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 5 / 12 | 42 % |
-| [Visages](#lot-fac) | A5 | 0 / 13 | 0 % |
+| [Visages](#lot-fac) | A5 | 1 / 13 | 8 % |
 | [Objets et scènes](#lot-obj) | A6 | 4 / 8 | 50 % |
 | [Géographie](#lot-geo) | A7 | 3 / 10 | 30 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
@@ -161,7 +161,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **82 / 161** | **51 %** |
+| **V1 uniquement** | A0 | **83 / 161** | **52 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -901,13 +901,15 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-001
 
-- [ ] **Évaluer et intégrer YuNet** · A5 · P0 · L · TODO
+- [x] **Évaluer et intégrer YuNet** · A5 · P0 · L · DONE
   - Prérequis — [AI-008](#ai-008), [QA-001](#qa-001)
   - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Afficher les cadres sur une photo orientée et distinguer absence de visage, attente et erreur. Sur copies isolées annotées, mesurer séparément les petits visages manqués et les fausses détections, à deux résolutions. Les étiquettes simulées de QA-001 suffisent uniquement aux essais fonctionnels.
   - Recette — Suivre le [protocole pilote](../adr/0028-face-retrieval.md#choisir-sur-mesures). Réserver les photos de test avant réglage. Isoler la détection du choix CPU ou CUDA. Tester le rattrapage des photos déjà importées.
-  - Preuve partielle — [FAC-001-A](todo-priorites.md#reprise-après-fac-001-a) vérifie le worker YuNet CPU sur un aperçu JPEG fourni en mémoire et renvoie cadres normalisés, scores et cinq repères. Le corpus annoté et le rattrapage restent à vérifier.
-  - Preuve partielle — [FAC-001-B](todo-priorites.md#reprise-après-fac-001-b) relie YuNet CPU à la visionneuse. Deux passages WebView2 vérifient les cadres sélectionnables sur un JPEG orienté, le zoom, le résultat vide, l’échec de décodage et la relecture du catalogue après redémarrage.
+  - Preuve — [FAC-001-A/B](todo-priorites.md#reprise-après-fac-001-a) intègre YuNet CPU sur aperçu JPEG en mémoire, avec cadres normalisés, scores et cinq repères. Rejeu WebView2 sur `264a262`, profil `int014f30806af826a432a84f5620ef2db2aee` : deux cadres alignés sur le JPEG orienté par EXIF, sélection et zoom, états avant analyse, vide et aperçu illisible, mêmes cadres après redémarrage.
+  - Mesure — Rejeu des copies indépendantes réservées et annotées avant inférence (U03-P/Q/R, `3944401`, `f0fa950`, `2961cbf`) sur YuNet 2023mar CPU, appariement un à un à IoU ≥ 0,5. À 384/512 px et au seuil applicatif 0,90, Apollo donne 3/3 aux deux largeurs et ISS manque 4/4 petits visages aux deux largeurs. Zéro cadre parasite sur les deux scènes et les deux témoins négatifs à chaque largeur. À 0,75, ISS manque 4/4 puis 2/4, toujours sans cadre parasite sur ce lot. Le petit corpus et les faux positifs déjà observés en calibration à 0,75 ne justifient pas de modifier le seuil applicatif.
+  - Rattrapage — `495273d` sépare le profil de test préimporté, sans travaux, du profil de visionneuse dont les travaux sont mis en pause. Sur main, suite Rust catalogue et application réussie. Les trois recettes ignorées ont réussi : pause et reprise des copies Apollo/ISS après réouverture, préparation autonome, puis rattrapage automatique à l’ouverture de la galerie (deux résultats et une erreur attendue, une tentative par copie). Les manifestes des copies concordent. Aucun original utilisé.
+  - Rejeu et reprise — Depuis main, suivre les commandes U03-P/Q/R et U03-S/T/U du [plan unique](plan-action-unique.md#u03--qualifier-yunet-et-sface). Pour U03-Y, utiliser désormais `library::tests::seed_face_backfill_catalog` avant `gallery::tests::opening_gallery_queues_the_seeded_face_album` dans le même profil isolé. Recette WebView2 via `qualify-gallery-webview.ps1 -FaceFixtures` sur les copies FAC-001-B. Le comparatif CUDA et la recette de bascule U06.3 gardent leurs propres critères.
 
 ### FAC-002
 
