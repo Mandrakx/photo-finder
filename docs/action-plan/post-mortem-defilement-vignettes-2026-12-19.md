@@ -2,6 +2,8 @@
 
 19 décembre 2026 · Base `06aced6` · Diagnostic partiellement reproduit · Correctif à réaliser
 
+[Suivre le plan de correction et ses tests de sortie](plan-action-defilement-vignettes.md)
+
 ## Ce que voit l’utilisateur
 
 En parcourant la grille, des vignettes disparaissent puis reviennent. Cela gêne le repérage visuel, surtout quand on revient chercher une photo. La fréquence, la durée et les conditions du signalement ne sont pas connues.
