@@ -460,6 +460,120 @@ fn reader_sees_committed_state_while_extractor_waits() {
 }
 
 #[test]
+fn catalog_edits_complete_while_import_extracts_metadata() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::JobState;
+    use std::num::NonZeroU16;
+    use std::time::Instant;
+
+    let seed = Fixture::new();
+    let jpeg = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");
+    let album = Fixture::with_image(jpeg);
+    for name in ["copy-1.jpg", "copy-2.jpg"] {
+        fs::write(album.source.join(name), jpeg).unwrap();
+    }
+    let before = source_manifest(&album.source);
+    let seed_before = source_manifest(&seed.source);
+    let worker_profiles = seed.base.join("worker-profiles");
+    fs::create_dir(&worker_profiles).unwrap();
+    let open_seeded = |profile: &Path| {
+        let library = Library::open_with_worker_profiles(profile, worker_profiles.clone()).unwrap();
+        library
+            .import_with("seed", &seed.source, &seed.identity, extract)
+            .unwrap();
+        library
+    };
+    let reference = open_seeded(&seed.base.join("reference-profile"))
+        .import_with("album", &album.source, &album.identity, extract)
+        .unwrap();
+    assert_eq!((reference.created, reference.issues), (3, 0));
+
+    let library = open_seeded(&seed.profile);
+    let wake = BackgroundDispatcher::default().waker();
+    library.enqueue_imported_face_jobs(&wake).unwrap();
+    let mut reader = library.reader().unwrap();
+    let job = reader
+        .jobs_by_state(JobState::Queued, None, NonZeroU16::MAX)
+        .unwrap()
+        .remove(0);
+    let photo_id = reader
+        .search_gallery("", None, None, NonZeroU16::MIN)
+        .unwrap()
+        .entries
+        .remove(0)
+        .photo_id;
+    let revision = reader
+        .gallery_photo_details(&photo_id)
+        .unwrap()
+        .unwrap()
+        .annotation_revision;
+    let (started, extracting) = mpsc::channel();
+    let (resume, permit) = mpsc::channel();
+    let (edited, edits) = mpsc::channel();
+    let response_limit = Duration::from_secs(1);
+    let report = thread::scope(|scope| {
+        let import = scope.spawn(|| {
+            let mut gate = Some((started, permit));
+            library.import_with(
+                "album",
+                &album.source,
+                &album.identity,
+                |source, size, modified| {
+                    if let Some((started, permit)) = gate.take() {
+                        started.send(()).unwrap();
+                        permit.recv_timeout(Duration::from_secs(10)).unwrap();
+                    }
+                    extract(source, size, modified)
+                },
+            )
+        });
+        extracting.recv_timeout(Duration::from_secs(10)).unwrap();
+        scope.spawn(|| {
+            let start = Instant::now();
+            let tag = library.edit_personal_tag(&photo_id, revision, "Import en cours", true);
+            let tagged = start.elapsed();
+            let start = Instant::now();
+            let pause = library.pause_face_job(&job.spec.job_id);
+            let paused = start.elapsed();
+            edited.send((tag, tagged, pause, paused)).unwrap();
+        });
+        let result = edits.recv_timeout(response_limit);
+        resume.send(()).unwrap();
+        let report = import.join().unwrap().unwrap();
+        let (tag, tagged, pause, paused) = result.expect("catalogue bloqué pendant l’import");
+        eprintln!("U06.6 : ajout de tag {tagged:?}, pause {paused:?}");
+        assert!(tagged < response_limit && paused < response_limit);
+        assert_eq!(tag.unwrap().personal_keywords, ["Import en cours"]);
+        assert_eq!(pause.unwrap().unwrap().checkpoint.state, JobState::Paused);
+        report
+    });
+
+    assert_eq!(
+        serde_json::to_value(report).unwrap(),
+        serde_json::to_value(reference).unwrap()
+    );
+    assert_eq!(
+        reader
+            .gallery_photo_details(&photo_id)
+            .unwrap()
+            .unwrap()
+            .personal_keywords,
+        ["Import en cours"]
+    );
+    assert_eq!(
+        reader
+            .job(&job.spec.job_id)
+            .unwrap()
+            .unwrap()
+            .checkpoint
+            .state,
+        JobState::Paused
+    );
+    assert_eq!(source_manifest(&album.source), before);
+    assert_eq!(source_manifest(&seed.source), seed_before);
+}
+
+#[test]
 fn replaced_registered_directory_blocks_restore_without_touching_the_profile() {
     let f = Fixture::new();
     let synthetic_empty = f.base.join("empty");
