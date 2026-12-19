@@ -45,10 +45,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uvx ruff@0.11.4 check worker qa
       - name: Worker tests
         working-directory: worker
-        run: uv run --locked --with pytest==8.4.2 python -B -m pytest tests
+        run: >-
+          uv run --locked --with pytest==8.4.2 --with numpy==2.2.6
+          --with pillow==11.3.0 --with opencv-python-headless==4.12.0.88
+          python -B -m pytest -p no:cacheprovider tests faces objects semantic
+      - run: uvx ruff@0.11.4 check worker qa
       - name: Benchmark tests
         run: uv run --locked --project worker python -B -m unittest discover -s qa
       - name: Catalog schema tests
