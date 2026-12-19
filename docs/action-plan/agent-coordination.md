@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-CK | A0 | 5890b05 | runtime-check · annotations de calibration worker/faces, copies et preuves target/plan-unique/u03-ck*, suivi U03.2, CPU | 2026-12-19 01:38 UTC | 6 000 | DONE · réservé à 01:32 UTC après CJ, libéré à 01:36 UTC après vérification de 75a255a sur main |
 | U03-CJ | A0 | 39f859b | runtime-check · annotations STS-87, comparaison worker/faces, copies et preuves target/plan-unique/u03-cj*, suivi U03.2, RTX exclusive | 2026-12-19 01:43 UTC | 6 000 | DONE · réservé après CI à 01:28 UTC, libéré après vérification de e3cab1f sur main à 01:31 UTC |
 | U03-CI | A0 | 2e1017f | runtime-check · annotations de calibration de groupe, copies et preuves target/plan-unique/u03-ci*, suivi U03.2, CPU | 2026-12-19 01:38 UTC | 6 000 | DONE · réservé après CH à 01:24 UTC, libéré après vérification de 3662903 sur main |
 | U03-CH | A0 | f440723 | runtime-check · préparation du corpus et comparaison des classements sous worker/faces, preuves target/plan-unique/u03-ch*, suivi U03.2, RTX exclusive | 2026-12-19 01:34 UTC | 6 000 | DONE · réservé à 01:20 UTC après CG et BX, libéré après vérification de 0f1fd06 sur main |
