@@ -210,6 +210,14 @@ impl CatalogWriter {
             if removed != 1 || previous_person_id == new_person_id {
                 return Err(rusqlite::Error::QueryReturnedNoRows);
             }
+            // Une réponse en vol porte l'identifiant de l'ancienne demande.
+            // Son checkpoint doit échouer même si le calcul finit après la correction.
+            tx.execute(
+                "DELETE FROM main.background_jobs
+                 WHERE operation = 'face-match' AND target_id = ?1
+                   AND state NOT IN ('completed', 'failed')",
+                [face_id],
+            )?;
             // Vérifie la révision du fichier et actualise la révision des annotations.
             confirm_face_person(tx, photo_id, face_id, new_person_id)?;
             tx.execute(

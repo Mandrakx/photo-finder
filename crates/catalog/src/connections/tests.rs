@@ -1897,12 +1897,55 @@ fn corrects_only_the_selected_face_and_keeps_justified_search_links() {
         .unwrap();
     writer.confirm_face_person("p1", "left", "a").unwrap();
     writer.confirm_face_person("p1", "right", "b").unwrap();
+    let matching_jobs = reader.unfinished_jobs(Some("face-match")).unwrap();
+    let right = matching_jobs
+        .iter()
+        .find(|j| j.spec.target_id == "right")
+        .unwrap();
+    let left = matching_jobs
+        .iter()
+        .find(|j| j.spec.target_id == "left")
+        .unwrap();
+    let running = writer
+        .checkpoint_job(
+            &right.spec.job_id,
+            right.sequence,
+            crate::JobCheckpoint {
+                state: crate::JobState::Running,
+                ..right.checkpoint
+            },
+            &[],
+        )
+        .unwrap();
     assert!(writer
         .reassign_face_person("p1", "right", "b", "missing")
         .is_err());
+    assert_eq!(
+        reader.job(&running.spec.job_id).unwrap().unwrap().sequence,
+        running.sequence
+    );
     writer
         .reassign_face_person("p1", "right", "b", "c")
         .unwrap();
+    assert!(writer
+        .checkpoint_job(
+            &running.spec.job_id,
+            running.sequence,
+            crate::JobCheckpoint {
+                state: crate::JobState::Completed,
+                ..running.checkpoint
+            },
+            &[],
+        )
+        .is_err());
+    let pending = reader.unfinished_jobs(Some("face-match")).unwrap();
+    assert_eq!(pending.len(), 2);
+    assert!(pending
+        .iter()
+        .any(|j| j.spec.job_id == left.spec.job_id && j.sequence == left.sequence));
+    assert!(pending.iter().any(|j| j.spec.target_id == "right"
+        && j.spec.target_revision == 4
+        && j.checkpoint.state == crate::JobState::Queued));
     assert!(writer
         .reassign_face_person("p1", "right", "b", "a")
         .is_err());
