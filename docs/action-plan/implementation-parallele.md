@@ -74,3 +74,12 @@ Avec `lancer-plan-unique.ps1 -Parallele`, le lanceur lit cette table depuis le c
 Sur l’audit U06, U06.5, U06.6 et U06.9 peuvent démarrer ensemble. U06.7 et U06.8 se succèdent car ils partagent la galerie et le parcours d’import. Le refactoring transversal U06.10 reste séquentiel. Sur U07, l’encodeur de texte et la matrice CPU sont préparés séparément. Le raccordement au catalogue, au worker et à la galerie est un lot séquentiel.
 
 Depuis la racine, `pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1 -Parallele -Simulation` affiche la vague proposée. Retirer `-Simulation` pour l’exécuter. Le lanceur crée une branche et un worktree par proposition depuis un checkout propre, attend les contrôles ciblés et écarte les commits hors périmètre. Une seule session A0 revoit et intègre ensuite les changements, puis publie les preuves sur la branche de départ. Le [contrat du lanceur](../requirements/lanceur-plan-unique.md) décrit les limites et la reprise.
+
+## Prérequis des lots séquentiels
+
+Ces lots restent séquentiels. Leurs prérequis déclarés permettent au lanceur de vérifier leur disponibilité lorsqu’un lot antérieur attend.
+
+| Critère | Prérequis |
+|---|---|
+| U06.3 | FAC-006, FAC-011 |
+| U07.3 | U07.1, U07.2 |

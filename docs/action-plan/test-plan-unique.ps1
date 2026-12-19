@@ -57,6 +57,16 @@ if (scenario) {
       ['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qam',criterion]);
     if (criterion === 'U01.2') fs.writeFileSync(path.join(dir,'pause'),'pause');
   }
+  if (scenario === 'resilience') {
+    if (prompt.includes('**U01.1**')) {
+      fs.writeFileSync(report, 'BLOCAGE_EXTERNE\nRessource propre à U01.1');
+      return;
+    }
+    if (!prompt.includes('**U02.1**')) process.exit(19);
+    fs.writeFileSync(plan, fs.readFileSync(plan,'utf8').replace('[ ] **U02.1**', '[x] **U02.1**'));
+    require('child_process').execFileSync('git.exe',
+      ['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qam','U02.1']);
+  }
   const reports = { diagnostic: 'DIAGNOSTIC_REQUIS\nTest T.' };
   fs.writeFileSync(report, reports[scenario] || 'Rapport ordinaire');
   return;
@@ -122,12 +132,14 @@ try {
     Assert-Equal $rows[0].usage $null
     & $launcher
     Assert-Equal (Get-Content target/plan-unique/calls) '4'
-    try { & $launcher -Reprendre -Effort medium; throw 'Rapport manquant accepté.' }
-    catch { if ($_.Exception.Message -notmatch 'passation manquante') { throw } }
+    & $launcher -Reprendre -Effort medium
+    $snapshot = & $launcher -Etat -Json | ConvertFrom-Json
+    if ($snapshot.lots.U01.motif -notmatch 'passation manquante') { throw 'Passation manquante non reportée.' }
     try { & $launcher; throw 'Erreur permanente ignorée.' }
     catch { if ($_.Exception.Message -notmatch 'invalid credentials') { throw } }
-    try { & $launcher; throw 'Blocage externe ignoré.' }
-    catch { if ($_.Exception.Message -notmatch 'Blocage sur U01') { throw } }
+    & $launcher
+    $snapshot = & $launcher -Etat -Json | ConvertFrom-Json
+    Assert-Equal "$($snapshot.etat) $($snapshot.lots.U01.etat)" 'en_attente reporte'
     Assert-Equal (Get-Content target/plan-unique/calls) '7'
     $params = @{Phase='Integration';Commande=$node;Arguments=@('-e','console.log(42)');ContexteStable='fixture-v1'}
     $first = & $check @params
@@ -187,14 +199,18 @@ try {
     $count = @(Get-Content target/plan-unique/mesures.jsonl).Count
 
     $env:PLAN_TEST_SCENARIO = 'ordinaire'
-    Assert-LauncherError 'Trois sessions sans nouveau résultat validé sur U01' @{ Reprendre=$true }
+    & $launcher -Reprendre
+    $snapshot = & $launcher -Etat -Json | ConvertFrom-Json
+    if ($snapshot.lots.U01.motif -notmatch 'Trois sessions sans nouveau résultat validé') { throw 'Stagnation non reportée.' }
     Assert-Equal (Get-NewMeasures $count).Count 3
     $count += 3
     $env:PLAN_TEST_SCENARIO = 'diagnostic'
-    Assert-LauncherError 'Diagnostic à reprendre sur U01' @{ Reprendre=$true }
+    & $launcher -Reprendre
+    $snapshot = & $launcher -Etat -Json | ConvertFrom-Json
+    if ($snapshot.lots.U01.motif -notmatch 'Diagnostic à reprendre') { throw 'Diagnostic non reporté.' }
     Assert-Equal ((Get-NewMeasures $count).effort -join ',') 'medium,high'
     $count += 2
-    Assert-LauncherError 'Diagnostic à reprendre sur U01' @{ Reprendre=$true; Effort='medium' }
+    & $launcher -Reprendre -Effort medium
     Assert-Equal (Get-NewMeasures $count).Count 1
     $count += 1
 
@@ -284,11 +300,11 @@ try {
     foreach ($missing in 'scrfd/model.onnx','arcface/model.onnx','python.exe','yunet/model.onnx','modeles-recette.json') {
         if (!$simulation.Contains($missing)) { throw "Prérequis absent du diagnostic : $missing" }
     }
-    Assert-LauncherError 'Prérequis de U06.2 non satisfaits' @{ Reprendre=$true; RuntimeModeles=$runtime }
+    & $launcher -Reprendre -RuntimeModeles $runtime
     Assert-Equal (Get-Content target/plan-unique/calls) $codexCalls
     $snapshot = & $launcher -Etat -Json | ConvertFrom-Json
-    Assert-Equal "$($snapshot.erreur.lot) $($snapshot.erreur.phase)" 'U06.2 prerequis'
-    Assert-Equal $snapshot.erreur.rapport $null
+    Assert-Equal "$($snapshot.etat) $($snapshot.lots.'U06.2'.phase)" 'en_attente prerequis'
+    Assert-Equal $snapshot.lots.'U06.2'.rapport $null
 
     $fixtureModels = Join-Path $fixture 'worker/faces/fixtures'
     New-Item -ItemType Directory -Path $fixtureModels,"$runtime/scrfd","$runtime/arcface","$runtime/yunet" -Force | Out-Null
@@ -304,5 +320,27 @@ try {
     $simulation = (& $launcher -Simulation -RuntimeModeles $runtime | Where-Object { $_ -is [string] }) -join "`n"
     if (!$simulation.Contains('SHA-256 différent du manifeste pour scrfd/model.onnx') -or
         !$simulation.Contains('Modèle arcface synthétique')) { throw 'Poids invalides acceptés.' }
+    # Un rapport local reporte uniquement le lot concerné. Les autres critères
+    # déclarés avancent selon leurs prérequis, même dans un autre jalon.
+    1..12 | ForEach-Object {
+        '- [ ] **U{0:D2} — Résultat synthétique**' -f $_
+        if ($_ -eq 1) {
+            '  - [ ] **U01.1** Résultat synthétique bloqué.'
+            '  - [ ] **U01.2** Résultat synthétique dépendant.'
+        }
+        if ($_ -eq 2) { '  - [ ] **U02.1** Résultat synthétique indépendant.' }
+    } | Set-Content $planFile
+    @('## Prérequis des lots séquentiels', '| U01.2 | U01.1 |', '| U02.1 | - |') |
+        Set-Content "$docs/implementation-parallele.md"
+    git add -- $planFile docs/action-plan/implementation-parallele.md
+    git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm 'Dépendances synthétiques'
+    $count = @(Get-Content target/plan-unique/mesures.jsonl).Count
+    $env:PLAN_TEST_SCENARIO = 'resilience'
+    & $launcher -Reprendre
+    Assert-Equal ((Get-NewMeasures $count).jalon -join ',') 'U01,U02'
+    $snapshot = & $launcher -Etat -Json | ConvertFrom-Json
+    Assert-Equal "$($snapshot.etat) $($snapshot.lots.'U01.1'.etat) $($snapshot.lots.'U01.2'.etat) $($snapshot.lots.'U02.1'.etat)" 'en_attente reporte en_attente valide'
+    Assert-Equal ($snapshot.valides -join ',') 'U02.1'
+    if (!(Test-Path -LiteralPath $snapshot.lots.'U01.1'.rapport)) { throw 'Rapport du lot reporté introuvable.' }
     Write-Output "Recette réussie · $fixture"
 } finally { $env:PATH=$originalPath; Remove-Item Env:PLAN_TEST_SCENARIO,Env:PLAN_TEST_CLAUDE -ErrorAction SilentlyContinue; Pop-Location }

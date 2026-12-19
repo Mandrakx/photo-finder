@@ -202,7 +202,7 @@ function Show-StartupDiagnostics([string]$ModeName) {
         if (!$pending.Count) { Write-Host '[INFO] Tous les jalons du plan sont cochés.'; return }
         $id = $pending[0].Matches[0].Groups['id'].Value
         $brief = Get-LotBrief $id
-        Write-Host "[INFO] Prochain jalon : $id · $($brief.objectif)"
+        Write-Host "[INFO] Premier jalon ouvert : $id · $($brief.objectif)"
         if ($Parallele) {
             $batch = @(Get-PlanParallelBatch $id 3)
             if ($batch.Count) {
@@ -232,7 +232,10 @@ if ($Etat) {
     else {
         "Lanceur : $($snapshot.etat) · $($snapshot.moteur) $($snapshot.modele) · $($snapshot.actualise) · $($snapshot.revision)"
         if ($snapshot.motif) { $snapshot.motif }
-        foreach ($lot in $snapshot.lots.Values) { "$($lot.id) · $($lot.phase) · $($lot.etat) · $($lot.objectif) · $($lot.worktree)" }
+        foreach ($lot in $snapshot.lots.Values) {
+            "$($lot.id) · $($lot.phase) · $($lot.etat) · $($lot.objectif) · $($lot.worktree)"
+            if ($lot.motif) { "  $($lot.motif)" }
+        }
         foreach ($item in $snapshot.attente) { "$($item.Id) · en attente · $($item.Objective)" }
         foreach ($request in $snapshot.demandes) {
             $status = if ($request.decision) { $request.decision.etat } else { 'recue' }
@@ -252,6 +255,44 @@ if ($Arreter) {
     return
 }
 function Test-PlanStop { Test-Path -LiteralPath $stopFile }
+
+function Find-PlanRunnableLot($Pending, [string]$Revision) {
+    $committed = & git -C $repo show "${Revision}:docs/action-plan/plan-action-unique.md"
+    if ($LASTEXITCODE) { throw 'Plan intégré indisponible pour vérifier les prérequis.' }
+    $validated = @(Get-PlanCriteria $committed | Where-Object Done | ForEach-Object Id) + @(Get-ValidatedTaskIds $Revision)
+    $earlierWaiting = $false
+    foreach ($row in $Pending) {
+        $jalon = $row.Matches[0].Groups['id'].Value
+        $criteria = @(Get-PlanOrder $jalon)
+        if (!$criteria.Count) {
+            # Un jalon déjà détaillé peut avoir besoin d'une session de clôture.
+            if (!$earlierWaiting -and $planState.lots[$jalon].etat -ne 'reporte') {
+                return @{ jalon=$jalon; critere=$null; valides=$validated }
+            }
+            $earlierWaiting = $true
+            continue
+        }
+        foreach ($criterion in $criteria) {
+            if ($planState.lots[$criterion.Id].etat -eq 'reporte') { $earlierWaiting = $true; continue }
+            if ($earlierWaiting -and !(Get-PlanDependencyRow $criterion.Id)) { continue }
+            $missing = @(Get-PlanDependencies $criterion.Id | Where-Object { $_ -notin $validated })
+            if (!$missing.Count) { return @{ jalon=$jalon; critere=$criterion; valides=$validated } }
+            $reason = "Prérequis à valider dans Git : $($missing -join ', ')."
+            if ($planState.lots[$criterion.Id].motif -ne $reason) {
+                Set-PlanLot $criterion.Id 'prerequis' 'en_attente' @{ objectif=$criterion.Objective; motif=$reason }
+                Write-Warning "$($criterion.Id) · $reason"
+            }
+            $earlierWaiting = $true
+        }
+    }
+}
+
+function Defer-PlanLot([string]$Reason) {
+    Set-PlanLot $lotId $phase 'reporte' @{ objectif=$brief.objectif; motif=$Reason; code=$exitCode
+        rapport=$report; stdout=$outPath; stderr=$errPath }
+    Write-Warning "$lotId · reporté pour cette exécution · $Reason"
+}
+
 if ($Pause) {
     [void][IO.Directory]::CreateDirectory($logs)
     [IO.File]::WriteAllText($pauseFile,'Pause demandée')
@@ -347,6 +388,7 @@ try {
     $diagnostic = $false
     $nextMinute = 1
     $stagnations = 0
+    $previousLot = $null
     $batchKey = $null
     $candidates = @()
     $rejected = @()
@@ -354,15 +396,44 @@ try {
         if (Test-PlanStop) { throw "Arrêt demandé. Travaux conservés ; vérifier les worktrees avant reprise. Signal : $stopFile" }
         if (Test-Path -LiteralPath $pauseFile) { $planState.etat='en_pause'; Write-Output 'Plan en pause. Reprise avec -Reprendre.'; break }
         Invoke-PlanRequests
-        $id = $pending[0].Matches[0].Groups['id'].Value
+        $gitDir = & git -C $repo rev-parse --absolute-git-dir
+        if ($LASTEXITCODE) { throw 'Répertoire Git indisponible.' }
+        $operations = @('MERGE_HEAD','CHERRY_PICK_HEAD','REVERT_HEAD','rebase-merge','rebase-apply','sequencer' |
+            Where-Object { Test-Path -LiteralPath (Join-Path $gitDir $_) })
+        if ($operations.Count) { throw "Opération Git en cours ($($operations -join ', ')). Examiner les travaux avant de reprendre." }
+        $unmerged = & git -C $repo ls-files -u
+        if ($LASTEXITCODE) { throw "État de l’index Git indisponible." }
+        if ($unmerged) { throw "Conflits non résolus dans l’index Git. Examiner les travaux avant de reprendre." }
+        $revision = & git -C $repo rev-parse HEAD
+        if ($LASTEXITCODE) { throw 'Révision Git indisponible.' }
+        $next = Find-PlanRunnableLot @(Get-Pending) $revision
+        if (!$next) {
+            if (!(Get-Pending)) { break }
+            $planState.etat = 'en_attente'
+            $waiting = @($planState.lots.Values | Where-Object { $_.etat -in @('reporte','en_attente') })
+            $planState.motif = "Aucun lot disponible avec les prérequis connus. Lots en attente ou reportés : $($waiting.id -join ', ')."
+            Write-Output $planState.motif
+            break
+        }
+        $id = $next.jalon
         $before = @(Get-ValidatedResults $id)
-        $brief = Get-LotBrief $id
+        $brief = Get-LotBrief $id $next.critere
         $lotId = $brief.id
+        if ($lotId -ne $previousLot) {
+            $retry = $stagnations = 0
+            $diagnostic = $false
+            if ($Effort -eq 'auto' -and (!$previousLot -or $id -ne ($previousLot -split '\.',2)[0] -or
+                    $planState.lots[$previousLot].etat -eq 'reporte')) { $niveau = 'medium' }
+            $previousLot = $lotId
+        }
         $planState.revision = $brief.revision
         $phase = 'prerequis'
         $report = $outPath = $errPath = $exitCode = $null
         $issues = @(Get-ModelPrerequisiteErrors $lotId)
-        if ($issues.Count) { throw "Prérequis de $lotId non satisfaits dans $modelRuntime`n$($issues -join "`n")" }
+        if ($issues.Count) {
+            Defer-PlanLot "Prérequis de $lotId non satisfaits dans $modelRuntime`n$($issues -join "`n")"
+            continue
+        }
         $modelBrief = ''
         if ($lotId -eq 'U06.2') {
             Write-Output "U06.2 · modèles vérifiés dans $modelRuntime"
@@ -371,8 +442,14 @@ try {
         $report = Join-Path $logs ("{0}-{1}-{2}.md" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'), $PID, $id)
         $parallelBrief = ''
         $rejectedBrief = ''
-        if ($Parallele) {
-            $batch = @(Get-PlanParallelBatch $id 3)
+        $batch = @()
+        $parallelUnavailable = $null
+        if ($Parallele -and $next.critere) {
+            $batch = @(Get-PlanParallelBatch $id 3 $lotId $next.valides)
+            if ($batch.Count) {
+                $parallelUnavailable = Get-PlanParallelUnavailableReason
+                if ($parallelUnavailable) { $batch = @() }
+            }
             if ($batch.Count) {
                 $key = "$($brief.revision) $($batch.Id -join ' ')"
                 if ($key -ne $batchKey) {
@@ -412,7 +489,7 @@ Dernière passation : $($brief.passation)
 $parallelBrief
 $rejectedBrief
 Consulte les sections utiles du plan, des dépendances et des exigences. Groupe les modifications et mesures du même résultat. Utilise "$PSScriptRoot/controler-lot.ps1" pour exécuter les commandes de test depuis le checkout concerné (-Phase Cible, Integration ou Recette, -Commande et -Arguments). Pendant le développement, cible le comportement changé et corrige les tests rouges ici. À l’intégration, exécute une fois la suite applicable et la recette explicite, y compris les tests ignorés requis. Si les entrées externes et l’environnement sont entièrement identifiés, passe leur signature à -ContexteStable. Utilise -Rejouer pour les répétitions exigées. Lis le détail du journal seulement si nécessaire.
-Intègre le produit et les preuves, consigne SHA, résultat, limites et point de reprise dans le plan et libère la réservation. Coche seulement après validation. Rapport bref. Si un prérequis externe empêche tout progrès, termine avec BLOCAGE_EXTERNE sur une ligne puis sa cause et la reprise. Si une correction ciblée échoue encore et qu’un diagnostic complexe est nécessaire, termine avec DIAGNOSTIC_REQUIS sur une ligne puis le test, le diff et les hypothèses éliminées. Pour le prochain lot du même jalon, indique EFFORT_SUIVANT=low sur une ligne seulement pour une modification locale bornée avec test connu, ou EFFORT_SUIVANT=medium pour les changements transversaux.
+Intègre le produit et les preuves, consigne SHA, résultat, limites et point de reprise dans le plan et libère la réservation. Coche seulement après validation. Rapport bref. Si un prérequis externe empêche tout progrès utile sur ce lot, termine avec BLOCAGE_EXTERNE sur une ligne puis la preuve du blocage et sa condition de reprise. Si une action locale autorisée peut lever l'obstacle, exécute-la dans le lot. Termine les parties indépendantes et consigne les limites de validation. Le lanceur peut poursuivre les autres lots déclarés disponibles. Si une correction ciblée échoue encore et qu’un diagnostic complexe est nécessaire, termine avec DIAGNOSTIC_REQUIS sur une ligne puis le test, le diff et les hypothèses éliminées. Pour le prochain lot du même jalon, indique EFFORT_SUIVANT=low sur une ligne seulement pour une modification locale bornée avec test connu, ou EFFORT_SUIVANT=medium pour les changements transversaux.
 "@
         $startInfo = New-PlanStartInfo $repo $report $niveau
         $process = $null
@@ -425,7 +502,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         $planState.erreur = $null
         Set-PlanLot $lotId $phase 'en_cours' @{ objectif=$brief.objectif; base=$brief.revision; worktree=$repo
             chemins=@(); reservations=$brief.reservations; rapport=$report; stdout=$outPath; stderr=$errPath
-            controles=$controlTracking; preparation=$preparation }
+            controles=$controlTracking; preparation=$preparation; motif=$null }
         $outputLog = $errorLog = $null
         try {
             $outputLog = Open-PlanProcessLog $outPath
@@ -436,6 +513,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
             $process.StandardInput.WriteLine($mission)
             $process.StandardInput.Close()
             $mode = if ($parallelBrief) { 'revue des propositions' }
+                elseif ($parallelUnavailable) { "mode séquentiel, $parallelUnavailable" }
                 elseif ($Parallele -and !$batch.Count) { 'mode séquentiel, moins de deux lots compatibles' }
                 elseif ($Parallele) { 'mode séquentiel, aucune proposition recevable' }
                 else { 'mode séquentiel' }
@@ -499,10 +577,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
             }
             throw "$summary · $reason"
         }
-        if ($reportState -ne 'présent') { throw "$summary · passation manquante $($events.erreur)".TrimEnd() }
         Write-Output $summary
-        $result = Get-Content -LiteralPath $report -Raw
-        if ($result -match '(?m)^BLOCAGE_EXTERNE\s*$') { throw "Blocage sur $id. Voir $report." }
         if ($newResults.Count) {
             foreach ($validated in $newResults) { Write-Host "Tâche terminée et intégrée : $validated" }
             Write-Host "Total depuis le démarrage : $($planState.valides.Count) tâche(s) validée(s)"
@@ -510,8 +585,24 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
             Write-Host "Session terminée pour $lotId ; aucun nouveau résultat n’est validé dans Git."
         }
         $retry = 0
+        if ($reportState -ne 'présent') {
+            $reason = "Passation manquante. Voir $outPath et $errPath."
+            if ($lotId -in $newResults) { Write-Warning "$lotId · $reason" }
+            else { Defer-PlanLot $reason }
+            continue
+        }
+        $result = Get-Content -LiteralPath $report -Raw
+        $blocked = [regex]::Match($result, '(?m)^BLOCAGE_EXTERNE[^\S\r\n]*\r?$(?:\s*([^\r\n]+))?')
+        if ($blocked.Success) {
+            $cause = $blocked.Groups[1].Value.Trim()
+            if ($lotId -notin $newResults) { Defer-PlanLot "Blocage signalé. $cause Voir $report." }
+            continue
+        }
         if ($result -match '(?m)^DIAGNOSTIC_REQUIS\s*$') {
-            if ($diagnostic -or $Effort -ne 'auto') { throw "Diagnostic à reprendre sur $id. Voir $report." }
+            if ($diagnostic -or $Effort -ne 'auto') {
+                if ($lotId -notin $newResults) { Defer-PlanLot "Diagnostic à reprendre. Voir $report." }
+                continue
+            }
             $diagnostic = $true
             $niveau = 'high'
             continue
@@ -520,16 +611,10 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         if ($Effort -eq 'auto') {
             $niveau = if ($result -match '(?m)^EFFORT_SUIVANT=low\s*$') { 'low' } else { 'medium' }
         }
-        $remaining = @(Get-Pending)
-        if (!$remaining.Count -or $remaining[0].Matches[0].Groups['id'].Value -ne $id) {
-            $stagnations = 0
-            if ($Effort -eq 'auto') { $niveau = 'medium' }
-            continue
-        }
         if ($newResults.Count) {
             $stagnations = 0
         } elseif (++$stagnations -ge 3) {
-            throw "Trois sessions sans nouveau résultat validé sur $id (dernier code $exitCode). Voir $logs."
+            Defer-PlanLot "Trois sessions sans nouveau résultat validé. Voir $report."
         }
     }
     if ($planState.etat -eq 'en_cours') { $planState.etat = 'terminee' }

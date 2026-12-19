@@ -39,16 +39,24 @@ function Get-PlanCriteria([string[]]$Lines) {
     }
 }
 
-function Get-PlanDependencies([string]$Id) {
+function Get-PlanDependencyRow([string]$Id) {
     $rulesPath = Join-Path $PSScriptRoot 'implementation-parallele.md'
     if (!(Test-Path -LiteralPath $rulesPath)) { return }
-    $rule = Select-String -LiteralPath $rulesPath -Pattern "^\| $([regex]::Escape($Id)) \|" | Select-Object -First 1
+    Select-String -LiteralPath $rulesPath -Pattern "^\| $([regex]::Escape($Id)) \|" | Select-Object -First 1
+}
+
+function Get-PlanDependencies([string]$Id) {
+    $rule = Get-PlanDependencyRow $Id
     if ($rule) { $rule.Line.Split('|')[2].Trim() -split ',\s*' | Where-Object { $_ -ne '-' } }
 }
 
-function Get-ValidatedTaskIds {
-    $implementation = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'implementation-plan.md') -Raw
-    [regex]::Matches($implementation, '(?m)^### ([A-Z]+-\d{3})\r?\n\r?\n- \[x\] [^\r\n]+ · DONE\r?$') |
+function Get-ValidatedTaskIds([string]$Revision) {
+    $implementation = if ($Revision) {
+        (& git -C $repo show "${Revision}:docs/action-plan/implementation-plan.md") -join "`n"
+        if ($LASTEXITCODE) { throw 'Fiches V1 intégrées indisponibles.' }
+    } else { Get-Content -LiteralPath (Join-Path $PSScriptRoot 'implementation-plan.md') -Raw }
+    # Seuls la case et le statut ASCII sont requis, aussi pour une console redirigée.
+    [regex]::Matches($implementation, '(?m)^### ([A-Z]+-\d{3})\r?\n\r?\n- \[x\] [^\r\n]+ DONE\r?$') |
         ForEach-Object { $_.Groups[1].Value }
 }
 
@@ -114,7 +122,7 @@ function Get-PlanStatus {
             ForEach-Object { Read-PlanJson $_.FullName })
         foreach ($control in $lot.suiviControles) {
             if ($control.etat -ne 'en_cours') { continue }
-            if ($state.etat -in @('arretee','erreur','terminee')) { $control.etat = 'interrompu' }
+            if ($state.etat -in @('arretee','erreur','terminee','en_attente')) { $control.etat = 'interrompu' }
             elseif ($state.etat -eq 'indetermine') { $control.etat = 'indetermine' }
             else { $lot.phase = 'controle' }
         }

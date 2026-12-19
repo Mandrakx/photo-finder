@@ -1,4 +1,4 @@
-function Get-LotBrief([string]$Id) {
+function Get-LotBrief([string]$Id, $Selected) {
     $section = [Collections.Generic.List[string]]::new()
     $inside = $false
     foreach ($line in [IO.File]::ReadAllLines($plan)) {
@@ -9,7 +9,7 @@ function Get-LotBrief([string]$Id) {
         if ($inside -and $line -match '^## ') { break }
         if ($inside -and $line.Trim()) { $section.Add($line) }
     }
-    $selected = Get-PlanOrder $Id | Select-Object -First 1
+    if (!$PSBoundParameters.ContainsKey('Selected')) { $Selected = Get-PlanOrder $Id | Select-Object -First 1 }
     $critere = if ($selected) { "  - [ ] **$($selected.Id)** $($selected.Objective)" }
     $objectif = if ($critere) { $critere.Trim() } else { $section[0] }
     $preuves = @($section | Where-Object { $_ -match '^  - \*\*' } | Select-Object -Last 2)

@@ -50,6 +50,12 @@ const finish = text => claude
     : fs.writeFileSync(args[args.indexOf('--output-last-message') + 1], text);
 const prompt = fs.readFileSync(0, 'utf8');
 const job = prompt.match(/^Prépare une proposition isolée pour (U01\.\d+)/m)?.[1];
+if (fs.existsSync('dirty.txt')) {
+    if (job || !prompt.includes('**U01.1**')) process.exit(26);
+    fs.writeFileSync(path.join(logs, 'pause'), 'pause');
+    finish('Repli séquentiel synthétique');
+    return;
+}
 const markers = path.join(logs, 'started');
 const git = (...args) => execFileSync('git.exe', args, { encoding: 'utf8' }).trim();
 if (job) {
@@ -111,12 +117,13 @@ try {
     git checkout -q -- docs/action-plan/implementation-plan.md
 
     'Modification locale' | Set-Content dirty.txt
-    try { & $launcher -Parallele; throw 'Checkout modifié accepté.' }
-    catch { if ($_.Exception.Message -notmatch 'Checkout modifié') { throw } }
+    $fallback = & $launcher -Parallele -Moteur $Moteur 6>&1 | Out-String
+    if (!$fallback.Contains('mode séquentiel, checkout modifié')) { throw 'Repli sans vague absent.' }
+    if ((Get-Content -LiteralPath dirty.txt) -ne 'Modification locale') { throw 'Modification locale écrasée.' }
     Remove-Item -LiteralPath (Join-Path $fixture 'dirty.txt')
     if (Test-Path .worktrees) { throw 'Worktree préparé depuis un checkout modifié.' }
 
-    & $launcher -Parallele -Moteur $Moteur
+    & $launcher -Reprendre -Parallele -Moteur $Moteur
     if (!(Test-Path src/a/ok.txt) -or !(Test-Path src/c/ok.txt) -or (Test-Path src/outside.txt)) {
         throw 'Résultat intégré inattendu.'
     }

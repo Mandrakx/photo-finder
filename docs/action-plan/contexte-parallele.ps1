@@ -5,7 +5,7 @@ function Test-PlanPathOverlap([string]$Left, [string]$Right) {
         $Right.StartsWith("$Left/", $comparison)
 }
 
-function Get-PlanParallelBatch([string]$Jalon, [int]$Limit) {
+function Get-PlanParallelBatch([string]$Jalon, [int]$Limit, [string]$First, [string[]]$Validated) {
     $config = Join-Path $PSScriptRoot 'implementation-parallele.md'
     $rows = [ordered]@{}
     $inside = $false
@@ -49,11 +49,19 @@ function Get-PlanParallelBatch([string]$Jalon, [int]$Limit) {
     }
 
     $batch = [Collections.Generic.List[object]]::new()
-    foreach ($id in (Get-PlanOrder $Jalon).Id) {
+    $ordered = @((Get-PlanOrder $Jalon).Id)
+    if ($First) {
+        $start = [array]::IndexOf($ordered, $First)
+        if ($start -lt 0) { return }
+        $ordered = @($ordered | Select-Object -Skip $start)
+    }
+    foreach ($id in $ordered) {
         if (!$id.StartsWith("$Jalon.") -or $criteria[$id].Done) { continue }
+        if ($planState -and $planState.lots[$id].etat -eq 'reporte') { continue }
         if (!$rows.Contains($id)) { break } # Une action non déclarée est une frontière séquentielle.
         $row = $rows[$id]
-        $missing = @($row.Dependencies | Where-Object { !$criteria[$_].Done -and !$tasks[$_] })
+        $missing = @(if ($First) { $row.Dependencies | Where-Object { $_ -notin $Validated } }
+            else { $row.Dependencies | Where-Object { !$criteria[$_].Done -and !$tasks[$_] } })
         if ($missing.Count -and !$batch.Count) { return } # A0 traite en séquence le premier critère en attente.
         $eligible = !$missing.Count
         foreach ($other in $batch) {
@@ -113,14 +121,19 @@ function Add-PlanPreparationMeasure($Run, [string]$Base, [string]$Level, $Code) 
     Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Encoding utf8 -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $($Run.Lot.Id) · préparation terminée · $($engine.Nom) $model $Level · code $Code · rapport $reportState · statut $status · worktree $($Run.Tree)"
 }
 
-function Invoke-PlanParallelBatch($Batch, [string]$Level) {
+function Get-PlanParallelUnavailableReason {
     if (Invoke-PlanGit $repo @('status','--porcelain','--untracked-files=all')) {
-        throw "Checkout modifié. La préparation parallèle exige une base propre avant la revue et l'intégration."
+        return 'checkout modifié'
     }
     if (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'agent-coordination.md') |
         Where-Object { $_ -match '^\|.*\|\s*IN_PROGRESS\b' } | Select-Object -First 1) {
-        throw 'Réservation active dans le registre. Libérer les voies avant la préparation parallèle.'
+        return 'réservation active dans le registre'
     }
+}
+
+function Invoke-PlanParallelBatch($Batch, [string]$Level) {
+    $unavailable = Get-PlanParallelUnavailableReason
+    if ($unavailable) { throw "Préparation parallèle indisponible : $unavailable." }
     $base = Invoke-PlanGit $repo @('rev-parse','HEAD')
     $wave = [guid]::NewGuid().ToString('N').Substring(0,12)
     $waveClock = [Diagnostics.Stopwatch]::StartNew()
