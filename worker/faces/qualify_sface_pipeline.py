@@ -40,7 +40,21 @@ def windows_memory():
     return json.loads(output)
 
 
-def measure(source, yunet, sface, profile, cuda=False, memory=False):
+def gpu_utilization():
+    import torch
+
+    device = torch.cuda.get_device_properties(0)
+    reading = subprocess.check_output(
+        ["nvidia-smi", "--id=GPU-" + str(device.uuid), "--query-gpu=utilization.gpu",
+         "--format=csv,noheader,nounits"], text=True, timeout=5,
+    )
+    percent = int(reading.strip())
+    if not 0 <= percent <= 100:
+        raise ValueError(f"Charge GPU invalide : {percent}")
+    return percent
+
+
+def measure(source, yunet, sface, profile, cuda=False, memory=False, fallback_percent=None):
     baseline = windows_memory() if memory else None
     registry = json.loads((Path(__file__).resolve().parents[2] / "crates/models/registry.json").read_text())
     for name, version, path in [("yunet", "2023mar", yunet), ("sface", "2021dec", sface)]:
@@ -53,6 +67,7 @@ def measure(source, yunet, sface, profile, cuda=False, memory=False):
     encode = recognizer.feature
     references = None
     lowest_cosine = 1.0
+    gpu_percent = None
     timings = []
     for run in range(21):
         output = profile / f"apollo-{run}.npz"
@@ -65,6 +80,9 @@ def measure(source, yunet, sface, profile, cuda=False, memory=False):
         detected = perf_counter()
         crops = align_apollo(pixels, rows, recognizer)
         aligned = perf_counter()
+        if run == 0 and fallback_percent is not None:
+            gpu_percent = gpu_utilization()
+            cuda = gpu_percent < fallback_percent
         if run == 0 and cuda:
             reference_vectors = np.vstack([recognizer.feature(crop).copy() for crop in crops.values()]).astype(np.float64)
             references = reference_vectors / np.linalg.norm(reference_vectors, axis=1, keepdims=True)
@@ -96,6 +114,9 @@ def measure(source, yunet, sface, profile, cuda=False, memory=False):
     result = dict(sface_backend="cuda" if cuda else "opencv-cpu", min_cpu_cosine=lowest_cosine if cuda else None,
                 opencv=cv2.__version__, timed_passes=len(timings), faces_per_photo=len(APOLLO_SCENE),
                 median_ms=milliseconds, photos_per_second=len(timings) / sum(t[-1] for t in timings))
+    result["region_sha256"] = {name: hashlib.sha256(vector.tobytes()).hexdigest() for name, vector in vectors.items()}
+    if gpu_percent is not None:
+        result.update(gpu_percent_at_selection=gpu_percent, fallback_percent=fallback_percent)
     if memory:
         final = windows_memory()
         if cuda and not final["dedicated_gpu_bytes"]:
@@ -110,14 +131,18 @@ def main():
         parser.add_argument(name, type=Path)
     parser.add_argument("--cuda", action="store_true", help="Encoder avec ONNX Runtime CUDA et comparer à OpenCV CPU")
     parser.add_argument("--windows-memory", action="store_true", help="Relever la RAM et la mémoire GPU dédiée du PID")
+    parser.add_argument("--fallback-percent", type=int, metavar="1..100",
+                        help="Avec --cuda, choisir OpenCV CPU si la charge GPU atteint ce pourcentage")
     args = parser.parse_args()
+    if args.fallback_percent is not None and (not args.cuda or not 1 <= args.fallback_percent <= 100):
+        parser.error("--fallback-percent exige --cuda et un pourcentage entre 1 et 100")
     before = manifest(args.samples)
     if before[APOLLO_FILE][2] != APOLLO_DIGEST:
         raise ValueError("Copie Apollo différente de celle annotée")
     try:
         with TemporaryDirectory() as profile:
             result = measure(args.samples / APOLLO_FILE, args.yunet, args.sface, Path(profile), args.cuda,
-                             args.windows_memory)
+                             args.windows_memory, args.fallback_percent)
     finally:
         if manifest(args.samples) != before:
             raise RuntimeError("Manifeste des copies modifié")
