@@ -7,6 +7,7 @@ mod connections;
 mod derived;
 mod exclusions;
 mod export;
+mod face_embeddings;
 mod gallery;
 pub mod indexing;
 mod jobs;

@@ -131,6 +131,7 @@ fn configure_common(
     }
     connection.busy_timeout(BUSY_TIMEOUT)?;
     crate::keywords::register_keyword_key(connection)?;
+    crate::face_embeddings::register_cosine(connection)?;
     connection.execute_batch(
         "PRAGMA trusted_schema = OFF; PRAGMA temp_store = MEMORY; PRAGMA foreign_keys = ON; PRAGMA read_uncommitted = OFF;",
     )?;

@@ -2354,3 +2354,126 @@ fn gallery_combines_literal_text_exact_labels_and_stable_pages_across_reopen() {
         ["p3"]
     );
 }
+
+fn check_sface_album(reference: &[f32; 128], same: &[f32; 128], unknown: &[f32; 128]) {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    writer
+        .write(|tx| {
+            for id in ["reference", "same", "unknown"] {
+                add_photo(tx, id)?;
+                tx.execute("INSERT INTO contents VALUES (?1,42,NULL)", [id])?;
+                tx.execute("UPDATE files SET content_id=?1 WHERE file_id=?1", [id])?;
+                tx.execute(
+                    "INSERT INTO face_regions VALUES
+                (?1,?1,?1,1,?1,'yunet','2023mar',0,0.1,0.2,0.3,0.4,0.95)",
+                    [id],
+                )?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let person = writer
+        .create_person_for_face("reference", "reference", "Camille")
+        .unwrap();
+    writer
+        .store_sface_embedding("reference", reference)
+        .unwrap();
+    writer.store_sface_embedding("same", same).unwrap();
+    assert_eq!(reader.sface_candidate("unknown").unwrap(), None);
+    drop(reader);
+    drop(writer);
+
+    let path = directory.join("catalogue-synthetique.sqlite3");
+    let mut writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    )
+    .unwrap();
+    writer.store_sface_embedding("unknown", unknown).unwrap();
+    // Un rejeu avec une autre sortie ne remplace pas l’empreinte publiée.
+    writer.store_sface_embedding("same", unknown).unwrap();
+    assert_eq!(
+        reader.sface_candidate("same").unwrap().as_ref(),
+        Some(&person)
+    );
+    assert_eq!(reader.sface_candidate("unknown").unwrap(), None);
+    assert_eq!(reader.sface_candidate("reference").unwrap(), None);
+
+    writer
+        .write(|tx| {
+            tx.execute(
+                "INSERT INTO rejected_face_people VALUES ('same',?1)",
+                [&person],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(reader.sface_candidate("same").unwrap(), None);
+    writer
+        .write(|tx| {
+            tx.execute("DELETE FROM rejected_face_people WHERE face_id='same'", [])?;
+            tx.execute(
+                "UPDATE face_embeddings SET generation='ancienne' WHERE face_id='reference'",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(reader.sface_candidate("same").unwrap(), None);
+    writer
+        .store_sface_embedding("reference", reference)
+        .unwrap();
+    assert_eq!(
+        reader.sface_candidate("same").unwrap().as_ref(),
+        Some(&person)
+    );
+    writer
+        .write(|tx| {
+            tx.execute(
+                "UPDATE files SET file_revision=2 WHERE file_id='reference'",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(reader.sface_candidate("same").unwrap(), None);
+    assert!(writer
+        .store_sface_embedding("reference", reference)
+        .is_err());
+}
+
+#[test]
+fn sface_candidates_follow_current_confirmed_references() {
+    let mut reference = [0.0; 128];
+    reference[0] = 2.0;
+    let mut unknown = [0.0; 128];
+    unknown[1] = 1.0;
+    check_sface_album(&reference, &reference, &unknown);
+}
+
+#[test]
+#[ignore = "recette CPU U04-A sur les trois copies CL"]
+fn sface_candidates_on_isolated_album() {
+    let path = std::env::var_os("PHOTO_FINDER_U04_ALBUM_VECTORS").unwrap();
+    let corpus: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let vector = |event| -> [f32; 128] {
+        let row = corpus["test"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["event"].as_str() == Some(event))
+            .unwrap();
+        serde_json::from_value::<Vec<f32>>(row["embedding"].clone())
+            .unwrap()
+            .try_into()
+            .unwrap()
+    };
+    check_sface_album(
+        &vector("df-1-comic-panel"),
+        &vector("df-1-black-collar"),
+        &vector("df-13-studio-white"),
+    );
+}
