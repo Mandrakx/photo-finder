@@ -57,7 +57,7 @@ function GroupSelection({ members, load, personOptions, onAssigned }: GroupActio
     <Portraits members={members} load={load} selected={selected}
       toggle={id => setSelected(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id])} />
     {selected.length > 0 && <>
-      <p>{selected.length} visage{selected.length > 1 && 's'} à associer</p>
+      <p role="status">{`${selected.length} visage${selected.length > 1 ? 's' : ''} à associer`}</p>
       <FacePersonEditor idPrefix={`group-${members[0].face_id}`} proposal={null} loadPortrait={load} personOptions={personOptions} onAssign={assign} />
       <ActionButton onClick={() => setSelected([])}>Annuler la sélection</ActionButton>
     </>}
