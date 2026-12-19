@@ -2683,6 +2683,128 @@ impl Library {
 }
 
 #[test]
+fn import_allows_tag_and_job_pause_during_extraction() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::{JobSpec, JobState};
+    use std::time::Instant;
+
+    let f = Fixture::new();
+    let incoming = f.base.join("incoming");
+    let worker_profiles = f.base.join("worker-profiles");
+    let mut setup = RootRegistry::new(&[], &[]).unwrap();
+    setup.ensure_application_directory(&incoming).unwrap();
+    setup
+        .ensure_application_directory(&worker_profiles)
+        .unwrap();
+    {
+        let root = setup.writable_root(&incoming).unwrap();
+        let image = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");
+        for name in ["first.jpg", "second.jpg"] {
+            create_output(&root, name)
+                .unwrap()
+                .write_all(image)
+                .unwrap();
+        }
+    }
+    let identity = setup.prepare_local_source(&incoming).unwrap().catalog_key();
+    let before = (source_manifest(&f.source), source_manifest(&incoming));
+    let open = |profile: &Path| {
+        let library = Library::open_with_worker_profiles(profile, worker_profiles.clone()).unwrap();
+        library
+            .import_with("seed", &f.source, &f.identity, extract)
+            .unwrap();
+        library
+    };
+    let expected = open(&f.base.join("reference-profile"))
+        .import_with("incoming", &incoming, &identity, extract)
+        .unwrap();
+    assert_eq!((expected.created, expected.issues), (2, 0));
+    eprintln!("Rapport de référence : {expected:?}");
+
+    let library = open(&f.profile);
+    let mut reader = library.reader().unwrap();
+    let photo = reader
+        .indexed_files("seed", f.source.to_str().unwrap())
+        .unwrap()
+        .remove(0)
+        .file
+        .photo_id;
+    let revision = reader
+        .gallery_photo_details(&photo)
+        .unwrap()
+        .unwrap()
+        .annotation_revision;
+    let job = JobSpec {
+        job_id: "pause-during-import".into(),
+        operation: "faces".into(),
+        source_id: "seed".into(),
+        target_id: photo.clone(),
+        target_revision: 1,
+        configuration: "qualification".into(),
+    };
+    library
+        .enqueue_background_job(&job, &BackgroundDispatcher::default().waker())
+        .unwrap();
+
+    let report = thread::scope(|scope| {
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let (resume_tx, resume_rx) = mpsc::channel();
+        let (edited_tx, edited_rx) = mpsc::channel();
+        let lib = &library;
+        let (incoming, identity) = (&incoming, &identity);
+        let import = scope.spawn(move || {
+            let mut gate = Some((entered_tx, resume_rx));
+            lib.import_with("incoming", incoming, identity, |source, size, modified| {
+                if let Some((entered, resume)) = gate.take() {
+                    entered.send(()).unwrap();
+                    resume.recv().unwrap();
+                }
+                extract(source, size, modified)
+            })
+        });
+        entered_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        let (photo, job_id) = (&photo, &job.job_id);
+        scope.spawn(move || {
+            let start = Instant::now();
+            let tag = lib.edit_personal_tag(photo, revision, "Rivière", true);
+            let tag_elapsed = start.elapsed();
+            let start = Instant::now();
+            let pause = lib.pause_face_job(job_id);
+            let pause_elapsed = start.elapsed();
+            let _ = edited_tx.send((tag, tag_elapsed, pause, pause_elapsed));
+        });
+        let edits = edited_rx.recv_timeout(Duration::from_secs(2));
+        resume_tx.send(()).unwrap();
+        let report = import.join().unwrap().unwrap();
+        let (tag, tag_elapsed, pause, pause_elapsed) =
+            edits.expect("le tag et la pause doivent aboutir pendant l’extraction");
+        eprintln!("Tag : {tag_elapsed:?}, pause : {pause_elapsed:?}");
+        assert!(tag_elapsed < Duration::from_secs(1));
+        assert!(pause_elapsed < Duration::from_secs(1));
+        assert_eq!(tag.unwrap().personal_keywords, ["Rivière"]);
+        assert_eq!(pause.unwrap().unwrap().checkpoint.state, JobState::Paused);
+        report
+    });
+
+    assert_eq!(
+        serde_json::to_value(report).unwrap(),
+        serde_json::to_value(expected).unwrap()
+    );
+    assert_eq!(
+        reader
+            .gallery_photo_details(&photo)
+            .unwrap()
+            .unwrap()
+            .personal_keywords,
+        ["Rivière"]
+    );
+    assert_eq!(
+        (source_manifest(&f.source), source_manifest(&incoming)),
+        before
+    );
+}
+
+#[test]
 fn scoped_import_excludes_siblings_and_preserves_existing_entries() {
     let image = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");
     let f = Fixture::with_image(image);
