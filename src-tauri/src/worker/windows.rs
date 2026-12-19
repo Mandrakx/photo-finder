@@ -482,7 +482,18 @@ pub(super) fn start_preview(
     token: Uuid,
     preview: Vec<u8>,
 ) -> Result<super::WorkerSession, crate::PublicError> {
+    start_preview_with_prelude(runtime, mode, token, preview, &[])
+}
+
+pub(super) fn start_preview_with_prelude(
+    runtime: &Path,
+    mode: &str,
+    token: Uuid,
+    mut preview: Vec<u8>,
+    prelude: &[u8],
+) -> Result<super::WorkerSession, crate::PublicError> {
     let args = format!("{WORKER} {mode} {token} {}", preview.len());
+    preview.extend_from_slice(prelude);
     let child =
         launch(runtime, &args).map_err(|_| crate::PublicError::from_code("UNSAFE_DESTINATION"))?;
     connect_with_preview(child, preview, Duration::from_secs(15))

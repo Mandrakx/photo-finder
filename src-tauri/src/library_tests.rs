@@ -1020,6 +1020,116 @@ fn face_schedule_closes_during_first_batch() {
     assert_eq!(source_manifest(&fixture.source), before);
 }
 
+/// U04.1 : un cadre par admission, point de reprise persistant entre deux ouvertures.
+#[test]
+#[ignore = "copie de groupe dans PHOTO_FINDER_U04_GROUP et runtime YuNet/SFace adjacent"]
+fn dispatches_only_missing_sface_regions_after_reopen() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::JobState;
+
+    assert!(
+        crate::worker::has_sface_runtime(),
+        "runtime SFace adjacent requis"
+    );
+    let fixture = Fixture::with_image(
+        &fs::read(std::env::var_os("PHOTO_FINDER_U04_GROUP").unwrap()).unwrap(),
+    );
+    let before = source_manifest(&fixture.source);
+    let library = Library::open(&fixture.profile).unwrap();
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let file = library
+        .reader()
+        .unwrap()
+        .indexed_files("album", fixture.source.to_str().unwrap())
+        .unwrap()
+        .remove(0)
+        .file;
+    library
+        .analyze_faces(&file.photo_id)
+        .unwrap_or_else(|e| panic!("{}", e.code()));
+    let pending = |library: &Library| {
+        library
+            .reader()
+            .unwrap()
+            .pending_sface_regions(&file)
+            .unwrap()
+    };
+    let initial = pending(&library);
+    assert!(initial.len() >= 2);
+    let job = library
+        .reader()
+        .unwrap()
+        .next_background_job("sface")
+        .unwrap()
+        .unwrap();
+    let total = initial.len() as i64;
+    let dispatch_until = |library: &Library, count: i64| {
+        let dispatcher = BackgroundDispatcher::default();
+        let wake = dispatcher.waker();
+        library
+            .dispatch_profile_face_jobs(
+                dispatcher,
+                || chrono::Local::now().naive_local(),
+                |event| {
+                    assert_eq!(event.spec.job_id, job.spec.job_id);
+                    assert!(
+                        matches!(
+                            event.checkpoint.state,
+                            JobState::Queued | JobState::Running | JobState::Completed
+                        ),
+                        "SFace {:?}",
+                        event.checkpoint
+                    );
+                    if event.checkpoint.completed == count {
+                        wake.stop();
+                    }
+                },
+            )
+            .unwrap();
+    };
+    dispatch_until(&library, 1);
+    assert_eq!(pending(&library), initial[1..]);
+    drop(library);
+
+    let library = Library::open(&fixture.profile).unwrap();
+    let resumed = library
+        .reader()
+        .unwrap()
+        .next_background_job("sface")
+        .unwrap()
+        .unwrap();
+    assert_eq!(resumed.spec.job_id, job.spec.job_id);
+    assert_eq!(resumed.checkpoint.state, JobState::Queued);
+    assert_eq!(resumed.checkpoint.completed, 1);
+    assert_eq!(pending(&library), initial[1..]);
+    let paused = library.pause_face_job(&job.spec.job_id).unwrap().unwrap();
+    assert_eq!(paused.checkpoint.state, JobState::Paused);
+    assert!(library
+        .reader()
+        .unwrap()
+        .next_background_job("sface")
+        .unwrap()
+        .is_none());
+    let ready = library.resume_face_job(&job.spec.job_id).unwrap().unwrap();
+    assert_eq!(ready.checkpoint.completed, 1);
+    dispatch_until(&library, total);
+    assert!(pending(&library).is_empty());
+    let finished = library
+        .reader()
+        .unwrap()
+        .job(&job.spec.job_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(finished.checkpoint.state, JobState::Completed);
+    assert_eq!(finished.checkpoint.total, Some(total));
+    assert_eq!(finished.checkpoint.completed, total);
+    assert_eq!(finished.attempts, total);
+    assert_eq!(source_manifest(&fixture.source), before);
+    println!("SFace CPU : 1/{total} avant fermeture, {total}/{total} après reprise");
+}
+
 /// U03-S/T/U : pause persistante entre deux lots YuNet sur un album déjà importé.
 #[test]
 #[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]

@@ -177,7 +177,7 @@ impl CatalogWriter {
         self.write(|transaction| {
             let current = load_job(transaction, job_id)?;
             if current.sequence != sequence
-                || !valid_transition(current.checkpoint, checkpoint)
+                || !valid_transition(&current, checkpoint)
                 || (!changes.is_empty() && current.checkpoint.state != JobState::Running)
             {
                 return Err(rusqlite::Error::QueryReturnedNoRows);
@@ -210,12 +210,12 @@ impl CatalogWriter {
         self.write(|tx| {
             let changed = tx.execute(
                 "UPDATE main.background_jobs SET state='paused', sequence=sequence+1
-                 WHERE job_id=?1 AND operation='faces' AND state IN ('queued','waiting_source')",
+                 WHERE job_id=?1 AND operation IN ('faces','sface') AND state IN ('queued','waiting_source')",
                 [job_id],
             )?;
             Ok(load_job(tx, job_id)
                 .optional()?
-                .filter(|job| job.spec.operation == "faces")
+                .filter(|job| matches!(job.spec.operation.as_str(), "faces" | "sface"))
                 .map(|job| (job, changed == 1)))
         })
     }
@@ -227,7 +227,7 @@ impl CatalogWriter {
             let changed = tx.execute(
                 "UPDATE main.background_jobs SET state='queued', sequence=sequence+1,
                      failed=CASE WHEN state='failed' THEN 0 ELSE failed END
-                 WHERE job_id=?1 AND operation='faces' AND state IN ('paused','failed')",
+                 WHERE job_id=?1 AND operation IN ('faces','sface') AND state IN ('paused','failed')",
                 [job_id],
             )?;
             if changed == 0 {
@@ -363,19 +363,30 @@ pub(crate) fn insert_job(connection: &Connection, job: &JobSpec) -> Result<()> {
     Ok(())
 }
 
-fn valid_transition(from: JobCheckpoint, to: JobCheckpoint) -> bool {
+fn valid_transition(job: &StoredJob, to: JobCheckpoint) -> bool {
+    let from = job.checkpoint;
     use JobState::*;
 
-    let allowed = matches!(
-        (from.state, to.state),
-        (Queued, Running | Paused | WaitingSource | Failed)
-            | (
-                Running,
-                Running | Paused | WaitingSource | Completed | Failed
-            )
-            | (Paused, Queued)
-            | (WaitingSource, Queued | Paused | Failed)
-    );
+    // Entre deux cadres SFace, la file rend la main à la politique et à la pause.
+    let next_region = job.spec.operation == "sface"
+        && from.state == Running
+        && to.state == Queued
+        && from.stage == to.stage
+        && from.total == to.total
+        && from.failed == to.failed
+        && to.completed > from.completed
+        && to.total.is_some_and(|total| to.completed < total);
+    let allowed = next_region
+        || matches!(
+            (from.state, to.state),
+            (Queued, Running | Paused | WaitingSource | Failed)
+                | (
+                    Running,
+                    Running | Paused | WaitingSource | Completed | Failed
+                )
+                | (Paused, Queued)
+                | (WaitingSource, Queued | Paused | Failed)
+        );
     if !allowed {
         return false;
     }
