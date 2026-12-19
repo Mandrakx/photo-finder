@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory)][string]$Project,
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
+    [string]$FaceAlbum,
     [string]$FaceJobFixtures,
     [string]$CudaPython,
     [switch]$ScheduleSettings,
@@ -126,7 +127,7 @@ Assert-DirectPath $exe
 if (![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe)).Contains($identifier)) {
     throw 'Identifiant isolé absent du binaire.'
 }
-if (!$FaceFixtures -and !$ScheduleSettings -and !$CudaPython) {
+if (!$FaceAlbum -and !$FaceFixtures -and !$ScheduleSettings -and !$CudaPython) {
     Assert-DirectPath $RuntimeRoot
     if (Get-ChildItem -LiteralPath $RuntimeRoot -Recurse -Force -Attributes ReparsePoint) { throw 'Runtime indirect.' }
     $runtime = Join-Path $base 'worker-runtime'
@@ -144,6 +145,10 @@ if ($FaceJobFixtures) {
     foreach ($name in 'Inclus','Exclus') {
         $dst = New-Item -ItemType Directory -Path (Join-Path $source.FullName $name)
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $dst.FullName "$name.jpg")
+    }
+} elseif ($FaceAlbum) {
+    foreach ($name in 'img1.png','img6.png','img13.png') {
+        [IO.File]::Copy((Resolve-Path -LiteralPath (Join-Path $FaceAlbum $name)).Path, (Join-Path $source $name), $false)
     }
 } elseif ($FaceFixtures) {
     foreach ($name in 'visage-groupe.jpg','visage-vide.jpg','visage-illisible.jpg') {
@@ -234,8 +239,8 @@ function Submit-Search([string]$text, [string]$exact, [string]$expected) {
 . (Join-Path $PSScriptRoot 'gallery-viewer.ps1')
 . (Join-Path $PSScriptRoot 'gallery-tags.ps1')
 . (Join-Path $PSScriptRoot 'gallery-text.ps1')
-if ($FaceFixtures) { . (Join-Path $PSScriptRoot 'gallery-faces.ps1') }
-if ($FaceFixtures) {
+if ($FaceFixtures -or $FaceAlbum) {
+    . (Join-Path $PSScriptRoot 'gallery-faces.ps1')
     $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
     try {
         $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
@@ -561,6 +566,10 @@ try {
                     throw 'Conditions de faible utilisation inattendues.'
                 }
                 Write-Output "PID $($process.Id) · passage $pass, horaires, inactivité et seuils vérifiés."
+                continue
+            }
+            if ($FaceAlbum) {
+                Check-FaceAlbum $pass
                 continue
             }
             if ($FaceFixtures) {

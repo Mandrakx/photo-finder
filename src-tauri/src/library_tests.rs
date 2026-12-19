@@ -712,6 +712,13 @@ fn seed_face_webview_catalog() {
         expected.push(Path::new("visage-reference.jpg"));
     }
     expected.push(Path::new("visage-vide.jpg"));
+    if source.join("img1.png").is_file() {
+        expected = vec![
+            Path::new("img1.png"),
+            Path::new("img13.png"),
+            Path::new("img6.png"),
+        ];
+    }
     assert_eq!(names, expected);
     let library = Library::open(&profile).unwrap();
     let identity = library
@@ -1138,6 +1145,7 @@ fn dispatches_only_missing_sface_regions_after_reopen() {
 fn proposes_known_person_from_application_previews() {
     use crate::worker::scheduler::BackgroundDispatcher;
     use photo_finder_catalog::JobState;
+    use serde_json::json;
     use std::collections::BTreeMap;
 
     let album = PathBuf::from(std::env::var_os("PHOTO_FINDER_U04_ALBUM").unwrap());
@@ -1216,12 +1224,41 @@ fn proposes_known_person_from_application_previews() {
     drop(library);
 
     let library = Library::open(&profile).unwrap();
-    let mut reader = library.reader().unwrap();
+    let read_face = |lib: &Library, name: &str| {
+        let (photo, face) = &faces[name];
+        let result = lib.face_detections(photo).ok().unwrap().unwrap();
+        let data = serde_json::to_value(result).unwrap();
+        assert_eq!(data["faces"][0]["face_id"], *face);
+        data["faces"][0].clone()
+    };
+    let camille = json!({"person_id":person, "display_name":"Camille"});
+    let second = read_face(&library, "img6.png");
+    assert_eq!(second["proposed_person"], camille);
+    assert_eq!(second["confirmed_person"], json!(null));
     assert_eq!(
-        reader.sface_candidate(&faces["img6.png"].1).unwrap(),
-        Some(person)
+        read_face(&library, "img13.png")["proposed_person"],
+        json!(null)
     );
-    assert_eq!(reader.sface_candidate(&faces["img13.png"].1).unwrap(), None);
+    let (photo, face) = &faces["img6.png"];
+    library
+        .assign_face_person(
+            photo,
+            face,
+            FacePersonChoice::Existing { person_id: person },
+        )
+        .ok()
+        .unwrap();
+    drop(library);
+    let reopened = Library::open(&profile).unwrap();
+    for name in ["img1.png", "img6.png"] {
+        let entry = read_face(&reopened, name);
+        assert_eq!(entry["confirmed_person"], camille);
+        assert_eq!(entry["proposed_person"], json!(null));
+    }
+    assert_eq!(
+        read_face(&reopened, "img13.png")["confirmed_person"],
+        json!(null)
+    );
     assert_eq!(source_manifest(&source), before);
 }
 
