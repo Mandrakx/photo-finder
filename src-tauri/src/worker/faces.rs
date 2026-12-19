@@ -10,6 +10,50 @@ pub const FACES: AnalysisSpec<'static> = AnalysisSpec {
     vector_dimension: None,
 };
 
+#[derive(Deserialize)]
+#[serde(tag = "engine", rename_all = "lowercase", deny_unknown_fields)]
+pub(crate) enum FaceEngine {
+    Opencv,
+    Insightface { scrfd_sha256: String },
+}
+
+impl FaceEngine {
+    pub(crate) fn from_profile(profile: &std::path::Path) -> Result<Self, crate::PublicError> {
+        match std::fs::read(profile.join("face-engine.json")) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|_| crate::PublicError::from_code("INVALID_REQUEST")),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::Opencv),
+            Err(_) => Err(crate::PublicError::from_code("INTERNAL_ERROR")),
+        }
+    }
+
+    pub(crate) fn detector(&self) -> Result<AnalysisSpec<'_>, crate::PublicError> {
+        match self {
+            Self::Opencv => Ok(FACES),
+            Self::Insightface { scrfd_sha256 } if is_weight_digest(scrfd_sha256) => {
+                Ok(AnalysisSpec {
+                    model: "scrfd",
+                    model_version: scrfd_sha256,
+                    ..FACES
+                })
+            }
+            _ => Err(crate::PublicError::from_code("INVALID_REQUEST")),
+        }
+    }
+}
+
+fn is_weight_digest(version: &str) -> bool {
+    version.len() == 64
+        && version
+            .bytes()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+}
+
+pub(super) fn supported_detector(model: &str, version: &str) -> bool {
+    (model == FACES.model && version == FACES.model_version)
+        || (model == "scrfd" && is_weight_digest(version))
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct FaceDetections {
@@ -132,8 +176,7 @@ impl FaceDetections {
 
     pub(crate) fn from_analysis(analysis: &Analysis) -> Result<Self, WorkerError> {
         if analysis.kind != FACES.kind
-            || analysis.model_id != FACES.model
-            || analysis.model_version != FACES.model_version
+            || !supported_detector(&analysis.model_id, &analysis.model_version)
         {
             return Err(WorkerError::InvalidReply);
         }
@@ -145,7 +188,10 @@ impl FaceDetections {
 
 impl PhotoResult<'_> {
     pub fn into_face_analysis(self) -> Result<Analysis, WorkerError> {
-        if self.analysis != FACES {
+        if self.analysis.kind != FACES.kind
+            || self.analysis.vector_dimension.is_some()
+            || !supported_detector(self.analysis.model, self.analysis.model_version)
+        {
             return Err(WorkerError::InvalidRequest);
         }
         let detections = serde_json::from_value::<FaceDetections>(self.output?.into())
@@ -155,8 +201,8 @@ impl PhotoResult<'_> {
             analysis_id: Uuid::new_v4().to_string(),
             content_id: self.revision.content_id.into(),
             kind: FACES.kind.into(),
-            model_id: FACES.model.into(),
-            model_version: FACES.model_version.into(),
+            model_id: self.analysis.model.into(),
+            model_version: self.analysis.model_version.into(),
             payload_json: serde_json::to_string(&detections)
                 .map_err(|_| WorkerError::InvalidReply)?,
         })

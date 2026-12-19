@@ -15,6 +15,7 @@ pub use batches::{
     photo_batches, AnalysisSpec, PhotoBatch, PhotoInput, PhotoResult, PhotoRevision,
     MAX_PHOTOS_PER_BATCH,
 };
+pub(crate) use faces::FaceEngine;
 pub use faces::{FaceDetections, ViewerFaceDetections, FACES};
 pub use objects::{ObjectRegions, OBJECTS};
 pub use protocol::{
@@ -147,6 +148,12 @@ pub(crate) fn infer_preview<'a>(
         OBJECTS => "--rt-detr-preview",
         IMAGE_VECTOR => "--siglip2-preview",
         FACES => "--yunet-preview",
+        _ if spec.kind == FACES.kind
+            && faces::supported_detector(spec.model, spec.model_version)
+            && spec.model == "scrfd" =>
+        {
+            "--scrfd-preview"
+        }
         _ => return Err(PublicError::from_code("INVALID_REQUEST")),
     };
     let runtime =
@@ -167,7 +174,16 @@ pub(crate) fn infer_preview<'a>(
     let session = windows::start_preview(&runtime, mode, token, preview)?;
     let devices = &session.capabilities().devices;
     if (spec == IMAGE_VECTOR && devices != &["CPUExecutionProvider"])
-        || (spec == FACES && devices != &["cpu"])
+        || (spec.kind == FACES.kind && devices != &["cpu"])
+    {
+        return Err(PublicError::from_code("VERSION_MISMATCH"));
+    }
+    if spec.model == "scrfd"
+        && !session
+            .capabilities()
+            .models
+            .iter()
+            .any(|m| m.model == spec.model && m.model_version == spec.model_version)
     {
         return Err(PublicError::from_code("VERSION_MISMATCH"));
     }
@@ -181,7 +197,10 @@ pub(crate) fn infer_preview<'a>(
         .ok_or_else(|| PublicError::from_code("INTERNAL_ERROR"))?;
     #[cfg(test)]
     if spec == FACES {
-        eprintln!("yunet_inference_request_us={}", inference_started.elapsed().as_micros());
+        eprintln!(
+            "yunet_inference_request_us={}",
+            inference_started.elapsed().as_micros()
+        );
     }
     Ok(PhotoResult {
         revision,

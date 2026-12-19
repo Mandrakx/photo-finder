@@ -117,7 +117,8 @@ impl Library {
         &self,
         photo_id: &str,
     ) -> Result<Option<worker::ViewerFaceDetections>, PublicError> {
-        self.read_faces(photo_id, None)
+        let engine = worker::FaceEngine::from_profile(&self.profile)?;
+        self.read_faces(photo_id, None, engine.detector()?)
     }
 
     pub fn merge_people(&self, keep: &str, remove: &str) -> Result<(), PublicError> {
@@ -288,8 +289,8 @@ impl Library {
         &self,
         photo_id: &str,
         expected: Option<&FileLocation>,
+        spec: worker::AnalysisSpec<'_>,
     ) -> Result<Option<worker::ViewerFaceDetections>, PublicError> {
-        let spec = worker::FACES;
         let stored = self
             .reader()
             .map_err(|_| internal())?
@@ -310,7 +311,7 @@ impl Library {
             .map_err(worker::preview_worker_error)
     }
 
-    /// Analyse avec YuNet CPU à la demande dans la visionneuse.
+    /// Analyse avec le détecteur CPU configuré à la demande dans la visionneuse.
     pub fn analyze_faces(
         &self,
         photo_id: &str,
@@ -318,19 +319,25 @@ impl Library {
         let _model = self.interactive_model()?;
         let location = self.analysis_source(photo_id)?;
         let file = &location.file;
-        let analysis = self.face_analysis_for(&location)?;
+        let engine = worker::FaceEngine::from_profile(&self.profile)?;
+        let spec = engine.detector()?;
+        let analysis = self.face_analysis_for(&location, spec)?;
         self.publish_image_analysis(file, &analysis)?;
         if let Some(wake) = &self.face_import_wake {
             wake.notify();
         }
-        self.read_faces(photo_id, Some(file))?.ok_or_else(internal)
+        self.read_faces(photo_id, Some(file), spec)?.ok_or_else(internal)
     }
 
-    fn face_analysis_for(&self, location: &GalleryOriginal) -> Result<Analysis, PublicError> {
-        match self.stored_image_analysis(&location.file, worker::FACES)? {
+    fn face_analysis_for(
+        &self,
+        location: &GalleryOriginal,
+        spec: worker::AnalysisSpec<'_>,
+    ) -> Result<Analysis, PublicError> {
+        match self.stored_image_analysis(&location.file, spec)? {
             Some(stored) => Ok(stored),
             None => self
-                .infer_image(location, worker::FACES)?
+                .infer_image(location, spec)?
                 .into_face_analysis()
                 .map_err(worker::preview_worker_error),
         }
@@ -684,7 +691,7 @@ impl Library {
                     }
                     self.object_analysis_for(item)?
                 } else {
-                    self.face_analysis_for(item)?
+                    self.face_analysis_for(item, worker::FACES)?
                 };
                 Ok((&item.file, analysis))
             });
@@ -792,7 +799,7 @@ impl Library {
     fn infer_image<'a>(
         &self,
         location: &'a GalleryOriginal,
-        spec: worker::AnalysisSpec<'static>,
+        spec: worker::AnalysisSpec<'a>,
     ) -> Result<worker::PhotoResult<'a>, PublicError> {
         let preview = self.analysis_preview(location)?;
         let file = &location.file;

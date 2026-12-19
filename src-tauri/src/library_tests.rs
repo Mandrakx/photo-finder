@@ -2764,3 +2764,70 @@ fn scoped_import_excludes_siblings_and_preserves_existing_entries() {
         );
     }
 }
+
+#[test]
+#[ignore = "runtime de recette adjacent avec YuNet et le graphe scrfd_rgb_probe.onnx"]
+fn configured_scrfd_detects_and_restores_corrected_regions() {
+    use serde_json::json;
+    let f = Fixture::with_image(include_bytes!("../tests/fixtures/scrfd-two-cells.jpg"));
+    let before = source_manifest(&f.source);
+    let lib = Library::open(&f.profile).unwrap();
+    lib.import_with("one", &f.source, &f.identity, extract)
+        .unwrap();
+    let file = lib
+        .reader()
+        .unwrap()
+        .indexed_files("one", f.source.to_str().unwrap())
+        .unwrap()
+        .remove(0)
+        .file;
+    let photo = &file.photo_id;
+    let analyze = |lib: &Library| {
+        serde_json::to_value(lib.analyze_faces(photo).map_err(|e| e.code()).unwrap()).unwrap()
+    };
+    assert_eq!(analyze(&lib)["faces"], json!([]));
+    let config = f.profile.join("face-engine.json");
+    let configure = |digest: &str| {
+        fs::write(
+            &config,
+            json!({"engine":"insightface","scrfd_sha256":digest}).to_string(),
+        )
+        .unwrap()
+    };
+    configure(&"0".repeat(64));
+    assert_eq!(
+        lib.analyze_faces(photo).err().unwrap().code(),
+        "VERSION_MISMATCH"
+    );
+    assert!(lib.face_detections(photo).ok().unwrap().is_none());
+    configure("289618d96683353c97bd9da427346ce128b0f0db7af2288bbfc3c1c237c13dd4");
+    let result = analyze(&lib);
+    let faces = result["faces"].as_array().unwrap();
+    assert_eq!(faces.len(), 2);
+    let first = faces[0]["face_id"].as_str().unwrap();
+    let second = faces[1]["face_id"].as_str().unwrap();
+    lib.assign_face_person(
+        photo,
+        first,
+        serde_json::from_value(json!({"kind":"create","display_name":"Camille"})).unwrap(),
+    )
+    .map_err(|e| e.code())
+    .unwrap();
+    lib.hide_unconfirmed_face(photo, second, None)
+        .map_err(|e| e.code())
+        .unwrap();
+    drop(lib);
+    let reopened = Library::open(&f.profile).unwrap();
+    let corrected = analyze(&reopened);
+    assert_eq!(corrected["faces"].as_array().unwrap().len(), 1);
+    assert_eq!(corrected["faces"][0]["face_id"], first);
+    assert_eq!(
+        corrected["faces"][0]["confirmed_person"]["display_name"],
+        "Camille"
+    );
+    fs::write(config, r#"{"engine":"opencv"}"#).unwrap();
+    let previous = analyze(&reopened);
+    assert_eq!(previous["faces"], json!([]));
+    assert_eq!(previous["prior_confirmations"][0]["face_id"], first);
+    assert_eq!(before, source_manifest(&f.source));
+}
