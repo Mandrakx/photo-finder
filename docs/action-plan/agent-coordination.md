@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-W | A0 | bc61099 | diag-004 · library_tests.rs, revue des producteurs dans plan-visages, suivi U06 | 2026-12-19 06:43 UTC | 6 000 | DONE · réservé à 06:34 UTC après U05-E et U06-V, validé sur main en 5f452bf et libéré à 06:36 UTC |
 | U06-V | A0 | 31d814b | diag-004 · FaceReview, notification galerie, recette WebView et suivi | 2026-12-19 06:40 UTC | 10 000 | DONE · réservé après U06-U à 06:24 UTC, validé sur main en 1692cf0 et libéré à 06:32 UTC |
 | U06-U | A0 | d16d8fd | diag-004 · sface_candidate.sql, connections/tests.rs, library_tests.rs et suivi U06 | 2026-12-19 06:32 UTC | 8 000 | DONE · réservé à 06:19 UTC après U06-T, validé sur main en 382c1c9 et libéré à 06:22 UTC |
 | U06-T | A0 | 3d08606 | diag-004 · face_embeddings.rs, connections/tests.rs et suivi U06 | 2026-12-19 06:28 UTC | 6 000 | DONE · réservé après U06-S à 06:15 UTC, vérifié sur main en e9678b7 et libéré à 06:17 UTC |
