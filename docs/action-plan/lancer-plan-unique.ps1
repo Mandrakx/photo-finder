@@ -226,8 +226,8 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
             controles=$controlTracking; preparation=$preparation }
         $outputLog = $errorLog = $null
         try {
-            $outputLog = [IO.File]::Create($outPath)
-            $errorLog = [IO.File]::Create($errPath)
+            $outputLog = Open-PlanProcessLog $outPath
+            $errorLog = Open-PlanProcessLog $errPath
             $process = [Diagnostics.Process]::Start($startInfo)
             $stdout = $process.StandardOutput.BaseStream.CopyToAsync($outputLog)
             $stderr = $process.StandardError.BaseStream.CopyToAsync($errorLog)
@@ -246,6 +246,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
                     Publish-PlanState
                 }
             } until ($exited)
+            if (Test-PlanStop) { throw "Arrêt demandé à la fin de $lotId. Travaux et journaux conservés : $report" }
             [Threading.Tasks.Task]::WhenAll($stdout, $stderr).GetAwaiter().GetResult() | Out-Null
             $exitCode = $process.ExitCode
         } finally {

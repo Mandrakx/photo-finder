@@ -1,3 +1,8 @@
+function Open-PlanProcessLog([string]$Path) {
+    # Laisser le lecteur suivre les petits événements du CLI pendant le lot.
+    [IO.FileStream]::new($Path, 'Create', 'Write', 'Read', 1)
+}
+
 function Write-PlanJson([string]$Path, $Value) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
     $temporary = "$Path.$([guid]::NewGuid().ToString('N')).tmp"

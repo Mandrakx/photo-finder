@@ -47,6 +47,7 @@ if (job) {
     if (process.env.PLAN_TEST_ARRET === '1') {
         fs.mkdirSync(markers, { recursive: true });
         fs.writeFileSync(path.join(markers, 'stop-' + job), String(process.pid));
+        console.log('Événement de préparation ' + job);
         setInterval(() => {}, 1000);
         return;
     }
@@ -129,7 +130,8 @@ try {
     if ($LASTEXITCODE) { throw 'Inscription synthétique impossible.' }
     & $launcher -Avis $addition.id -Decision acceptee -Motif 'Critère inscrit dans le plan synthétique.'
     $env:PLAN_TEST_ARRET = '1'
-    $child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-File',$launcher,'-Reprendre','-Parallele') -WorkingDirectory $fixture -PassThru -WindowStyle Hidden
+    $consoleLog = Join-Path $fixture 'target/console-vague.log'
+    $child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-File',$launcher,'-Reprendre','-Parallele') -WorkingDirectory $fixture -PassThru -WindowStyle Hidden -RedirectStandardOutput $consoleLog
     try {
         $deadline = [DateTime]::UtcNow.AddSeconds(20)
         do {
@@ -143,6 +145,17 @@ try {
         }
         if ($status.lots.'U01.6'.debut -gt $status.lots.'U01.1'.debut) { throw 'Nouvelle priorité ignorée.' }
         if ('U01.9' -notin $status.attente.Id) { throw 'Nouvelle action absente de la file.' }
+        $deadline = [DateTime]::UtcNow.AddSeconds(40)
+        $heartbeatPattern = '(?m)^\d{2}:\d{2}:\d{2} [^\r\n]*U01\.6 [^\r\n]* en cours'
+        do {
+            $console = Get-Content -LiteralPath $consoleLog -Raw
+            if ($console -match $heartbeatPattern) { break }
+            if ($child.HasExited) { throw 'La vague est sortie avant le point de progression.' }
+            Start-Sleep -Milliseconds 250
+        } while ([DateTime]::UtcNow -lt $deadline)
+        if ($console -notmatch $heartbeatPattern) { throw 'Point de progression absent de la console.' }
+        $jobLog = Get-Content -LiteralPath $status.lots.'U01.6'.stdout -Raw
+        if ($jobLog -notmatch 'Événement de préparation U01\.6') { throw 'Événement court absent du journal pendant la préparation.' }
         $pidsToCheck = @($markers | ForEach-Object { [int](Get-Content $_.FullName) })
         & $launcher -Arreter
         if (!$child.WaitForExit(10000)) { throw "Le lanceur ne s'est pas arrêté." }

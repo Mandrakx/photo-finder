@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| PLAN-EXEC-PROGRES-CONSOLE | A0 | a8fef43 | lanceur, attente parallèle, écriture des journaux, recette parallèle et spécification | 2026-12-19 14:15 UTC | 8 000 | DONE · recette parallèle avec point à 30 s et lecture du flux avant arrêt ; recette séquentielle après correction de la transition d’arrêt. Dépôts synthétiques uniquement. |
 | PLAN-EXEC-PILOTAGE | A0 | 533c494 | lanceur, contexte, contrôleur, pilotage, recettes, spécification et ADR-0036 | 2026-12-19 15:00 UTC | 30 000 | DONE · état, priorités et ajouts examinés à la frontière, arrêt pendant une vague et un contrôle natif vérifiés sur dépôts synthétiques dans la branche dédiée |
 | PLAN-EXEC-LOTS | A0 | 232da09 | lanceur du plan unique, contrôles et consignes | 2026-12-19 10:50 UTC | 8 000 | DONE · recette sur dépôt synthétique, simulation U06 et vérification Git |
 | PLAN-EXEC-SOL | A0 | 3ae16ad | lancer-plan-unique.ps1 et ses consignes dans plan-action-unique.md | 2026-12-19 10:30 UTC | 3 000 | DONE · arguments, mission UTF-8 et rapport vérifiés sur dépôt synthétique |
