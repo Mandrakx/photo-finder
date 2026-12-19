@@ -20,17 +20,27 @@ function Check-FaceAlbum([int]$pass) {
     foreach ($stem in 'img1','img6') {
         $viewer = Open-FaceFixture $stem 'png'
         if ($pass -eq 1) {
-            $analyze = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
-                $elementType::NameProperty, 'Analyser les visages'))
-            if ($analyze -and $analyze.Current.IsEnabled) { Click-Control $analyze }
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            do {
+                $analyze = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
+                    $elementType::NameProperty, 'Analyser les visages'))
+                if ($analyze -and $analyze.Current.IsEnabled) {
+                    Click-Control $analyze
+                    break
+                }
+                $ready = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
+                    $elementType::NameProperty, '1 visage dÃ©tectÃ©.'))
+                if ($ready) { break }
+                Start-Sleep -Milliseconds 100
+            } while ($timer.Elapsed.TotalSeconds -lt 15)
         }
-        $null = Named $viewer '1 visage détecté.' 60
+        $null = Named $viewer '1 visage dÃ©tectÃ©.' 60
         (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
         if ($pass -eq 1 -and $stem -eq 'img1') {
             Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Camille'
-            Click-Control (Named $viewer 'Créer et associer')
+            Click-Control (Named $viewer 'CrÃ©er et associer')
         } elseif ($pass -eq 1) {
-            # La file SFace reprend quand la visionneuse libère le moteur.
+            # La file SFace reprend quand la visionneuse libÃ¨re le moteur.
             Click-Control (Named $viewer 'Fermer')
             $timer = [Diagnostics.Stopwatch]::StartNew()
             do {
@@ -47,7 +57,7 @@ function Check-FaceAlbum([int]$pass) {
         $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
         $null = Named $status 'Camille'
         Click-Control (Named $viewer 'Fermer')
-        Write-Output "PID $($process.Id) · $stem.png · Camille confirmée sur le visage 1."
+        Write-Output "PID $($process.Id) Â· $stem.png Â· Camille confirmÃ©e sur le visage 1."
     }
 }
 
