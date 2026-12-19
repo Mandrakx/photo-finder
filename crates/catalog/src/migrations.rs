@@ -27,6 +27,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0016_rejected_face_people.sql"),
     include_str!("../migrations/0017_face_job_stage.sql"),
     include_str!("../migrations/0018_face_embeddings.sql"),
+    include_str!("../migrations/0019_backfill_sface_jobs.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
@@ -538,6 +539,76 @@ mod tests {
         assert_eq!(
             regions(&reopen(&migrate_snapshot(Some(&snapshot), None).unwrap())),
             repaired
+        );
+    }
+
+    #[test]
+    fn backfills_only_missing_sface_work_from_v18() {
+        let mut db = prototype();
+        migrate(&mut db, &MIGRATIONS[..12], |_| Ok(())).unwrap();
+        let point = serde_json::json!({"x": 0.3, "y": 0.4});
+        let face = serde_json::json!({"x":0.1,"y":0.1,"width":0.2,"height":0.3,"score":0.95,
+            "landmarks":{"right_eye":point,"left_eye":point,"nose":point,
+                         "right_mouth":point,"left_mouth":point}});
+        let mut incomplete = face.clone();
+        incomplete["landmarks"]["nose"]["y"] = serde_json::Value::Null;
+        let payload = serde_json::json!({"faces":[face, face, incomplete]}).to_string();
+        db.execute(
+            "INSERT INTO analyses VALUES ('a1','c1','faces','yunet','2023mar',?1)",
+            [payload],
+        )
+        .unwrap();
+        db.execute_batch(
+            "INSERT INTO photos VALUES ('p2', 1);
+            INSERT INTO files VALUES ('f2','p2','s1','c1','copie.jpg','copie.jpg',4);",
+        )
+        .unwrap();
+        migrate(&mut db, &MIGRATIONS[..18], |_| Ok(())).unwrap();
+        let generation = crate::face_embeddings::GENERATION;
+        db.execute(
+            "INSERT INTO face_embeddings SELECT face_id, ?1, zeroblob(512) FROM face_regions
+                    WHERE file_id='f1' AND detection_index=0",
+            [generation],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO background_jobs
+            (job_id,source_id,operation,target_id,target_revision,configuration,state,stage,total)
+            VALUES ('paused','s1','sface','f2',4,?1,'paused','analysis',2)",
+            [generation],
+        )
+        .unwrap();
+        migrate(&mut db, MIGRATIONS, |previous| {
+            assert_eq!(version(previous), 18);
+            Ok(())
+        })
+        .unwrap();
+        let bytes = db.serialize(MAIN_DB).unwrap();
+        let reopened = reopen(&migrate_snapshot(Some(&bytes), None).unwrap());
+        let mut jobs = reopened
+            .prepare(
+                "SELECT target_id, target_revision, state, total FROM background_jobs
+            WHERE operation='sface' AND configuration=?1 ORDER BY target_id",
+            )
+            .unwrap();
+        let rows = jobs
+            .query_map([generation], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(3)?,
+                ))
+            })
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap();
+        assert_eq!(
+            rows,
+            [
+                ("f1".into(), 1, "queued".into(), 1),
+                ("f2".into(), 4, "paused".into(), 2)
+            ]
         );
     }
 
