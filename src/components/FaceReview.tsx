@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { FaceDetection, PersonOption } from '../face-detection';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import { ActionButton } from './ActionButton';
-import { UnknownFaceGroups } from './UnknownFaceGroups';
+import { UnknownFaceGroups, Portraits, type Member } from './UnknownFaceGroups';
 import { FacePortrait, PhotoViewer } from './PhotoViewer';
 import type { PhotoSummary } from './VirtualPhotoGrid';
 
@@ -36,6 +36,61 @@ function RenamePerson({ person, onSaved }: { person: PersonOption; onSaved: () =
     <ActionButton type="submit" disabled={busy || !name.trim() || name.trim() === person.display_name}>Renommer</ActionButton>
     {failed && <span role="alert">Le renommage a échoué.</span>}
   </form>;
+}
+
+function PersonSplit({ person, load, onSplit }: {
+  person: PersonOption; load?: LoadPhotoImage; onSplit: (id: string) => void;
+}) {
+  const [members, setMembers] = useState<Member[] | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function open() {
+    setFailed(false);
+    setBusy(true);
+    try {
+      setMembers(await invoke<Member[]>('confirmed_group_portraits', { personId: person.person_id }));
+      setSelected([]);
+      setName('');
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function split() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      if (!members) return;
+      const faces = members.filter(member => selected.includes(member.face_id))
+        .map(member => [member.photo_id, member.face_id]);
+      const id = await invoke<string>('split_person', { personId: person.person_id, faces, displayName: name.trim() });
+      onSplit(id);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div>{members === null
+    ? <ActionButton busy={busy} onClick={open}>Scinder la fiche</ActionButton>
+    : <fieldset disabled={busy} className="grid gap-2">
+      <legend>Scinder la fiche de {person.display_name}</legend>
+      <Portraits members={members} load={load} selected={selected}
+        toggle={id => setSelected(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id])} />
+      <label>Nom de la nouvelle fiche <input value={name} onChange={event => setName(event.target.value)} /></label>
+      <p role="status">{`${selected.length} visage${selected.length > 1 ? 's' : ''} vers ${name.trim() || 'la nouvelle fiche'} · ${members.length - selected.length} sur ${person.display_name}`}</p>
+      <ActionButton busy={busy} disabled={!name.trim() || !selected.length || selected.length === members.length}
+        onClick={split}>Confirmer la scission</ActionButton>
+      <ActionButton onClick={() => { setMembers(null); setFailed(false); }}>Annuler la scission</ActionButton>
+    </fieldset>}
+    {failed && <p role="alert">Impossible de scinder cette fiche.</p>}
+  </div>;
 }
 
 function PersonMergePreview({ first, second, onMerged }: {
@@ -166,6 +221,11 @@ export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRe
           ))}</ul>}
         {selectedPeople.length === 1 && <RenamePerson key={JSON.stringify([selectedPeople[0].person_id, selectedPeople[0].display_name])}
           person={selectedPeople[0]} onSaved={() => setRevision(value => value + 1)} />}
+        {selectedPeople.length === 1 && <PersonSplit key={selectedPeople[0].person_id}
+          person={selectedPeople[0]} load={loadThumbnail} onSplit={id => {
+            setSelectedIds([id]);
+            setRevision(value => value + 1);
+          }} />}
         {selectedPeople.length === 2 && <PersonMergePreview key={JSON.stringify(selectedIds)}
           first={selectedPeople[0]} second={selectedPeople[1]} onMerged={id => {
             setSelectedIds([id]);

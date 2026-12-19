@@ -637,7 +637,7 @@ pub(crate) async fn analyze_photo_faces(
 #[tauri::command]
 pub(crate) async fn unknown_face_groups(
     window: WebviewWindow,
-) -> Result<Option<Vec<Vec<photo_finder_catalog::UnknownFacePortrait>>>, PublicError> {
+) -> Result<Option<Vec<Vec<photo_finder_catalog::FaceGroupMember>>>, PublicError> {
     with_library(window, |library| {
         library
             .reader()
@@ -662,6 +662,44 @@ pub(crate) async fn face_review_items(window: WebviewWindow) -> Result<Vec<Value
                 Ok(json!({ "face": item, "availability": availability(location) }))
             })
             .collect()
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn confirmed_group_portraits(
+    window: WebviewWindow,
+    person_id: String,
+) -> Result<Vec<photo_finder_catalog::FaceGroupMember>, PublicError> {
+    with_library(window, move |library| {
+        library
+            .reader()
+            .map_err(io_error)?
+            .confirmed_group_portraits(&person_id)
+            .map_err(|_| internal())
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn split_person(
+    window: WebviewWindow,
+    person_id: String,
+    faces: Vec<(String, String)>,
+    display_name: String,
+) -> Result<String, PublicError> {
+    with_library(window, move |library| {
+        let selection: Vec<_> = faces
+            .iter()
+            .map(|(p, f)| (p.as_str(), f.as_str()))
+            .collect();
+        library.assign_face_selection(
+            &selection,
+            photo_finder::library::FacePersonChoice::Split {
+                previous_person_id: person_id,
+                display_name,
+            },
+        )
     })
     .await
 }
@@ -719,6 +757,7 @@ pub(crate) async fn assign_unknown_faces(
     if matches!(
         choice,
         photo_finder::library::FacePersonChoice::Reassign { .. }
+            | photo_finder::library::FacePersonChoice::Split { .. }
     ) {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }

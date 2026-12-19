@@ -185,7 +185,7 @@ pub struct FaceReviewItem {
 }
 
 #[derive(Debug, serde::Serialize)]
-pub struct UnknownFacePortrait {
+pub struct FaceGroupMember {
     pub face_id: String,
     pub detection_index: usize,
     pub name: String,
@@ -193,36 +193,52 @@ pub struct UnknownFacePortrait {
     pub portrait: crate::FacePortrait,
 }
 
+fn read_face_portrait(row: &rusqlite::Row<'_>) -> Result<FaceGroupMember> {
+    let path: String = row.get(2)?;
+    Ok(FaceGroupMember {
+        face_id: row.get(7)?,
+        detection_index: row.get(1)?,
+        name: path.rsplit('/').next().unwrap_or(&path).to_owned(),
+        portrait: crate::FacePortrait {
+            photo_id: row.get(0)?,
+            x: row.get(3)?,
+            y: row.get(4)?,
+            width: row.get(5)?,
+            height: row.get(6)?,
+        },
+    })
+}
+
 impl CatalogReader {
+    pub fn confirmed_group_portraits(&mut self, person_id: &str) -> Result<Vec<FaceGroupMember>> {
+        self.snapshot(|db| {
+            let mut query = db.prepare(
+                "SELECT r.photo_id,r.detection_index,f.relative_path,r.x,r.y,r.width,r.height,r.face_id
+                 FROM confirmed_face_people c JOIN face_regions r USING(face_id)
+                 JOIN gallery_primary_file g USING(photo_id,file_id,file_revision)
+                 JOIN files f USING(file_id,content_id)
+                 WHERE c.person_id=?1 ORDER BY f.relative_path,r.detection_index,r.face_id",
+            )?;
+            let rows = query.query_map([person_id], read_face_portrait)?;
+            rows.collect()
+        })
+    }
+
     /// Portraits et fichiers de la même révision que les groupes publiés.
-    pub fn unknown_group_portraits(&mut self) -> Result<Option<Vec<Vec<UnknownFacePortrait>>>> {
+    pub fn unknown_group_portraits(&mut self) -> Result<Option<Vec<Vec<FaceGroupMember>>>> {
         self.snapshot(|db| {
             let Some(groups) = current_published_groups(db)? else {
                 return Ok(None);
             };
             let mut query = db.prepare(
-                "SELECT r.photo_id,r.detection_index,f.relative_path,r.x,r.y,r.width,r.height
+                "SELECT r.photo_id,r.detection_index,f.relative_path,r.x,r.y,r.width,r.height,r.face_id
                  FROM face_regions r JOIN files f USING(file_id) WHERE r.face_id=?1",
             )?;
             let mut portraits = Vec::with_capacity(groups.len());
             for group in groups {
                 let mut members = Vec::with_capacity(group.len());
                 for face_id in group {
-                    let member = query.query_row([&face_id], |row| {
-                        let path: String = row.get(2)?;
-                        Ok(UnknownFacePortrait {
-                            face_id: face_id.clone(),
-                            detection_index: row.get(1)?,
-                            name: path.rsplit('/').next().unwrap_or(&path).to_owned(),
-                            portrait: crate::FacePortrait {
-                                photo_id: row.get(0)?,
-                                x: row.get(3)?,
-                                y: row.get(4)?,
-                                width: row.get(5)?,
-                                height: row.get(6)?,
-                            },
-                        })
-                    })?;
+                    let member = query.query_row([face_id], read_face_portrait)?;
                     members.push(member);
                 }
                 portraits.push(members);

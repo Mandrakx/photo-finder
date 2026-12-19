@@ -181,6 +181,10 @@ impl Library {
         choice: FacePersonChoice,
     ) -> Result<String, PublicError> {
         let invalid_choice = match &choice {
+            FacePersonChoice::Split {
+                previous_person_id,
+                display_name,
+            } => previous_person_id.trim().is_empty() || display_name.trim().is_empty(),
             FacePersonChoice::Existing { person_id } => person_id.trim().is_empty(),
             FacePersonChoice::Create { display_name } => display_name.trim().is_empty(),
             FacePersonChoice::Reassign {
@@ -208,6 +212,10 @@ impl Library {
             CatalogWriter::configure(self.storage.open_writer().map_err(|_| internal())?)
                 .map_err(|_| internal())?;
         let person = match choice {
+            FacePersonChoice::Split {
+                previous_person_id,
+                display_name,
+            } => writer.split_person(&previous_person_id, faces, &display_name),
             FacePersonChoice::Existing { person_id } => writer
                 .confirm_selected_faces(faces, &person_id)
                 .map(|()| person_id),

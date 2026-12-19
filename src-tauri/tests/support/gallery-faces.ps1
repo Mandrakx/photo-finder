@@ -271,6 +271,25 @@ function Check-FacePairAlbum([int]$pass) {
     }
 
     Click-Control (Named $app 'Photothèque')
+    if ($pass -eq 4) {
+        Check-FaceGallerySearch 'Nina' @('P1.png','P2.png')
+        Check-FaceGallerySearch 'Paul' @('P1.png','P3.png')
+        foreach ($file in 'P1','P2','P3') {
+            # La recherche affichée contient la photo à ouvrir.
+            if ($file -eq 'P2') { Check-FaceGallerySearch 'Nina' @('P1.png','P2.png') }
+            if ($file -eq 'P3') { Check-FaceGallerySearch 'Paul' @('P1.png','P3.png') }
+            $viewer = Open-FaceFixture $file 'png'
+            $names = switch ($file) { P1 { 'Nina','Paul' } P2 { 'Nina' } P3 { 'Paul' } }
+            for ($i = 0; $i -lt @($names).Count; $i++) {
+                (Get-Pattern (Named $viewer "Visage $($i + 1)") $toggle).Toggle()
+                $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+                $null = Named $status @($names)[$i]
+            }
+            Click-Control (Named $viewer 'Fermer')
+        }
+        Write-Output "PID $($process.Id) · scission relue sur les quatre cadres, P1 commune aux deux recherches."
+        return
+    }
     if ($pass -eq 3) {
         Check-FaceGallerySearch 'Alice' @()
         Check-FaceGallerySearch 'Paul' @('P1.png','P2.png','P3.png')
@@ -285,6 +304,20 @@ function Check-FacePairAlbum([int]$pass) {
             Click-Control (Named $viewer 'Fermer')
         }
         Write-Output "PID $($process.Id) · trois photos distinctes et quatre zones associées à Paul après fusion."
+        Click-Control (Named $app 'Personnes')
+        (Get-Pattern (Named $app 'Paul') $toggle).Toggle()
+        foreach ($action in 'Annuler la scission','Confirmer la scission') {
+            Click-Control (Named $app 'Scinder la fiche')
+            foreach ($file in 'P1.png','P2.png') {
+                $box = Get-Pattern (Named $app "Sélectionner $file · Visage 1") $toggle
+                if ($box.Current.ToggleState -ne 'Off') { throw 'Cadre déjà sélectionné.' }
+                $box.Toggle()
+            }
+            Set-Field (Named $app 'Nom de la nouvelle fiche') 'Nina'
+            $null = Named $app '2 visages vers Nina · 2 sur Paul'
+            Click-Control (Named $app $action)
+        }
+        $null = Named $app 'Nina'
         return
     }
     Check-FaceGallerySearch 'Alice' @('P1.png','P2.png')

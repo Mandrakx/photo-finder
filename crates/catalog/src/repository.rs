@@ -266,41 +266,26 @@ impl CatalogWriter {
         new_person_id: &str,
     ) -> Result<()> {
         self.write(|tx| {
-            let removed = tx.execute(
-                "DELETE FROM main.confirmed_face_people WHERE face_id = ?1 AND person_id = ?2",
-                (face_id, previous_person_id),
-            )?;
-            if removed != 1 || previous_person_id == new_person_id {
-                return Err(rusqlite::Error::QueryReturnedNoRows);
+            reassign_face_person(tx, photo_id, face_id, previous_person_id, new_person_id)
+        })
+    }
+
+    /// Scinde une fiche nommée. Un cadre périmé annule la création et tous les déplacements.
+    pub fn split_person(
+        &mut self,
+        previous_person_id: &str,
+        faces: &[(&str, &str)],
+        display_name: &str,
+    ) -> Result<String> {
+        if faces.is_empty() {
+            return Err(rusqlite::Error::QueryReturnedNoRows);
+        }
+        self.write(|tx| {
+            let person_id = insert_person(tx, display_name)?;
+            for &(photo_id, face_id) in faces {
+                reassign_face_person(tx, photo_id, face_id, previous_person_id, &person_id)?;
             }
-            // Une réponse en vol porte l'identifiant de l'ancienne demande.
-            // Son checkpoint doit échouer même si le calcul finit après la correction.
-            tx.execute(
-                "DELETE FROM main.background_jobs
-                 WHERE operation = 'face-match' AND target_id = ?1
-                   AND state NOT IN ('completed', 'failed')",
-                [face_id],
-            )?;
-            // Vérifie la révision du fichier et actualise la révision des annotations.
-            confirm_face_person(tx, photo_id, face_id, new_person_id)?;
-            tx.execute(
-                "DELETE FROM main.rejected_face_people WHERE face_id = ?1 AND person_id = ?2",
-                (face_id, new_person_id),
-            )?;
-            tx.execute(
-                "INSERT INTO main.rejected_face_people (face_id, person_id) VALUES (?1, ?2)",
-                (face_id, previous_person_id),
-            )?;
-            tx.execute(
-                "DELETE FROM main.photo_people WHERE photo_id = ?1 AND person_id = ?2
-                 AND NOT EXISTS (SELECT 1 FROM main.legacy_photo_people
-                                 WHERE photo_id = ?1 AND person_id = ?2)
-                 AND NOT EXISTS (SELECT 1 FROM main.confirmed_face_people c
-                                 JOIN main.face_regions r USING (face_id)
-                                 WHERE r.photo_id = ?1 AND c.person_id = ?2)",
-                (photo_id, previous_person_id),
-            )?;
-            Ok(())
+            Ok(person_id)
         })
     }
 
@@ -320,12 +305,7 @@ impl CatalogWriter {
         display_name: &str,
     ) -> Result<String> {
         self.write(|tx| {
-            let person_id: String = tx.query_row(
-                "INSERT INTO main.people (person_id, display_name)
-                 VALUES (lower(hex(randomblob(16))), ?1) RETURNING person_id",
-                [display_name.trim()],
-                |row| row.get(0),
-            )?;
+            let person_id = insert_person(tx, display_name)?;
             confirm_selected_faces(tx, faces, &person_id)?;
             Ok(person_id)
         })
@@ -340,6 +320,59 @@ impl CatalogWriter {
             Ok(())
         })
     }
+}
+
+fn insert_person(tx: &Connection, display_name: &str) -> Result<String> {
+    tx.query_row(
+        "INSERT INTO main.people (person_id, display_name)
+         VALUES (lower(hex(randomblob(16))), ?1) RETURNING person_id",
+        [display_name.trim()],
+        |row| row.get(0),
+    )
+}
+
+fn reassign_face_person(
+    tx: &Connection,
+    photo_id: &str,
+    face_id: &str,
+    previous_person_id: &str,
+    new_person_id: &str,
+) -> Result<()> {
+    let removed = tx.execute(
+        "DELETE FROM main.confirmed_face_people WHERE face_id = ?1 AND person_id = ?2",
+        (face_id, previous_person_id),
+    )?;
+    if removed != 1 || previous_person_id == new_person_id {
+        return Err(rusqlite::Error::QueryReturnedNoRows);
+    }
+    // Une réponse en vol porte l'identifiant de l'ancienne demande.
+    // Son checkpoint doit échouer même si le calcul finit après la correction.
+    tx.execute(
+        "DELETE FROM main.background_jobs
+         WHERE operation = 'face-match' AND target_id = ?1
+           AND state NOT IN ('completed', 'failed')",
+        [face_id],
+    )?;
+    // Vérifie la révision du fichier et actualise la révision des annotations.
+    confirm_face_person(tx, photo_id, face_id, new_person_id)?;
+    tx.execute(
+        "DELETE FROM main.rejected_face_people WHERE face_id = ?1 AND person_id = ?2",
+        (face_id, new_person_id),
+    )?;
+    tx.execute(
+        "INSERT INTO main.rejected_face_people (face_id, person_id) VALUES (?1, ?2)",
+        (face_id, previous_person_id),
+    )?;
+    tx.execute(
+        "DELETE FROM main.photo_people WHERE photo_id = ?1 AND person_id = ?2
+         AND NOT EXISTS (SELECT 1 FROM main.legacy_photo_people
+                         WHERE photo_id = ?1 AND person_id = ?2)
+         AND NOT EXISTS (SELECT 1 FROM main.confirmed_face_people c
+                         JOIN main.face_regions r USING (face_id)
+                         WHERE r.photo_id = ?1 AND c.person_id = ?2)",
+        (photo_id, previous_person_id),
+    )?;
+    Ok(())
 }
 
 fn confirm_selected_faces(tx: &Connection, faces: &[(&str, &str)], person_id: &str) -> Result<()> {

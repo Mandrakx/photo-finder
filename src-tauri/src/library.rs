@@ -33,6 +33,10 @@ pub enum FacePersonChoice {
     Create {
         display_name: String,
     },
+    Split {
+        previous_person_id: String,
+        display_name: String,
+    },
     Reassign {
         previous_person_id: String,
         person_id: String,

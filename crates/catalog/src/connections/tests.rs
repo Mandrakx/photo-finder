@@ -1877,6 +1877,86 @@ fn confirms_two_faces_for_distinct_people_with_the_same_name() {
 }
 
 #[test]
+fn splits_only_selected_confirmed_faces_atomically() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    writer
+        .write(|tx| {
+            for photo_id in ["p1", "p2", "p3"] {
+                add_photo(tx, photo_id)?;
+            }
+            for (face_id, photo_id, index) in [
+                ("left", "p1", 0),
+                ("right", "p1", 1),
+                ("second", "p2", 0),
+                ("third", "p3", 0),
+            ] {
+                tx.execute(
+                    "INSERT INTO face_regions
+                (face_id,photo_id,file_id,file_revision,content_id,model_id,model_version,
+                 detection_index,x,y,width,height,score)
+                VALUES (?1,?2,?2,1,'c1','yunet','v1',?3,0.1,0.1,0.2,0.2,0.9)",
+                    (face_id, photo_id, index),
+                )?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let old = writer
+        .create_person_for_faces(
+            &[
+                ("p1", "left"),
+                ("p1", "right"),
+                ("p2", "second"),
+                ("p3", "third"),
+            ],
+            "Paul",
+        )
+        .unwrap();
+    assert!(writer
+        .split_person(&old, &[("p1", "left"), ("p3", "second")], "Nina")
+        .is_err());
+    assert_eq!(reader.person_options().unwrap().len(), 1);
+    assert_eq!(reader.confirmed_group_portraits(&old).unwrap().len(), 4);
+    let new = writer
+        .split_person(&old, &[("p1", "left"), ("p2", "second")], "Nina")
+        .unwrap();
+    drop(writer);
+    drop(reader);
+    let conn = Connection::open_with_flags(
+        directory.join("catalogue-synthetique.sqlite3"),
+        OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .unwrap();
+    let mut reader = CatalogReader::configure(conn).unwrap();
+    for (name, id, photos, faces) in [
+        ("Paul", old, ["p1", "p3"], ["right", "third"]),
+        ("Nina", new, ["p1", "p2"], ["left", "second"]),
+    ] {
+        let page = reader
+            .search_gallery(name, None, None, NonZeroU16::new(10).unwrap())
+            .unwrap();
+        assert_eq!(
+            page.entries
+                .iter()
+                .map(|p| p.photo_id.as_str())
+                .collect::<Vec<_>>(),
+            photos
+        );
+        let members = reader.confirmed_group_portraits(&id).unwrap();
+        assert_eq!(
+            members
+                .iter()
+                .map(|m| m.face_id.as_str())
+                .collect::<Vec<_>>(),
+            faces
+        );
+    }
+}
+
+#[test]
 fn corrects_only_the_selected_face_and_keeps_justified_search_links() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();

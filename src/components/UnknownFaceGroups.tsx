@@ -5,13 +5,13 @@ import type { LoadPhotoImage } from '../photo-image-loader';
 import { ActionButton } from './ActionButton';
 import { FacePersonEditor, FacePortrait } from './PhotoViewer';
 
-type Member = NonNullable<PersonOption['portrait']> & {
+export type Member = NonNullable<PersonOption['portrait']> & {
   face_id: string;
   detection_index: number;
   name: string;
 };
 
-function Portraits({ members, load, selected, toggle }: {
+export function Portraits({ members, load, selected, toggle }: {
   members: Member[]; load?: LoadPhotoImage;
   selected?: string[]; toggle?: (id: string) => void;
 }) {

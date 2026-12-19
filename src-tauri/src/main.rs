@@ -76,6 +76,8 @@ fn main() -> tauri::Result<()> {
             gallery::assign_unknown_faces,
             gallery::person_merge_preview,
             gallery::merge_people,
+            gallery::confirmed_group_portraits,
+            gallery::split_person,
             gallery::rename_person,
             gallery::face_person_options,
             gallery::face_review_items,
