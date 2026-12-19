@@ -2879,6 +2879,46 @@ fn gallery_intersects_confirmed_people_after_reopen() {
 }
 
 #[test]
+fn confirmation_enqueues_matching_atomically_for_preencoded_faces() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    seed_group_faces(
+        &mut writer,
+        &[("a", "p1", Some([1.0; 128])), ("b", "p2", Some([1.0; 128]))],
+        None,
+    );
+    assert!(writer
+        .create_person_for_faces(&[("p1", "a"), ("p2", "absent")], "Camille")
+        .is_err());
+    assert!(reader
+        .unfinished_jobs(Some("face-match"))
+        .unwrap()
+        .is_empty());
+    assert!(reader.person_options().unwrap().is_empty());
+
+    let person = writer.create_person_for_face("p1", "a", "Camille").unwrap();
+    writer.confirm_face_person("p1", "a", &person).unwrap();
+    drop(writer);
+    drop(reader);
+    let path = directory.join("catalogue-synthetique.sqlite3");
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(reader.person_options().unwrap()[0].person.person_id, person);
+    let jobs = reader.unfinished_jobs(Some("face-match")).unwrap();
+    assert_eq!(jobs.len(), 1);
+    let job = &jobs[0];
+    assert_eq!(job.spec.target_id, "a");
+    assert_eq!(job.spec.target_revision, 2);
+    assert_eq!(job.spec.configuration, crate::SFACE_GENERATION);
+    assert_eq!(job.checkpoint.state, crate::JobState::Queued);
+    assert_eq!(job.attempts, 0);
+}
+
+#[test]
 fn partial_group_assignment_commits_only_the_selection() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();

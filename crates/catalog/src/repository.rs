@@ -318,6 +318,17 @@ fn confirm_face_person(
         "UPDATE main.photos SET annotation_revision = annotation_revision + 1 WHERE photo_id = ?1",
         [photo_id],
     )?;
+    // La demande suit la décision, même si son empreinte reste à encoder.
+    tx.execute(
+        "INSERT INTO main.background_jobs
+         (job_id, source_id, operation, target_id, target_revision, configuration)
+         SELECT lower(hex(randomblob(16))), f.source_id, 'face-match', r.face_id,
+                p.annotation_revision, ?2
+         FROM main.face_regions r JOIN main.files f USING (file_id)
+         JOIN main.photos p ON p.photo_id = r.photo_id
+         WHERE r.face_id = ?1",
+        (face_id, crate::SFACE_GENERATION),
+    )?;
     Ok(())
 }
 
