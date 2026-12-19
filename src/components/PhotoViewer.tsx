@@ -120,6 +120,73 @@ export function FacePersonEditor({ personOptions, previousPersonId, proposal, lo
   );
 }
 
+const contextMenuActions = [
+  'Ajouter aux favoris',
+  'Ajouter à un album',
+  'Identifier une personne',
+  'Identifier un objet',
+];
+
+function ViewerContextMenu({ x, y, onClose }: { x: number; y: number; onClose: () => void }) {
+  const menu = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const element = menu.current;
+    if (!element) return;
+    function placeMenu() {
+      if (!element) return;
+      const { width, height } = element.getBoundingClientRect();
+      const margin = 8;
+      element.style.left = `${Math.max(margin, Math.min(x, window.innerWidth - width - margin))}px`;
+      element.style.top = `${Math.max(margin, Math.min(y, window.innerHeight - height - margin))}px`;
+    }
+
+    placeMenu();
+    element.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    window.addEventListener('resize', placeMenu);
+    return () => window.removeEventListener('resize', placeMenu);
+  }, [x, y]);
+
+  function useMenuKey(event: KeyboardEvent<HTMLDivElement>) {
+    event.stopPropagation();
+    if (event.key === 'Tab' || event.key === 'Escape') {
+      if (event.key === 'Escape') event.preventDefault();
+      onClose();
+      return;
+    }
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    const index = items.findIndex(item => item === document.activeElement);
+    let next: number;
+    switch (event.key) {
+      case 'ArrowDown': next = (index + 1) % items.length; break;
+      case 'ArrowUp': next = (index + items.length - 1) % items.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = items.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    items[next]?.focus();
+  }
+
+  return (
+    <div className="viewer-context-layer"
+      onPointerDown={(event) => { if (event.target === event.currentTarget) event.preventDefault(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        if (event.target === event.currentTarget) onClose();
+      }}>
+      <div ref={menu} className="viewer-context-menu" role="menu" aria-label="Actions sur la photo" onKeyDown={useMenuKey}>
+        {contextMenuActions.map((label, index) => (
+          <button key={label} type="button" role="menuitem" aria-disabled="true" tabIndex={-1}>
+            {index === 0 && <span aria-hidden="true">☆ </span>}{label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ViewerContents({
   photo, initialFaceId, index, count, loadThumbnail, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
   panel, onTogglePanel, personalKeywords, personalText, objectDetection, faceDetection,
@@ -230,6 +297,7 @@ function ViewerContents({
 
   const stage = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLImageElement>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const lastPointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const zoom = zoomLevels[zoomIndex];
   const readPreview = photo.availability === 'available' && loadPreview;
@@ -350,6 +418,11 @@ function ViewerContents({
     setOffset(centered);
   }
 
+  function closeContextMenu() {
+    setContextMenu(null);
+    stage.current?.focus({ preventScroll: true });
+  }
+
   function useShortcut(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target instanceof HTMLElement && event.target.closest('.viewer-panel')) return;
@@ -394,8 +467,31 @@ function ViewerContents({
       <div
         ref={stage}
         className="viewer-stage"
+        role="group"
+        aria-label="Photo active"
+        aria-haspopup={source ? 'menu' : undefined}
+        aria-expanded={source ? !!contextMenu : undefined}
+        aria-keyshortcuts={source ? 'ContextMenu Shift+F10' : undefined}
+        tabIndex={source ? 0 : undefined}
         data-drawing={drawing}
         data-pannable={!drawing && zoom > 1 && source !== null}
+        onContextMenu={(event) => {
+          if (event.target !== image.current &&
+            !(event.target instanceof Element && event.target.closest('.viewer-face-region'))) return;
+          event.preventDefault();
+          setContextMenu({ x: event.clientX, y: event.clientY });
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+          const rect = image.current?.getBoundingClientRect();
+          if (!rect) return;
+          event.preventDefault();
+          const frame = event.currentTarget.getBoundingClientRect();
+          setContextMenu({
+            x: Math.max(0, rect.left, frame.left),
+            y: Math.max(0, rect.top, frame.top),
+          });
+        }}
         onPointerDown={(event) => {
           if (drawing) {
             const rect = image.current?.getBoundingClientRect();
@@ -625,9 +721,10 @@ function ViewerContents({
           </p>
         </div>
         <p id="viewer-help" className="sr-only">
-          Les flèches gauche et droite changent de photo. Les touches + et − modifient le zoom, et 0 le réinitialise. Maintenez Maj et utilisez les flèches pour déplacer l’image. Échap ferme la visionneuse.
+          Les flèches gauche et droite changent de photo. Les touches + et − modifient le zoom, et 0 le réinitialise. Maintenez Maj et utilisez les flèches pour déplacer l’image. Sur la photo, Maj+F10 ouvre les actions. Échap ferme le menu ou la visionneuse.
         </p>
       </div>
+      {source && contextMenu && <ViewerContextMenu {...contextMenu} onClose={closeContextMenu} />}
     </div>
   );
 }
