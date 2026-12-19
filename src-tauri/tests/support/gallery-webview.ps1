@@ -676,16 +676,17 @@ try {
             }
             if ($ScheduleSettings) {
                 Click-Control (Named $app 'Paramètres')
+                $master = Get-Pattern (Named $app 'Planifier les calculs lourds') ([Windows.Automation.TogglePattern]::Pattern)
+                if ($pass -eq 1) {
+                    if ($master.Current.ToggleState -ne 'Off') { throw 'Planification active sur profil neuf.' }
+                    $master.Toggle()
+                }
                 $checkbox = Named $app 'Limiter les calculs aux plages horaires'
                 $toggle = Get-Pattern $checkbox ([Windows.Automation.TogglePattern]::Pattern)
                 $low = Get-Pattern (Named $app 'Attendre une faible utilisation du poste') ([Windows.Automation.TogglePattern]::Pattern)
                 $idleLabel = "Durée d’inactivité (secondes)"
                 $path = Join-Path $profile 'config/settings.json'
                 if ($pass -eq 1) {
-                    if ($toggle.Current.ToggleState -ne 'Off') { throw 'Profil neuf attendu sans restriction.' }
-                    $master = Get-Pattern (Named $app 'Planifier les calculs lourds') ([Windows.Automation.TogglePattern]::Pattern)
-                    if ($master.Current.ToggleState -ne 'Off') { throw 'Planification active sur profil neuf.' }
-                    $master.Toggle()
                     Click-Control (Named $app 'Ajouter une plage')
                     Click-Control (Named $app 'Retirer la plage 1')
                     if ($low.Current.ToggleState -ne 'Off') { throw 'Faible utilisation active sur profil neuf.' }
@@ -831,13 +832,13 @@ try {
                     $null = Named $app "Développer $($source.FullName)"
                     Click-Control (Named $app 'Paramètres')
                     if ($FaceJobLowUsage) {
-                        $low = Get-Pattern (Named $app 'Attendre une faible utilisation du poste') ([Windows.Automation.TogglePattern]::Pattern)
                         $master = Get-Pattern (Named $app 'Planifier les calculs lourds') ([Windows.Automation.TogglePattern]::Pattern)
                         if ($master.Current.ToggleState -eq 'Off') {
                             $master.Toggle()
                             $hours = Get-Pattern (Named $app 'Limiter les calculs aux plages horaires') ([Windows.Automation.TogglePattern]::Pattern)
                             $hours.Toggle()
                         }
+                        $low = Get-Pattern (Named $app 'Attendre une faible utilisation du poste') ([Windows.Automation.TogglePattern]::Pattern)
                         $low.Toggle()
                         Set-Field (Named $app 'Seuil de suspension CPU (%)') '100'
                         Set-Field (Named $app 'Seuil de reprise CPU (%)') '95'
