@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { viewerImage, viewerPan } from '../viewer-image';
 import type { LoadPhotoImage } from '../photo-image-loader';
-import type { FaceDetection, FaceDetections, FacePersonChoice, PersonOption } from '../face-detection';
+import type { FaceBounds, FaceDetection, FaceDetections, FacePersonChoice, PersonOption } from '../face-detection';
 import type { ObjectDetection, ObjectStatus } from '../object-regions';
 import errorCodes from '../../contracts/v1/error-codes.json';
 import { analysisErrorDetails } from '../analysis-error';
@@ -25,7 +25,7 @@ function regionKey(target: EventTarget | null) {
 type FaceState =
   | { status: 'loading' | 'idle' | 'analyzing' }
   | { status: 'error'; diagnostic?: ReturnType<typeof analysisErrorDetails> }
-  | { status: 'ready'; faces: FaceDetections['faces'] };
+  | ({ status: 'ready' } & FaceDetections);
 
 type ViewerProps = {
   photo: PhotoSummary;
@@ -180,6 +180,10 @@ function ViewerContents({
   }
   const [faceState, setFaceState] = useState<FaceState>({ status: 'loading' });
   const [selectedFaceId, selectFace] = useState(initialFaceId);
+  const [drawingFace, setDrawingFace] = useState(false);
+  const drawStart = useRef<{ x: number; y: number; pointer: number } | null>(null);
+  const [draftBox, setDraftBox] = useState<FaceBounds>();
+  const [savingFace, setSavingFace] = useState(false);
   const [hidingFace, setHidingFace] = useState(false);
   const [correctingFaceId, setCorrectingFaceId] = useState<string>();
   useEffect(() => {
@@ -187,7 +191,7 @@ function ViewerContents({
     let active = true;
     void faceDetection.read(photo.id).then(
       (result) => {
-        if (active) setFaceState(result ? { status: 'ready', faces: result.faces } : { status: 'idle' });
+        if (active) setFaceState(result ? { status: 'ready', ...result } : { status: 'idle' });
       },
       (error) => { if (active) setFaceState({ status: 'error', diagnostic: analysisErrorDetails(error) }); },
     );
@@ -215,7 +219,7 @@ function ViewerContents({
     selectFace(undefined);
     try {
       const result = await faceDetection.analyze(photo.id);
-      setFaceState({ status: 'ready', faces: result.faces });
+      setFaceState({ status: 'ready', ...result });
     } catch (error) {
       setFaceState({ status: 'error', diagnostic: analysisErrorDetails(error) });
     }
@@ -244,7 +248,8 @@ function ViewerContents({
   const faces = faceState.status === 'ready' ? faceState.faces : [];
   const visibleFaces = panel === 'faces' && source?.kind === 'preview' ? faces : [];
   const selectedFace = visibleFaces.findIndex(face => face.face_id === selectedFaceId);
-  const showRegions = !!photo.regions?.length || !!automaticRegions?.length || visibleFaces.length > 0;
+  const drawing = drawingFace && panel === 'faces' && source?.kind === 'preview';
+  const showRegions = drawing || !!photo.regions?.length || !!automaticRegions?.length || visibleFaces.length > 0;
   let faceStatus: string;
   switch (faceState.status) {
     case 'loading': faceStatus = 'Lecture de l’analyse des visages…'; break;
@@ -259,6 +264,7 @@ function ViewerContents({
     case 'ready':
       faceStatus = faces.length === 0 ? 'Aucun visage détecté.'
         : faces.length === 1 ? '1 visage détecté.' : String(faces.length) + ' visages détectés.';
+      if (faces.some(face => face.score === undefined)) faceStatus = `${faces.length} cadre${faces.length > 1 ? 's' : ''} de visage.`;
       if (faces.length > 0 && source?.kind !== 'preview') faceStatus += ' Aperçu indisponible pour les cadres.';
       break;
   }
@@ -282,6 +288,31 @@ function ViewerContents({
     };
   }, [url, showRegions]);
 
+  function drawnBounds(event: React.PointerEvent): FaceBounds | undefined {
+    const start = drawStart.current;
+    const rect = image.current?.getBoundingClientRect();
+    if (!start || start.pointer !== event.pointerId || !rect?.width || !rect.height) return;
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    return { x: Math.min(x, start.x), y: Math.min(y, start.y), width: Math.abs(x - start.x), height: Math.abs(y - start.y) };
+  }
+
+  async function saveDrawnFace(bounds: FaceBounds) {
+    if (!faceDetection || faceState.status !== 'ready') return;
+    setSavingFace(true);
+    try {
+      const face_id = await faceDetection.add(photo.id, faceState.file_id, faceState.revision, bounds);
+      setFaceState(current => current.status === 'ready' ? {
+        ...current, faces: [...current.faces, { ...bounds, face_id, confirmed_person: null }],
+      } : current);
+      selectFace(face_id);
+    } catch (error) {
+      setFaceState({ status: 'error', diagnostic: analysisErrorDetails(error) });
+    } finally {
+      setSavingFace(false);
+    }
+  }
+
   function pan(x: number, y: number, scale = zoom) {
     const frame = stage.current;
     const img = image.current;
@@ -300,6 +331,7 @@ function ViewerContents({
   }
 
   function togglePanel(next: ViewerPanel) {
+    setDrawingFace(false);
     setHoveredRegion(undefined);
     setFocusedRegion(undefined);
     onTogglePanel(next);
@@ -354,20 +386,39 @@ function ViewerContents({
       <div
         ref={stage}
         className="viewer-stage"
-        data-pannable={zoom > 1 && source !== null}
+        data-drawing={drawing}
+        data-pannable={!drawing && zoom > 1 && source !== null}
         onPointerDown={(event) => {
+          if (drawing) {
+            const rect = image.current?.getBoundingClientRect();
+            if (!rect || event.button !== 0 || !event.isPrimary || event.clientX < rect.left || event.clientX >= rect.right ||
+              event.clientY < rect.top || event.clientY >= rect.bottom) return;
+            drawStart.current = { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height, pointer: event.pointerId };
+            event.currentTarget.setPointerCapture(event.pointerId);
+            return;
+          }
           if (zoom === 1 || !source || event.button !== 0 || !event.isPrimary) return;
           if (event.target instanceof Element && event.target.closest('.viewer-face-region')) return;
           lastPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerMove={(event) => {
+          if (drawing) {
+            setDraftBox(drawnBounds(event));
+            return;
+          }
           const previous = lastPointer.current;
           if (!previous || previous.id !== event.pointerId) return;
           pan(event.clientX - previous.x, event.clientY - previous.y);
           lastPointer.current = { id: previous.id, x: event.clientX, y: event.clientY };
         }}
-        onLostPointerCapture={() => { lastPointer.current = null; }}
+        onPointerUp={event => {
+          const box = drawing && drawnBounds(event);
+          if (!box || box.width <= 0 || box.height <= 0) return;
+          setDrawingFace(false);
+          void saveDrawnFace(box);
+        }}
+        onLostPointerCapture={() => { lastPointer.current = null; drawStart.current = null; setDraftBox(undefined); }}
       >
         {source ? (
           <img
@@ -387,6 +438,10 @@ function ViewerContents({
         ) : <p role="status">{readPreview && previewUrl === undefined ? 'Chargement de l’aperçu…' : 'Aperçu indisponible.'}</p>}
         {showRegions && source && imageBox?.url === source.url && (
           <div className="viewer-regions" style={{ width: imageBox.width, height: imageBox.height, transform }}>
+            {drawing && draftBox && <span className="viewer-region" style={{
+              left: draftBox.x * 100 + '%', top: draftBox.y * 100 + '%',
+              width: draftBox.width * 100 + '%', height: draftBox.height * 100 + '%',
+            }} />}
             {photo.regions?.map(({ x, y, width, height, note }, index) => (
               <span className="viewer-region" key={index}
                 data-highlighted={highlightedRegion === `note-${index}`}
@@ -408,7 +463,7 @@ function ViewerContents({
                 aria-label={'Visage ' + (index + 1)}
                 aria-pressed={selectedFace === index}
                 style={{ left: (100 * x) + '%', top: (100 * y) + '%', width: (100 * width) + '%', height: (100 * height) + '%' }}
-                onClick={() => selectFace(face_id)}>
+                disabled={drawing} onClick={() => selectFace(face_id)}>
                 <span className="viewer-region-number" aria-hidden="true">V{index + 1}</span>
               </button>
             ))}
@@ -457,6 +512,10 @@ function ViewerContents({
         )}
         {panel === 'faces' && (
           <div className="grid gap-3 justify-items-start">
+            {faceState.status === 'ready' && source?.kind === 'preview' &&
+              <ActionButton aria-pressed={drawing} disabled={savingFace} onClick={() => setDrawingFace(!drawing)}>
+                {drawing ? 'Annuler le tracé' : 'Tracer un visage'}
+              </ActionButton>}
             {faceState.status !== 'ready' && (
               <ActionButton
                 disabled={faceState.status === 'loading' || faceState.status === 'analyzing' || photo.availability !== 'available'}
@@ -471,7 +530,7 @@ function ViewerContents({
             </p>
             {selectedFace >= 0 && (
               <p id="viewer-face-selection" role="status">
-                Visage {selectedFace + 1} sélectionné · {confidence.format(visibleFaces[selectedFace].score)}
+                Visage {selectedFace + 1} sélectionné · {visibleFaces[selectedFace].score === undefined ? 'Cadre manuel' : confidence.format(visibleFaces[selectedFace].score)}
                 {visibleFaces[selectedFace].confirmed_person && <> · <span>{visibleFaces[selectedFace].confirmed_person.display_name}</span></>}
               </p>
             )}

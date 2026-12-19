@@ -39,8 +39,8 @@ pub use migrations::{
 pub use preferences::{PhotoPreferences, PreferenceEdits, PreferenceFilter, RatingEdit};
 pub use region_notes::RegionNote;
 pub use repository::{
-    Analysis, CatalogChange, CatalogFace, ConfirmedPerson, Correction, FacePortrait, FileLocation,
-    FileMetadata, PersonMergePreview, PersonOption, PhotoDetails, PhotoEntry, PhotoPage,
-    PrimaryFaceAnalysis, SourceKind,
+    Analysis, CatalogChange, CatalogFace, ConfirmedPerson, Correction, FaceBounds, FacePortrait,
+    FileLocation, FileMetadata, ManualFace, PersonMergePreview, PersonOption, PhotoDetails,
+    PhotoEntry, PhotoPage, PrimaryFaceAnalysis, SourceKind,
 };
 pub use sources::SourceRegistrationError;

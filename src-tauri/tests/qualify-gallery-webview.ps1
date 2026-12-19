@@ -34,6 +34,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='Faces')]
     [Parameter(Mandatory, ParameterSetName='InstalledFaces')][string]$FaceFixtures,
     [Parameter(Mandatory, ParameterSetName='InstalledFaces')][string]$ReleaseTargetDirectory,
+    [Parameter(ParameterSetName='Faces')][string]$ManualFacePortrait,
     [Parameter(ParameterSetName='Faces')][switch]$HideFalseFace,
     [Parameter(ParameterSetName='Faces')][string]$FaceReference,
     [Parameter(ParameterSetName='Faces')][ValidateSet('Runtime','Weights')][string]$FaceOmission,
@@ -87,6 +88,7 @@ try {
             throw "Python embarqué absent à côté du binaire Cargo : $runtime"
         }
         $launch = @{ AppExecutable = $binary; FaceFixtures = $FaceFixtures }
+        if ($ManualFacePortrait) { $launch.ManualFacePortrait = (Resolve-Path -LiteralPath $ManualFacePortrait).Path }
         if ($HideFalseFace) { $launch.HideFalseFace = $true }
         if ($FaceReference) { $launch.FaceReference = $FaceReference }
         if ($FaceOmission) {

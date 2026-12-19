@@ -55,7 +55,16 @@ struct Point {
 
 #[derive(Debug, Serialize)]
 pub struct ViewerFaceDetections {
-    faces: Vec<IdentifiedFace>,
+    file_id: String,
+    revision: i64,
+    faces: Vec<ViewerFace>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+enum ViewerFace {
+    Detected(IdentifiedFace),
+    Manual(photo_finder_catalog::ManualFace),
 }
 
 #[derive(Debug, Serialize)]
@@ -75,7 +84,7 @@ impl ViewerFaceDetections {
         if detections.faces.len() != stored.faces.len() {
             return Err(WorkerError::InvalidReply);
         }
-        let faces = stored
+        let mut faces: Vec<_> = stored
             .faces
             .into_iter()
             .zip(detections.faces)
@@ -86,8 +95,14 @@ impl ViewerFaceDetections {
                 proposed_person: face.proposed_person,
                 detection,
             })
+            .map(ViewerFace::Detected)
             .collect();
-        Ok(Self { faces })
+        faces.extend(stored.manual_faces.into_iter().map(ViewerFace::Manual));
+        Ok(Self {
+            file_id: stored.file_id,
+            revision: stored.revision,
+            faces,
+        })
     }
 }
 

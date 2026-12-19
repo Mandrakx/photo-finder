@@ -135,6 +135,28 @@ impl Library {
         }
     }
 
+    pub fn add_manual_face(
+        &self,
+        photo_id: &str,
+        file_id: &str,
+        revision: i64,
+        bounds: &photo_finder_catalog::FaceBounds,
+    ) -> Result<String, PublicError> {
+        let registry = self.registry.lock().map_err(|_| internal())?;
+        let _destination = registry
+            .application_root(&self.profile)
+            .map_err(|_| PublicError::from_code("UNSAFE_DESTINATION"))?;
+        let mut writer =
+            CatalogWriter::configure(self.storage.open_writer().map_err(|_| internal())?)
+                .map_err(|_| internal())?;
+        writer
+            .add_manual_face(photo_id, file_id, revision, bounds)
+            .map_err(|err| match err {
+                rusqlite::Error::QueryReturnedNoRows => PublicError::from_code("REVISION_CONFLICT"),
+                _ => internal(),
+            })
+    }
+
     pub fn hide_unconfirmed_face(&self, photo_id: &str, face_id: &str) -> Result<(), PublicError> {
         let registry = self.registry.lock().map_err(|_| internal())?;
         let _destination = registry

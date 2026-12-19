@@ -427,6 +427,36 @@ function Check-FaceReferences([int]$pass) {
     Click-Control (Named $viewer 'Fermer')
 }
 
+function Check-ManualFace([int]$pass) {
+    $viewer = Open-FaceFixture 'visage-vide'
+    if ($pass -eq 1) {
+        Click-Control (Named $viewer 'Analyser les visages')
+        $null = Named $viewer 'Aucun visage détecté.' 60
+        (Get-Pattern (Named $viewer 'Tracer un visage') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        $null = Named $viewer 'Annuler le tracé'
+        $bounds = (Find-Control $viewer $elementType::ControlTypeProperty ([Windows.Automation.ControlType]::Image)).Current.BoundingRectangle
+        [GalleryWindows]::Drag(($bounds.Left + .46 * $bounds.Width), ($bounds.Top + .46 * $bounds.Height),
+            ($bounds.Left + .54 * $bounds.Width), ($bounds.Top + .54 * $bounds.Height))
+        Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Ariane'
+        Click-Control (Named $viewer 'Créer et associer')
+    } else {
+        (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+    }
+    $null = Named $viewer '1 cadre de visage.'
+    $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+    $null = Named $status 'Ariane'
+    $bounds = (Find-Control $viewer $elementType::ControlTypeProperty ([Windows.Automation.ControlType]::Image)).Current.BoundingRectangle
+    $frame = (Named $viewer 'Visage 1').Current.BoundingRectangle
+    if ([Math]::Abs(($frame.Left-$bounds.Left)/$bounds.Width-.46) -gt .015 -or
+        [Math]::Abs(($frame.Top-$bounds.Top)/$bounds.Height-.46) -gt .015 -or
+        [Math]::Abs($frame.Width/$bounds.Width-.08) -gt .015 -or
+        [Math]::Abs($frame.Height/$bounds.Height-.08) -gt .015) { throw 'Cadre manuel mal placé.' }
+    Click-Control (Named $viewer 'Fermer')
+    Check-FaceGallerySearch 'Ariane' @('visage-vide.jpg')
+    Assert-Source
+    "Passage $pass, PID $($process.Id) · cadre manuel, recherche Ariane et manifeste vérifiés."
+}
+
 function Check-HiddenFace([int]$pass) {
     $viewer = Open-FaceFixture 'visage-groupe'
     if ($pass -le 2) {

@@ -76,11 +76,28 @@ pub struct CatalogFace {
     pub proposed_person: Option<ConfirmedPerson>,
 }
 
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+pub struct FaceBounds {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct ManualFace {
+    pub face_id: String,
+    #[serde(flatten)]
+    pub bounds: FaceBounds,
+    pub confirmed_person: Option<ConfirmedPerson>,
+}
+
 pub struct PrimaryFaceAnalysis {
     pub file_id: String,
     pub revision: i64,
     pub analysis: Analysis,
     pub faces: Vec<CatalogFace>,
+    pub manual_faces: Vec<ManualFace>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -236,6 +253,32 @@ impl CatalogWriter {
                 (person_id, display_name.trim()),
             )?;
             Ok(count != 0)
+        })
+    }
+
+    pub fn add_manual_face(
+        &mut self,
+        photo_id: &str,
+        file_id: &str,
+        revision: i64,
+        bounds: &FaceBounds,
+    ) -> Result<String> {
+        self.write(|tx| {
+            let face_id = tx.query_row(
+                "INSERT INTO face_regions
+                 (photo_id,file_id,file_revision,content_id,model_id,model_version,detection_index,x,y,width,height,score)
+                 SELECT p.photo_id,f.file_id,f.file_revision,f.content_id,'manual','1',
+                   (SELECT COALESCE(MAX(detection_index)+1,0) FROM face_regions r
+                    WHERE r.file_id=f.file_id AND r.file_revision=f.file_revision),
+                   ?4,?5,?6,?7,0
+                 FROM gallery_primary_file p JOIN files f USING(file_id)
+                 WHERE p.photo_id=?1 AND f.file_id=?2 AND f.file_revision=?3
+                 RETURNING face_id",
+                params![photo_id,file_id,revision,bounds.x,bounds.y,bounds.width,bounds.height],
+                |r| r.get(0),
+            )?;
+            advance_annotation_revision(tx, photo_id)?;
+            Ok(face_id)
         })
     }
 
@@ -447,7 +490,7 @@ fn confirm_face_person(
                 p.annotation_revision, ?2
          FROM main.face_regions r JOIN main.files f USING (file_id)
          JOIN main.photos p ON p.photo_id = r.photo_id
-         WHERE r.face_id = ?1",
+         WHERE r.face_id = ?1 AND r.model_id <> 'manual'",
         (face_id, crate::SFACE_GENERATION),
     )?;
     Ok(())
@@ -890,7 +933,24 @@ impl CatalogReader {
                     },
                 )?
                 .collect::<Result<_>>()?;
+            let mut query = db.prepare(
+                "SELECT r.face_id,r.x,r.y,r.width,r.height,p.person_id,p.display_name
+                 FROM visible_face_regions r LEFT JOIN confirmed_face_people USING(face_id)
+                 LEFT JOIN people p USING(person_id)
+                 WHERE r.photo_id=?1 AND r.model_id='manual' ORDER BY detection_index",
+            )?;
+            let manual_faces = query.query_map([photo_id], |r| {
+                Ok(ManualFace {
+                    face_id: r.get(0)?,
+                    bounds: FaceBounds { x:r.get(1)?, y:r.get(2)?, width:r.get(3)?, height:r.get(4)? },
+                    confirmed_person: match r.get(5)? {
+                        Some(person_id) => Some(ConfirmedPerson { person_id, display_name:r.get(6)? }),
+                        None => None,
+                    },
+                })
+            })?.collect::<Result<_>>()?;
             Ok(Some(PrimaryFaceAnalysis {
+                manual_faces,
                 analysis,
                 file_id,
                 revision,

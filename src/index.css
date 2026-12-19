@@ -981,6 +981,15 @@
     cursor: grabbing;
   }
 
+  .viewer-stage[data-drawing="true"] {
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .viewer-stage[data-drawing="true"] .viewer-face-region {
+    pointer-events: none;
+  }
+
   .viewer-stage img {
     grid-area: 1 / 1;
     min-width: 0;

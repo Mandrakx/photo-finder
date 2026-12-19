@@ -7,6 +7,7 @@ param(
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
     [switch]$HideFalseFace,
+    [string]$ManualFacePortrait,
     [string]$FaceAlbum,
     [string]$FacePairAlbum,
     [switch]$GroupSelection,
@@ -64,6 +65,16 @@ public static class GalleryWindows {
     }
     // Signal mouse activity without moving the pointer or pressing a button.
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    public static void Drag(int x1,int y1,int x2,int y2) {
+        SetCursorPos(x1,y1);
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        try {
+            System.Threading.Thread.Sleep(120);
+            SetCursorPos(x2,y2);
+            System.Threading.Thread.Sleep(120);
+        } finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
+    }
     public static void SignalActivity() { mouse_event(1, 0, 0, 0, UIntPtr.Zero); }
     private delegate bool Callback(IntPtr window, IntPtr param);
     [DllImport("user32.dll")] private static extern bool EnumWindows(Callback callback, IntPtr param);
@@ -197,7 +208,23 @@ if ($ScheduledObjectsRoot) {
     foreach ($name in 'visage-groupe.jpg','visage-vide.jpg','visage-illisible.jpg') {
         $fixture = Join-Path $FaceFixtures $name
         Assert-DirectPath $fixture
-        [IO.File]::Copy($fixture, (Join-Path $source $name), $false)
+        if ($ManualFacePortrait -and $name -eq 'visage-vide.jpg') {
+            # Insérer un petit portrait au centre du témoin synthétique avant le manifeste.
+            Add-Type -AssemblyName System.Drawing
+            $portrait = [Drawing.Bitmap]::new($ManualFacePortrait)
+            $canvas = [Drawing.Bitmap]::new(640, 640)
+            $graphics = [Drawing.Graphics]::FromImage($canvas)
+            try {
+                $graphics.Clear([Drawing.Color]::Gray)
+                $scale = 20 / [Math]::Max($portrait.Width, $portrait.Height)
+                $w = [int]($scale * $portrait.Width)
+                $h = [int]($scale * $portrait.Height)
+                $graphics.DrawImage($portrait, [Drawing.Rectangle]::new((640-$w)/2, (640-$h)/2, $w, $h))
+                $canvas.Save((Join-Path $source $name), [Drawing.Imaging.ImageFormat]::Jpeg)
+            } finally { $graphics.Dispose(); $canvas.Dispose(); $portrait.Dispose() }
+        } else {
+            [IO.File]::Copy($fixture, (Join-Path $source $name), $false)
+        }
     }
     if ($FaceReference) {
         [IO.File]::Copy((Resolve-Path -LiteralPath $FaceReference).Path, (Join-Path $source 'visage-reference.jpg'), $false)
@@ -802,6 +829,7 @@ try {
                     Check-FaceOmission $FaceOmission
                     continue
                 }
+                if ($ManualFacePortrait) { Check-ManualFace $pass; continue }
                 if ($HideFalseFace) { Check-HiddenFace $pass } else { Check-Faces $pass }
                 continue
             }

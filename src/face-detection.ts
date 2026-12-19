@@ -9,16 +9,20 @@ export type FacePersonChoice =
   | { kind: 'create'; display_name: string }
   | { kind: 'reassign'; previous_person_id: string; person_id: string };
 
+export type FaceBounds = { x: number; y: number; width: number; height: number };
+
 export type FaceDetections = {
+  file_id: string;
+  revision: number;
   faces: readonly {
     face_id: string;
     confirmed_person: Pick<PersonOption, 'person_id' | 'display_name'> | null;
-    proposed_person: Pick<PersonOption, 'person_id' | 'display_name'> | null;
+    proposed_person?: Pick<PersonOption, 'person_id' | 'display_name'> | null;
     x: number;
     y: number;
     width: number;
     height: number;
-    score: number;
+    score?: number;
   }[];
 };
 
@@ -26,6 +30,7 @@ export type FaceDetection = {
   read: (photoId: string) => Promise<FaceDetections | null>;
   analyze: (photoId: string) => Promise<FaceDetections>;
   personOptions: () => Promise<PersonOption[]>;
+  add: (photoId: string, fileId: string, revision: number, bounds: FaceBounds) => Promise<string>;
   hide: (photoId: string, faceId: string) => Promise<void>;
   assignPerson: (photoId: string, faceId: string, choice: FacePersonChoice) => Promise<string>;
 };

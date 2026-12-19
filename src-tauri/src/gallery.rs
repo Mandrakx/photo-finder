@@ -772,6 +772,20 @@ pub(crate) async fn assign_unknown_faces(
 }
 
 #[tauri::command]
+pub(crate) async fn add_manual_face(
+    window: WebviewWindow,
+    photo_id: String,
+    file_id: String,
+    revision: i64,
+    bounds: photo_finder_catalog::FaceBounds,
+) -> Result<String, PublicError> {
+    with_library(window, move |library| {
+        library.add_manual_face(&photo_id, &file_id, revision, &bounds)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn hide_unconfirmed_face(
     window: WebviewWindow,
     photo_id: String,

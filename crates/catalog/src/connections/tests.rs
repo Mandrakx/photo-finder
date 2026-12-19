@@ -3012,6 +3012,47 @@ fn seed_group_faces(
 }
 
 #[test]
+fn manual_face_uses_the_displayed_revision_and_keeps_automatic_regions() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    seed_group_faces(
+        &mut writer,
+        &[("neighbor", "photo", None)],
+        Some("neighbor"),
+    );
+    let bounds = crate::FaceBounds {
+        x: 0.6,
+        y: 0.4,
+        width: 0.1,
+        height: 0.2,
+    };
+    assert!(writer
+        .add_manual_face("photo", "photo", 2, &bounds)
+        .is_err());
+    let id = writer
+        .add_manual_face("photo", "photo", 1, &bounds)
+        .unwrap();
+    let person = writer
+        .create_person_for_face("photo", &id, "Ariane")
+        .unwrap();
+    let frames = reader.confirmed_group_portraits(&person).unwrap();
+    assert_eq!(frames.len(), 1);
+    assert_eq!(frames[0].face_id, id);
+    assert_eq!(frames[0].detection_index, 1);
+    let regions: i64 = reader
+        .snapshot(|db| {
+            db.query_row(
+        "SELECT count(*) FROM current_face_regions JOIN confirmed_face_people USING(face_id)
+         WHERE photo_id='photo'", [], |row| row.get(0)
+    )
+        })
+        .unwrap();
+    assert_eq!(regions, 2);
+}
+
+#[test]
 fn hiding_a_detection_excludes_it_from_matching_and_grouping() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
