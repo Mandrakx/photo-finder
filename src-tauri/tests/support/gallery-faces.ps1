@@ -90,16 +90,32 @@ function Check-FaceAlbum([int]$pass) {
         if ($items.Count -ne 2 -or $witness.Count -ne 1) { throw 'Les deux propositions initiales de Camille sont attendues.' }
         Write-Output "PID $($process.Id) · temoin.png et la seconde vue sont proposés pour Camille."
         Check-UnknownPortraits 'Groupe 1 · 2 visages · 2 photos' @('img6.png','temoin.png')
-        Click-Control ($items | Where-Object { $_.Current.Name -ne $witness[0].Current.Name })
-        $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
-        $null = Named $viewer 'img6.png'
-        Click-Control (Named $viewer 'Confirmer Camille')
+        if ($GroupSelection) {
+            $toggle = [Windows.Automation.TogglePattern]::Pattern
+            (Get-Pattern (Named $app 'Sélectionner temoin.png · Visage 1') $toggle).Toggle()
+            Click-Control (Named $app 'Annuler la sélection')
+            $witnessToggle = Get-Pattern (Named $app 'Sélectionner temoin.png · Visage 1') $toggle
+            if ($witnessToggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off) { throw 'Annulation incomplète.' }
+            (Get-Pattern (Named $app 'Sélectionner img6.png · Visage 1') $toggle).Toggle()
+            $null = Named $app '1 visage à associer'
+            Click-Control (Named $app 'Associer à Camille')
+            Check-UnknownPortraits 'Visages isolés (1)' @('temoin.png')
+            Click-Control (Named $app 'Photothèque')
+            $viewer = Open-FaceFixture 'img6' 'png'
+            (Get-Pattern (Named $viewer 'Visage 1') $toggle).Toggle()
+        } else {
+            Click-Control ($items | Where-Object { $_.Current.Name -ne $witness[0].Current.Name })
+            $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
+            $null = Named $viewer 'img6.png'
+            Click-Control (Named $viewer 'Confirmer Camille')
+        }
         $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
         $null = Named $status 'Camille'
         (Get-Pattern (Named $viewer "Corriger l’association") ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
         Click-Control (Named $viewer 'Associer à Dominique')
         $null = Named $status 'Dominique'
         Click-Control (Named $viewer 'Fermer')
+        if ($GroupSelection) { Click-Control (Named $app 'Personnes') }
         $null = Named $app 'Aucune proposition à vérifier.'
         Check-UnknownPortraits 'Visages isolés (1)' @('temoin.png')
         Write-Output "PID $($process.Id) · img6.png découverte depuis Personnes, Camille confirmée puis corrigée en Dominique, liste vide."

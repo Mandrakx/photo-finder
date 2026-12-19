@@ -70,6 +70,7 @@ fn main() -> tauri::Result<()> {
             gallery::set_open_photo,
             gallery::analyze_photo_faces,
             gallery::assign_face_person,
+            gallery::assign_unknown_faces,
             gallery::face_person_options,
             gallery::face_review_items,
             gallery::unknown_face_groups,

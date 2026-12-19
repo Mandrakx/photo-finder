@@ -1,9 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
-import type { PersonOption } from '../face-detection';
+import type { FaceDetection, FacePersonChoice, PersonOption } from '../face-detection';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import { ActionButton } from './ActionButton';
-import { FacePortrait } from './PhotoViewer';
+import { FacePersonEditor, FacePortrait } from './PhotoViewer';
 
 type Member = NonNullable<PersonOption['portrait']> & {
   face_id: string;
@@ -11,11 +11,17 @@ type Member = NonNullable<PersonOption['portrait']> & {
   name: string;
 };
 
-function Portraits({ members, load }: { members: Member[]; load?: LoadPhotoImage }) {
+function Portraits({ members, load, selected, toggle }: {
+  members: Member[]; load?: LoadPhotoImage;
+  selected?: string[]; toggle?: (id: string) => void;
+}) {
   return (
     <ul className="flex flex-wrap gap-3">
       {members.map((face) => (
         <li key={face.face_id}>
+          {toggle && <input type="checkbox" checked={selected?.includes(face.face_id) ?? false}
+            aria-label={`Sélectionner ${face.name} · Visage ${face.detection_index + 1}`}
+            onChange={() => toggle(face.face_id)} />}
           {load && <FacePortrait portrait={face} load={load} alt={`Portrait de ${face.name} · Visage ${face.detection_index + 1}`} />}
           {face.name} · Visage {face.detection_index + 1}
         </li>
@@ -24,7 +30,41 @@ function Portraits({ members, load }: { members: Member[]; load?: LoadPhotoImage
   );
 }
 
-export function UnknownFaceGroups({ loadThumbnail, importRevision, viewing }: {
+type GroupActions = {
+  personOptions: FaceDetection['personOptions'];
+  onAssigned: () => void;
+};
+
+function GroupSelection({ members, load, personOptions, onAssigned }: GroupActions & {
+  members: Member[]; load?: LoadPhotoImage;
+}) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  async function assign(choice: FacePersonChoice) {
+    const faces = members.filter(face => selected.includes(face.face_id))
+      .map(face => [face.photo_id, face.face_id]);
+    setSaving(true);
+    try {
+      await invoke('assign_unknown_faces', { faces, choice });
+      onAssigned();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <fieldset disabled={saving} className="grid gap-2">
+    <Portraits members={members} load={load} selected={selected}
+      toggle={id => setSelected(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id])} />
+    {selected.length > 0 && <>
+      <p>{selected.length} visage{selected.length > 1 && 's'} à associer</p>
+      <FacePersonEditor idPrefix={`group-${members[0].face_id}`} proposal={null} loadPortrait={load} personOptions={personOptions} onAssign={assign} />
+      <ActionButton onClick={() => setSelected([])}>Annuler la sélection</ActionButton>
+    </>}
+  </fieldset>;
+}
+
+export function UnknownFaceGroups({ loadThumbnail, importRevision, viewing, personOptions, onAssigned }: GroupActions & {
   loadThumbnail?: LoadPhotoImage;
   importRevision: number;
   viewing: boolean;
@@ -60,7 +100,8 @@ export function UnknownFaceGroups({ loadThumbnail, importRevision, viewing }: {
         return (
           <section key={group[0].face_id}>
             <h3>Groupe {index + 1} · {group.length} visages · {photos} photo{photos > 1 && 's'}</h3>
-            <Portraits members={group} load={loadThumbnail} />
+            <GroupSelection members={group} load={loadThumbnail} personOptions={personOptions}
+              onAssigned={() => { setRevision(value => value + 1); onAssigned(); }} />
           </section>
         );
       })}

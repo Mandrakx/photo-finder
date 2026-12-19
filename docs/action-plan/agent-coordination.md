@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U05-G | A0 | af64e46 | diag-004 · sélection Personnes, confirmation catalogue et Tauri, recette Windows et suivi | 2026-12-19 04:18 UTC | 8 000 | IN_PROGRESS |
 | U05-F | A0 | f768f95 | diag-004 · catalogue portraits, galerie Tauri, Personnes, recettes et suivi U05 | 2026-12-19 04:10 UTC | 8 000 | DONE · 35e1afd vérifié sur main, réservation libérée à 04:00 UTC |
 | U05-E | A0 | 9f3dede | diag-004 · catalogue, ordonnanceur facial, recette applicative et suivi U05 | 2026-12-19 03:57 UTC | 8 000 | DONE · fa24bef et 6e6155b vérifiés sur main, réservation libérée |
 | U05-D | A0 | fc1ad32 | diag-004 · migration, regroupement par bloc, recette catalogue et suivi | 2026-12-19 03:58 UTC | 8 000 | DONE · be76f61 vérifié sur main, réservation libérée |

@@ -52,7 +52,8 @@ export function FacePortrait({ portrait, load, alt = 'Portrait' }: { portrait: N
   return <img alt={alt} className="h-12 w-12 object-contain" src={url} style={{ objectViewBox: crop }} />;
 }
 
-function FacePersonEditor({ personOptions, previousPersonId, proposal, loadPortrait, onAssign }: {
+export function FacePersonEditor({ personOptions, previousPersonId, proposal, loadPortrait, onAssign, idPrefix = "face-person-option" }: {
+  idPrefix?: string;
   personOptions: FaceDetection['personOptions'];
   previousPersonId?: string;
   proposal: FaceDetections['faces'][number]['proposed_person'];
@@ -99,7 +100,7 @@ function FacePersonEditor({ personOptions, previousPersonId, proposal, loadPortr
       {options && options.length > 0 && <fieldset className="grid gap-1">
         <legend>Associer à une personne existante</legend>
         {options.map(person => <ActionButton type="button" key={person.person_id} disabled={pending || person.person_id === previousPersonId}
-          id={`face-person-option-${person.person_id}`} aria-label={`Associer à ${person.display_name}`}
+          id={`${idPrefix}-${person.person_id}`} aria-label={`Associer à ${person.display_name}`}
           onClick={() => void assign(previousPersonId
             ? { kind: 'reassign', previous_person_id: previousPersonId, person_id: person.person_id }
             : { kind: 'existing', person_id: person.person_id }, person.display_name)}>
@@ -114,7 +115,7 @@ function FacePersonEditor({ personOptions, previousPersonId, proposal, loadPortr
         </label>
         <ActionButton type="submit" disabled={!name.trim() || pending}>Créer et associer</ActionButton>
       </>}
-      {failed && <p role="alert">Impossible d’associer la personne à ce visage.</p>}
+      {failed && <p role="alert">Impossible d’enregistrer cette association.</p>}
     </form>
   );
 }

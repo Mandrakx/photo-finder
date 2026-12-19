@@ -7,6 +7,7 @@ param(
     [string]$SemanticQualificationRoot,
     [string]$FaceFixtures,
     [string]$FaceAlbum,
+    [switch]$GroupSelection,
     [string]$FaceJobFixtures,
     [string]$CudaPython,
     [switch]$ScheduleSettings,

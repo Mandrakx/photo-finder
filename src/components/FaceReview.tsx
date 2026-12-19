@@ -67,7 +67,7 @@ export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRe
             onStep={(step) => setIndex(Math.max(0, Math.min(items.length - 1, index + step)))} />
         )}
       </section>
-      <UnknownFaceGroups loadThumbnail={loadThumbnail} importRevision={importRevision} viewing={viewing} />
+      <UnknownFaceGroups personOptions={faceDetection.personOptions} onAssigned={() => setRevision((value) => value + 1)} loadThumbnail={loadThumbnail} importRevision={importRevision} viewing={viewing} />
     </div>
   );
 }

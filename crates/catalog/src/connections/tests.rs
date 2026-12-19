@@ -2795,6 +2795,41 @@ fn seed_group_faces(
 }
 
 #[test]
+fn partial_group_assignment_commits_only_the_selection() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let vector = Some([1.0; 128]);
+    seed_group_faces(
+        &mut writer,
+        &[
+            ("a", "p1", vector),
+            ("b", "p2", vector),
+            ("c", "p3", vector),
+            ("d", "p4", vector),
+        ],
+        None,
+    );
+    let ids = ["a", "b", "c", "d"].map(String::from);
+    let stale = [("p1", "a"), ("p2", "missing")];
+    assert!(writer.create_person_for_faces(&stale, "Annulé").is_err());
+    assert!(reader.person_options().unwrap().is_empty());
+    let person = writer
+        .create_person_for_faces(&[("p2", "b"), ("p3", "c")], "Camille")
+        .unwrap();
+    assert!(writer.confirm_selected_faces(&stale, &person).is_err());
+    assert_eq!(
+        reader.unknown_face_groups(&ids).unwrap(),
+        vec![vec!["a", "d"]]
+    );
+    writer
+        .confirm_selected_faces(&[("p1", "a"), ("p2", "b")], &person)
+        .unwrap();
+    assert_eq!(reader.unknown_face_groups(&ids).unwrap(), vec![vec!["d"]]);
+}
+
+#[test]
 fn explicit_separation_survives_regrouping_and_reopen() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();

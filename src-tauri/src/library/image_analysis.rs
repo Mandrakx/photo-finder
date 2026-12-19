@@ -90,15 +90,31 @@ impl Library {
         face_id: &str,
         choice: FacePersonChoice,
     ) -> Result<String, PublicError> {
+        self.assign_face_selection(&[(photo_id, face_id)], choice)
+    }
+
+    pub fn assign_face_selection(
+        &self,
+        faces: &[(&str, &str)],
+        choice: FacePersonChoice,
+    ) -> Result<String, PublicError> {
         let invalid_choice = match &choice {
             FacePersonChoice::Existing { person_id } => person_id.trim().is_empty(),
             FacePersonChoice::Create { display_name } => display_name.trim().is_empty(),
             FacePersonChoice::Reassign {
                 previous_person_id,
                 person_id,
-            } => previous_person_id.trim().is_empty() || person_id.trim().is_empty(),
+            } => {
+                faces.len() != 1
+                    || previous_person_id.trim().is_empty()
+                    || person_id.trim().is_empty()
+            }
         };
-        if invalid_choice || face_id.is_empty() || !crate::frontend_contract::is_photo_id(photo_id)
+        if invalid_choice
+            || faces.is_empty()
+            || faces.iter().any(|(photo_id, face_id)| {
+                face_id.is_empty() || !crate::frontend_contract::is_photo_id(photo_id)
+            })
         {
             return Err(PublicError::from_code("INVALID_REQUEST"));
         }
@@ -111,16 +127,16 @@ impl Library {
                 .map_err(|_| internal())?;
         let person = match choice {
             FacePersonChoice::Existing { person_id } => writer
-                .confirm_face_person(photo_id, face_id, &person_id)
+                .confirm_selected_faces(faces, &person_id)
                 .map(|()| person_id),
             FacePersonChoice::Reassign {
                 previous_person_id,
                 person_id,
             } => writer
-                .reassign_face_person(photo_id, face_id, &previous_person_id, &person_id)
+                .reassign_face_person(faces[0].0, faces[0].1, &previous_person_id, &person_id)
                 .map(|()| person_id),
             FacePersonChoice::Create { display_name } => {
-                writer.create_person_for_face(photo_id, face_id, &display_name)
+                writer.create_person_for_faces(faces, &display_name)
             }
         }
         .map_err(|error| match error {

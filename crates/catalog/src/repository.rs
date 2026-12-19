@@ -183,7 +183,15 @@ impl CatalogWriter {
         face_id: &str,
         person_id: &str,
     ) -> Result<()> {
-        self.write(|tx| confirm_face_person(tx, photo_id, face_id, person_id))
+        self.confirm_selected_faces(&[(photo_id, face_id)], person_id)
+    }
+
+    pub fn confirm_selected_faces(
+        &mut self,
+        faces: &[(&str, &str)],
+        person_id: &str,
+    ) -> Result<()> {
+        self.write(|tx| confirm_selected_faces(tx, faces, person_id))
     }
 
     /// Corrige explicitement l'identité affichée sur un cadre du fichier principal courant.
@@ -232,6 +240,14 @@ impl CatalogWriter {
         face_id: &str,
         display_name: &str,
     ) -> Result<String> {
+        self.create_person_for_faces(&[(photo_id, face_id)], display_name)
+    }
+
+    pub fn create_person_for_faces(
+        &mut self,
+        faces: &[(&str, &str)],
+        display_name: &str,
+    ) -> Result<String> {
         self.write(|tx| {
             let person_id: String = tx.query_row(
                 "INSERT INTO main.people (person_id, display_name)
@@ -239,7 +255,7 @@ impl CatalogWriter {
                 [display_name.trim()],
                 |row| row.get(0),
             )?;
-            confirm_face_person(tx, photo_id, face_id, &person_id)?;
+            confirm_selected_faces(tx, faces, &person_id)?;
             Ok(person_id)
         })
     }
@@ -253,6 +269,16 @@ impl CatalogWriter {
             Ok(())
         })
     }
+}
+
+fn confirm_selected_faces(tx: &Connection, faces: &[(&str, &str)], person_id: &str) -> Result<()> {
+    if faces.is_empty() {
+        return Err(rusqlite::Error::QueryReturnedNoRows);
+    }
+    for &(photo_id, face_id) in faces {
+        confirm_face_person(tx, photo_id, face_id, person_id)?;
+    }
+    Ok(())
 }
 
 fn confirm_face_person(

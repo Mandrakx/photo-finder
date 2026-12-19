@@ -628,6 +628,28 @@ pub(crate) async fn face_person_options(
 }
 
 #[tauri::command]
+pub(crate) async fn assign_unknown_faces(
+    window: WebviewWindow,
+    faces: Vec<(String, String)>,
+    choice: photo_finder::library::FacePersonChoice,
+) -> Result<String, PublicError> {
+    if matches!(
+        choice,
+        photo_finder::library::FacePersonChoice::Reassign { .. }
+    ) {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    with_library(window, move |library| {
+        let selection: Vec<_> = faces
+            .iter()
+            .map(|(photo, face)| (photo.as_str(), face.as_str()))
+            .collect();
+        library.assign_face_selection(&selection, choice)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn assign_face_person(
     window: WebviewWindow,
     photo_id: String,
