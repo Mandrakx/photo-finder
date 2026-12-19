@@ -549,12 +549,13 @@ try {
                 Click-Control (Named $app 'Indexation')
                 $gpu = Find-Control $app $elementType::AutomationIdProperty 'job-matrix-batch'
                 $witness = Find-Control $app $elementType::AutomationIdProperty 'job-other-batch'
+                $gpuWait = "En attente d’une charge GPU durablement faible."
                 $timer.Restart()
                 do {
                     $label = $gpu.Current.Name
-                    if ($timer.Elapsed.TotalSeconds -gt 25) { throw "Motif de planification absent. $label" }
-                    if (!$label.Contains('En attente ')) { Start-Sleep -Milliseconds 200 }
-                } until ($label.Contains('En attente '))
+                    if ($timer.Elapsed.TotalSeconds -gt 60) { throw "Motif GPU absent. $label" }
+                    if (!$label.Contains($gpuWait)) { Start-Sleep -Milliseconds 200 }
+                } until ($label.Contains($gpuWait))
                 $controlLabel = $witness.Current.Name
                 if (!$label.Contains('En file') -or !$controlLabel.Contains('En file') -or
                     $controlLabel.Contains('En attente ') -or $controlLabel.Contains('Mesure de')) {
@@ -564,6 +565,16 @@ try {
                 $null = New-Item -ItemType File -Path (Join-Path $base 'observed-wait')
                 if (!$load.WaitForExit(7000) -or $load.ExitCode) { throw "Charge GPU non confirmée. Voir $base/load-errors.log" }
                 Get-Content -LiteralPath (Join-Path $base 'load.log')
+                $timer.Restart()
+                do {
+                    $label = $gpu.Current.Name
+                    if ($timer.Elapsed.TotalSeconds -gt 60) { throw "Fin du lot CUDA absente. $label" }
+                    if ($label -notmatch 'Terminé.*1 / 1 réussis · 0 en erreur') { Start-Sleep -Milliseconds 200 }
+                } until ($label -match 'Terminé.*1 / 1 réussis · 0 en erreur')
+                if ($label.Contains($gpuWait) -or $witness.Current.Name -ne $controlLabel) {
+                    throw "Motif GPU résiduel ou carte témoin modifiée. $label · $($witness.Current.Name)"
+                }
+                Write-Output "PID $($process.Id) · GPU $label · témoin $($witness.Current.Name)"
                 continue
             }
             if ($ScheduleSettings) {
