@@ -579,6 +579,21 @@ print(sum(vector is not None for _, _, vector in rows))
     throw "Empreintes ArcFace manquantes ($count)."
 }
 
+function New-FaceEnginePerson($viewer, [string]$name) {
+    foreach ($attempt in 1..5) {
+        $field = Named $viewer 'Nom de la nouvelle personne'
+        Set-Field $field $name
+        Start-Sleep -Milliseconds 250
+        $field = Named $viewer 'Nom de la nouvelle personne'
+        $pattern = Get-Pattern $field ([Windows.Automation.ValuePattern]::Pattern)
+        if ($pattern.Current.Value -ceq $name) {
+            Click-Control (Named $viewer 'Créer et associer')
+            return
+        }
+    }
+    throw "Le champ d’identité ne contient pas le nom attendu ($name)."
+}
+
 function Check-FaceEngineSwitch([int]$pass) {
     $toggle = [Windows.Automation.TogglePattern]::Pattern
     if ($pass -eq 2) {
@@ -609,8 +624,7 @@ function Check-FaceEngineSwitch([int]$pass) {
         $bounds = (Find-Control $viewer $elementType::ControlTypeProperty ([Windows.Automation.ControlType]::Image)).Current.BoundingRectangle
         [GalleryWindows]::Drag(($bounds.Left + .46 * $bounds.Width), ($bounds.Top + .46 * $bounds.Height),
             ($bounds.Left + .54 * $bounds.Width), ($bounds.Top + .54 * $bounds.Height))
-        Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Ariane'
-        Click-Control (Named $viewer 'Créer et associer')
+        New-FaceEnginePerson $viewer 'Ariane'
     } else {
         (Get-Pattern (Named $viewer 'Visage 1') $toggle).Toggle()
     }
@@ -650,8 +664,7 @@ function Check-HiddenFace([int]$pass, [switch]$SkipSearch) {
         $null = Named $viewer '2 visages détectés.' 60
         if ($FaceEngineAnnotations) { Check-TrainedFaceEmbeddings }
         (Get-Pattern (Named $viewer 'Visage 2') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
-        Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Camille'
-        Click-Control (Named $viewer 'Créer et associer')
+        New-FaceEnginePerson $viewer 'Camille'
         $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
         $null = Named $status 'Camille'
         $script:keptFace = (Read-FaceAssignments 'visage-groupe.jpg').face_id
