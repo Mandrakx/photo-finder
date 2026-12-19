@@ -4,7 +4,8 @@
 param(
     [Parameter(Mandatory)][string]$Installer,
     [Parameter(Mandatory)][string]$RecipeRoot,
-    [string]$FaceProbe = (Join-Path $PSScriptRoot '../../src-tauri/tests/qualify-image-runtime.ps1')
+    [string]$FaceProbe = (Join-Path $PSScriptRoot '../../src-tauri/tests/qualify-image-runtime.ps1'),
+    [ValidatePattern('\A[0-9a-fA-F]{64}\z')][string]$ExpectedInstallerSha256
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,9 +15,15 @@ if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture
 $setup = Get-Item -LiteralPath $Installer
 $profile = Get-Item -LiteralPath $RecipeRoot
 $probe = Get-Item -LiteralPath $FaceProbe
-if ($setup.PSIsContainer -or $setup.Extension -ne '.exe' -or !$profile.PSIsContainer) {
-    throw 'Indiquer un installateur EXE et un dossier de profil de recette existant.'
+if ($setup.PSIsContainer -or $setup.Extension -ne '.exe' -or !$profile.PSIsContainer -or $probe.PSIsContainer) {
+    throw 'Indiquer un installateur EXE, un dossier de profil de recette existant et un fichier de sonde.'
 }
+$installerHash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash
+if ($ExpectedInstallerSha256 -and $installerHash -ne $ExpectedInstallerSha256) {
+    throw "Empreinte SHA-256 du paquet incorrecte. Attendue $ExpectedInstallerSha256, mesurée $installerHash."
+}
+Write-Host "Windows $([Environment]::OSVersion.Version) x64, PowerShell $($PSVersionTable.PSVersion)."
+Write-Host "SHA-256 du paquet testé $installerHash."
 
 $case = [IO.Directory]::CreateDirectory((Join-Path $profile.FullName ('dist004-' + [IO.Path]::GetRandomFileName())))
 $temp = [IO.Directory]::CreateDirectory((Join-Path $case.FullName 'temp')).FullName
@@ -50,4 +57,5 @@ if (!(Test-Path -LiteralPath $app -PathType Leaf)) {
 $runtime = Join-Path $installed 'worker-runtime'
 & (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime -InPlace | Write-Host
 & $probe.FullName -AppExecutable $app -FacesOnly | Write-Host
+Write-Host "Installation et démarrage qualifiés dans $installed."
 Get-Item -LiteralPath $installed
