@@ -28,6 +28,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0017_face_job_stage.sql"),
     include_str!("../migrations/0018_face_embeddings.sql"),
     include_str!("../migrations/0019_backfill_sface_jobs.sql"),
+    include_str!("../migrations/0020_sface_index.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
