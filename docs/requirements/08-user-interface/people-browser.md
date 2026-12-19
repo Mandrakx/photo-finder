@@ -8,6 +8,11 @@ Pour chaque personne connue, afficher les photos associées automatiquement dans
 
 ## Critères d’acceptation
 
+- [ ] Depuis « Personnes », l’utilisateur peut créer une personne en saisissant son nom, même sans visage déjà associé. La nouvelle personne apparaît dans la liste.
+- [ ] Depuis la liste des visages inconnus, l’utilisateur peut sélectionner un ou plusieurs visages et les associer à une personne existante, ou créer une personne par cette action et lui donner un nom.
+- [ ] Avant confirmation, l’interface montre le nombre de visages sélectionnés et la personne cible. La confirmation ne touche qu’aux visages sélectionnés, même si d’autres visages figurent sur les mêmes photos.
+- [ ] Après confirmation, les visages sélectionnés apparaissent dans la personne choisie comme identifications confirmées. La personne et ses associations restent présentes après redémarrage.
+- [ ] Annuler la création ou l’association ne change ni les personnes ni les associations existantes. Un score de similarité seul ne confirme jamais une identité.
 - [ ] Distinguer le nombre de visages du nombre de photos distinctes. Ouvrir un groupe affiche les visages dans leur contexte.
 - [ ] Avant fusion ou séparation, l’utilisateur voit les groupes et le nombre de visages concernés et peut annuler.
 - [ ] Sélectionner deux fiches de personnes donne accès à « Fusionner ». L’aperçu indique les deux noms et le nombre de photos distinctes après fusion. L’utilisateur choisit l’identité à conserver avant de confirmer.

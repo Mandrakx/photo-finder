@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| REQ-UI-005 | A0 | `f90122f` | `.worktrees/req-ui-005-person-creation` · exigence Personnes, traçabilité INT-005 | 2026-12-19 18:10 UTC | 3 000 | DONE · REQ-UI-005 précise création autonome, attribution de visages inconnus à une personne existante ou nouvelle, confirmation, annulation et persistance ; INT-005 recette alignée |
 | PLAN-VIGNETTES | A0 | `1621437` | plan-action-defilement-vignettes.md, lien du post-mortem et coordination | 2026-12-19 18:00 UTC | 4 000 | DONE · plan documentaire relu, 7 lots, 31 actions ouvertes et liens vérifiés |
 | PM-VIGNETTES | A0 | `06aced6` | post-mortem-defilement-vignettes-2026-12-19.md et ligne de coordination | 2026-12-19 18:00 UTC | 6 000 | DONE · diagnostic hors plan, 4 tests Node réussis, simulation rejouée et liens vérifiés, rendu WebView2 à mesurer |
 | PLAN-EXEC-PREFLIGHT | A0 | `c2a3bc8` | lanceur, spécification et recette séquentielle du lanceur | 2026-12-19 17:00 UTC | 8 000 | DONE · revue statique, contrôle de démarrage tous modes et annonce des critères intégrés ; recettes non exécutées selon la consigne de session |
