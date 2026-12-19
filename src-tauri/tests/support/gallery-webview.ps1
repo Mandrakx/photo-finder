@@ -519,7 +519,7 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls -and !$FaceJobPlanningSwitch)) { 1 } else { 1..2 }
-    if ($HideFalseFace -or $ScheduledReview -or $ScheduledGroups) { $passes = 1..3 } elseif ($FacePairAlbum -or $FaceAlbum) { $passes = 1..4 }
+    if ($ManualFacePortrait -or $HideFalseFace -or $ScheduledReview -or $ScheduledGroups) { $passes = 1..3 } elseif ($FacePairAlbum -or $FaceAlbum) { $passes = 1..4 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
@@ -584,11 +584,12 @@ try {
         }
     }
     foreach ($pass in $passes) {
-        if ($HideFalseFace -and $pass -eq 2) {
+        if (($ManualFacePortrait -or $HideFalseFace) -and $pass -eq 2) {
             $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
             try {
                 $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
-                cargo test --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --lib library::tests::expire_webview_face_analysis -- --ignored --exact
+                $step = if ($ManualFacePortrait) { 'prepare_prior_webview_face_generation' } else { 'expire_webview_face_analysis' }
+                cargo test --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --lib "library::tests::$step" -- --ignored --exact
                 if ($LASTEXITCODE) { throw 'Échec de la préparation de la réanalyse.' }
             } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
         }

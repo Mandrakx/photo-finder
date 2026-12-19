@@ -14,6 +14,7 @@ export type FaceBounds = { x: number; y: number; width: number; height: number }
 export type FaceDetections = {
   file_id: string;
   revision: number;
+  prior_masks: readonly { face_id: string; model_id: string; model_version: string; bounds: FaceBounds }[];
   faces: readonly {
     face_id: string;
     confirmed_person: Pick<PersonOption, 'person_id' | 'display_name'> | null;

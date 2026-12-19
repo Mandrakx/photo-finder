@@ -92,7 +92,16 @@ pub struct ManualFace {
     pub confirmed_person: Option<ConfirmedPerson>,
 }
 
+#[derive(Debug, serde::Serialize)]
+pub struct PriorFaceMask {
+    pub face_id: String,
+    pub model_id: String,
+    pub model_version: String,
+    pub bounds: FaceBounds,
+}
+
 pub struct PrimaryFaceAnalysis {
+    pub prior_masks: Vec<PriorFaceMask>,
     pub file_id: String,
     pub revision: i64,
     pub analysis: Analysis,
@@ -949,7 +958,22 @@ impl CatalogReader {
                     },
                 })
             })?.collect::<Result<_>>()?;
+            // Le masquage reste attaché à la détection qui a été corrigée.
+            let mut query = db.prepare(
+                "SELECT r.face_id,r.model_id,r.model_version,r.x,r.y,r.width,r.height
+                 FROM current_face_regions r JOIN hidden_face_regions USING(face_id)
+                 WHERE r.photo_id=?1 AND r.model_id<>'manual'
+                   AND (r.model_id<>?2 OR r.model_version<>?3)
+                 ORDER BY r.model_id,r.model_version,r.detection_index",
+            )?;
+            let prior_masks = query.query_map((photo_id, model, version), |r| {
+                Ok(PriorFaceMask {
+                    face_id: r.get(0)?, model_id: r.get(1)?, model_version: r.get(2)?,
+                    bounds: FaceBounds { x:r.get(3)?, y:r.get(4)?, width:r.get(5)?, height:r.get(6)? },
+                })
+            })?.collect::<Result<_>>()?;
             Ok(Some(PrimaryFaceAnalysis {
+                prior_masks,
                 manual_faces,
                 analysis,
                 file_id,

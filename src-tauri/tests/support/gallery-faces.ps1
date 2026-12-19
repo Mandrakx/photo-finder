@@ -440,6 +440,27 @@ function Check-ManualFace([int]$pass) {
         Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Ariane'
         Click-Control (Named $viewer 'Créer et associer')
     } else {
+        if ($pass -eq 2) {
+            $null = Named $viewer 'Visages non analysés.'
+            Click-Control (Named $viewer 'Analyser les visages')
+        }
+        $null = Named $viewer 'Masquages du modèle précédent à vérifier' 60
+        $photoImage = Find-Control $viewer $elementType::ControlTypeProperty ([Windows.Automation.ControlType]::Image)
+        (Get-Pattern (Named $viewer 'Zone masquée 1 · yunet fixture-v0') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        $mask = Named $viewer 'Ancienne zone masquée'
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            $image = $photoImage.Current.BoundingRectangle
+            $old = $mask.Current.BoundingRectangle
+            if (!$image.IsEmpty -and !$old.IsEmpty -and
+                [Math]::Abs(($old.Left-$image.Left)/$image.Width-.1) -le .015 -and
+                [Math]::Abs(($old.Top-$image.Top)/$image.Height-.2) -le .015 -and
+                [Math]::Abs($old.Width/$image.Width-.25) -le .015 -and
+                [Math]::Abs($old.Height/$image.Height-.15) -le .015) { break }
+            if ($timer.Elapsed.TotalSeconds -gt 5) { throw "Ancien masquage mal placé ($old sur $image)." }
+            Start-Sleep -Milliseconds 100
+        } while ($true)
+        (Get-Pattern (Named $viewer 'Zone masquée 1 · yunet fixture-v0') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
         (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
     }
     $null = Named $viewer '1 cadre de visage.'

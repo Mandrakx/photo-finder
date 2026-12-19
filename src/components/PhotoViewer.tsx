@@ -180,6 +180,7 @@ function ViewerContents({
   }
   const [faceState, setFaceState] = useState<FaceState>({ status: 'loading' });
   const [selectedFaceId, selectFace] = useState(initialFaceId);
+  const [reviewMaskId, setReviewMaskId] = useState<string>();
   const [drawingFace, setDrawingFace] = useState(false);
   const drawStart = useRef<{ x: number; y: number; pointer: number } | null>(null);
   const [draftBox, setDraftBox] = useState<FaceBounds>();
@@ -249,7 +250,9 @@ function ViewerContents({
   const visibleFaces = panel === 'faces' && source?.kind === 'preview' ? faces : [];
   const selectedFace = visibleFaces.findIndex(face => face.face_id === selectedFaceId);
   const drawing = drawingFace && panel === 'faces' && source?.kind === 'preview';
-  const showRegions = drawing || !!photo.regions?.length || !!automaticRegions?.length || visibleFaces.length > 0;
+  const priorMasks = faceState.status === 'ready' && panel === 'faces' ? faceState.prior_masks : [];
+  const reviewMask = source?.kind === 'preview' && priorMasks.find(mask => mask.face_id === reviewMaskId);
+  const showRegions = !!reviewMask || drawing || !!photo.regions?.length || !!automaticRegions?.length || visibleFaces.length > 0;
   let faceStatus: string;
   switch (faceState.status) {
     case 'loading': faceStatus = 'Lecture de l’analyse des visages…'; break;
@@ -457,6 +460,9 @@ function ViewerContents({
                 <span className="viewer-region-number">O{index + 1}</span>
               </span>
             ))}
+            {reviewMask && <span className="viewer-region" role="img" aria-label="Ancienne zone masquée"
+              style={{ borderStyle: 'dashed', left: reviewMask.bounds.x * 100 + '%', top: reviewMask.bounds.y * 100 + '%',
+                width: reviewMask.bounds.width * 100 + '%', height: reviewMask.bounds.height * 100 + '%' }} />}
             {visibleFaces.map(({ face_id, x, y, width, height }, index) => (
               <button
                 type="button" className="viewer-region viewer-face-region" key={face_id}
@@ -528,6 +534,17 @@ function ViewerContents({
               {faceState.status === 'error' && faceState.diagnostic
                 && ` Code ${faceState.diagnostic.code} · diagnostic ${faceState.diagnostic.correlationId}.`}
             </p>
+            {priorMasks.length > 0 && source?.kind === 'preview' && (
+              <section>
+                <h4>Masquages du modèle précédent à vérifier</h4>
+                {priorMasks.map((mask, index) => (
+                  <ActionButton key={mask.face_id} aria-pressed={reviewMaskId === mask.face_id}
+                    onClick={() => setReviewMaskId(reviewMaskId === mask.face_id ? undefined : mask.face_id)}>
+                    Zone masquée {index + 1} · {mask.model_id} {mask.model_version}
+                  </ActionButton>
+                ))}
+              </section>
+            )}
             {selectedFace >= 0 && (
               <p id="viewer-face-selection" role="status">
                 Visage {selectedFace + 1} sélectionné · {visibleFaces[selectedFace].score === undefined ? 'Cadre manuel' : confidence.format(visibleFaces[selectedFace].score)}

@@ -832,6 +832,37 @@ fn expire_webview_face_analysis() {
 }
 
 #[test]
+#[ignore = "génération faciale synthétique dans le profil WebView U06-AN"]
+fn prepare_prior_webview_face_generation() {
+    let (source, profile) = webview_case_paths();
+    let before = source_manifest(&source);
+    let library = Library::open(&profile).unwrap();
+    let mut writer = CatalogWriter::configure(library.storage.open_writer().unwrap()).unwrap();
+    let (photo_id, face_id): (String, String) = writer.write(|tx| {
+        // Simuler le cache du détecteur précédent pour la seule copie au petit portrait.
+        let content: String = tx.query_row(
+            "SELECT content_id FROM files WHERE source_id='fixtures' AND relative_path='visage-vide.jpg'",
+            [], |r| r.get(0),
+        )?;
+        let payload = r#"{"faces":[{"x":0.1,"y":0.2,"width":0.25,"height":0.15,"score":0.8}]}"#;
+        assert_eq!(tx.execute(
+            "UPDATE analyses SET model_version='fixture-v0',payload_json=?2
+             WHERE kind='faces' AND model_id='yunet' AND model_version='2023mar' AND content_id=?1",
+            (&content, payload),
+        )?, 1);
+        tx.query_row(
+            "INSERT INTO face_regions
+             (photo_id,file_id,file_revision,content_id,model_id,model_version,detection_index,x,y,width,height,score)
+             SELECT photo_id,file_id,file_revision,content_id,'yunet','fixture-v0',0,0.1,0.2,0.25,0.15,0.8
+             FROM files WHERE content_id=?1 RETURNING photo_id,face_id", [&content],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+    }).unwrap();
+    assert!(writer.hide_unconfirmed_face(&photo_id, &face_id).unwrap());
+    assert_eq!(source_manifest(&source), before);
+}
+
+#[test]
 #[ignore = "préparation du regroupement entre les deux lancements WebView U06-Z"]
 fn separate_webview_group() {
     let (source, profile) = webview_case_paths();
