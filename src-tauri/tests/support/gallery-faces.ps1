@@ -44,6 +44,46 @@ function New-FaceAlbumReference([string]$stem, [string]$name) {
     Click-Control (Named $viewer 'Fermer')
 }
 
+function Check-ScheduledReview([int]$pass) {
+    $python = Join-Path (Split-Path $exe) 'worker-runtime/python.exe'
+    if ($pass -eq 1) {
+        Click-Control (Named $app 'Personnes')
+        $null = Named $app 'Aucune proposition à vérifier.'
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            $count = (Read-JobRows $python 'SELECT count(*) AS n FROM face_embeddings').n
+            if ($count -eq 3) { break }
+            Start-Sleep -Milliseconds 500
+        } while ($timer.Elapsed.TotalSeconds -lt 90)
+        if ($count -ne 3) { throw "Trois empreintes attendues, trouvé $count." }
+        Write-Output "PID $($process.Id) · trois portraits préencodés."
+        return
+    }
+    if ($pass -eq 2) { New-FaceAlbumReference 'img1' 'Léa' }
+    Click-Control (Named $app 'Personnes')
+    if ($pass -eq 2) {
+        $null = Named $app 'Aucune proposition à vérifier.'
+        $job = Read-JobRows $python "SELECT state, attempts FROM background_jobs WHERE operation='face-match'"
+        if ($job.state -ne 'queued' -or $job.attempts -ne 0 -or (Get-Date) -ge $opening) {
+            throw 'Demande à zéro tentative attendue avant ouverture.'
+        }
+        Write-Output "PID $($process.Id) · liste vide à $(Get-Date -Format HH:mm:ss), ouverture à $($opening.ToString('HH:mm'))."
+    }
+    $label = 'Léa · img6.png · Visage 1'
+    $null = Named $app $label 150
+    $observed = Get-Date
+    if ($observed -lt $opening) { throw 'Proposition prématurée.' }
+    $buttons = [Windows.Automation.PropertyCondition]::new(
+        $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+    $proposals = @($app.FindAll($scope,$buttons) | Where-Object { $_.Current.Name -like '* · * · Visage *' })
+    if ($proposals.Count -ne 1 -or $proposals[0].Current.Name -ne $label) { throw 'Une seule proposition attendue.' }
+    $job = Read-JobRows $python "SELECT state, attempts, completed FROM background_jobs WHERE operation='face-match'"
+    if ($job.state -ne 'completed' -or $job.attempts -ne 1 -or $job.completed -ne 2) {
+        throw 'Deux comparaisons terminées en une tentative attendues.'
+    }
+    Write-Output "PID $($process.Id) · $label à $($observed.ToString('HH:mm:ss.fff')), 2 scores en une tentative, témoin sans proposition."
+}
+
 function Check-AmbiguousFace([int]$pass) {
     $viewer = Open-FaceFixture 'temoin' 'png'
     if ($pass -eq 3) { Wait-FaceAlbumAnalysis $viewer }

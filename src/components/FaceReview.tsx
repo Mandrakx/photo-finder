@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { useEffect, useState } from 'react';
 import type { FaceDetection, PersonOption } from '../face-detection';
 import type { LoadPhotoImage } from '../photo-image-loader';
@@ -31,11 +32,27 @@ export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRe
     let active = true;
     setItems(null);
     setFailed(false);
-    void invoke<ReviewItem[]>('face_review_items').then(
-      (rows) => { if (active) setItems(rows); },
-      () => { if (active) setFailed(true); },
-    );
-    return () => { active = false; };
+    let request = 0;
+    let unsubscribe: (() => void) | undefined;
+    async function refresh() {
+      const current = ++request;
+      try {
+        const rows = await invoke<ReviewItem[]>('face_review_items');
+        if (active && current === request) {
+          setItems(rows);
+          setFailed(false);
+        }
+      } catch {
+        if (active && current === request) setFailed(true);
+      }
+    }
+    // Subscribe before reading so a publication during initial loading is observed.
+    void listen('face_match_published', () => { if (active) void refresh(); }).then(stop => {
+      if (!active) return stop();
+      unsubscribe = stop;
+      void refresh();
+    }, () => { if (active) void refresh(); });
+    return () => { active = false; unsubscribe?.(); };
   }, [revision, importRevision, viewing]);
 
   useEffect(() => {

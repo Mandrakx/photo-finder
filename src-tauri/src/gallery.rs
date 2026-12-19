@@ -173,6 +173,16 @@ pub(crate) async fn with_library<T: Send + 'static>(
     tauri::async_runtime::spawn_blocking(move || {
         let app = window.app_handle().clone();
         let library = window.state::<Gallery>().library(&profile, move |job| {
+            if job.spec.operation == "face-match"
+                && matches!(
+                    job.checkpoint.state,
+                    photo_finder_catalog::JobState::Queued
+                        | photo_finder_catalog::JobState::Completed
+                )
+                && app.emit("face_match_published", ()).is_err()
+            {
+                crate::diagnostics::record("FACE_MATCH_EMIT_FAILED");
+            }
             if app
                 .emit("indexing_progress", progress_payload(job))
                 .is_err()

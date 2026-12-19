@@ -9,6 +9,7 @@ param(
     [string]$FaceAlbum,
     [string]$FacePairAlbum,
     [switch]$GroupSelection,
+    [switch]$ScheduledReview,
     [string]$FaceJobFixtures,
     [string]$CudaPython,
     [switch]$ScheduleSettings,
@@ -175,14 +176,16 @@ if ($FaceJobFixtures) {
     foreach ($name in 'img1.png','img6.png','img13.png') {
         [IO.File]::Copy((Resolve-Path -LiteralPath (Join-Path $FaceAlbum $name)).Path, (Join-Path $source $name), $false)
     }
-    # Same face pixels, distinct file for an independent decision in the catalog.
-    $portrait = [Drawing.Bitmap]::new((Join-Path $source 'img6.png'))
-    try { $portrait.Save((Join-Path $source 'temoin.png'), [Drawing.Imaging.ImageFormat]::Png) }
-    finally { $portrait.Dispose() }
-    $laterAlbum = New-Item -ItemType Directory -Path (Join-Path $base 'nouvel-album')
-    $portrait = [Drawing.Bitmap]::new((Join-Path $source 'img13.png'))
-    try { $portrait.Save((Join-Path $laterAlbum 'nouvelle.png'), [Drawing.Imaging.ImageFormat]::Png) }
-    finally { $portrait.Dispose() }
+    if (!$ScheduledReview) {
+        # Same face pixels, distinct file for an independent decision in the catalog.
+        $portrait = [Drawing.Bitmap]::new((Join-Path $source 'img6.png'))
+        try { $portrait.Save((Join-Path $source 'temoin.png'), [Drawing.Imaging.ImageFormat]::Png) }
+        finally { $portrait.Dispose() }
+        $laterAlbum = New-Item -ItemType Directory -Path (Join-Path $base 'nouvel-album')
+        $portrait = [Drawing.Bitmap]::new((Join-Path $source 'img13.png'))
+        try { $portrait.Save((Join-Path $laterAlbum 'nouvelle.png'), [Drawing.Imaging.ImageFormat]::Png) }
+        finally { $portrait.Dispose() }
+    }
 } elseif ($FaceFixtures) {
     foreach ($name in 'visage-groupe.jpg','visage-vide.jpg','visage-illisible.jpg') {
         $fixture = Join-Path $FaceFixtures $name
@@ -213,7 +216,7 @@ if ($FaceJobFixtures) {
 }
 function Get-SourceState {
     $roots = @($source.FullName)
-    if ($FaceAlbum) { $roots += $laterAlbum.FullName }
+    if ($laterAlbum) { $roots += $laterAlbum.FullName }
     foreach ($item in @((Get-Item -LiteralPath $roots)) + @(Get-ChildItem -LiteralPath $roots -Force -Recurse | Sort-Object FullName)) {
         $item = Get-Item -LiteralPath $item.FullName -Force
         $hash = if (!$item.PSIsContainer) { (Get-FileHash -LiteralPath $item.FullName).Hash }
@@ -482,7 +485,7 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls -and !$FaceJobPlanningSwitch)) { 1 } else { 1..2 }
-    if ($FaceAlbum) { $passes = 1..4 }
+    if ($ScheduledReview) { $passes = 1..3 } elseif ($FaceAlbum) { $passes = 1..4 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
@@ -547,7 +550,16 @@ try {
         }
     }
     foreach ($pass in $passes) {
-        if ($FaceAlbum -and $pass -in 2,3) {
+        if ($ScheduledReview -and $pass -eq 2) {
+            $now = Get-Date
+            $opening = $now.Date.AddHours($now.Hour).AddMinutes($now.Minute + 2)
+            $culture = [cultureinfo]::InvariantCulture
+            $window = @{ day=$opening.ToString('ddd',$culture); start=$opening.ToString('HH:mm'); end=$opening.AddHours(1).ToString('HH:mm') }
+            $config = New-Item -ItemType Directory -Force -Path (Join-Path $profile 'config')
+            @{ version=1; backgroundSchedule=@{ enabled=$true; windows=@($window) } } | ConvertTo-Json -Depth 5 |
+                Set-Content -LiteralPath (Join-Path $config 'settings.json')
+        }
+        if ($FaceAlbum -and !$ScheduledReview -and $pass -in 2,3) {
             $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
             try {
                 $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
@@ -718,6 +730,10 @@ try {
                     throw 'Conditions de faible utilisation inattendues.'
                 }
                 Write-Output "PID $($process.Id) · passage $pass, horaires, inactivité et seuils vérifiés."
+                continue
+            }
+            if ($ScheduledReview) {
+                Check-ScheduledReview $pass
                 continue
             }
             if ($FacePairAlbum) {

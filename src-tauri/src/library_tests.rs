@@ -734,8 +734,10 @@ fn seed_face_webview_catalog() {
             Path::new("img1.png"),
             Path::new("img13.png"),
             Path::new("img6.png"),
-            Path::new("temoin.png"),
         ];
+        if source.join("temoin.png").is_file() {
+            expected.push(Path::new("temoin.png"));
+        }
     }
     if source.join("P1.png").is_file() {
         expected = vec![Path::new("P1.png"), Path::new("P2.png"), Path::new("P3.png")];
