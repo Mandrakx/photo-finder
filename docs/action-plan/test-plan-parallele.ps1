@@ -10,6 +10,7 @@ $plan = "$docs/plan-action-unique.md"
 1..12 | ForEach-Object {
     '- [ ] **U{0:D2} — Résultat synthétique**' -f $_
     if ($_ -eq 1) { 1..8 | ForEach-Object { "  - [ ] **U01.$_** Travail $_" } }
+    if ($_ -eq 2) { "  - [ ] **U02.1** Travail indépendant" }
 } | Set-Content $plan
 @'
 ## Lots exécutables par le lanceur
@@ -19,7 +20,8 @@ $plan = "$docs/plan-action-unique.md"
 | U01.3 | - | gpu | src/b |
 | U01.4 | - | gpu | src/d |
 | U01.5 | U01.1 | - | src/e |
-| U01.6 | - | - | src/c |
+| U01.6 | - | gpu | src/c |
+| U02.1 | - | - | src/z |
 | U01.8 | - | - | src/f |
 '@ | Set-Content "$docs/implementation-parallele.md"
 @'
@@ -49,7 +51,7 @@ const finish = text => claude
     ? console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: text }))
     : fs.writeFileSync(args[args.indexOf('--output-last-message') + 1], text);
 const prompt = fs.readFileSync(0, 'utf8');
-const job = prompt.match(/^Prépare une proposition isolée pour (U01\.\d+)/m)?.[1];
+const job = prompt.match(/^Prépare une proposition isolée pour (U0[12]\.\d+)/m)?.[1];
 if (fs.existsSync('dirty.txt')) {
     if (job || !prompt.includes('**U01.1**')) process.exit(26);
     fs.writeFileSync(path.join(logs, 'pause'), 'pause');
@@ -66,7 +68,7 @@ if (job) {
         setInterval(() => {}, 1000);
         return;
     }
-    if (!['U01.1', 'U01.3', 'U01.6'].includes(job)) process.exit(19);
+    if (!['U01.1', 'U01.3', 'U02.1'].includes(job)) process.exit(19);
     if (!/[\\/]target[\\/]parallele-[1-3]$/.test(process.env.CARGO_TARGET_DIR || '')) process.exit(24);
     fs.mkdirSync(markers, { recursive: true });
     fs.writeFileSync(path.join(markers, job), process.cwd());
@@ -75,18 +77,22 @@ if (job) {
         if (Date.now() > end) process.exit(20);
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
-    const files = { 'U01.1': 'src/a/ok.txt', 'U01.3': 'src/outside.txt', 'U01.6': 'src/c/ok.txt' };
+    const files = { 'U01.1': 'src/a/ok.txt', 'U01.3': 'src/outside.txt', 'U02.1': 'src/z/ok.txt' };
     const file = files[job];
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, job);
     git('add', '--', file);
     git('commit', '-qm', job);
 } else {
-    const candidates = [...prompt.matchAll(/^(U01\.\d+) · ([0-9a-f]{40,64}) · dossiers\/fichiers/mg)];
-    if (candidates.map(match => match[1]).join(',') !== 'U01.1,U01.6') process.exit(21);
+    const candidates = [...prompt.matchAll(/^(U0[12]\.\d+) · ([0-9a-f]{40,64}) · dossiers\/fichiers/mg)];
+    if (candidates.map(match => match[1]).join(',') !== 'U01.1,U02.1') process.exit(21);
     if (fs.existsSync('src')) process.exit(22);
     if (!/^U01\.3 · écartée : Fichier hors réservation/m.test(prompt)) process.exit(23);
     for (const [, , sha] of candidates) git('cherry-pick', sha);
+    const planFile = 'docs/action-plan/plan-action-unique.md';
+    fs.writeFileSync(planFile, fs.readFileSync(planFile, 'utf8').replace('- [ ] **U02.1**', '- [x] **U02.1**'));
+    git('add', '--', planFile);
+    git('commit', '-qm', 'Validation interjalons');
     fs.writeFileSync(path.join(logs, 'pause'), 'pause');
 }
 finish('Recette synthétique exécutée');
@@ -104,18 +110,33 @@ try {
     if ($LASTEXITCODE) { throw 'Initialisation Git de la fixture impossible.' }
 
     $simulation = (& $launcher -Parallele -Simulation | Out-String)
-    foreach ($id in @('U01.1','U01.3','U01.6')) {
+    foreach ($id in @('U01.1','U01.3','U02.1')) {
         if (!$simulation.Contains("$id ·")) { throw "Lot manquant : $id." }
     }
-    foreach ($id in @('U01.2','U01.4','U01.5','U01.8')) {
+    foreach ($id in @('U01.2','U01.4','U01.5','U01.6','U01.8')) {
         if ($simulation.Contains("$id ·")) { throw "Lot sélectionné à tort : $id." }
     }
     if ((Test-Path .worktrees) -or (Test-Path target)) { throw 'Simulation avec effets de bord.' }
-    # Premier critère en attente d'un prérequis : repli séquentiel, sans erreur.
-    (Get-Content "$docs/implementation-plan.md") -replace '- \[x\]','- [ ]' -replace ' DONE$',' TODO' |
-        Set-Content "$docs/implementation-plan.md"
-    if (!(& $launcher -Parallele -Simulation | Out-String).Contains('Lot séquentiel')) { throw 'Repli séquentiel absent.' }
-    git checkout -q -- docs/action-plan/implementation-plan.md
+    $card = "$docs/implementation-plan.md"
+    $doneCard = Get-Content -LiteralPath $card -Raw
+    $openCard = $doneCard -replace '- \[x\]', '- [ ]'
+    $openCard -replace ' DONE', ' TODO' | Set-Content -LiteralPath $card -NoNewline
+    git add -- docs/action-plan/implementation-plan.md
+    git commit -qm 'Prérequis disponible'
+    $mission = & $launcher -Parallele -Simulation | Out-String
+    if (!$mission.Contains('Mission de prérequis prioritaire : SRC-001 · pour U01.1') -or
+        !$mission.Contains('Lot séquentiel')) { throw 'Mission de prérequis absente de la simulation.' }
+    $openCard -replace ' DONE', ' BLOCKED' | Set-Content -LiteralPath $card -NoNewline
+    git add -- docs/action-plan/implementation-plan.md
+    git commit -qm 'Prérequis bloqué'
+    $fallbackPreview = & $launcher -Parallele -Simulation | Out-String
+    if (!$fallbackPreview.Contains('U01.2 ·') -or !$fallbackPreview.Contains('U01.3 ·') -or
+        !$fallbackPreview.Contains('U02.1 ·') -or $fallbackPreview.Contains('U01.1 ·')) {
+        throw 'La simulation doit former la vague à partir du premier lot disponible.'
+    }
+    $doneCard | Set-Content -LiteralPath $card -NoNewline
+    git add -- docs/action-plan/implementation-plan.md
+    git commit -qm 'Prérequis rétabli'
 
     'Modification locale' | Set-Content dirty.txt
     $fallback = & $launcher -Parallele -Moteur $Moteur 6>&1 | Out-String
@@ -125,19 +146,26 @@ try {
     if (Test-Path .worktrees) { throw 'Worktree préparé depuis un checkout modifié.' }
 
     & $launcher -Reprendre -Parallele -Moteur $Moteur
-    if (!(Test-Path src/a/ok.txt) -or !(Test-Path src/c/ok.txt) -or (Test-Path src/outside.txt)) {
+    if (!(Test-Path src/a/ok.txt) -or !(Test-Path src/z/ok.txt) -or (Test-Path src/outside.txt)) {
         throw 'Résultat intégré inattendu.'
     }
-    if ((git log -2 --format=%s) -join ',' -ne 'U01.6,U01.1') { throw 'Ordre des intégrations inattendu.' }
+    if ((git log -2 --skip=1 --format=%s) -join ',' -ne 'U02.1,U01.1') { throw 'Ordre des intégrations inattendu.' }
     $rows = @(Get-Content target/plan-unique/mesures.jsonl | ConvertFrom-Json)
     if ((@($rows | Where-Object phase -eq 'preparation' | Sort-Object lot | ForEach-Object { "$($_.lot):$($_.statut)" }) -join ',') -ne
-        'U01.1:proposition,U01.3:ecarte,U01.6:proposition') { throw 'Préparations non mesurées.' }
+        'U01.1:proposition,U01.3:ecarte,U02.1:proposition') { throw 'Préparations non mesurées.' }
+    $integrated = $rows | Where-Object phase -eq 'revue_integration'
+    if ($integrated.valides -notcontains 'U02.1') { throw 'Validation du second jalon absente du cumul.' }
     if (@($rows.moteur | Sort-Object -Unique) -join ',' -ne $Moteur) { throw 'Moteur non journalisé.' }
     $trees = @(Get-ChildItem .worktrees -Directory)
     if ($trees.Count -ne 3) { throw 'Nombre de worktrees inattendu.' }
     if (!(Get-ChildItem .worktrees -Directory -Filter 'parallel-u01.3-*' | Where-Object {
         Test-Path (Join-Path $_.FullName 'src/outside.txt')
     })) { throw 'Proposition écartée non conservée.' }
+    $rules = "$docs/implementation-parallele.md"
+    (Get-Content -Raw -LiteralPath $rules).Replace('| U01.6 | - | gpu |', '| U01.6 | - | - |') |
+        Set-Content -NoNewline -LiteralPath $rules
+    git add -- $rules
+    git commit -qm 'Ressource libérée pour la vague suivante'
     $requestPath = Join-Path $fixture 'target/priority.json'
     @{type='priorite'; criteres=@('U01.6')} | ConvertTo-Json | Set-Content -LiteralPath $requestPath
     $priority = & $launcher -Demande $requestPath | ConvertFrom-Json

@@ -43,6 +43,7 @@ Les décisions `Accepted` fixent les règles de conception. Les décisions `Prop
 | [ADR-0034](0034-background-scheduling.md) | Planifier les calculs lourds selon la disponibilité du poste | Accepted |
 | [ADR-0035](0035-scene-descriptions-in-search.md) | Indexer la description produite par une IA de scène locale | Accepted |
 | [ADR-0036](0036-local-launcher-control.md) | Piloter localement le lanceur de développement | Accepted |
+| [ADR-0037](0037-parallel-launcher-waves.md) | Préparer des lots indépendants de plusieurs jalons | Accepted |
 
 ## Faire évoluer une décision
 

@@ -49,7 +49,7 @@ function Get-CompletedActions {
     }
 }
 
-function Get-ValidatedResults([string]$Id) {
+function Get-ValidatedResult([string]$Id) {
     if ($Id -notmatch '^U\d{2}$') {
         Get-ValidatedTaskIds 'HEAD' | Where-Object { $_ -eq $Id }
         return
@@ -66,6 +66,10 @@ function Get-ValidatedResults([string]$Id) {
     }
     # Sans « — » : la sortie de Git est décodée avec la page de code de la console.
     if ($rows -match "^- \[x\] \*\*$Id\b") { $Id }
+}
+
+function Get-ValidatedResults([string[]]$Ids) {
+    foreach ($id in $Ids) { Get-ValidatedResult $id }
 }
 
 . (Join-Path $PSScriptRoot 'contexte-lot.ps1')
@@ -207,15 +211,6 @@ function Show-StartupDiagnostics([string]$ModeName) {
         $id = $pending[0].Matches[0].Groups['id'].Value
         $brief = Get-LotBrief $id
         Write-Host "[INFO] Premier jalon ouvert : $id · $($brief.objectif)"
-        if ($Parallele) {
-            $batch = @(Get-PlanParallelBatch $id 3)
-            if ($batch.Count) {
-                $batchNames = [string]::Join(' ', [string[]]$batch.Id)
-                Write-Host ("[INFO] Lots parallèles proposés : " + $batchNames + ".")
-            } else {
-                Write-Host "[INFO] Aucun groupe parallèle compatible ; le lanceur traitera le lot en séquence."
-            }
-        }
         if ($brief.id -eq 'U06.2') {
             $issues = @(Get-ModelPrerequisiteErrors $brief.id -Rapide)
             if ($issues.Count) {
@@ -328,19 +323,22 @@ if ($Simulation) {
     $pending.Line
     if ($pending.Count) {
         $preview = Find-PlanRunnableLot $pending 'HEAD' -Simulation
-        if ($preview.debloque) {
-            $target = if ($preview.fiche) { $preview.fiche.Id } else { $preview.critere.Id }
-            Write-Output "Mission de prérequis prioritaire : $target · pour $($preview.debloque)"
+        if (!$preview) {
+            Write-Output 'Aucun lot disponible avec les prérequis connus.'
+            return
         }
-        $id = $pending[0].Matches[0].Groups['id'].Value
-        if ($Parallele -and !$preview.debloque) {
-            $batch = @(Get-PlanParallelBatch $id 3)
+        $id = if ($preview.fiche) { $preview.fiche.Id } else { $preview.jalon }
+        $brief = Get-LotBrief $id $preview.critere $preview.fiche
+        if ($preview.debloque) {
+            Write-Output "Mission de prérequis prioritaire : $($brief.id) · pour $($preview.debloque)"
+        }
+        if ($Parallele) {
+            $batch = @(Get-PlanParallelBatch $preview $pending 3)
             if ($batch.Count) {
                 Write-Output "Vague proposée (conditions Git et réservations vérifiées à l'exécution) :"
                 foreach ($lot in $batch) { Write-Output ("  {0} · {1}" -f $lot.Id, ($lot.Paths -join ', ')) }
             } else { Write-Output 'Lot séquentiel : aucune vague compatible déclarée.' }
         }
-        $brief = if ($preview.debloque) { Get-LotBrief $target $preview.critere $preview.fiche } else { Get-LotBrief $id }
         if ($brief.id -eq 'U06.2') {
             $issues = @(Get-ModelPrerequisiteErrors $brief.id)
             if ($issues.Count) { Write-Output "U06.2 bloqué · $modelRuntime"; $issues }
@@ -435,7 +433,8 @@ try {
         if ($unmerged) { throw "Conflits non résolus dans l’index Git. Examiner les travaux avant de reprendre." }
         $revision = & git -C $repo rev-parse HEAD
         if ($LASTEXITCODE) { throw 'Révision Git indisponible.' }
-        $next = Find-PlanRunnableLot @(Get-Pending) $revision
+        $pending = @(Get-Pending)
+        $next = Find-PlanRunnableLot $pending $revision
         if (!$next) {
             if (!(Get-Pending)) { break }
             $planState.etat = 'en_attente'
@@ -445,7 +444,6 @@ try {
             break
         }
         $id = if ($next.fiche) { $next.fiche.Id } else { $next.jalon }
-        $before = @(Get-ValidatedResults $id)
         $brief = Get-LotBrief $id $next.critere $next.fiche
         $lotId = $brief.id
         if ($next.debloque -and $lotId -ne $previousLot) {
@@ -476,13 +474,15 @@ try {
         $rejectedBrief = ''
         $batch = @()
         $parallelUnavailable = $null
-        if ($Parallele -and $next.critere -and !$next.debloque) {
-            $batch = @(Get-PlanParallelBatch $id 3 $lotId $next.valides)
+        $tracked = @($id)
+        if ($Parallele) {
+            $batch = @(Get-PlanParallelBatch $next $pending 3)
             if ($batch.Count) {
                 $parallelUnavailable = Get-PlanParallelUnavailableReason
                 if ($parallelUnavailable) { $batch = @() }
             }
             if ($batch.Count) {
+                $tracked = @($tracked + @($batch.Id | ForEach-Object { ($_ -split '\.', 2)[0] }) | Select-Object -Unique)
                 $key = "$($brief.revision) $($batch.Id -join ' ')"
                 if ($key -ne $batchKey) {
                     Write-Output ("Préparation en parallèle · {0}" -f ($batch.Id -join ', '))
@@ -498,19 +498,20 @@ try {
                     $parallelBrief = @"
 Préparations issues de la vague, contrôlées par le lanceur (un commit par worktree, fichiers réservés) :
 $($candidates -join "`n")
-Tu es seul à intégrer. Lis le diff et utilise le rapport comme preuve à vérifier. Juste avant chaque intégration, compare ses chemins aux changements déjà présents depuis sa base et écarte tout chevauchement. Intègre les propositions indépendantes dans l'ordre fourni, une à la fois, avec la suite et la recette applicables. Si l'application du commit échoue, arrête cette intégration, conserve la branche et consigne le blocage. Coche seulement les résultats validés. Si le premier objectif reste ouvert sans proposition recevable, traite-le dans cette session.
+Tu es seul à intégrer. Lis le diff et utilise le rapport comme preuve à vérifier. Juste avant chaque intégration, compare ses chemins aux changements déjà présents depuis sa base et écarte tout chevauchement. Intègre les propositions indépendantes dans l'ordre fourni, une à la fois, avec la suite et la recette applicables. Si l'application du commit échoue, arrête cette intégration, conserve la branche et consigne le blocage. Coche seulement les résultats validés. Traite d’abord l’objectif courant s’il n’a pas de proposition recevable, puis poursuis la revue des autres lots. Les préparations issues d’autres jalons gardent leurs propres critères et preuves.
 "@
                 }
             }
         }
         if (Test-PlanStop) { throw "Arrêt demandé avant la session A0. Travaux et journaux conservés : $logs" }
+        $before = @(Get-ValidatedResults $tracked)
         $phase = if ($next.fiche) { 'prerequis_v1' } elseif ($parallelBrief) { 'revue_integration' } else { 'realisation_integration' }
         foreach ($proposal in $planState.lots.Values | Where-Object etat -eq 'proposition') {
             $proposal.phase = 'revue_integration'
             $proposal.etat = 'en_cours'
         }
         $prerequisiteBrief = if ($next.debloque) {
-            "Cette mission est le prérequis $lotId du lot $($next.debloque). Limite la mission au prérequis et laisse la recette du lot dépendant à sa propre session."
+            "Cette mission est le prérequis $lotId du lot $($next.debloque). Pour cet objectif prioritaire, livre le prérequis. La recette du lot dépendant garde sa propre session."
         }
         if ($next.fiche) {
             $prerequisiteBrief += " Pour valider $lotId, consigne les preuves dans docs/action-plan/implementation-plan.md, coche la fiche en DONE et actualise le compteur V1 après revue. Intègre le suivi et les preuves sur main."
@@ -537,7 +538,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         $controlTracking = Join-Path $planState.historique "$([IO.Path]::GetFileNameWithoutExtension($report))-controles"
         $startInfo.Environment['PHOTO_FINDER_PLAN_CONTROLES'] = $controlTracking
         $startInfo.Environment['PHOTO_FINDER_PLAN_ARRET'] = $stopFile
-        $preparation = if ($parallelBrief -and $planState.lots[$lotId]) { $planState.lots[$lotId].Clone() }
+        $preparation = if ($parallelBrief -and $lotId -in $batch.Id) { $planState.lots[$lotId].Clone() }
         $planState.erreur = $null
         Set-PlanLot $lotId $phase 'en_cours' @{ objectif=$brief.objectif; base=$brief.revision; worktree=$repo
             chemins=@(); reservations=$brief.reservations; rapport=$report; stdout=$outPath; stderr=$errPath
@@ -563,7 +564,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
                 $exited = $process.WaitForExit([int]$waitMs)
                 if ($clock.Elapsed.TotalMinutes -ge $nextMinute) {
                     $elapsed = $clock.Elapsed
-                    $done = @(Get-ValidatedResults $id | Where-Object { $_ -notin $before })
+                    $done = @(Get-ValidatedResults $tracked | Where-Object { $_ -notin $before })
                     $total = @($planState.valides + $done | Sort-Object -Unique).Count
                     Write-Output ('{0:00}:{1:00}:{2:00} écoulées · {3} en cours · total depuis le démarrage : {4} tâche(s) validée(s)' -f
                         [int][Math]::Floor($elapsed.TotalHours), $elapsed.Minutes, $elapsed.Seconds, $lotId, $total)
@@ -591,7 +592,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         $summary = "$id · $($engine.Nom) $model $niveau · code $exitCode · rapport $reportState ($report) · stdout $outPath · stderr $errPath"
         Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $summary" -Encoding utf8
         $events = Get-SessionEvents $outPath
-        $after = @(Get-ValidatedResults $id)
+        $after = @(Get-ValidatedResults $tracked)
         $newResults = @($after | Where-Object { $_ -notin $before })
         $entry = [ordered]@{ session=[IO.Path]::GetFileNameWithoutExtension($report); phase=$phase; jalon=$next.jalon; lot=$lotId; debloque=$next.debloque
             objectif=$brief.objectif; depart=$brief.revision; fin=(& git -C $repo rev-parse --short HEAD)

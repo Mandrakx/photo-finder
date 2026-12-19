@@ -1,5 +1,7 @@
 # Plan d’action — Défilement fluide des vignettes
 
+Le lanceur suit [U11.15 à U11.18](plan-action-unique.md#solde-de-livraison). Les critères et recettes ci-dessous servent à valider ces lots.
+
 19 décembre 2026 · PLAN-VIGNETTES · À lancer · [Post-mortem et reproduction](post-mortem-defilement-vignettes-2026-12-19.md)
 
 **Objectif prioritaire** — Revenir sur un écran récemment consulté sans case vide, sans nouvelle demande native pour les images encore en mémoire et sans afficher une photo périmée. Conserver la grille virtuelle et le cache JPEG persistant.

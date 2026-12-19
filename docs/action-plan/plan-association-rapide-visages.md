@@ -1,5 +1,7 @@
 # Plan d’action — Association rapide et en masse des visages
 
+Le lanceur suit [U11.1 et U11.5 à U11.11](plan-action-unique.md#solde-de-livraison). Les critères et recettes ci-dessous servent à valider ces lots.
+
 Ce plan couvre les critères de [REQ-UI-009](../requirements/08-user-interface/face-bulk-association.md) en complément de [REQ-UI-005](../requirements/08-user-interface/people-browser.md) et [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md). Il refond l’ergonomie de l’écran « Personnes » pour traiter en masse les visages inconnus et les propositions « À vérifier » en un minimum de clics.
 
 ## Point de départ

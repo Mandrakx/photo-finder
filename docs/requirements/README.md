@@ -1,8 +1,8 @@
 # Exigences de Photo Finder
 
-[Vision](00-product/product-vision.md) · [Glossaire](glossary.md) · [Matrice](traceability-matrix.md) · [Plan](../action-plan/implementation-plan.md)
+[Vision](00-product/product-vision.md) · [Glossaire](glossary.md) · [Matrice](traceability-matrix.md) · [Plan](../action-plan/implementation-plan.md) · [Revue de couverture](../action-plan/revue-couverture-exigences.md)
 
-Les 77 fiches ont des identifiants stables. MUST est impératif, SHOULD est prioritaire, COULD est optionnel et WON’T V1 est différé. Les cases des critères décrivent les vérifications à effectuer. Le plan mesure la réalisation. [REQ-SEC-001](11-non-functional/original-files-immutability.md) est impérative dans toutes les versions.
+Les 78 fiches ont des identifiants stables. MUST est impératif, SHOULD est prioritaire, COULD est optionnel et WON’T V1 est différé. Les cases des critères décrivent les vérifications à effectuer. Le plan mesure la réalisation. [REQ-SEC-001](11-non-functional/original-files-immutability.md) est impérative dans toutes les versions.
 
 
 ## Outillage de développement

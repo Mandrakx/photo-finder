@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| PLAN-EXEC-COUVERTURE | A0 | `1135594` | `.worktrees/plan-exec-couverture` · traçabilité, plan unique, table des lots, aperçu du lanceur et recettes | 2026-12-19 21:40 UTC | 24 000 | DONE · 78 exigences rapprochées, 79 fiches ouvertes reliées à la clôture, 22 préparations déclarées. Recettes séquentielle et interjalons Codex et Claude réussies sur dépôts synthétiques. Réservation libérée. |
 | U00.3 | A0 | `21bf6ec` | `task/u00.3` · `.worktrees/u00.1` · indexation des dossiers, worker ExifTool, contrat d’erreur, suivi et recette WebView2 | 2026-12-19 20:30 UTC | 12 000 | DONE · Produit `6aaf445` et recette `a166d71` intégrés sur main. Panne et reprise validées sur copies, réservation libérée. |
 | U00.2 | A0 | `c4ed05e` | `.worktrees/u00.1` · préparation Cargo et runtime Windows, recettes ExifTool et galerie, documentation de lancement et suivi U00 | 2026-12-19 20:10 UTC | 12 000 | DONE · `869b268` et `f87446e` intégrés sur main, suites et recette sur copies validées, réservation libérée. |
 | U00.1 | A0 | `e673990` | `.worktrees/u00.1` · démarrage Tauri, diagnostic, recettes Windows et suivi | 2026-12-19 19:45 UTC | 12 000 | DONE · produit `605e4d9` intégré sur main, suites et recette sur catalogue copié réussies, réservation libérée. |

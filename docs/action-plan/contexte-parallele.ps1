@@ -5,8 +5,11 @@ function Test-PlanPathOverlap([string]$Left, [string]$Right) {
         $Right.StartsWith("$Left/", $comparison)
 }
 
-function Get-PlanParallelBatch([string]$Jalon, [int]$Limit, [string]$First, [string[]]$Validated) {
+function Get-PlanParallelBatch($Selection, $Pending, [int]$Limit) {
+    $jalons = @($Pending | ForEach-Object { $_.Matches[0].Groups['id'].Value })
+    if ($jalons[0] -eq 'U00') { $jalons = @('U00') }
     $config = Join-Path $PSScriptRoot 'implementation-parallele.md'
+    if (!(Test-Path -LiteralPath $config -PathType Leaf)) { return }
     $rows = [ordered]@{}
     $inside = $false
     foreach ($line in [IO.File]::ReadAllLines($config)) {
@@ -31,15 +34,15 @@ function Get-PlanParallelBatch([string]$Jalon, [int]$Limit, [string]$First, [str
 
     $criteria = [ordered]@{}
     foreach ($line in [IO.File]::ReadAllLines($plan)) {
-        if ($line -match '^  - \[([ x])\] \*\*(U\d{2}\.\d+)\*\* (.+)$') {
-            if ($criteria.Contains($Matches[2])) { throw "Critère dupliqué : $($Matches[2])." }
-            $criteria[$Matches[2]] = [pscustomobject]@{ Done=$Matches[1] -eq 'x'; Objective=$Matches[3] }
+        if ($line -match '^  - \[[ x]\] \*\*(U\d{2}\.\d+)\*\* (.+)$') {
+            if ($criteria.Contains($Matches[1])) { throw "Critère dupliqué : $($Matches[1])." }
+            $criteria[$Matches[1]] = $Matches[2]
         }
     }
     $tasks = @{}
     $implementation = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'implementation-plan.md'))
     foreach ($match in [regex]::Matches($implementation, '(?m)^### ([A-Z]+-\d{3})\r?\n\r?\n- \[([ x])\] [^\r\n]+ · ([A-Z_]+)\r?$')) {
-        $tasks[$match.Groups[1].Value] = $match.Groups[2].Value -eq 'x' -and $match.Groups[3].Value -eq 'DONE'
+        $tasks[$match.Groups[1].Value] = $true
     }
     foreach ($row in $rows.Values) {
         if (!$criteria.Contains($row.Id) -or
@@ -49,33 +52,35 @@ function Get-PlanParallelBatch([string]$Jalon, [int]$Limit, [string]$First, [str
     }
 
     $batch = [Collections.Generic.List[object]]::new()
-    $ordered = @((Get-PlanOrder $Jalon).Id)
-    if ($First) {
-        $start = [array]::IndexOf($ordered, $First)
-        if ($start -lt 0) { return }
-        $ordered = @($ordered | Select-Object -Skip $start)
-    }
-    foreach ($id in $ordered) {
-        if (!$id.StartsWith("$Jalon.") -or $criteria[$id].Done) { continue }
-        if ($planState -and $planState.lots[$id].etat -eq 'reporte') { continue }
-        if (!$rows.Contains($id)) { break } # Une action non déclarée est une frontière séquentielle.
-        $row = $rows[$id]
-        $missing = @(if ($First) { $row.Dependencies | Where-Object { $_ -notin $Validated } }
-            else { $row.Dependencies | Where-Object { !$criteria[$_].Done -and !$tasks[$_] } })
-        if ($missing.Count -and !$batch.Count) { return } # A0 traite en séquence le premier critère en attente.
-        $eligible = !$missing.Count
-        foreach ($other in $batch) {
-            if ($row.Resources | Where-Object { $_ -in $other.Resources }) { $eligible = $false; break }
-            foreach ($path in $row.Paths) {
-                if ($other.Paths | Where-Object { Test-PlanPathOverlap $path $_ }) { $eligible = $false; break }
-            }
-            if (!$eligible) { break }
+    $start = [array]::IndexOf($jalons, $Selection.jalon)
+    if ($start -lt 0) { return }
+    foreach ($jalon in ($jalons | Select-Object -Skip $start)) {
+        $ordered = @(Get-PlanOrder $jalon | ForEach-Object Id)
+        if ($jalon -eq $Selection.jalon) {
+            if (!$Selection.critere) { continue }
+            $first = [array]::IndexOf($ordered, $Selection.critere.Id)
+            if ($first -lt 0) { continue }
+            $ordered = @($ordered | Select-Object -Skip $first)
         }
-        if (!$eligible) { continue }
-        $batch.Add([pscustomobject]@{
-            Id=$id; Paths=$row.Paths; Resources=$row.Resources; Objective=$criteria[$id].Objective
-        })
-        if ($batch.Count -eq $Limit) { break }
+        foreach ($id in $ordered) {
+            if ($planState -and $planState.lots[$id].etat -eq 'reporte') { continue }
+            if (!$rows.Contains($id)) { break } # Frontière séquentielle du jalon.
+            $row = $rows[$id]
+            if ($row.Dependencies | Where-Object { $_ -notin $Selection.valides }) { continue }
+            $eligible = $true
+            foreach ($other in $batch) {
+                if ($row.Resources | Where-Object { $_ -in $other.Resources }) { $eligible = $false; break }
+                foreach ($path in $row.Paths) {
+                    if ($other.Paths | Where-Object { Test-PlanPathOverlap $path $_ }) { $eligible = $false; break }
+                }
+                if (!$eligible) { break }
+            }
+            if (!$eligible) { continue }
+            $batch.Add([pscustomobject]@{
+                Id=$id; Paths=$row.Paths; Resources=$row.Resources; Objective=$criteria[$id]
+            })
+            if ($batch.Count -eq $Limit) { return $batch }
+        }
     }
     if ($batch.Count -gt 1) { $batch }
 }

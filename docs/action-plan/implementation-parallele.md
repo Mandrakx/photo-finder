@@ -59,7 +59,7 @@ Chaque fiche ouverte a un chantier responsable. Les tâches citées dans les par
 
 ## Lots exécutables par le lanceur
 
-Avec `lancer-plan-unique.ps1 -Parallele`, le lanceur lit cette table depuis le checkout courant et ne prépare que les critères ouverts du jalon actif. Les réservations sont des chemins relatifs exacts ou des sous-arbres, séparés par des virgules. Une ressource identique impose le passage en séquence. Les prérequis sont des critères cochés ou des fiches V1 `DONE`. Un critère absent de la table forme une frontière séquentielle. Ajouter une ligne après revue des chemins et des dépendances du lot.
+Avec `lancer-plan-unique.ps1 -Parallele`, le lanceur lit cette table depuis le checkout courant et complète la vague avec les critères ouverts des jalons suivants. Chaque ligne déclare un lot qui peut être préparé dès que ses prérequis sont validés, même si un autre jalon est encore ouvert. U00 conserve la priorité exclusive tant que sa case reste ouverte. Les réservations sont des chemins relatifs exacts ou des sous-arbres, séparés par des virgules. Une ressource identique impose le passage en séquence. Les prérequis sont des critères cochés ou des fiches V1 `DONE`. Un critère absent de la table forme une frontière séquentielle pour son jalon. Les autres jalons peuvent fournir des préparations indépendantes pendant qu’une mission de prérequis attend sa réalisation. Ajouter une ligne après revue des chemins et des dépendances du lot.
 
 | Critère | Prérequis | Ressources exclusives | Chemins d’écriture |
 |---|---|---|---|
@@ -70,10 +70,27 @@ Avec `lancer-plan-unique.ps1 -Parallele`, le lanceur lit cette table depuis le c
 | U06.9 | - | perimetre-dossiers | .github/workflows/ci.yml, src-tauri/src/folder_tree.rs |
 | U07.1 | SRC-001 | - | worker/semantic/encode_texts.py, worker/semantic/test_encode_texts.py |
 | U07.2 | SRC-002 | - | crates/search |
+| U07.4 | SRC-002 | - | worker/semantic/scene_labels.py, worker/semantic/test_scene_labels.py, worker/semantic/qualify_scene_photos.py, worker/semantic/qualify_scenes.py, worker/semantic/compare_scene_thresholds.py, worker/semantic/test_compare_scene_thresholds.py, worker/semantic/scene_photo_corpus.json, worker/semantic/scene_photo_results.json, worker/semantic/scene_results.json, worker/semantic/evaluation.md |
+| U11.1 | - | - | src/use-face-selection.ts, tests/face-selection.test.mjs |
+| U11.2 | UI-005 | - | src/components/PhotoViewer.tsx, src/index.css, tests/viewer-context-menu.test.mjs |
+| U11.3 | IDX-005 | - | crates/geo |
+| U11.4 | AI-004, AI-006 | - | worker/distribution |
+| U11.21 | IDX-011 | - | crates/indexer/src/resume.rs, crates/indexer/tests/resume.rs, crates/indexer/tests/batches.rs |
+| U11.22 | IDX-006 | - | crates/indexer/src/decode.rs, crates/indexer/src/decode/raw.rs, crates/indexer/tests/raw.rs, crates/indexer/tests/decode.rs |
+| U11.23 | IDX-006, CAT-009 | - | crates/indexer/src/phash.rs, crates/indexer/tests/phash.rs |
+| U11.5 | INT-005 | contrat-visages | crates/catalog/src, crates/catalog/tests, src-tauri/src/gallery.rs, src-tauri/src/library_tests.rs, src/face-detection.ts |
+| U11.6 | U11.1, U11.2 | - | src/components/UnknownFaceGroups.tsx, src/components/FaceCard.tsx, src/components/PhotoViewer.tsx, tests/unknown-face-groups.test.mjs |
+| U11.7 | U11.5, U11.1 | - | src/components/FaceBulkActionBar.tsx, src/components/PersonCombobox.tsx, tests/face-bulk-action-bar.test.mjs |
+| U11.8 | U11.6, U11.7 | - | src/components/PeopleRail.tsx, src/components/FaceReview.tsx, tests/people-rail.test.mjs |
+| U11.9 | U11.5, U11.1, U11.7 | - | src/components/FaceReview.tsx, src/components/FaceReviewGrid.tsx, tests/face-review-grid.test.mjs |
+| U11.25 | U11.24, U11.14, U11.18 | - | src/components/PhotoViewer.tsx, src/components/PhotoMetadata.tsx, src/index.css, tests/viewer-panel.test.mjs |
+| U11.26 | U11.24, AI-011 | - | src/components/PerformanceSettings.tsx, src/components/IndexingDashboard.tsx, tests/indexing-dashboard.test.mjs |
 
-Sur l’audit U06, U06.5, U06.6 et U06.9 peuvent démarrer ensemble. U06.7 et U06.8 se succèdent car ils partagent la galerie et le parcours d’import. Le refactoring transversal U06.10 reste séquentiel. Sur U07, l’encodeur de texte et la matrice CPU sont préparés séparément. Le raccordement au catalogue, au worker et à la galerie est un lot séquentiel.
+Sur l’audit U06, U06.5, U06.6 et U06.9 peuvent démarrer ensemble. U06.7 et U06.8 se succèdent car ils partagent la galerie et le parcours d’import. Le refactoring transversal U06.10 reste séquentiel. Sur U07, l’encodeur de texte, la matrice CPU et la qualification des scènes pour U08 peuvent être préparés ensemble. Le raccordement au catalogue, au worker et à la galerie est un lot séquentiel.
 
-Depuis la racine, `pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1 -Parallele -Simulation` affiche la vague proposée. Retirer `-Simulation` pour l’exécuter. Le lanceur crée une branche et un worktree par proposition depuis un checkout propre, attend les contrôles ciblés et écarte les commits hors périmètre. Une seule session A0 revoit et intègre ensuite les changements, puis publie les preuves sur la branche de départ. Le [contrat du lanceur](../requirements/lanceur-plan-unique.md) décrit les limites et la reprise.
+Depuis la racine, `pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1 -Parallele -Simulation` affiche la vague proposée. Retirer `-Simulation` pour l’exécuter. Le lanceur crée une branche et un worktree par proposition depuis un checkout propre, attend les contrôles ciblés et écarte les commits hors périmètre. Une seule session A0 revoit et intègre ensuite les changements, traite l’objectif prioritaire encore ouvert et publie les preuves par jalon sur la branche de départ. Le [contrat du lanceur](../requirements/lanceur-plan-unique.md) décrit les limites et la reprise.
+
+Sur U11, le moteur de sélection, le menu de la visionneuse et la normalisation GPS peuvent partir ensemble. Le runtime de distribution, la reprise d’indexation, le décodage RAW et le calcul d’empreintes perceptuelles fournissent d’autres préparations indépendantes dès qu’un créneau se libère. La grille des inconnus et la barre d’action peuvent ensuite être préparées simultanément une fois leurs prérequis validés. FB-05 et FB-06 partagent `FaceReview.tsx` et passent dans des vagues distinctes. Les raccordements et les recettes intégrées restent sous la responsabilité d’A0.
 
 ## Prérequis des lots séquentiels
 
@@ -83,3 +100,21 @@ Ces lots restent séquentiels. Leurs prérequis déclarés permettent au lanceur
 |---|---|
 | U06.3 | FAC-006, FAC-011 |
 | U07.3 | U07.1, U07.2 |
+| U08.1 | U07.3, U07.4, OBJ-007 |
+| U09.1 | OBJ-007 |
+| U09.2 | U09.1 |
+| U09.3 | U09.2, U07.3 |
+| U11.10 | U11.6, U11.7, U11.8, U11.9 |
+| U11.11 | U11.10 |
+| U11.12 | U11.2, ANN-003, ANN-004 |
+| U11.13 | U11.2, U11.6, INT-005, INT-006 |
+| U11.14 | U11.12, U11.13 |
+| U11.15 | - |
+| U11.16 | U11.15 |
+| U11.17 | U11.16 |
+| U11.18 | U11.17 |
+| U11.24 | - |
+| U11.27 | U11.24, U11.25, U11.26, U11.18 |
+| U11.28 | - |
+| U11.19 | U11.11, U11.14, U11.18, U11.27, U11.28, INT-011 |
+| U11.20 | U11.3, U11.4, U11.19, U11.21, U11.22, U11.23, CAT-010, FAC-013, INT-013, DIST-010 |

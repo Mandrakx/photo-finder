@@ -1,5 +1,7 @@
 # Plan de couverture UX après intégration
 
+Le lanceur suit [U11.24 à U11.28 et U11.19](plan-action-unique.md#solde-de-livraison). Les critères et recettes ci-dessous servent à valider ces lots.
+
 **Statut** — À faire · actualisé le 19 décembre 2026
 
 **Plan parent :** [Look & Feel](look-and-feel-plan.md) · **Suivi produit :** [Visages et personnes](plan-visages.md)

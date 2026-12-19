@@ -2,20 +2,24 @@
 
 Le [plan d’action unique](plan-action-unique.md#état-au-19-décembre-2026) donne l’état actuel, le prochain critère et les principales fonctionnalités restantes. Pour afficher le prochain lot sans lancer de session, exécuter `pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1 -Simulation` depuis la racine.
 
-Le [plan d’implémentation parallèle](implementation-parallele.md) répartit toutes les fiches V1 ouvertes, propose trois voies de démarrage et indique où leurs travaux se rejoignent.
+Le [plan d’implémentation parallèle](implementation-parallele.md) répartit toutes les fiches V1 ouvertes, propose trois voies de démarrage et indique où leurs travaux se rejoignent. Le [rapport de couverture](revue-couverture-exigences.md) relie les exigences, les recettes et les lots réellement lus par le lanceur.
 
 ```powershell
 pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1 -Parallele -Simulation
 pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1 -Parallele
 ```
 
-Le mode parallèle prépare jusqu’à trois lots compatibles en worktrees isolés. Le checkout de départ doit être propre pour une vague réelle. Une seule session A0 revoit et intègre les propositions. La commande de pause reste `-Pause` et la reprise parallèle utilise `-Parallele -Reprendre`.
+Le mode parallèle prépare jusqu’à trois lots compatibles en worktrees isolés et peut remplir la vague avec des lots indépendants des jalons suivants. Le checkout de départ doit être propre pour une vague réelle. Une seule session A0 revoit et intègre les propositions. La commande de pause reste `-Pause` et la reprise parallèle utilise `-Parallele -Reprendre`.
 
-## Lanceurs spécialisés
+## Plans spécialisés
 
 Le [plan du menu contextuel de la visionneuse](plan-menu-contextuel-visionneuse.md) détaille les travaux ouverts pour les favoris, les albums et l’identification sur la photo active.
 
 Le [plan d’association rapide et en masse des visages](plan-association-rapide-visages.md) détaille la refonte ergonomique de l’écran Personnes (sélection par balayage/lasso, barre flottante, rail latéral drag & drop et grille « À vérifier »).
+
+## Lanceurs spécialisés
+
+La série `lancer-tous-les-plans.ps1` enchaîne les lanceurs historiques. Les vagues de la table ci-dessus sont exécutées par `lancer-plan-unique.ps1 -Parallele`.
 
 Pour enchaîner des jalons avec un contexte neuf, lancer depuis un terminal PowerShell 7 externe la commande suivante. [Guide du lanceur long](lancement-long.md) · [TODO parallèle](todo-priorites.md)
 

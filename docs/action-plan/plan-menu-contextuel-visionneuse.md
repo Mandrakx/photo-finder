@@ -1,5 +1,7 @@
 # Menu contextuel de la visionneuse
 
+Le lanceur suit [U11.2 et U11.12 à U11.14](plan-action-unique.md#solde-de-livraison). Les critères et recettes ci-dessous servent à valider ces lots.
+
 Ce plan couvre les critères ajoutés à [REQ-UI-003](../requirements/08-user-interface/photo-viewer.md) et à [REQ-ANN-003](../requirements/07-annotations/ratings-and-favorites.md). Il s’appuie sur la visionneuse existante et le catalogue des [albums virtuels](../requirements/07-annotations/albums.md).
 
 ## Point de départ

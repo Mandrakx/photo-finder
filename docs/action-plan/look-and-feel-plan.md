@@ -1,5 +1,7 @@
 # Plan d’implémentation — Amélioration du Look & Feel
 
+Le lanceur suit [U11.24 à U11.28 et U11.19](plan-action-unique.md#solde-de-livraison). Les critères et recettes ci-dessous servent à valider ces lots.
+
 **Suivi après intégration.** Les lots P0 à P3 ont été intégrés à `main` le 18 décembre 2026 (`ecf1e2d` à `3f26cf1`). Leur présence dans Git ne vaut pas recette UX. Le conflit de P2 a conservé la détection des visages déjà présente dans la visionneuse. La refonte P2.2 a ensuite été appliquée à cette version (`2a77537` à `4c005cb`) : commandes en trois groupes, panneau latéral unique Métadonnées / Objets détectés / Visages et mise en évidence des zones depuis la liste. La branche `task/look-and-feel` est ainsi entièrement reprise. Voir le [plan de couverture UX](ux-coverage-plan.md), qui inclut aussi les changements récents de détection des visages et la future interface AI-011.
 
 Plan d’action priorisé sous forme de TO-DO détaillée pour moderniser l’interface de **Photo Finder** tout en préservant l’accessibilité clavier ([REQ-NFR-006](../requirements/11-non-functional/accessibility.md)), le thème sombre ([REQ-UI-001](../requirements/08-user-interface/application-layout.md)) et l’intégrité stricte des originaux ([REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) — aucun impact sur les fichiers sources, modifications exclusivement frontend dans `src/`).

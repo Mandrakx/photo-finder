@@ -21,7 +21,7 @@ Les suggestions de lieu pour les photos sans GPS restent en V2. La [revue des li
 
 ## Exécution et suivi
 
-- [Travaux ouverts sur le menu contextuel de la visionneuse](plan-menu-contextuel-visionneuse.md)
+- [Revue des exigences et des lots du lanceur](revue-couverture-exigences.md)
 
 Pour préparer les lots indépendants dans des worktrees distincts, ajouter `-Parallele` à la commande de lancement. Combiner avec `-Simulation` pour voir la sélection. Le lanceur lit les [réservations exécutables](implementation-parallele.md#lots-exécutables-par-le-lanceur) du plan parallèle et confie la revue et l’intégration à une seule session A0.
 
@@ -559,8 +559,10 @@ Le lanceur traite U00 avant les autres jalons. Inscrire ici les corrections prio
 - [ ] **U07 — Retrouver une photo par une phrase sans annotation (VIS-01 à VIS-04).** Réutiliser les sessions d’inférence, indexer les images existantes et importées par révision, encoder la requête française sur CPU et raccorder le classement à la galerie. Retrouver « plage au coucher du soleil » parmi les dix premiers, avec témoins, puis recommencer après redémarrage.
   - [ ] **U07.1** Qualifier côté worker l’encodage CPU d’une phrase française dans la génération SigLIP compatible avec les images (SRC-003). Comparer la sortie et la dimension à la référence et vérifier la limite de jetons.
   - [ ] **U07.2** Préparer côté moteur de recherche la matrice CPU exacte et la vérifier sur des vecteurs de la génération compatible (SRC-004). Couvrir les égalités, les mises à jour et l’exclusion des générations incompatibles.
+  - [ ] **U07.4** Préparer côté worker la qualification des scènes pour VIS-06 et OBJ-005 sur copies indépendantes. Comparer les formulations et les seuils, mesurer erreurs et abstentions, puis consigner un seuil qualifié ou les limites observées.
   - [ ] **U07.3** Raccorder les sessions persistantes, la publication des images par révision et le classement texte–image à la galerie (VIS-01 à VIS-04). Raccorder les critères de `photo-finder-search` nécessaires et programmer les encodages d’image par révision. Rejouer la recette WebView2 de la plage au coucher du soleil, y compris après redémarrage et pendant une indexation.
 - [ ] **U08 — Compléter les tags à partir des objets et scènes détectés (VIS-05 à VIS-07).** Vérifier le runtime RT-DETR depuis le lancement ordinaire, réutiliser OBJ-001 à OBJ-004, qualifier les scènes puis livrer OBJ-005 à OBJ-007. Deux chiens doivent donner deux cadres et un mot-clé. Vérifier provenance, abstention, recherche par tag exact et persistance des corrections sans altérer les tags importés ou personnels.
+  - [ ] **U08.1** Raccorder et qualifier les tags publiés dans la galerie. Vérifier deux régions pour deux chiens, un seul mot-clé exact, l’abstention pour un score faible et la persistance du rejet après redémarrage puis réanalyse.
 - [ ] **U09 — Décrire la scène par IA et rechercher dans sa description (VIS-08 et VIS-09).** Rendre le texte généré recherchable avec les tags, les personnes confirmées et les autres critères.
   - [ ] **U09.1** Qualifier sur copies indépendantes un modèle IA local qui décrit en français un détail visible absent des tags (OBJ-008). Comparer au gabarit et mesurer la fidélité, le français, le débit et les ressources.
   - [ ] **U09.2** Raccorder le module de description aux imports et au fonds existant (OBJ-008, INT-015). Publier la description active et sa provenance. Vérifier sa recherche en plein texte, la correction, le rejet et la reprise.
@@ -571,7 +573,34 @@ Le lanceur traite U00 avant les autres jalons. Inscrire ici les corrections prio
 ## Solde de livraison
 
 - [ ] **U11 — Solder les tâches V1 et les recettes d’usage restantes.** Inventorier les fiches ouvertes du [plan V1](implementation-plan.md), les incidents ouverts, les actions restantes du [plan interface](look-and-feel-plan.md) et les cinq lots du [plan de couverture UX](ux-coverage-plan.md). Dédupliquer par identifiant, suivre les [dépendances](dependencies.md) et le [registre](agent-coordination.md). Traiter import, catalogue, exploitation, interface, qualification et distribution selon leurs fiches restantes. Rapprocher compteurs, preuves et cases après revue. Clôturer lorsque les critères de livraison V1 et les recettes UX applicables sont validés. Respecter les reports formels du projet, dont les suggestions de lieu sans GPS en V2.
-  - Raccorder `photo-finder-admin` aux diagnostics, `photo-finder-models` à l’acquisition des modèles et les localités et limites de `photo-finder-geo` aux parcours V1 qui utilisent une position GPS.
+  - [ ] **U11.1** Réaliser [FB-02](plan-association-rapide-visages.md#fb-02--moteur-de-sélection-fluide-à-la-souris-et-au-clavier). Tester la sélection au clavier et à la souris sur groupes et visages isolés, avec le compte de photos distinctes.
+  - [ ] **U11.2** Réaliser [VC-01](plan-menu-contextuel-visionneuse.md#vc-01--ouvrir-et-fermer-le-menu). Tester le positionnement aux bords, le clavier et la conservation de la photo et du zoom.
+  - [ ] **U11.3** Solder GEO-001 dans le module de géographie. Tester les hémisphères, les bornes, les champs invalides et l’absence de GPS. Le raccordement Tauri, si nécessaire, se fait à l’intégration.
+  - [ ] **U11.4** Solder DIST-004 côté distribution. Préparer et vérifier le runtime Python embarqué, puis qualifier son démarrage sur Windows sans Python système à l’intégration.
+  - [ ] **U11.21** Préparer IDX-013 côté indexeur. Vérifier sur données synthétiques les points de reprise et l’absence de rejeu d’un lot validé. Qualifier ensuite le raccordement des commandes et du suivi Tauri à l’intégration.
+  - [ ] **U11.22** Préparer IDX-008 côté décodeur. Vérifier la priorité à l’aperçu RAW intégré, le repli de décodage et le signalement d’un format indisponible. Réserver les dépendances partagées à l’intégration.
+  - [ ] **U11.23** Préparer IDX-015 côté indexeur. Vérifier l’empreinte sur versions redimensionnées, recompressées et orientées, et distinguer un échec du décodage d’une empreinte absente. Qualifier le stockage dérivé à l’intégration.
+  - [ ] **U11.5** Réaliser FB-01. Vérifier les coordonnées par visage et les mutations en masse idempotentes, y compris le retour arrière atomique.
+  - [ ] **U11.6** Réaliser FB-03. Vérifier la sélection transversale et l’aperçu au clavier et à la souris, en préservant les portraits de la visionneuse.
+  - [ ] **U11.7** Réaliser FB-04. Tester la recherche de personnes, l’association à une fiche existante et la création atomique depuis le lot sélectionné.
+  - [ ] **U11.8** Réaliser FB-05. Tester le glisser-déposer et le pinceau d’identité sur plusieurs groupes, avec confirmation explicite.
+  - [ ] **U11.9** Réaliser FB-06. Tester confirmation, réattribution et rejet en masse dans « À vérifier ».
+  - [ ] **U11.10** Réaliser FB-07. Tester l’annulation, le clavier, les annonces accessibles et la position de défilement dans les deux grilles.
+  - [ ] **U11.11** Exécuter FB-08. Qualifier [REQ-UI-009](../requirements/08-user-interface/face-bulk-association.md) dans Windows sur copies isolées, avec redémarrage et comparaison du manifeste.
+  - [ ] **U11.12** Réaliser VC-02 et VC-03. Tester favori et album, en conservant la note initiale, puis vérifier annulation et persistance.
+  - [ ] **U11.13** Réaliser VC-04 et VC-05. Tester l’identification manuelle et depuis une région détectée, avec retour à la même photo.
+  - [ ] **U11.14** Exécuter VC-06 dans Windows sur copies isolées et réunir les preuves des actions du menu, de leur persistance et du manifeste.
+  - [ ] **U11.15** Exécuter VIG-01. Établir le relevé Windows initial dans Dossiers et Recherche avec 1 000 images synthétiques, et conserver les mesures de lecture, de peinture et de mémoire.
+  - [ ] **U11.16** Réaliser VIG-02 à VIG-04 sur le chargeur et la grille. Vérifier lectures partagées, retour chaud, éviction et fraîcheur après changement de révision.
+  - [ ] **U11.17** Réaliser VIG-05 et appliquer la décision VIG-06 selon les traces. Consigner le gain, le coût mémoire et toute décision de conserver le moteur.
+  - [ ] **U11.18** Exécuter VIG-07. Comparer les passages Windows à VIG-01 et vérifier clavier, redimensionnement, disponibilité et mémoire.
+  - [ ] **U11.24** Réaliser UX-COV-01. Inventorier les surfaces et relier leurs écarts aux composants et au plan Look & Feel.
+  - [ ] **U11.25** Réaliser UX-COV-02. Qualifier le panneau unifié de la visionneuse au clavier et à faible largeur, avec les cadres et leur sélection conservés.
+  - [ ] **U11.26** Réaliser UX-COV-03. Vérifier les réglages de planification et les états des travaux, y compris la restauration après redémarrage.
+  - [ ] **U11.27** Réaliser UX-COV-04 et les correctifs Look & Feel des autres surfaces. Vérifier la lisibilité et la restitution du focus dans Dossiers, Galerie et Recherche.
+  - [ ] **U11.28** Réaliser UX-COV-05. Vérifier que le lanceur Look & Feel distingue travail committé, résultat intégré et recette acquise en simulation et lors d’une reprise.
+  - [ ] **U11.19** Exécuter la recette globale Look & Feel et couverture UX. Réutiliser les preuves VIG, VC et FB, et vérifier les parcours Windows de référence, l’accessibilité et l’intégrité des copies.
+  - [ ] **U11.20** Revoir la livraison V1. Rapprocher les preuves de CAT-010, FAC-013, INT-013 et DIST-010 ainsi que les recettes U11.11, U11.14, U11.18 et U11.19. Vérifier la couverture par exigence dans QA-015 et consigner les décisions de livraison et les écarts.
   - **Actualisation automatique des dossiers sélectionnés.** Livrer le parcours local puis le parcours réseau de [IDX-014](implementation-plan.md#idx-014). Surveiller les branches choisies pendant l’exécution, rattraper les changements au démarrage et déclencher des vérifications périodiques sur les sources réseau. Réutiliser l’indexation incrémentale IDX-011 et la reprise IDX-013. Le parcours local peut être réalisé et qualifié pendant que le raccordement SMB et la reprise IDX-012 restent ouverts.
   - **Recette dans l’application.** Choisir une branche et en exclure une autre. Ajouter, remplacer, renommer et retirer des fichiers de recette depuis l’extérieur de l’application. Vérifier la mise à jour de la galerie sans cliquer sur « Indexer la sélection ». Rejouer après un arrêt et lors du retour d’un NAS de test. Vérifier l’absence de doublon et de retrait de fiches pendant la coupure, la conservation des annotations et un nouveau passage sans réanalyse des fichiers inchangés. [INT-001](implementation-plan.md#int-001)
 - [ ] **U12 — Évaluer les enrichissements visuels P2 (VIS-12 à VIS-14).** Mesurer le gain des recadrages sur petits sujets et des descriptions enrichies à la demande, puis évaluer les catégories personnalisées lorsque les corrections sont suffisantes. Consigner pour chaque option la décision et ses mesures, ou la dépendance encore manquante. [Protocole P2](recherche-visuelle.md)
