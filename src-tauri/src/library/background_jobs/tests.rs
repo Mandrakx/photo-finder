@@ -1068,6 +1068,22 @@ fn cuda_adopts_schedule_edit_while_face_job_stays_paused() {
         waiting_search.as_millis(), active_search.as_millis()
     );
 
+    if std::env::var_os("PHOTO_FINDER_OBSERVE_CUDA_RELEASE").is_some() {
+        eprintln!("cuda_second_batch_waiting");
+        let (send, receive) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let mut line = String::new();
+            std::io::stdin().read_line(&mut line).unwrap();
+            let _ = send.send(line);
+        });
+        assert_eq!(receive.recv_timeout(timeout).unwrap().trim(), "resume");
+        eprintln!(
+            "release_confirmed_after_suspend_request_ms={} after_first_checkpoint_ms={}",
+            suspend_requested.elapsed().as_millis(),
+            finished_at.elapsed().as_millis()
+        );
+    }
+
     open_schedule();
     assert_eq!(
         published.recv_timeout(timeout).unwrap().0.state,

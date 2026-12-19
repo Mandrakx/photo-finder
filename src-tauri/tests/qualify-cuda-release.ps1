@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 param(
     [Parameter(Mandatory)][string]$TestBinary,
     [Parameter(Mandatory)][string]$CudaPython
@@ -19,23 +20,57 @@ function Get-DedicatedBytes([int]$WorkerId) {
 }
 
 $peak = @{}
-$previous = $env:PHOTO_FINDER_GPU_TEST_PYTHON
+$info = [Diagnostics.ProcessStartInfo]::new($binary)
+$info.UseShellExecute = $false
+$info.CreateNoWindow = $true
+$info.RedirectStandardInput = $true
+$info.RedirectStandardError = $true
+$info.Environment['PHOTO_FINDER_GPU_TEST_PYTHON'] = $python
+$info.Environment['PHOTO_FINDER_OBSERVE_CUDA_RELEASE'] = '1'
+foreach ($arg in '--ignored','--exact',$test,'--nocapture') { $info.ArgumentList.Add($arg) }
+
+$run = [Diagnostics.Process]::Start($info)
+$confirmed = $false
+$clock = [Diagnostics.Stopwatch]::StartNew()
 try {
-    $env:PHOTO_FINDER_GPU_TEST_PYTHON = $python
-    $run = Start-Process -FilePath $binary -ArgumentList '--ignored','--exact',$test `
-        -PassThru -WindowStyle Hidden
+    $line = $run.StandardError.ReadLineAsync()
     while (!$run.HasExited) {
+        if ($clock.Elapsed.TotalSeconds -gt 90) { throw 'Délai de recette CUDA dépassé.' }
         $workers = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($run.Id) AND Name = 'python.exe'"
         foreach ($worker in $workers) {
             if ($worker.ExecutablePath -ne $python) { continue }
             $id = [int]$worker.ProcessId
             $peak[$id] = [Math]::Max([long]$peak[$id], (Get-DedicatedBytes $id))
         }
+        while ($line.IsCompleted) {
+            $message = $line.GetAwaiter().GetResult()
+            if ($null -eq $message) { break }
+            Write-Output $message
+            if ($message -eq 'cuda_second_batch_waiting') {
+                if ($peak.Count -ne 1) { throw 'Un seul processus CUDA attendu avant reprise.' }
+                $first = @($peak.Keys)[0]
+                if ($peak[$first] -le 0) { throw 'Aucune allocation dédiée observée avant suspension.' }
+                $wait = [Diagnostics.Stopwatch]::StartNew()
+                while ((Get-DedicatedBytes $first) -ne 0) {
+                    if ($wait.Elapsed.TotalSeconds -gt 5) { throw 'Mémoire CUDA encore attribuée pendant la suspension.' }
+                    Start-Sleep -Milliseconds 50
+                }
+                Write-Output "pid=$first while_second_waits_dedicated_bytes=0"
+                $confirmed = $true
+                $run.StandardInput.WriteLine('resume')
+            }
+            $line = $run.StandardError.ReadLineAsync()
+        }
         Start-Sleep -Milliseconds 50
     }
+    $last = $line.GetAwaiter().GetResult()
+    if ($last) { Write-Output $last }
+    Write-Output $run.StandardError.ReadToEnd()
     if ($run.ExitCode -ne 0) { throw "Échec de la recette CUDA (code $($run.ExitCode))" }
+    if (!$confirmed) { throw 'Restitution entre lots non observée.' }
 } finally {
-    $env:PHOTO_FINDER_GPU_TEST_PYTHON = $previous
+    if (!$run.HasExited) { $run.Kill($true) }
+    $run.Dispose()
 }
 
 if ($peak.Count -ne 2) { throw "Deux processus de lot attendus, $($peak.Count) observé(s)." }
