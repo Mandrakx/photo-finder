@@ -1,7 +1,7 @@
 //! Point de reprise : le dernier lot validé survit à l’arrêt, la reprise ne le rejoue pas.
 //! Écrit uniquement dans le dossier applicatif fourni, jamais dans les sources.
 
-use std::fs;
+use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -17,6 +17,11 @@ struct Stored {
 }
 
 #[derive(Debug)]
+/// Point de reprise d’un seul travail actif dans un profil applicatif.
+///
+/// L’appelant sérialise les traitements et écritures pour ce profil. Pour un
+/// même identifiant de travail, l’ordre des éléments et la taille des lots
+/// doivent rester stables entre deux ouvertures.
 pub struct ResumePoint {
     path: PathBuf,
     job_id: String,
@@ -44,14 +49,28 @@ impl ResumePoint {
         self.validated
     }
 
-    /// Valide le lot `batch` (écriture atomique : fichier temporaire puis renommage).
+    /// Valide le prochain lot après publication de ses résultats.
+    ///
+    /// Une validation répétée laisse le point intact. Un saut est refusé pour
+    /// que tous les lots précédant le point de reprise aient été validés.
     pub fn commit(&mut self, batch: usize) -> io::Result<()> {
+        if batch < self.validated {
+            return Ok(());
+        }
+        let validated = batch
+            .checked_add(1)
+            .filter(|_| batch == self.validated)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Lot hors séquence."))?;
         let stored = Stored {
             job_id: self.job_id.clone(),
-            validated: batch + 1,
+            validated,
         };
         let tmp = self.path.with_extension("json.tmp");
-        fs::write(&tmp, serde_json::to_vec(&stored).map_err(io::Error::other)?)?;
+        {
+            let file = File::create(&tmp)?;
+            serde_json::to_writer(&file, &stored).map_err(io::Error::other)?;
+            file.sync_all()?;
+        }
         fs::rename(&tmp, &self.path)?;
         self.validated = stored.validated;
         Ok(())
@@ -69,6 +88,8 @@ impl ResumePoint {
 /// Traite `items` par lots de `batch_size`, en reprenant après le dernier lot validé.
 /// `stop` est consulté avant chaque lot (arrêt/pause coopératif) ; le lot en cours va à son terme.
 /// Le point de reprise est enregistré après chaque lot traité sans erreur.
+/// Si la publication du lot réussit mais que son point de reprise ne peut pas
+/// être enregistré, le lot reste à traiter. La publication doit donc être idempotente.
 /// Rend le nombre de lots traités pendant cet appel.
 pub fn process_in_batches<T>(
     items: &[T],
@@ -78,10 +99,8 @@ pub fn process_in_batches<T>(
     mut process: impl FnMut(&[T]) -> io::Result<()>,
 ) -> io::Result<usize> {
     let mut processed = 0;
-    for (index, batch) in point
-        .pending(items.chunks(batch_size.max(1)))
-        .collect::<Vec<_>>()
-    {
+    let first = point.next_batch();
+    for (index, batch) in items.chunks(batch_size.max(1)).enumerate().skip(first) {
         if stop() {
             break;
         }
