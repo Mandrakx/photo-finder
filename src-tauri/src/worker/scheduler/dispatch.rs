@@ -46,7 +46,7 @@ impl BackgroundWake {
 
 /// Owns the wait loop for a single background consumer. The owner supplies a
 /// fresh local clock reading and performs at most one bounded batch per step.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct BackgroundDispatcher(Arc<Signal>);
 
 impl BackgroundDispatcher {
@@ -72,6 +72,17 @@ impl BackgroundDispatcher {
             };
         }
         Ok(())
+    }
+
+    /// Waits for `delay` without reacting to notifications. Returns false once stopped.
+    pub fn rest(&self, delay: Duration) -> bool {
+        let state = self.0.state.lock().unwrap();
+        let (state, _) = self
+            .0
+            .changed
+            .wait_timeout_while(state, delay, |state| !state.stopped)
+            .unwrap();
+        !state.stopped
     }
 
     fn wait(&self, delay: Option<Duration>) -> bool {

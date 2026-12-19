@@ -284,7 +284,7 @@ impl Library {
             .map_err(|error| match error {
                 std::sync::TryLockError::WouldBlock => io::ErrorKind::WouldBlock.into(),
                 std::sync::TryLockError::Poisoned(_) => {
-                    io::Error::other("RÃ©partiteur indisponible.")
+                    io::Error::other("Répartiteur indisponible.")
                 }
             })?;
         let mut reader = self.reader()?;

@@ -167,6 +167,11 @@ export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRe
     setFailed(false);
     let request = 0;
     let unsubscribe: (() => void) | undefined;
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    // Matching publishes every 128 scores; reload at most once per second.
+    function scheduleRefresh() {
+      pending ??= setTimeout(() => { pending = undefined; if (active) void refresh(); }, 1000);
+    }
     async function refresh() {
       const current = ++request;
       try {
@@ -180,12 +185,12 @@ export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRe
       }
     }
     // Subscribe before reading so a publication during initial loading is observed.
-    void listen('face_match_published', () => { if (active) void refresh(); }).then(stop => {
+    void listen('face_match_published', scheduleRefresh).then(stop => {
       if (!active) return stop();
       unsubscribe = stop;
       void refresh();
     }, () => { if (active) void refresh(); });
-    return () => { active = false; unsubscribe?.(); };
+    return () => { active = false; clearTimeout(pending); unsubscribe?.(); };
   }, [revision, importRevision, viewing]);
 
   useEffect(() => {
