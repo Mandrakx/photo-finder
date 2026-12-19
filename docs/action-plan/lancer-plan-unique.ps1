@@ -13,6 +13,8 @@ param(
     [Parameter(ParameterSetName='Execution')][switch]$Reprendre,
     [Parameter(ParameterSetName='Simulation')]
     [Parameter(ParameterSetName='Execution')][switch]$Parallele,
+    [Parameter(ParameterSetName='Simulation')]
+    [Parameter(ParameterSetName='Execution')][string]$RuntimeModeles,
     [ValidateSet('auto','low','medium','high')][string]$Effort = 'auto',
     [ValidateSet('codex','claude')][string]$Moteur = 'codex',
     [string]$Modele
@@ -62,6 +64,79 @@ function Get-ValidatedResults([string]$Id) {
 . (Join-Path $PSScriptRoot 'contexte-lot.ps1')
 if ($Parallele) { . (Join-Path $PSScriptRoot 'contexte-parallele.ps1') }
 $logs = Join-Path $repo 'target/plan-unique'
+$modelRuntime = if ($RuntimeModeles) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($RuntimeModeles) }
+    else { Join-Path $logs 'modeles-u06.2/worker-runtime' }
+
+function Get-ModelPrerequisiteErrors([string]$LotId) {
+    if ($LotId -ne 'U06.2') { return }
+    if ((Split-Path $modelRuntime -Leaf) -ne 'worker-runtime') {
+        'Le répertoire du runtime doit se nommer worker-runtime.'
+        return
+    }
+    $models = [ordered]@{ scrfd = 'SCRFD (det_10g.onnx ou équivalent)'; arcface = 'ArcFace (w600k_r50.onnx ou équivalent)' }
+    $manifestPath = Join-Path $modelRuntime 'modeles-recette.json'
+    $errors = @(
+        foreach ($kind in $models.Keys) {
+            if (!(Test-Path -LiteralPath (Join-Path $modelRuntime "$kind/model.onnx") -PathType Leaf)) {
+                "Modèle $($models[$kind]) absent : $kind/model.onnx."
+            }
+        }
+        foreach ($file in 'python.exe','yunet/model.onnx','modeles-recette.json') {
+            if (!(Test-Path -LiteralPath (Join-Path $modelRuntime $file) -PathType Leaf)) { "Fichier absent : $file." }
+        }
+    )
+    if ($errors.Count) { return $errors }
+
+    try { $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable }
+    catch { return "Manifeste illisible : $manifestPath. $($_.Exception.Message)" }
+    $errors = @(
+        foreach ($kind in $models.Keys) {
+            $entry = if ($manifest -is [System.Collections.IDictionary]) { $manifest[$kind] }
+            if ($entry -isnot [System.Collections.IDictionary] -or $entry.sha256 -isnot [string] -or
+                $entry.sha256 -notmatch '^[0-9a-f]{64}$' -or $entry.provenance -isnot [string] -or
+                [string]::IsNullOrWhiteSpace($entry.provenance) -or $entry.usage -isnot [string] -or
+                [string]::IsNullOrWhiteSpace($entry.usage)) {
+                "Entrée $kind incomplète dans modeles-recette.json (sha256, provenance, usage)."
+                continue
+            }
+            $actual = (Get-FileHash -LiteralPath (Join-Path $modelRuntime "$kind/model.onnx") -ErrorAction Stop).Hash
+            $fixture = Join-Path $repo "worker/faces/fixtures/${kind}_rgb_probe.onnx"
+            if ((Test-Path -LiteralPath $fixture -PathType Leaf) -and $actual -eq (Get-FileHash -LiteralPath $fixture).Hash) {
+                "Modèle $kind synthétique : un modèle entraîné est requis."
+            } elseif ($actual -ne $entry.sha256) {
+                "SHA-256 différent du manifeste pour $kind/model.onnx."
+            }
+        }
+    )
+    if ($errors.Count) { return $errors }
+
+    $probe = @'
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+runtime = Path(sys.argv[1])
+sys.path.insert(0, str(runtime / "worker"))
+from PIL import Image, ImageDraw
+from faces.stdio_scrfd import ScrfdDetector
+from faces.stdio_arcface import ArcFaceEncoder, TEMPLATE
+
+with Image.new("RGB", (112, 112), (63, 117, 153)) as image:
+    ImageDraw.Draw(image).rectangle((25, 30, 82, 91), fill=(190, 132, 93))
+    item = SimpleNamespace(input_ref="probe", item_id="probe")
+    detector = ScrfdDetector(runtime / "scrfd/model.onnx", "probe", image)
+    detector.infer_batch("scrfd", "", [item])
+    points = [[x / 112, y / 112] for x, y in TEMPLATE]
+    encoder = ArcFaceEncoder(runtime / "arcface/model.onnx", "probe", image, {"probe": points})
+    result = encoder.infer_batch("arcface", "", [item])["probe"]
+    if not isinstance(result, dict) or "embedding" not in result:
+        raise ValueError("ArcFace doit produire 512 composantes finies et un vecteur non nul.")
+'@ | & (Join-Path $modelRuntime 'python.exe') -B - $modelRuntime 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        "Vérification Python/OpenCV des modèles échouée (code $LASTEXITCODE). $($probe -join ' ')"
+    }
+}
+
 $pauseFile = Join-Path $logs 'pause'
 $stopFile = Join-Path $logs 'arret'
 . (Join-Path $PSScriptRoot 'pilotage-plan-unique.ps1')
@@ -109,7 +184,13 @@ if ($Simulation) {
                 foreach ($lot in $batch) { Write-Output ("  {0} · {1}" -f $lot.Id, ($lot.Paths -join ', ')) }
             } else { Write-Output 'Lot séquentiel : aucune vague compatible déclarée.' }
         }
-        Get-LotBrief $id
+        $brief = Get-LotBrief $id
+        if ($brief.id -eq 'U06.2') {
+            $issues = @(Get-ModelPrerequisiteErrors $brief.id)
+            if ($issues.Count) { Write-Output "U06.2 bloqué · $modelRuntime"; $issues }
+            else { Write-Output "U06.2 · modèles vérifiés dans $modelRuntime" }
+        }
+        $brief
     }
     return
 }
@@ -189,10 +270,19 @@ try {
         Invoke-PlanRequests
         $id = $pending[0].Matches[0].Groups['id'].Value
         $before = @(Get-ValidatedResults $id)
-        $report = Join-Path $logs ("{0}-{1}-{2}.md" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'), $PID, $id)
         $brief = Get-LotBrief $id
         $lotId = $brief.id
         $planState.revision = $brief.revision
+        $phase = 'prerequis'
+        $report = $outPath = $errPath = $exitCode = $null
+        $issues = @(Get-ModelPrerequisiteErrors $lotId)
+        if ($issues.Count) { throw "Prérequis de $lotId non satisfaits dans $modelRuntime`n$($issues -join "`n")" }
+        $modelBrief = ''
+        if ($lotId -eq 'U06.2') {
+            Write-Output "U06.2 · modèles vérifiés dans $modelRuntime"
+            $modelBrief = "Runtime local des modèles U06.2 vérifié : $modelRuntime. Utilise des copies annotées adaptées aux poids entraînés."
+        }
+        $report = Join-Path $logs ("{0}-{1}-{2}.md" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'), $PID, $id)
         $parallelBrief = ''
         $rejectedBrief = ''
         if ($Parallele) {
@@ -228,6 +318,7 @@ Tu es seul à intégrer. Lis le diff et utilise le rapport comme preuve à véri
 Tu es A0. Livre le résultat observable ci-dessous en une session, de la modification aux tests et à l’intégration locale sur main. Respecte AGENTS.md, les prérequis, le budget et les réservations. Reprends le worktree existant. Sources photo strictement en lecture seule. Pas de lanceur imbriqué.
 Objectif courant (prioritaire sur les anciennes passations) : $($brief.objectif)
 Prérequis des fiches citées : $($brief.prerequis)
+$modelBrief
 Révision : $($brief.revision)
 Dernières preuves du jalon : $($brief.preuves)
 Réservations actives : $($brief.reservations)

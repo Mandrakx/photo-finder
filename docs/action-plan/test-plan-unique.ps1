@@ -241,5 +241,37 @@ try {
     & $launcher -Reprendre -Moteur claude
     $row = @(Get-NewMeasures $count)[-1]
     Assert-Equal "$($row.moteur) $($row.jalon) $($row.rapport)" 'claude U02 présent'
+
+    # U06.2 signale les prérequis dans la simulation et bloque avant le CLI.
+    1..12 | ForEach-Object {
+        $state = if ($_ -lt 6) { 'x' } else { ' ' }
+        "- [$state] **U{0:D2} — Résultat synthétique**" -f $_
+        if ($_ -eq 6) { '  - [ ] **U06.2** Qualifier les modèles.' }
+    } | Set-Content $planFile
+    $runtime = Join-Path $fixture 'runtime de recette/worker-runtime'
+    $simulation = (& $launcher -Simulation -RuntimeModeles $runtime | Where-Object { $_ -is [string] }) -join "`n"
+    foreach ($missing in 'scrfd/model.onnx','arcface/model.onnx','python.exe','yunet/model.onnx','modeles-recette.json') {
+        if (!$simulation.Contains($missing)) { throw "Prérequis absent du diagnostic : $missing" }
+    }
+    Assert-LauncherError 'Prérequis de U06.2 non satisfaits' @{ Reprendre=$true; RuntimeModeles=$runtime }
+    Assert-Equal (Get-Content target/plan-unique/calls) $codexCalls
+    $snapshot = & $launcher -Etat -Json | ConvertFrom-Json
+    Assert-Equal "$($snapshot.erreur.lot) $($snapshot.erreur.phase)" 'U06.2 prerequis'
+    Assert-Equal $snapshot.erreur.rapport $null
+
+    $fixtureModels = Join-Path $fixture 'worker/faces/fixtures'
+    New-Item -ItemType Directory -Path $fixtureModels,"$runtime/scrfd","$runtime/arcface","$runtime/yunet" -Force | Out-Null
+    $weights = @{}
+    foreach ($kind in 'scrfd','arcface') {
+        $name = "${kind}_rgb_probe.onnx"
+        Copy-Item (Join-Path $PSScriptRoot "../../worker/faces/fixtures/$name") $fixtureModels
+        Copy-Item (Join-Path $fixtureModels $name) "$runtime/$kind/model.onnx"
+        $weights[$kind] = @{sha256=('0' * 64); provenance='Fixture'; usage='Recette synthétique'}
+    }
+    'fixture' | Set-Content "$runtime/python.exe","$runtime/yunet/model.onnx","$runtime/scrfd/model.onnx"
+    $weights | ConvertTo-Json | Set-Content "$runtime/modeles-recette.json"
+    $simulation = (& $launcher -Simulation -RuntimeModeles $runtime | Where-Object { $_ -is [string] }) -join "`n"
+    if (!$simulation.Contains('SHA-256 différent du manifeste pour scrfd/model.onnx') -or
+        !$simulation.Contains('Modèle arcface synthétique')) { throw 'Poids invalides acceptés.' }
     Write-Output "Recette réussie · $fixture"
 } finally { $env:PATH=$originalPath; Remove-Item Env:PLAN_TEST_SCENARIO,Env:PLAN_TEST_CLAUDE -ErrorAction SilentlyContinue; Pop-Location }

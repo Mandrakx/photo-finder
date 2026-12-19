@@ -34,8 +34,20 @@ $lanceur = '.\docs\action-plan\lancer-plan-unique.ps1'
 | `& $lanceur -Effort medium` | Fixe l’effort pour cette exécution. Valeurs admises : `auto` (défaut), `low`, `medium`, `high`. Compatible avec `-Reprendre`. |
 | `& $lanceur -Moteur claude` | Choisit le moteur d’agent : `codex` (défaut) ou `claude`. Il s’applique aux préparations parallèles comme à la session A0, et se combine avec `-Reprendre`, `-Parallele`, `-Effort` et `-Modele`. |
 | `& $lanceur -Modele <nom>` | Remplace le modèle par défaut du moteur : `gpt-6.2-sol` pour Codex, `claude-sonnet-5-5` (Sonnet 5.5) pour Claude. |
+| `& $lanceur -Simulation -RuntimeModeles <chemin>` | Vérifie les modèles du prochain lot lorsqu’il s’agit de U06.2. Le même chemin peut être fourni au démarrage ou à la reprise. |
 
 Simulation, demande de pause et reprise sont des modes distincts. Un plan intégralement coché termine l’appel d’exécution avant la création d’une session. Pendant une exécution, le lanceur détient un accès exclusif à `target/priorites/session.lock`. Une exécution hors de la branche `main` est refusée avant la prise du verrou. Une seconde exécution dans le même checkout échoue à la prise du verrou avec un message qui le signale. Un fichier de verrou déjà présent peut être rouvert après libération. Le marqueur de pause est consulté avant chaque nouvelle mission, y compris une relance. La pause prend donc effet à la frontière du lot. Les compteurs de stagnation, de relance et de diagnostic sont propres à chaque invocation.
+
+### Modèles requis pour U06.2
+
+Le lanceur vérifie les modèles en simulation et avant toute mission U06.2. Le runtime local est attendu sous `target/plan-unique/modeles-u06.2/worker-runtime` par défaut. Il contient `python.exe`, les dépendances Python et OpenCV du worker, les poids YuNet (`yunet/model.onnx`) pour la bascule et la paire entraînée suivante.
+
+| Modèle | Fichier de référence dans InsightFace `buffalo_l` | Emplacement dans `worker-runtime` |
+|---|---|---|
+| SCRFD à cinq repères | `det_10g.onnx` | `scrfd/model.onnx` |
+| ArcFace, vecteur de 512 composantes | `w600k_r50.onnx` | `arcface/model.onnx` |
+
+Dans `worker-runtime/modeles-recette.json`, renseigner une entrée `scrfd` et une entrée `arcface`, chacune avec les champs `sha256` (64 chiffres hexadécimaux), `provenance` (source de la version fournie) et `usage` (référence à l’autorisation couvrant la recette). Le lanceur contrôle les champs, compare les empreintes des fichiers, écarte les deux graphes synthétiques connus du dépôt et exécute les workers SCRFD et ArcFace sur une image générée en mémoire. La déclaration d’usage relève de l’opérateur. La recette WebView2 reste à passer avec des copies annotées adaptées aux modèles entraînés. [Point de reprise U06.2](../action-plan/plan-action-unique.md) · [Paquets ONNX InsightFace](https://github.com/deepinsight/insightface/blob/master/server/docs/user-guide.md)
 
 ### Préparation parallèle
 
