@@ -201,3 +201,11 @@ L’état courant se trouve dans `target/plan-unique/etat.json`. Le champ `histo
 | Consultation depuis Codex et Claude, et commande PowerShell directe | Les mêmes données structurées et décisions sont accessibles sans dépendance au fournisseur. |
 | Arrêt pendant une préparation parallèle, une session A0 et un contrôle | Accusé immédiat, fin des enfants et du lanceur, verrou libéré, travaux et journaux conservés, lots interrompus non validés et état de reprise consultable. |
 | Arrêt pendant une intégration, puis reprise | L’intégration inachevée est signalée ; aucune réinitialisation ou reprise automatique susceptible d’écraser le travail. |
+
+## Évolution demandée : choix du moteur d’agent
+
+Cette exigence décrit une évolution à réaliser ; la section 4 décrit le comportement de référence actuel.
+
+- L’opérateur peut sélectionner Codex ou Claude par un argument de ligne de commande. Le lanceur exécute les missions avec le moteur choisi, en séquentiel comme en parallèle, y compris pour la revue A0, et conserve les mêmes fonctions de suivi, de pause, d’arrêt et de reprise.
+- Sans choix explicite de modèle ou d’effort, utiliser `gpt-6.2-sol` avec l’effort `medium` pour Codex et Sonnet 5.5 avec l’effort `medium` pour Claude. Le moteur, le modèle et l’effort effectivement utilisés sont visibles dans les journaux. Si le client ou le modèle choisi est indisponible, afficher une erreur explicite sans basculer silencieusement vers l’autre moteur.
+- Vérifier les deux choix avec des clients de test : transmission de la mission, valeurs par défaut, collecte du rapport et des erreurs, arrêt et reprise. Vérifier également qu’un moteur indisponible produit un diagnostic exploitable.
