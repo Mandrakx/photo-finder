@@ -1,25 +1,32 @@
 #requires -Version 7.4
-# Vérifie qu'un runtime préparé (sortie de prepare-runtime.ps1) démarre le worker une fois copié
-# ailleurs, sans aucun Python système visible. N'écrit que dans un dossier temporaire.
+# Vérifie le démarrage avec un PATH vide, depuis une copie temporaire par défaut.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Runtime)
+param(
+    [Parameter(Mandatory)][string]$Runtime,
+    [switch]$InPlace
+)
 
 $ErrorActionPreference = 'Stop'
 $source = (Get-Item -LiteralPath $Runtime).FullName
-$temp = Join-Path ([IO.Path]::GetTempPath()) ('dist004-verify-' + [guid]::NewGuid().ToString('N'))
+$root = $source
+$temp = $null
 try {
-    Copy-Item -LiteralPath $source -Destination $temp -Recurse
-    $python = Join-Path $temp 'python.exe'
-    if (!(Test-Path -LiteralPath $python)) { throw "python.exe absent de $source" }
+    if (!$InPlace) {
+        $temp = Join-Path ([IO.Path]::GetTempPath()) ('dist004-verify-' + [guid]::NewGuid().ToString('N'))
+        Copy-Item -LiteralPath $source -Destination $temp -Recurse
+        $root = $temp
+    }
+    $python = Join-Path $root 'python.exe'
+    if (!(Test-Path -LiteralPath $python -PathType Leaf)) { throw "python.exe absent de $source" }
 
     function Invoke-Runtime([string[]]$Arguments, [string]$Line) {
         $start = [Diagnostics.ProcessStartInfo]::new($python)
         $start.UseShellExecute = $false
-        $start.WorkingDirectory = $temp
-        # Seul le dossier système Windows reste visible : aucun Python installé n'y vit.
+        $start.CreateNoWindow = $true
+        $start.WorkingDirectory = $root
         $start.Environment.Clear()
         $start.Environment['SystemRoot'] = $env:SystemRoot
-        $start.Environment['PATH'] = Join-Path $env:SystemRoot 'System32'
+        $start.Environment['PATH'] = ''
         $start.RedirectStandardInput = $true
         $start.RedirectStandardOutput = $true
         $start.RedirectStandardError = $true
@@ -30,7 +37,11 @@ try {
             $err = $process.StandardError.ReadToEndAsync()
             if ($Line) { $process.StandardInput.WriteLine($Line) }
             $process.StandardInput.Close()
-            if (!$process.WaitForExit(15000)) { $process.Kill(); throw 'Délai dépassé.' }
+            if (!$process.WaitForExit(15000)) {
+                $process.Kill()
+                $process.WaitForExit()
+                throw 'Délai dépassé pendant la vérification du runtime Python.'
+            }
             if ($process.ExitCode -ne 0) { throw "Échec ($($process.ExitCode)) : $($err.GetAwaiter().GetResult())" }
             $out.GetAwaiter().GetResult()
         } finally {
@@ -38,17 +49,26 @@ try {
         }
     }
 
-    $prefix = (Invoke-Runtime @('-I', '-c', 'import sys;print(sys.prefix)') $null).Trim()
-    if (-not $prefix.StartsWith($temp, [StringComparison]::OrdinalIgnoreCase)) {
-        throw "Le runtime utilise un autre Python : $prefix"
-    }
+    $probe = @'
+import sys
+from pathlib import Path
+
+root = Path.cwd()
+if sys.implementation.name != 'cpython' or sys.version_info[:3] != (3, 12, 10):
+    sys.exit(f'CPython 3.12.10 attendu, version trouvee : {sys.version}')
+if Path(sys.executable) != root / 'python.exe' or Path(sys.prefix) != root or Path(sys.base_prefix) != root:
+    sys.exit(f'Interpreteur ou prefixes hors du runtime : {sys.executable}, {sys.prefix}, {sys.base_prefix}')
+if any(not Path(path).is_relative_to(root) for path in sys.path):
+    sys.exit(f'Chemins de modules hors du runtime : {sys.path}')
+'@
+    Invoke-Runtime @('-I', '-B', '-S', '-c', $probe) $null | Out-Null
     $code = "import sys,runpy;sys.path.insert(0,'worker');runpy.run_module('core',run_name='__main__')"
     $reply = Invoke-Runtime @('-I', '-B', '-S', '-u', '-c', $code, '--stdio') '{"version":1,"id":"verify","method":"hello","params":{}}'
     $hello = $reply | ConvertFrom-Json
     if ($hello.version -ne 1 -or $hello.id -cne 'verify' -or 1 -notin $hello.result.versions) {
         throw 'Réponse de négociation V1 inattendue.'
     }
-    'OK : le runtime embarqué négocie V1 sans Python système.'
+    'OK : CPython 3.12.10 embarqué négocie V1 avec un PATH vide.'
 } finally {
-    if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
+    if ($temp -and (Test-Path -LiteralPath $temp)) { Remove-Item -LiteralPath $temp -Recurse -Force }
 }
