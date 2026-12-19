@@ -1640,6 +1640,16 @@ fn dispatches_only_missing_sface_regions_after_reopen() {
 #[test]
 #[ignore = "album de trois copies U04-A et runtime YuNet/SFace adjacent"]
 fn proposes_known_person_from_application_previews() {
+    check_scheduled_face_proposal(false);
+}
+
+#[test]
+#[ignore = "album de trois copies U04-A et runtime YuNet/SFace adjacent"]
+fn publishes_proposal_after_preencoded_confirmation() {
+    check_scheduled_face_proposal(true);
+}
+
+fn check_scheduled_face_proposal(preencoded: bool) {
     use crate::worker::scheduler::BackgroundDispatcher;
     use photo_finder_catalog::JobState;
     use serde_json::json;
@@ -1692,15 +1702,18 @@ fn proposes_known_person_from_application_previews() {
         .save_background_schedule(true, Some(serde_json::from_value(windows).unwrap()))
         .unwrap();
     let (photo, face) = &faces["img1.png"];
-    let person = library
-        .assign_face_person(
-            photo,
-            face,
-            FacePersonChoice::Create {
-                display_name: "Léa".into(),
-            },
-        )
-        .unwrap_or_else(|e| panic!("{}", e.code()));
+    let name_reference = |library: &Library| {
+        library
+            .assign_face_person(
+                photo,
+                face,
+                FacePersonChoice::Create {
+                    display_name: "Léa".into(),
+                },
+            )
+            .unwrap_or_else(|e| panic!("{}", e.code()))
+    };
+    let person = (!preencoded).then(|| name_reference(&library));
 
     drop(library);
     let library = Library::open(&profile).unwrap();
@@ -1728,7 +1741,12 @@ fn proposes_known_person_from_application_previews() {
                         .iter()
                         .all(|job| job.attempts == 0 && job.checkpoint.state == JobState::Queued));
                     assert!(reader.face_review_items().unwrap().is_empty());
-                    assert_eq!(reader.person_options().unwrap()[0].person.person_id, person);
+                    if let Some(person) = &person {
+                        assert_eq!(
+                            &reader.person_options().unwrap()[0].person.person_id,
+                            person
+                        );
+                    }
                 }
                 opening
             },
@@ -1749,6 +1767,14 @@ fn proposes_known_person_from_application_previews() {
     drop(library);
 
     let library = Library::open(&profile).unwrap();
+    let person = person.unwrap_or_else(|| name_reference(&library));
+    let read_face = |lib: &Library, name: &str| {
+        let (photo, face) = &faces[name];
+        let result = lib.face_detections(photo).ok().unwrap().unwrap();
+        let data = serde_json::to_value(result).unwrap();
+        assert_eq!(data["faces"][0]["face_id"], *face);
+        data["faces"][0].clone()
+    };
     let score_count = |lib: &Library| {
         lib.reader()
             .unwrap()
@@ -1778,6 +1804,16 @@ fn proposes_known_person_from_application_previews() {
                             .unwrap();
                         assert_eq!(pending.attempts, 0);
                         assert_eq!(score_count(&library), 0);
+                        assert_eq!(
+                            read_face(&library, "img6.png")["proposed_person"],
+                            json!(null)
+                        );
+                        assert!(library
+                            .reader()
+                            .unwrap()
+                            .face_review_items()
+                            .unwrap()
+                            .is_empty());
                         assert!(library.dispatched_job_wait().unwrap().is_some());
                         opening
                     }
@@ -1794,16 +1830,17 @@ fn proposes_known_person_from_application_previews() {
             },
         )
         .unwrap();
+    let check_review = |library: &Library| {
+        let items = library.reader().unwrap().face_review_items().unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].face_id, faces["img6.png"].1);
+        assert_eq!(items[0].display_name, "Léa");
+    };
+    check_review(&library);
     drop(library);
     let library = Library::open(&profile).unwrap();
+    check_review(&library);
     assert_eq!(score_count(&library), 2);
-    let read_face = |lib: &Library, name: &str| {
-        let (photo, face) = &faces[name];
-        let result = lib.face_detections(photo).ok().unwrap().unwrap();
-        let data = serde_json::to_value(result).unwrap();
-        assert_eq!(data["faces"][0]["face_id"], *face);
-        data["faces"][0].clone()
-    };
     let lea = json!({"person_id":person, "display_name":"Léa"});
     let second = read_face(&library, "img6.png");
     assert_eq!(second["proposed_person"], lea);

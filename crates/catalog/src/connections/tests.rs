@@ -2675,6 +2675,32 @@ fn check_sface_album(reference: &[f32; 128], same: &[f32; 128], unknown: &[f32; 
     writer.store_sface_embedding("unknown", unknown).unwrap();
     // Un rejeu avec une autre sortie ne remplace pas l’empreinte publiée.
     writer.store_sface_embedding("same", unknown).unwrap();
+    assert_eq!(reader.sface_candidate("same").unwrap(), None);
+    assert!(reader.face_review_items().unwrap().is_empty());
+    let publish = |writer: &mut CatalogWriter, reader: &mut CatalogReader| {
+        let job = reader.next_encoded_face_match().unwrap().unwrap();
+        let running = writer
+            .checkpoint_job(
+                &job.spec.job_id,
+                job.sequence,
+                crate::JobCheckpoint {
+                    state: crate::JobState::Running,
+                    ..job.checkpoint
+                },
+                &[],
+            )
+            .unwrap();
+        assert_eq!(
+            writer
+                .advance_face_match(&running)
+                .unwrap()
+                .unwrap()
+                .checkpoint
+                .state,
+            crate::JobState::Completed
+        );
+    };
+    publish(&mut writer, &mut reader);
     assert_eq!(
         reader.sface_candidate("same").unwrap().as_ref(),
         Some(&person)
@@ -2698,16 +2724,16 @@ fn check_sface_album(reference: &[f32; 128], same: &[f32; 128], unknown: &[f32; 
                      (?1,?1,?1,1,'c1','yunet','2023mar',0,0.1,0.2,0.3,0.4,0.95)",
                     [&id],
                 )?;
-                tx.execute(
-                    "INSERT INTO face_embeddings SELECT ?1,
-                     CASE WHEN ?2=21 THEN 'ancienne' ELSE generation END, vector
-                     FROM face_embeddings WHERE face_id='same'",
-                    (&id, n),
-                )?;
+                if n == 21 {
+                    tx.execute("INSERT INTO face_embeddings SELECT ?1,'ancienne',vector FROM face_embeddings WHERE face_id='same'", [&id])?;
+                } else {
+                    crate::face_embeddings::insert_embedding(tx, &id, same)?;
+                }
             }
             Ok(())
         })
         .unwrap();
+    publish(&mut writer, &mut reader);
     let review_faces = |reader: &mut CatalogReader| {
         reader
             .face_review_items()
