@@ -6,7 +6,7 @@ from io import BytesIO, StringIO
 import pytest
 
 from core.stdio import MAX_LINE_BYTES, serve
-from faces.stdio_detector import LANDMARKS, MODEL_ID, MODEL_VERSION, PreviewDetector, normalized_faces
+from faces.stdio_detector import LANDMARKS, MODEL_ID, MODEL_VERSION, PreviewDetector, add_face_quality, normalized_faces
 
 
 FACE = (-5, 25, 30, 25, -2, 30, 19, 30, 10, 37, 1, 44, 19, 44, 0.95)
@@ -41,7 +41,21 @@ def test_distinguishes_empty_detection_from_an_unreadable_preview():
     assert b"YuNet" in response.stderr
 
 
-def test_backend_reports_an_oversized_result_without_dropping_faces():
+def test_quality_uses_the_oriented_patch_and_keeps_low_quality_faces():
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("cv2")
+    pytest.importorskip("PIL")
+    pixels = np.zeros((128, 512, 3), dtype=np.uint8)
+    pixels[:, 256::4] = 255
+    faces = normalized_faces([FACE, (260, *FACE[1:])], 512, 128)
+    add_face_quality(faces, pixels)
+    assert faces[0]["quality"] == {"min_side_px": 25, "laplacian_variance": 0}
+    assert faces[1]["quality"]["min_side_px"] == 25
+    assert faces[1]["quality"]["laplacian_variance"] > 20
+
+
+def test_backend_reports_an_oversized_result_without_dropping_faces(monkeypatch):
+    monkeypatch.setattr("faces.stdio_detector.add_face_quality", lambda faces, pixels: None)
     class DenseDetector:
         def detect(self, pixels):
             return 1, [FACE] * 600

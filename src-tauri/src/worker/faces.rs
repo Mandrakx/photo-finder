@@ -24,7 +24,16 @@ struct Face {
     width: f64,
     height: f64,
     score: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    quality: Option<FaceQuality>,
     landmarks: Landmarks,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct FaceQuality {
+    min_side_px: f64,
+    laplacian_variance: f64,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -90,6 +99,9 @@ impl FaceDetections {
                 .all(|value| unit.contains(value))
                 && face.width > 0.0
                 && face.height > 0.0
+                && face.quality.as_ref().is_none_or(|quality| {
+                    quality.min_side_px > 0.0 && quality.laplacian_variance >= 0.0
+                })
                 && face.x + face.width <= 1.0 + 1e-9
                 && face.y + face.height <= 1.0 + 1e-9
         }) {

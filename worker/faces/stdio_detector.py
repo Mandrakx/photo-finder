@@ -2,7 +2,7 @@
 
 import sys
 from hashlib import sha256
-from math import isfinite
+from math import ceil, isfinite
 from pathlib import Path
 
 from core.inference import ItemFailure
@@ -50,6 +50,30 @@ def normalized_faces(rows, width, height):
     return faces
 
 
+def add_face_quality(faces, pixels):
+    if not faces:
+        return
+
+    import cv2
+    import numpy as np
+    from PIL import Image
+
+    # Même échelle que la calibration FAC-012, indépendamment de la résolution analysée.
+    image = Image.fromarray(cv2.cvtColor(pixels, cv2.COLOR_BGR2RGB))
+    width = 512
+    height = max(1, round(width * image.height / image.width))
+    preview = image.resize((width, height), Image.Resampling.LANCZOS)
+    for face in faces:
+        x, y = face["x"] * width, face["y"] * height
+        w, h = face["width"] * width, face["height"] * height
+        patch = preview.crop((int(x), int(y), ceil(x + w), ceil(y + h)))
+        gray = patch.convert("L").resize((64, 64), Image.Resampling.BILINEAR)
+        face["quality"] = {
+            "min_side_px": min(w, h),
+            "laplacian_variance": float(cv2.Laplacian(np.asarray(gray), cv2.CV_64F).var()),
+        }
+
+
 class PreviewDetector:
     models = ((MODEL_ID, MODEL_VERSION),)
     devices = ("cpu",)
@@ -80,7 +104,9 @@ class PreviewDetector:
         if item.input_ref != self.token:
             return {item.item_id: ItemFailure.INVALID}
         _, rows = self.detector.detect(self.pixels)
-        return {item.item_id: {"faces": normalized_faces(rows, *self.size)}}
+        faces = normalized_faces(rows, *self.size)
+        add_face_quality(faces, self.pixels)
+        return {item.item_id: {"faces": faces}}
 
 
 def serve_preview(token, size):

@@ -2321,7 +2321,13 @@ fn viewer_reads_the_same_face_ids_after_analysis_and_reopen() {
         kind: "faces".into(),
         model_id: "yunet".into(),
         model_version: "2023mar".into(),
-        payload_json: json!({"faces":[face(0.1),face(0.6)]}).to_string(),
+        payload_json: {
+            let mut first = face(0.1);
+            first["quality"] = json!({"min_side_px":24.0,"laplacian_variance":0.0});
+            let mut second = face(0.6);
+            second["quality"] = json!({"min_side_px":60.0,"laplacian_variance":95.0});
+            json!({"faces":[first,second]}).to_string()
+        },
     };
     CatalogWriter::configure(library.storage.open_writer().unwrap())
         .unwrap()
@@ -2353,6 +2359,14 @@ fn viewer_reads_the_same_face_ids_after_analysis_and_reopen() {
         assert_eq!(detected["face_id"], stored_id);
     }
     assert_ne!(faces[0]["face_id"], faces[1]["face_id"]);
+    assert_eq!(
+        faces[0]["quality"],
+        json!({"min_side_px":24.0,"laplacian_variance":0.0})
+    );
+    assert_eq!(
+        faces[1]["quality"],
+        json!({"min_side_px":60.0,"laplacian_variance":95.0})
+    );
     assert_eq!(read(&library), result);
     let mut writer = CatalogWriter::configure(library.storage.open_writer().unwrap()).unwrap();
     writer
