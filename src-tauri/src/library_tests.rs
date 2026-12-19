@@ -1132,6 +1132,99 @@ fn dispatches_only_missing_sface_regions_after_reopen() {
     println!("SFace CPU : 1/{total} avant fermeture, {total}/{total} après reprise");
 }
 
+/// U04.1 : galerie, worker et catalogue partagent les mêmes cadres et révisions.
+#[test]
+#[ignore = "album de trois copies U04-A et runtime YuNet/SFace adjacent"]
+fn proposes_known_person_from_application_previews() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::JobState;
+    use std::collections::BTreeMap;
+
+    let album = PathBuf::from(std::env::var_os("PHOTO_FINDER_U04_ALBUM").unwrap());
+    let tmp = tempfile::tempdir().unwrap();
+    let source = tmp.path().join("copies");
+    fs::create_dir(&source).unwrap();
+    for name in ["img1.png", "img6.png", "img13.png"] {
+        fs::copy(album.join(name), source.join(name)).unwrap();
+    }
+    let before = source_manifest(&source);
+    let identity = RootRegistry::new(&[], &[])
+        .unwrap()
+        .prepare_local_source(&source)
+        .unwrap()
+        .catalog_key();
+    let profile = tmp.path().join("profile");
+    let library = Library::open(&profile).unwrap();
+    let imported = library
+        .import_with("album", &source, &identity, extract)
+        .unwrap();
+    assert_eq!(imported.created, 3);
+
+    let mut faces = BTreeMap::new();
+    for entry in library
+        .reader()
+        .unwrap()
+        .indexed_files("album", source.to_str().unwrap())
+        .unwrap()
+    {
+        let file = entry.file;
+        library
+            .analyze_faces(&file.photo_id)
+            .unwrap_or_else(|e| panic!("{}", e.code()));
+        let pending = library
+            .reader()
+            .unwrap()
+            .pending_sface_regions(&file)
+            .unwrap();
+        assert_eq!(pending.len(), 1, "{}", file.relative_path);
+        faces.insert(
+            file.relative_path,
+            (file.photo_id, pending[0].face_id.clone()),
+        );
+    }
+    let (photo, face) = &faces["img1.png"];
+    let person = library
+        .assign_face_person(
+            photo,
+            face,
+            FacePersonChoice::Create {
+                display_name: "Camille".into(),
+            },
+        )
+        .unwrap_or_else(|e| panic!("{}", e.code()));
+
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let mut completed = 0;
+    library
+        .dispatch_profile_face_jobs(
+            dispatcher,
+            || chrono::Local::now().naive_local(),
+            |job| {
+                assert_eq!(job.spec.operation, "sface");
+                if matches!(job.checkpoint.state, JobState::Queued | JobState::Running) {
+                    return;
+                }
+                assert_eq!(job.checkpoint.state, JobState::Completed);
+                completed += 1;
+                if completed == 3 {
+                    wake.stop();
+                }
+            },
+        )
+        .unwrap();
+    drop(library);
+
+    let library = Library::open(&profile).unwrap();
+    let mut reader = library.reader().unwrap();
+    assert_eq!(
+        reader.sface_candidate(&faces["img6.png"].1).unwrap(),
+        Some(person)
+    );
+    assert_eq!(reader.sface_candidate(&faces["img13.png"].1).unwrap(), None);
+    assert_eq!(source_manifest(&source), before);
+}
+
 /// U03-S/T/U : pause persistante entre deux lots YuNet sur un album déjà importé.
 #[test]
 #[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]
