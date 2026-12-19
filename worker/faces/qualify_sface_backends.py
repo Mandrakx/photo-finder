@@ -40,6 +40,10 @@ def apollo_crops(samples, yunet, cpu):
     pixels = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     detector = cv2.FaceDetectorYN.create(str(yunet), "", pixels.shape[1::-1], score_threshold=0.9)
     _, rows = detector.detect(pixels)
+    return align_apollo(pixels, rows, cpu)
+
+
+def align_apollo(pixels, rows, cpu):
     if rows is None or len(rows) != len(APOLLO_SCENE):
         raise ValueError("Les trois détections Apollo sont requises")
     crops = {}
