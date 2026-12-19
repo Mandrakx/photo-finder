@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-BP | A0 | 74d7f23 | runtime-check · gallery.rs, library/background_jobs et recette matérielle, suivi U03 · RTX exclusive | 2026-12-19 00:03 UTC | 10 000 | DONE · réservé à 23:53 UTC après BN/BO, libéré à 23:59 UTC après le rejeu de dc0795d sur main |
 | U03-BO | A0 | dd78309 | runtime-check · library.rs, background_jobs, image_analysis et test matériel, suivi U03 · RTX exclusive | 2026-12-19 00:04 UTC | 6 000 | DONE · réservé à 23:49 UTC après BI/BJ/BN, libéré à 23:52 UTC après rejeu de dab9493 sur main, progression du lot CUDA validée sur RTX 3090 |
 | U03-BN | A0 | 5fd5f22 | runtime-check · src/main.tsx, IndexingDashboard.tsx, src-tauri/src/library_tests.rs, src-tauri/tests/support/gallery-webview.ps1 et suivi | 2026-12-18 23:56 UTC | 8 000 | DONE · après BM/BJ, réservation de 23:42 UTC libérée à 23:47 UTC après rejeu de 2daaba5 sur main en WebView, témoin générique et reprise faciale validés |
 | U03-BM | A0 | 7f9a55e | runtime-check · lecture catalogue jobs.rs, commande Indexation gallery.rs et main.rs, test background_jobs/tests.rs, suivi U03 | 2026-12-18 23:51 UTC | 6 000 | DONE · après BI, BK et BL, réservé à 23:37 UTC et libéré à 23:40 UTC après rejeu de 30dff0e sur main, CPU et profil synthétique |
