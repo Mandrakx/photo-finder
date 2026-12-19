@@ -27,9 +27,9 @@ def test_frozen_operating_point_counts_held_out_errors():
     result = evaluate(dict(calibration=calibration, test=test))
     assert result["threshold"] == pytest.approx(.8)
     assert result["margin"] == pytest.approx(.4)
-    assert result["calibration"] == dict(known=2, unknown=2, correct=2, wrong_identity=0,
+    assert result["calibration"] == dict(known=2, unknown=2, undetected_known=0, undetected_unknown=0, correct=2, wrong_identity=0,
                                          missed_known=0, proposed_unknown=0)
-    assert result["test"] == dict(known=2, unknown=2, correct=0, wrong_identity=1, missed_known=1, proposed_unknown=1)
+    assert result["test"] == dict(known=2, unknown=2, undetected_known=0, undetected_unknown=0, correct=0, wrong_identity=1, missed_known=1, proposed_unknown=1)
 
 
 @pytest.mark.parametrize("field", ["person", "event"])
@@ -45,3 +45,13 @@ def test_rejects_reference_and_query_from_one_session():
     calibration[-1]["event"] = calibration[0]["event"]
     with pytest.raises(ValueError, match="Événement commun"):
         evaluate(dict(calibration=calibration, test=test))
+
+def test_undetected_queries_remain_in_end_to_end_denominators():
+    calibration, test = partition("cal"), partition("test")
+    baseline = evaluate(dict(calibration=calibration, test=test))
+    for person in ("testA", "testAbsent"):
+        test.append(dict(person=person, role="query", event="testMiss", detection="missed"))
+    result = evaluate(dict(calibration=calibration, test=test))
+    assert (result["threshold"], result["margin"]) == (baseline["threshold"], baseline["margin"])
+    assert result["test"] == dict(known=3, unknown=3, correct=2, wrong_identity=0,
+                                  missed_known=1, proposed_unknown=0, undetected_known=1, undetected_unknown=1)

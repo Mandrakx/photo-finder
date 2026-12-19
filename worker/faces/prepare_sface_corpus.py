@@ -28,6 +28,9 @@ def encode_faces(photo, pixels, detector, sface):
     used = set()
     for face in photo["faces"]:
         matches = [i for i, (box, _) in enumerate(detections) if iou(face["box"], box) >= 0.5]
+        if not matches and face["role"] == "query":
+            yield dict(person=face["person"], role="query", event=photo["event"], detection="missed")
+            continue
         if len(matches) != 1 or matches[0] in used:
             raise ValueError(f"{photo['file']} / {face['person']} : détection absente ou ambiguë")
         index = matches[0]

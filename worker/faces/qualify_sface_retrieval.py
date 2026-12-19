@@ -12,6 +12,11 @@ def rank(rows):
     queries = []
     for row in rows:
         person = row["person"]
+        if row.get("detection") == "missed":
+            if row["role"] != "query" or "embedding" in row:
+                raise ValueError("Seule une requête sans empreinte peut manquer de détection")
+            queries.append((person, None))
+            continue
         vector = np.asarray(row["embedding"], dtype=np.float64)
         if vector.shape != (128,) or not np.isfinite(vector).all() or not np.linalg.norm(vector):
             raise ValueError("Empreinte SFace invalide")
@@ -26,6 +31,9 @@ def rank(rows):
         raise ValueError("Deux identités de référence sont nécessaires")
     ranked = []
     for person, vector in queries:
+        if vector is None:
+            ranked.append((person in references, False, None, None))
+            continue
         scores = sorted(((max(np.dot(ref, vector) for ref in refs), identity)
                          for identity, refs in references.items()), reverse=True)
         best, candidate = scores[0]
@@ -38,7 +46,14 @@ def rank(rows):
 def counts(ranked, threshold, margin):
     known = sum(row[0] for row in ranked)
     correct = wrong = false_unknown = 0
+    undetected_known = undetected_unknown = 0
     for enrolled, match, score, gap in ranked:
+        if score is None:
+            if enrolled:
+                undetected_known += 1
+            else:
+                undetected_unknown += 1
+            continue
         if score >= threshold and gap > 0 and gap >= margin:
             if match:
                 correct += 1
@@ -47,6 +62,7 @@ def counts(ranked, threshold, margin):
             else:
                 false_unknown += 1
     return dict(known=known, unknown=len(ranked) - known, correct=correct, wrong_identity=wrong,
+                undetected_known=undetected_known, undetected_unknown=undetected_unknown,
                 missed_known=known - correct - wrong, proposed_unknown=false_unknown)
 
 
