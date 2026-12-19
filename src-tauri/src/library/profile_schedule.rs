@@ -36,6 +36,12 @@ impl FaceWaitCondition {
 
 #[derive(Default, Deserialize, Serialize)]
 pub struct ScheduleSettings {
+    #[serde(
+        default,
+        rename = "planningEnabled",
+        skip_serializing_if = "Option::is_none"
+    )]
+    planning_enabled: Option<bool>,
     pub enabled: bool,
     pub windows: Vec<ScheduleWindow>,
     #[serde(default, rename = "lowUsage", skip_serializing_if = "Option::is_none")]
@@ -98,6 +104,9 @@ impl ScheduleSettings {
     }
 
     pub(crate) fn policy(&self) -> io::Result<BackgroundPolicy> {
+        if self.planning_enabled == Some(false) {
+            return Ok(BackgroundPolicy::Disabled);
+        }
         let usage = self.low_usage.as_ref().filter(|settings| settings.enabled);
         Ok(match (self.enabled, usage) {
             (false, None) => BackgroundPolicy::Disabled,
@@ -158,6 +167,16 @@ impl crate::library::Library {
         windows: Option<Vec<ScheduleWindow>>,
         low_usage: Option<LowUsageSettings>,
     ) -> io::Result<ScheduleSettings> {
+        self.save_planning_settings(enabled, windows, low_usage, None)
+    }
+
+    pub fn save_planning_settings(
+        &self,
+        enabled: bool,
+        windows: Option<Vec<ScheduleWindow>>,
+        low_usage: Option<LowUsageSettings>,
+        planning_enabled: Option<bool>,
+    ) -> io::Result<ScheduleSettings> {
         let registry = self
             .registry
             .lock()
@@ -176,6 +195,17 @@ impl crate::library::Library {
             usage.policy()?;
             section["lowUsage"] = json!(usage);
             saved.low_usage = Some(usage);
+        }
+        if let Some(planning_enabled) = planning_enabled {
+            if planning_enabled && !enabled && !saved.low_usage.as_ref().is_some_and(|s| s.enabled)
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "Choisissez une condition de planification.",
+                ));
+            }
+            saved.planning_enabled = Some(planning_enabled);
+            section["planningEnabled"] = json!(planning_enabled);
         }
         section["enabled"] = json!(enabled);
         section["windows"] = json!(saved.windows);

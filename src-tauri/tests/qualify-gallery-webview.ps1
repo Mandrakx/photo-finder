@@ -12,6 +12,7 @@ param(
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobRunNow,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobCombined,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobSchedule,
+    [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobPlanningSwitch,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobSchedulePause,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobScheduleOpening,
     [Parameter(ParameterSetName='FaceJobs')][switch]$FaceJobScheduleClosing,
@@ -33,7 +34,7 @@ param(
     [Parameter(ParameterSetName='Gallery')][switch]$FolderTree
 )
 $ErrorActionPreference = 'Stop'
-if (@($FaceJobRunNow, $FaceJobGpuUnavailable, $FaceJobNavigation, $FaceJobViewerClose, $FaceJobControls, $FaceJobLowUsage, $FaceJobActivity, $FaceJobCombined, $FaceJobSchedule, $FaceJobSchedulePause, $FaceJobScheduleOpening, $FaceJobScheduleClosing).Where({ $_ }).Count -gt 1) {
+if (@($FaceJobPlanningSwitch, $FaceJobRunNow, $FaceJobGpuUnavailable, $FaceJobNavigation, $FaceJobViewerClose, $FaceJobControls, $FaceJobLowUsage, $FaceJobActivity, $FaceJobCombined, $FaceJobSchedule, $FaceJobSchedulePause, $FaceJobScheduleOpening, $FaceJobScheduleClosing).Where({ $_ }).Count -gt 1) {
     throw 'Choisir une seule recette de travaux faciaux.'
 }
 # Build a unique native application identifier, so both launches share only this test's catalog.
@@ -115,7 +116,11 @@ try {
         if ($FaceJobScheduleClosing) { $launch.FaceJobScheduleClosing = $true }
         if ($FaceJobScheduleOpening -or $FaceJobCombined) { $launch.FaceJobScheduleOpening = $true }
         if ($FaceJobRunNow -or $FaceJobCombined -or $FaceJobSchedule -or $FaceJobSchedulePause -or $FaceJobScheduleOpening -or $FaceJobScheduleClosing) { $launch.FaceJobSchedule = $true }
-        if ($FaceJobSchedulePause) { $launch.FaceJobSchedulePause = $true }
+        if ($FaceJobPlanningSwitch) {
+            $launch.FaceJobPlanningSwitch = $true
+            $launch.FaceJobSchedule = $true
+        }
+        if ($FaceJobSchedulePause -or $FaceJobPlanningSwitch) { $launch.FaceJobSchedulePause = $true }
     }
 } finally { $env:TAURI_CONFIG = $previousConfig }
 

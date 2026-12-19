@@ -19,6 +19,7 @@ param(
     [switch]$FaceJobRunNow,
     [switch]$FaceJobCombined,
     [switch]$FaceJobSchedule,
+    [switch]$FaceJobPlanningSwitch,
     [switch]$FaceJobSchedulePause,
     [switch]$FaceJobScheduleOpening,
     [switch]$FaceJobScheduleClosing,
@@ -378,6 +379,17 @@ function Assert-FinishedFaceCards([int]$expected) {
     Write-Output "PID $($process.Id) · $expected carte(s) Analyse IA terminée(s) à 1/1, zéro erreur."
 }
 
+function Assert-CombinedSettings([bool]$enabled) {
+    $saved = (Get-Content -Raw (Join-Path $config 'settings.json') | ConvertFrom-Json).backgroundSchedule
+    if ($saved.planningEnabled -ne $enabled -or !$saved.enabled -or $saved.windows.Count -ne 1 -or
+        $saved.windows[0].day -ne $day -or $saved.windows[0].start -ne $start -or $saved.windows[0].end -ne $end) {
+        throw 'Activation ou plage horaire inattendue.'
+    }
+    foreach ($key in $settings.lowUsage.Keys) {
+        if ($saved.lowUsage.$key -ne $settings.lowUsage[$key]) { throw "Condition de faible utilisation modifiée : $key." }
+    }
+}
+
 function Assert-CombinedFaceWait($queued, $label) {
     foreach ($job in $queued.Values) {
         $card = Find-Control $app $elementType::AutomationIdProperty "job-$($job.job_id)"
@@ -469,7 +481,7 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
 $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
-    $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls)) { 1 } else { 1..2 }
+    $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls -and !$FaceJobPlanningSwitch)) { 1 } else { 1..2 }
     if ($FaceAlbum) { $passes = 1..4 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
@@ -500,6 +512,9 @@ try {
         $day = $opening.ToString('ddd', [cultureinfo]::InvariantCulture)
         $waitLabel = 'Hors créneau. Prochaine ouverture ' + $opening.ToString('dddd', [cultureinfo]'fr-FR') + " à $start."
         $settings = @{ enabled = !$FaceJobGpuUnavailable; windows = @(@{ day = $day; start = $start; end = $end }) }
+        if ($FaceJobPlanningSwitch) {
+            $settings.lowUsage = @{ enabled=$true; idleSeconds=3600; cpuResume=21; cpuSuspend=41; gpuResume=11; gpuSuspend=31 }
+        }
         if ($FaceJobScheduleClosing) {
             $settings.windows += @{
                 day = $now.ToString('ddd', [cultureinfo]::InvariantCulture)
@@ -605,7 +620,7 @@ try {
                 Write-Output "PID $($process.Id) · dérogation $($gpu.Current.Name) · suivant $($next.Current.Name) · pause.jpg en pause à zéro tentative · réglages identiques."
 
                 Click-Control (Named $app 'Paramètres')
-                $hours = Get-Pattern (Named $app 'Limiter les analyses de visages aux plages horaires') ([Windows.Automation.TogglePattern]::Pattern)
+                $hours = Get-Pattern (Named $app 'Limiter les calculs aux plages horaires') ([Windows.Automation.TogglePattern]::Pattern)
                 $hours.Toggle()
                 Click-Control (Named $app 'Enregistrer les réglages')
                 $null = Named $app 'Réglages enregistrés.'
@@ -640,16 +655,37 @@ try {
                 Write-Output "PID $($process.Id) · GPU $label · témoin $($witness.Current.Name)"
                 continue
             }
+            if ($FaceJobPlanningSwitch -and $pass -eq 2) {
+                Click-Control (Named $app 'Paramètres')
+                $master = Get-Pattern (Named $app 'Planifier les calculs lourds') ([Windows.Automation.TogglePattern]::Pattern)
+                if ($master.Current.ToggleState -ne 'Off') { throw 'Désactivation perdue au redémarrage.' }
+                $master.Toggle()
+                Click-Control (Named $app 'Enregistrer les réglages')
+                $null = Named $app 'Réglages enregistrés.'
+                Assert-CombinedSettings $true
+                Click-Control (Named $app 'Indexation')
+                $iss = Find-Control $app $elementType::AutomationIdProperty $issCardId
+                Click-Control (Named $iss 'Reprendre')
+                Assert-CombinedFaceWait @{'iss045e019776.jpg'=$held} $waitLabel
+                $jobs = Read-FaceJobs
+                if ($jobs['iss045e019776.jpg'].attempts -ne 0 -or $jobs['S69-31739.jpg'].published -ne $finished.published) {
+                    throw 'Reprise hors créneau ou nouvelle publication inattendue.'
+                }
+                Write-Output "PID $($process.Id) · mode combiné restauré, ISS reste hors créneau après reprise et Apollo conserve sa publication."
+                continue
+            }
             if ($ScheduleSettings) {
                 Click-Control (Named $app 'Paramètres')
-                $checkbox = Named $app 'Limiter les analyses de visages aux plages horaires'
+                $checkbox = Named $app 'Limiter les calculs aux plages horaires'
                 $toggle = Get-Pattern $checkbox ([Windows.Automation.TogglePattern]::Pattern)
                 $low = Get-Pattern (Named $app 'Attendre une faible utilisation du poste') ([Windows.Automation.TogglePattern]::Pattern)
                 $idleLabel = "Durée d’inactivité (secondes)"
                 $path = Join-Path $profile 'config/settings.json'
                 if ($pass -eq 1) {
                     if ($toggle.Current.ToggleState -ne 'Off') { throw 'Profil neuf attendu sans restriction.' }
-                    $toggle.Toggle()
+                    $master = Get-Pattern (Named $app 'Planifier les calculs lourds') ([Windows.Automation.TogglePattern]::Pattern)
+                    if ($master.Current.ToggleState -ne 'Off') { throw 'Planification active sur profil neuf.' }
+                    $master.Toggle()
                     Click-Control (Named $app 'Ajouter une plage')
                     Click-Control (Named $app 'Retirer la plage 1')
                     if ($low.Current.ToggleState -ne 'Off') { throw 'Faible utilisation active sur profil neuf.' }
@@ -796,6 +832,12 @@ try {
                     Click-Control (Named $app 'Paramètres')
                     if ($FaceJobLowUsage) {
                         $low = Get-Pattern (Named $app 'Attendre une faible utilisation du poste') ([Windows.Automation.TogglePattern]::Pattern)
+                        $master = Get-Pattern (Named $app 'Planifier les calculs lourds') ([Windows.Automation.TogglePattern]::Pattern)
+                        if ($master.Current.ToggleState -eq 'Off') {
+                            $master.Toggle()
+                            $hours = Get-Pattern (Named $app 'Limiter les calculs aux plages horaires') ([Windows.Automation.TogglePattern]::Pattern)
+                            $hours.Toggle()
+                        }
                         $low.Toggle()
                         Set-Field (Named $app 'Seuil de suspension CPU (%)') '100'
                         Set-Field (Named $app 'Seuil de reprise CPU (%)') '95'
@@ -890,7 +932,7 @@ try {
                         if ($FaceJobGpuUnavailable) {
                             Click-Control (Named $app 'Paramètres')
                             $null = Named $app 'Performances'
-                            $hours = Get-Pattern (Named $app 'Limiter les analyses de visages aux plages horaires') ([Windows.Automation.TogglePattern]::Pattern)
+                            $hours = Get-Pattern (Named $app 'Limiter les calculs aux plages horaires') ([Windows.Automation.TogglePattern]::Pattern)
                             $low = Get-Pattern (Named $app 'Attendre une faible utilisation du poste') ([Windows.Automation.TogglePattern]::Pattern)
                             $hours.Toggle()
                             $low.Toggle()
@@ -934,7 +976,7 @@ try {
                             Write-Output "PID $($process.Id) · deux cartes à zéro tentative. $waitLabel Seuil de repos : $idle s."
                         } else {
                             Click-Control (Named $app 'Paramètres')
-                            $checkbox = Named $app 'Limiter les analyses de visages aux plages horaires'
+                            $checkbox = Named $app 'Planifier les calculs lourds'
                             $toggle = Get-Pattern $checkbox ([Windows.Automation.TogglePattern]::Pattern)
                             if ($toggle.Current.ToggleState -ne 'On') { throw 'Restriction horaire attendue.' }
                             $toggle.Toggle()
@@ -960,6 +1002,11 @@ try {
                             if ($held.state -ne 'paused' -or $held.attempts -ne 0 -or $null -ne $held.published -or
                                 $finished.state -ne 'completed' -or $finished.attempts -ne 1 -or $null -eq $finished.published) {
                                 throw 'Après ouverture du créneau, Apollo doit être publiée et ISS rester en pause à zéro tentative.'
+                            }
+                            if ($FaceJobPlanningSwitch) {
+                                Assert-CombinedSettings $false
+                                Write-Output "PID $($process.Id) · ancien profil combiné désactivé, Apollo publiée une fois, ISS en pause à zéro tentative."
+                                continue
                             }
                             Click-Control $resume
                         }
