@@ -10,7 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
-| U06.10 | A0 | `fce2c10` | `.worktrees/u06.10` · manifests Cargo, catalog-storage, catalogue jobs, Library et galerie Tauri, dossiers et recettes, suivi | 2026-12-19 15:53 UTC | 10 000 | ACTIVE · 15:24 UTC, après U06.8/U06.9, CPU |
+| U06.10 | A0 | `fce2c10` | `.worktrees/u06.10` · manifests Cargo, catalog-storage, jobs du catalogue, indexer/decode, source-access, Library, galerie et dossiers Tauri, recettes et suivi | 2026-12-19 15:53 UTC | 10 000 | DONE · réservé à 15:24 UTC après U06.8/U06.9, CPU. Intégré en 768e755 et réservation libérée après les suites et les recettes Windows |
 | U06.8 | A0 | `ee7101b` | Worktree existant, branche `task/u06.8` · FolderTree, galerie Tauri, recettes ciblées et suivi | 2026-12-19 15:27 UTC | 10 000 | DONE · prérequis U06.7 validé, `6536890` intégré et vérifié sur main, réservation libérée |
 | U06.7 | A0 | `f29bbca` | `parallel-u06.5-57d1649a475c`, branche `task/u06.7` · indexeur, inventaire source, galerie Tauri, message d’import et recettes associées, suivi | 2026-12-19 15:10 UTC | 10 000 | DONE · prérequis U06.6 validé, `fdb953b` intégré en `b2570ce`, réservation libérée après recette sur main |
 | U06.5 | A0 | `d697590` → `3d94af5` | `parallel-u06.5-57d1649a475c` · catalogue `face_embeddings.rs`, `lib.rs`, `connections/tests.rs`, Tauri `library.rs` et `library/image_analysis.rs`, suivi | 2026-12-19 14:46 UTC | 10 000 | DONE · chemins Tauri repris après U06.6, `ac27ee6` et `081b71d` validés sur main, réservation libérée |
