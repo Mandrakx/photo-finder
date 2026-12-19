@@ -4,6 +4,8 @@
 
 [Registre](README.md) · [Plan de recherche visuelle](../action-plan/recherche-visuelle.md) · [Protection des originaux](0020-original-files-immutability.md)
 
+[ADR-0035](0035-scene-descriptions-in-search.md) fait du module IA de description de scène un livrable V1. La phrase issue des tags décrite dans cette décision sert de repli et de témoin de qualification.
+
 ## Contexte
 
 RT-DETR couvre 80 catégories d’objets et conserve leurs zones. Le [premier vocabulaire de scènes](../../worker/semantic/scene_labels.py) couvre huit catégories. Sur vingt copies indépendantes, le seuil global de 0,08 a omis 12 libellés sur 19. Les seuils par classe ont donné cinq faux positifs, dont « plage » sur un panorama rocheux. Les deux réglages ont été écartés. [Évaluation OBJ-005](../../worker/semantic/evaluation.md#obj-005-b--abstention-sur-des-scènes-photographiques)

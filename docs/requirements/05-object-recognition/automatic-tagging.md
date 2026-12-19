@@ -2,7 +2,7 @@
 
 **V1 · MUST** · Spécifié
 
-Présenter en français les libellés issus des objets et des scènes avec leur provenance. Permettre leur confirmation, leur rejet et leur correction.
+L’analyse visuelle complète les tags existants avec des libellés français d’objets et de scènes. Rendre les tags actifs recherchables avec les tags importés et personnels. La recherche combine ces tags avec les personnes liées par des visages confirmés et le texte de la requête. Présenter la provenance et permettre confirmation, rejet et correction.
 
 ## Critères d’acceptation
 
@@ -11,11 +11,10 @@ Présenter en français les libellés issus des objets et des scènes avec leur 
 - [ ] Une étiquette rejetée cesse de servir de filtre pour cette photo et ne réapparaît pas à la prochaine analyse identique.
 - [ ] Une correction confirmée reste recherchable lorsque le modèle est remplacé.
 
-- [ ] Pour chaque photo analysable, proposer une phrase descriptive en français, distincte des mots-clés et du texte manuel. Afficher sa provenance. Un échec identifié peut être relancé sans perdre les tags.
-- [ ] Une correction ou un rejet de la description prend effet dans la recherche et persiste après réanalyse.
+- [ ] Une requête combine un tag visuel, un tag personnel et une personne confirmée. Un rejet retire la contribution du tag visuel. Le texte d’une description reste une source de rapprochement distincte. [REQ-OBJ-004](scene-description.md)
 
 ## Traçabilité
 
-- [Tâches](../../action-plan/implementation-plan.md) · OBJ-004, OBJ-006, OBJ-007, OBJ-008, INT-006, INT-015, SEC-007
-- ADR · [ADR-0025](../../adr/0025-local-captions.md), [ADR-0009](../../adr/0009-object-detection.md), [ADR-0014](../../adr/0014-non-destructive-annotations.md), [ADR-0016](../../adr/0016-model-versioning.md)
+- [Tâches](../../action-plan/implementation-plan.md) · OBJ-004, OBJ-006, OBJ-007, INT-006, INT-015, SEC-007
+- ADR · [ADR-0031](../../adr/0031-visual-tags-captions.md), [ADR-0035](../../adr/0035-scene-descriptions-in-search.md)
 - [REQ-SEC-001 — Intégrité des originaux](../11-non-functional/original-files-immutability.md)

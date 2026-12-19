@@ -2,7 +2,7 @@
 
 **V1 · MUST** · Spécifié
 
-Appliquer simultanément personnes, périodes, lieux, rayon, objets, notes et données de prise de vue. Les filtres validés sont contraignants.
+Appliquer simultanément personnes confirmées, périodes, lieux, rayon, tags actifs, notes et données de prise de vue. Les filtres validés restent contraignants lorsqu’une phrase libre est ajoutée.
 
 ## Critères d’acceptation
 

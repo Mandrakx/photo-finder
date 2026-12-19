@@ -1,6 +1,7 @@
 # Plan de couverture UX après intégration
 
-**Statut : À FAIRE · 18 décembre 2026**  
+**Statut** — À faire · actualisé le 19 décembre 2026
+
 **Plan parent :** [Look & Feel](look-and-feel-plan.md) · **Suivi produit :** [Visages et personnes](plan-visages.md)
 
 ## But
@@ -16,7 +17,7 @@ La comparaison de référence commence à `97cf86e`, ancêtre commun du chantier
 - [ ] Parcourir chaque surface visible : navigation, recherche et filtres, grille, dossiers, détails, métadonnées et annotations, visionneuse, indexation, sources, miniatures, moteur local et paramètres.
 - [ ] Pour chaque surface, relever les états normal, sélectionné, attente, vide, indisponible, erreur et opération en cours qui existent réellement.
 - [ ] Relier les composants touchés à P0–P3 et à leurs fonctionnalités récentes. Ajouter au plan parent toute interface existante qui n’y figure pas.
-- [ ] Ne pas présenter comme livrées les fonctions encore en attente dans les tâches produit. En particulier, AI-011 possède du code de planification, mais ses réglages persistants et leur interface restent à raccorder.
+- [ ] Relever les réglages de planification déjà raccordés dans Performances et les états des cartes d’Indexation. Réutiliser les preuves U06-J à U06-L pour repérer les écarts de présentation et d’accessibilité. [Recettes AI-011](implementation-plan.md#ai-011)
 
 **Sortie :** inventaire des composants et parcours, avec chaque élément marqué intégré, à corriger ou dépendant d’une fonction produit ouverte.
 
@@ -30,14 +31,14 @@ La comparaison de référence commence à `97cf86e`, ancêtre commun du chantier
 
 **Sortie :** la visionneuse offre une présentation cohérente des métadonnées, objets et visages, avec les fonctions actuelles préservées.
 
-### UX-COV-03 · Raccorder l’interface AI-011 quand ses réglages sont prêts
+### UX-COV-03 · Qualifier l’interface de planification AI-011
 
 - [ ] Vérifier que l’interface propose les réglages de planification et les états requis par [REQ-UI-008](../requirements/08-user-interface/settings.md) et [ADR-0034](../adr/0034-background-scheduling.md) : activation, modes, plages, charge, raison d’attente, prochaine reprise et exécution ponctuelle.
-- [ ] Dépendre du contrat de persistance et des commandes Tauri AI-011. Ne pas afficher de réglage inactif ni de progression supposée.
+- [ ] Comparer les réglages et états affichés au contrat de persistance et aux réponses des commandes Tauri AI-011. Relever les champs ou états attendus dont le réglage ou l’affichage reste incomplet.
 - [ ] Uniformiser les contrôles avec les cartes, boutons, compteurs, messages d’état et règles clavier du plan Look & Feel.
 - [ ] Vérifier la restauration des valeurs après redémarrage et la mise à jour immédiate des états quand les réglages changent.
 
-**Sortie :** chaque état réellement fourni par AI-011 est visible et compréhensible dans Paramètres, ou la tâche reste bloquée avec le contrat manquant indiqué.
+**Sortie** — Les réglages dans Performances et les états dans Indexation sont visibles, compréhensibles et vérifiés au clavier. Chaque écart restant renvoie à son critère produit.
 
 ### UX-COV-04 · Fermer les écarts sur les autres surfaces
 
@@ -63,7 +64,7 @@ La comparaison de référence commence à `97cf86e`, ancêtre commun du chantier
 - [ ] Dans WebView2, parcourir avec des données synthétiques : rechercher et filtrer, ouvrir une photo, afficher ses métadonnées, ses objets et ses visages, sélectionner un visage, fermer la visionneuse et retrouver le focus et la sélection.
 - [ ] Vérifier les états vides, chargement, erreur et source indisponible, puis rejouer les parcours après redémarrage lorsque la fonction persiste des données.
 - [ ] Vérifier clavier seul, focus visible, contrastes, `forced-colors`, `prefers-reduced-motion`, largeur étroite et mise à l’échelle Windows à 200 %.
-- [ ] Pour AI-011, vérifier les états de planification et les réglages persistants dès que l’interface et le contrat sont raccordés.
+- [ ] Pour AI-011, vérifier les états de planification et les réglages persistants à partir des recettes U06-J à U06-L, puis couvrir les états et écarts relevés dans UX-COV-03.
 - [ ] Comparer le manifeste des copies synthétiques avant et après les parcours : noms, tailles, dates et empreintes inchangés ; aucun fichier ajouté. N’utiliser aucune photographie originale pour la recette.
 - [ ] Mettre à jour les statuts, preuves et cases du plan parent après revue. Ne clore un lot que si sa sortie et ses critères sont démontrés dans l’application.
 
@@ -71,7 +72,7 @@ La comparaison de référence commence à `97cf86e`, ancêtre commun du chantier
 
 1. UX-COV-01 établit l’inventaire et le périmètre à partir de `main`.
 2. UX-COV-02 et UX-COV-04 traitent les interfaces déjà présentes ; réserver leurs chemins avant chaque lot de code et travailler dans un worktree dédié.
-3. UX-COV-03 attend le raccordement des réglages AI-011 ; son état peut rester bloqué sans empêcher les autres lots UX.
+3. UX-COV-03 peut commencer après l’inventaire, sur les réglages et commandes déjà raccordés. Consigner les dépendances restantes par état ou réglage.
 4. UX-COV-05 peut avancer séparément dans le lanceur et ses journaux.
 5. La recette globale clôt les lots visibles et met à jour les preuves.
 

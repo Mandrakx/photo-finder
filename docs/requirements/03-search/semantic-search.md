@@ -4,6 +4,8 @@
 
 Encoder localement le texte français et les photos avec une version compatible de SigLIP 2 et rechercher les vecteurs proches.
 
+La proximité texte–image contribue à la recherche hybride. La comparaison entre une phrase et les descriptions de scène actives suit [REQ-SRC-001](natural-language-search.md) et [ADR-0035](../../adr/0035-scene-descriptions-in-search.md).
+
 ## Critères d’acceptation
 
 - [ ] La requête « plage au coucher du soleil » peut retrouver une image sans légende ni mot-clé. La recette mesure les résultats pertinents parmi les dix premiers sur un corpus annoté.

@@ -1,0 +1,111 @@
+#Requires -Version 7.0
+$ErrorActionPreference = 'Stop'
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ("photo-finder-vague-" + [guid]::NewGuid())
+$docs = New-Item -ItemType Directory -Path "$fixture/docs/action-plan" -Force
+$bin = New-Item -ItemType Directory -Path "$fixture/bin" -Force
+$npm = New-Item -ItemType Directory -Path "$bin/node_modules/@openai/codex/bin" -Force
+Copy-Item "$PSScriptRoot/lancer-plan-unique.ps1","$PSScriptRoot/contexte-lot.ps1","$PSScriptRoot/contexte-parallele.ps1" $docs
+$plan = "$docs/plan-action-unique.md"
+1..12 | ForEach-Object {
+    '- [ ] **U{0:D2} — Résultat synthétique**' -f $_
+    if ($_ -eq 1) { 1..8 | ForEach-Object { "  - [ ] **U01.$_** Travail $_" } }
+} | Set-Content $plan
+@'
+## Lots exécutables par le lanceur
+
+| U01.1 | SRC-001 | - | src/a |
+| U01.2 | - | - | src/A/voisin.txt |
+| U01.3 | - | gpu | src/b |
+| U01.4 | - | gpu | src/d |
+| U01.5 | U01.1 | - | src/e |
+| U01.6 | - | - | src/c |
+| U01.8 | - | - | src/f |
+'@ | Set-Content "$docs/implementation-parallele.md"
+@'
+### SRC-001
+
+- [x] **Prérequis de test** · A4 · P0 · S · DONE
+'@ | Set-Content "$docs/implementation-plan.md"
+'' | Set-Content "$docs/agent-coordination.md"
+@('target/','.worktrees/') | Set-Content "$fixture/.gitignore"
+$launcher = "$docs/lancer-plan-unique.ps1"
+$originalPath = $env:PATH
+$node = (Get-Command node.exe).Source
+$git = (Get-Command git.exe).Source
+New-Item -ItemType File -Path "$bin/codex.cmd" | Out-Null
+@'
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const args = process.argv.slice(2);
+const report = args[args.indexOf('--output-last-message') + 1];
+const prompt = fs.readFileSync(0, 'utf8');
+const job = prompt.match(/^Prépare une proposition isolée pour (U01\.\d+)/m)?.[1];
+const markers = path.join(path.dirname(report), 'started');
+const git = (...args) => execFileSync('git.exe', args, { encoding: 'utf8' }).trim();
+if (job) {
+    if (!['U01.1', 'U01.3', 'U01.6'].includes(job)) process.exit(19);
+    fs.mkdirSync(markers, { recursive: true });
+    fs.writeFileSync(path.join(markers, job), process.cwd());
+    const end = Date.now() + 10000;
+    while (fs.readdirSync(markers).length < 3) {
+        if (Date.now() > end) process.exit(20);
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+    const files = { 'U01.1': 'src/a/ok.txt', 'U01.3': 'src/outside.txt', 'U01.6': 'src/c/ok.txt' };
+    const file = files[job];
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, job);
+    git('add', '--', file);
+    git('commit', '-qm', job);
+} else {
+    const candidates = [...prompt.matchAll(/^(U01\.\d+) · ([0-9a-f]{40,64}) · dossiers\/fichiers/mg)];
+    if (candidates.map(match => match[1]).join(',') !== 'U01.1,U01.6') process.exit(21);
+    if (fs.existsSync('src')) process.exit(22);
+    for (const [, , sha] of candidates) git('cherry-pick', sha);
+    fs.writeFileSync(path.join(path.dirname(report), 'pause'), 'pause');
+}
+fs.writeFileSync(report, 'Recette synthétique exécutée');
+'@ | Set-Content "$npm/codex.js"
+
+Push-Location $fixture
+try {
+    $env:PATH = "$bin;$(Split-Path $git);$(Split-Path $node);$env:SystemRoot/system32"
+    if (Get-Command codex.exe -ErrorAction SilentlyContinue) { throw 'Fixture non isolée du CLI réel.' }
+    git init -q
+    git config user.name Fixture
+    git config user.email fixture@example.invalid
+    git add .
+    git commit -qm initial
+    if ($LASTEXITCODE) { throw 'Initialisation Git de la fixture impossible.' }
+
+    $simulation = (& $launcher -Parallele -Simulation | Out-String)
+    foreach ($id in @('U01.1','U01.3','U01.6')) {
+        if (!$simulation.Contains("$id ·")) { throw "Lot manquant : $id." }
+    }
+    foreach ($id in @('U01.2','U01.4','U01.5','U01.8')) {
+        if ($simulation.Contains("$id ·")) { throw "Lot sélectionné à tort : $id." }
+    }
+    if ((Test-Path .worktrees) -or (Test-Path target)) { throw 'Simulation avec effets de bord.' }
+
+    'Modification locale' | Set-Content dirty.txt
+    try { & $launcher -Parallele; throw 'Checkout modifié accepté.' }
+    catch { if ($_.Exception.Message -notmatch 'Checkout modifié') { throw } }
+    Remove-Item -LiteralPath (Join-Path $fixture 'dirty.txt')
+    if (Test-Path .worktrees) { throw 'Worktree préparé depuis un checkout modifié.' }
+
+    & $launcher -Parallele
+    if (!(Test-Path src/a/ok.txt) -or !(Test-Path src/c/ok.txt) -or (Test-Path src/outside.txt)) {
+        throw 'Résultat intégré inattendu.'
+    }
+    if ((git log -2 --format=%s) -join ',' -ne 'U01.6,U01.1') { throw 'Ordre des intégrations inattendu.' }
+    $trees = @(Get-ChildItem .worktrees -Directory)
+    if ($trees.Count -ne 3) { throw 'Nombre de worktrees inattendu.' }
+    if (!(Get-ChildItem .worktrees -Directory -Filter 'parallel-u01.3-*' | Where-Object {
+        Test-Path (Join-Path $_.FullName 'src/outside.txt')
+    })) { throw 'Proposition écartée non conservée.' }
+    Write-Output "Recette parallèle réussie · $fixture"
+} finally {
+    $env:PATH = $originalPath
+    Pop-Location
+}

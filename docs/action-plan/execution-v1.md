@@ -2,7 +2,7 @@
 
 ## Objectif et sortie attendue
 
-A0 pilote la reprise jusqu’à **160 tâches V1 validées et intégrées**, avec clôture de [DIST-010](implementation-plan.md#dist-010). Chaque `DONE` renvoie à un commit ou à un rapport vérifiable. Les six tâches V2 restent différées jusqu’à une décision explicite de démarrage. [Plan](implementation-plan.md) · [Dépendances](dependencies.md) · [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
+A0 pilote la reprise jusqu’à la validation des fiches du [tableau de bord V1](implementation-plan.md#tableau-de-bord), avec clôture de [DIST-010](implementation-plan.md#dist-010). Chaque `DONE` renvoie à un commit ou à un rapport vérifiable. Les six tâches V2 restent différées jusqu’à une décision explicite de démarrage. [Plan parallèle](implementation-parallele.md) · [Dépendances](dependencies.md) · [Post-mortem du 14 décembre](post-mortem-reprise-v1-2026-12-14.md)
 
 Les dossiers sources et les originaux restent strictement en lecture seule. Utiliser exclusivement des données synthétiques ou des copies dédiées. Toute écriture passe par un espace applicatif distinct ou une destination externe d’identité vérifiée. Le moindre doute sur la cible suspend l’opération concernée. [Règles du dépôt](../../AGENTS.md) · [Contrat fichiers](../requirements/12-interfaces/filesystem-access-contract.md)
 
@@ -20,11 +20,11 @@ uv --no-cache python find --offline 3.12
 
 ## Ordre de reprise
 
-Le [tableau de bord](implementation-plan.md#tableau-de-bord) et les [parcours visibles](todo-priorites.md#parcours-visibles) priment sur les notes historiques. INT-014, le décodage HEIC et le cache local sont intégrés. DIST-007 et les audits de redistribution restent en pause.
+Le [plan d’implémentation parallèle](implementation-parallele.md) donne les voies, les réservations proposées et les points de convergence. Le [tableau de bord](implementation-plan.md#tableau-de-bord) et les [parcours visibles](todo-priorites.md#parcours-visibles) priment sur les notes historiques. INT-014, le décodage HEIC et le cache local sont intégrés. DIST-007 et les audits de redistribution restent en pause.
 
-1. **Livrer le premier parcours [Visages et personnes](todo-priorites.md#visages-et-personnes).** Après FAC-007 et sa recette, suivre le [plan de recherche visuelle](recherche-visuelle.md). Commencer par les sessions persistantes, les vecteurs et la recherche par phrase, puis les objets, les scènes et les filtres.
-2. **Valider chaque résultat visible dès qu’il est prêt.** Après OBJ-007, rechercher un objet, le corriger ou le rejeter, puis relancer l’analyse. Après OBJ-008, vérifier une description, sa correction et la disparition des anciens termes de recherche.
-3. **Vérifier la recherche combinée.** Une fois tous les prérequis d’INT-015 acquis, tester « ete sable » avec le filtre exact « plage », un témoin négatif et un redémarrage. Vérifier la persistance des corrections et la présence d’une seule fiche par photo.
+1. **Poursuivre le parcours Visages et personnes.** Reprendre au prochain critère du [plan unique](plan-action-unique.md) et utiliser les créneaux libres pour les lots indépendants du plan parallèle, dont l’actualisation automatique de l’index.
+2. **Valider chaque résultat visible dès qu’il est prêt.** Après OBJ-007, rechercher un tag visuel, le corriger ou le rejeter, puis relancer l’analyse. Après OBJ-008, vérifier la description IA, sa correction et la disparition des anciens termes de recherche dans INT-015.
+3. **Vérifier la recherche combinée.** Après satisfaction des prérequis d’INT-004, tester dans la galerie une paraphrase d’un détail de scène avec un tag exact et une personne confirmée. Vérifier le témoin négatif, le redémarrage et la déduplication.
 
 Pendant la phase de recherche enrichie, le mode ciblé permet de traiter les prérequis locaux encore ouverts d’INT-015. Depuis un terminal PowerShell 7 externe, utiliser la commande suivante.
 
@@ -39,7 +39,7 @@ Pour limiter la session aux parcours visibles prêts, choisir `-Objectif Visible
 - A0 choisit un lot avec des prérequis `DONE`, donne la base Git, le rôle, les chemins réservés, l’échéance UTC, le budget et la recette. Chaque agent de développement dispose de sa branche et de son worktree. Les fichiers partagés ont un seul propriétaire à la fois. Les limites de la coordination s’appliquent à chaque mission. [Coordination](agent-coordination.md)
 - À réception d’un lot, A0 consigne le commit ou le rapport, les commandes et résultats de vérification, les limites et l’effet sur l’intégrité des originaux. Une preuve partielle reste visible en `REVIEW` ou `BLOCKED` selon ce qui manque. Après deux tentatives infructueuses sur un obstacle, consigner sa cause et la condition précise de reprise, puis sélectionner un lot indépendant.
 - Après revue et intégration dans l’ordre des dépendances, A0 coche uniquement les tâches satisfaites, met à jour le tableau de bord et la passation, libère la réservation et rejoue `status-v1.py`. En cas d’interruption, reprendre à partir du dernier commit intégré et du registre des worktrees. Le script contrôle le graphe, les cases et le compteur. Le statut des preuves relève de la revue A0.
-- Si les 160 tâches ne sont pas validées et que tous les lots restants dépendent d’un blocage, consigner les tâches affectées, la preuve manquante et la condition qui permettrait de continuer. Garder la V1 ouverte.
+- Si tous les lots V1 restants dépendent d’un blocage, consigner les tâches affectées, la preuve manquante et la condition qui permettrait de continuer. Garder la V1 ouverte.
 
 ## Consigne de lancement
 

@@ -1,0 +1,178 @@
+function Test-PlanPathOverlap([string]$Left, [string]$Right) {
+    $comparison = [StringComparison]::OrdinalIgnoreCase
+    $Left.Equals($Right, $comparison) -or
+        $Left.StartsWith("$Right/", $comparison) -or
+        $Right.StartsWith("$Left/", $comparison)
+}
+
+function Get-PlanParallelBatch([string]$Jalon, [int]$Limit) {
+    $config = Join-Path $PSScriptRoot 'implementation-parallele.md'
+    $rows = [ordered]@{}
+    $inside = $false
+    foreach ($line in [IO.File]::ReadLines($config)) {
+        if ($line -eq '## Lots exécutables par le lanceur') { $inside = $true; continue }
+        if ($inside -and $line.StartsWith('## ')) { break }
+        if (!$inside -or $line -notmatch '^\| U\d') { continue }
+        if ($line -notmatch '^\| (U\d{2}\.\d+) \| (.+?) \| (.+?) \| (.+?) \|$') {
+            throw "Ligne de lot parallèle invalide : $line"
+        }
+        $id = $Matches[1]
+        $dependencies = @($Matches[2] -split ',\s*' | Where-Object { $_ -ne '-' })
+        $resources = @($Matches[3] -split ',\s*' | Where-Object { $_ -ne '-' })
+        $paths = @($Matches[4] -split ',\s*')
+        if ($rows.Contains($id) -or ($dependencies -notmatch '^(?:U\d{2}\.\d+|[A-Z]+-\d{3})$') -or
+            ($resources -notmatch '^[a-z][a-z0-9-]*$') -or
+            ($paths -notmatch '^(?:\.?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/)+[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$') -or
+            ($paths -match '^(?:docs|target|\.git|\.worktrees)/')) {
+            throw "Réservation parallèle invalide pour $id."
+        }
+        $rows[$id] = [pscustomobject]@{ Id=$id; Dependencies=$dependencies; Resources=$resources; Paths=$paths }
+    }
+
+    $criteria = [ordered]@{}
+    foreach ($line in [IO.File]::ReadLines($plan)) {
+        if ($line -match '^  - \[([ x])\] \*\*(U\d{2}\.\d+)\*\* (.+)$') {
+            if ($criteria.Contains($Matches[2])) { throw "Critère dupliqué : $($Matches[2])." }
+            $criteria[$Matches[2]] = [pscustomobject]@{ Done=$Matches[1] -eq 'x'; Objective=$Matches[3] }
+        }
+    }
+    $tasks = @{}
+    $implementation = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'implementation-plan.md'))
+    foreach ($match in [regex]::Matches($implementation, '(?m)^### ([A-Z]+-\d{3})\r?\n\r?\n- \[([ x])\] [^\r\n]+ · ([A-Z_]+)\r?$')) {
+        $tasks[$match.Groups[1].Value] = $match.Groups[2].Value -eq 'x' -and $match.Groups[3].Value -eq 'DONE'
+    }
+    foreach ($row in $rows.Values) {
+        if (!$criteria.Contains($row.Id) -or
+            ($row.Dependencies | Where-Object { !$criteria.Contains($_) -and !$tasks.ContainsKey($_) })) {
+            throw "Critère parallèle inconnu pour $($row.Id)."
+        }
+    }
+
+    $batch = [Collections.Generic.List[object]]::new()
+    foreach ($id in $criteria.Keys) {
+        if (!$id.StartsWith("$Jalon.") -or $criteria[$id].Done) { continue }
+        if (!$rows.Contains($id)) { break } # Une action non déclarée est une frontière séquentielle.
+        $row = $rows[$id]
+        $missing = @($row.Dependencies | Where-Object { !$criteria[$_].Done -and !$tasks[$_] })
+        if ($missing.Count -and !$batch.Count) { throw "$id attend : $($missing -join ', ')." }
+        $eligible = !$missing.Count
+        foreach ($other in $batch) {
+            if ($row.Resources | Where-Object { $_ -in $other.Resources }) { $eligible = $false; break }
+            foreach ($path in $row.Paths) {
+                if ($other.Paths | Where-Object { Test-PlanPathOverlap $path $_ }) { $eligible = $false; break }
+            }
+            if (!$eligible) { break }
+        }
+        if (!$eligible) { continue }
+        $batch.Add([pscustomobject]@{
+            Id=$id; Paths=$row.Paths; Resources=$row.Resources; Objective=$criteria[$id].Objective
+        })
+        if ($batch.Count -eq $Limit) { break }
+    }
+    if ($batch.Count -gt 1) { $batch }
+}
+
+function Invoke-PlanGit([string]$Directory, [string[]]$Arguments) {
+    $output = & git -C $Directory @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "Git a échoué ($LASTEXITCODE) : $($Arguments -join ' ')." }
+    $output
+}
+
+function Get-PlanCandidate($Run, [string]$Base) {
+    $report = if ([IO.File]::Exists($Run.Report)) { [IO.File]::ReadAllText($Run.Report) }
+    if ($Run.Process.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($report) -or
+        $report -match '(?m)^(BLOCAGE_EXTERNE|DIAGNOSTIC_REQUIS)\s*$') {
+        throw "Session incomplète. Consulter $($Run.Report)."
+    }
+    if (Invoke-PlanGit $Run.Tree @('status','--porcelain','--untracked-files=all')) {
+        throw 'Fichiers modifiés ou non suivis après le commit.'
+    }
+    $rev = (Invoke-PlanGit $Run.Tree @('rev-list','--parents','-n','1','HEAD')) -split ' '
+    if ($rev.Count -ne 2 -or $rev[1] -ne $Base) { throw 'Un seul commit directement issu de la base est attendu.' }
+    $paths = @(Invoke-PlanGit $Run.Tree @('-c','core.quotePath=false','diff','--name-only','--no-renames',$Base,$rev[0],'--'))
+    if (!$paths.Count) { throw 'Commit sans changement.' }
+    foreach ($path in $paths) {
+        if (!($Run.Lot.Paths | Where-Object {
+            $path.Equals($_, [StringComparison]::OrdinalIgnoreCase) -or
+                $path.StartsWith("$_/", [StringComparison]::OrdinalIgnoreCase)
+        })) { throw "Fichier hors réservation : $path." }
+    }
+    "$($Run.Lot.Id) · $($rev[0]) · dossiers/fichiers : $($paths -join ', ') · worktree : $($Run.Tree) · rapport : $($Run.Report)"
+}
+
+function Invoke-PlanParallelBatch($Batch, [string]$Level) {
+    if (Invoke-PlanGit $repo @('status','--porcelain','--untracked-files=all')) {
+        throw "Checkout modifié. La préparation parallèle exige une base propre avant la revue et l'intégration."
+    }
+    if (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'agent-coordination.md') |
+        Where-Object { $_ -match '^\|.*\|\s*IN_PROGRESS\b' } | Select-Object -First 1) {
+        throw 'Réservation active dans le registre. Libérer les voies avant la préparation parallèle.'
+    }
+    $base = Invoke-PlanGit $repo @('rev-parse','HEAD')
+    $wave = [guid]::NewGuid().ToString('N').Substring(0,12)
+    $runs = [Collections.Generic.List[object]]::new()
+    try {
+        foreach ($lot in $Batch) {
+            $name = "parallel-$($lot.Id.ToLowerInvariant())-$wave"
+            $branch = "task/$name"
+            $tree = Join-Path $repo ".worktrees/$name"
+            Invoke-PlanGit $repo @('worktree','add','-b',$branch,$tree,$base) | Out-Null
+            $report = Join-Path $logs "$name.md"
+            $info = New-PlanStartInfo $tree $report $Level
+            $info.Environment['CARGO_TARGET_DIR'] = Join-Path $tree 'target'
+            $info.Environment['CUDA_VISIBLE_DEVICES'] = '-1'
+            $outPath = [IO.Path]::ChangeExtension($report, '.stdout.log')
+            $errPath = [IO.Path]::ChangeExtension($report, '.stderr.log')
+            $end = [DateTimeOffset]::UtcNow.AddMinutes(30)
+            $mission = @"
+Prépare une proposition isolée pour $($lot.Id), depuis $tree, base $base.
+Résultat attendu : $($lot.Objective)
+Chemins d'écriture réservés, par fichier ou sous-arbre : $($lot.Paths -join ', ').
+Réservation valable jusqu'à $($end.ToString('u')). Priorité au résultat et à sa recette ciblée.
+Respecte AGENTS.md. Aucun original ni dossier source ne doit être écrit. Utilise des données synthétiques ou copies isolées et un profil de recette local à ce worktree.
+Cette vague est réservée aux contrôles CPU sans interface Windows au premier plan. Documente les recettes matérielles ou WebView qui doivent attendre A0.
+Si un changement hors réservation est nécessaire, arrête et explique la dépendance dans le rapport. Ne change ni les fichiers de suivi ni d'autres worktrees. Aucun push, aucune intégration, aucune délégation ni lanceur imbriqué.
+Après les tests ciblés, crée un seul commit identifié $($lot.Id) dans la branche $branch. Décris résultats, commandes, limites et effet sur l'intégrité des originaux dans le rapport. A0 effectuera la revue et l'intégration.
+"@
+            $run = [pscustomobject]@{
+                Lot=$lot; Tree=$tree; Report=$report; Deadline=$end; Process=$null; Out=$null; Err=$null; Streams=$null
+            }
+            $runs.Add($run)
+            $run.Out = [IO.File]::Create($outPath)
+            $run.Err = [IO.File]::Create($errPath)
+            $run.Process = [Diagnostics.Process]::Start($info)
+            $run.Streams = [Threading.Tasks.Task]::WhenAll(
+                $run.Process.StandardOutput.BaseStream.CopyToAsync($run.Out),
+                $run.Process.StandardError.BaseStream.CopyToAsync($run.Err)
+            )
+            $run.Process.StandardInput.WriteLine($mission)
+            $run.Process.StandardInput.Close()
+            Add-Content -LiteralPath (Join-Path $logs 'sessions.log') -Value "[$([DateTimeOffset]::UtcNow.ToString('o'))] $($lot.Id) · préparation $branch · base $base · échéance $end · chemins $($lot.Paths -join ', ') · stdout $outPath · stderr $errPath" -Encoding utf8
+        }
+        foreach ($run in $runs) {
+            $remaining = [Math]::Max(0, ($run.Deadline - [DateTimeOffset]::UtcNow).TotalMilliseconds)
+            if (!$run.Process.WaitForExit([int]$remaining)) {
+                $run.Process.Kill($true)
+                $run.Process.WaitForExit()
+                Write-Warning "$($run.Lot.Id) · budget de 30 min atteint. Worktree conservé : $($run.Tree)."
+                continue
+            }
+            $run.Streams.GetAwaiter().GetResult() | Out-Null
+            try { Get-PlanCandidate $run $base }
+            catch { Write-Warning "$($run.Lot.Id) · proposition écartée. $_ Worktree conservé : $($run.Tree)." }
+        }
+    } finally {
+        foreach ($run in $runs) {
+            if ($run.Process) {
+                if (!$run.Process.HasExited) { $run.Process.Kill($true); $run.Process.WaitForExit() }
+                $run.Process.Dispose()
+            }
+            if ($run.Out) { $run.Out.Dispose() }
+            if ($run.Err) { $run.Err.Dispose() }
+        }
+    }
+    if ((Invoke-PlanGit $repo @('rev-parse','HEAD')) -ne $base -or
+        (Invoke-PlanGit $repo @('status','--porcelain','--untracked-files=all'))) {
+        throw 'Le checkout principal a changé pendant la vague. Revoir les worktrees avant toute intégration.'
+    }
+}

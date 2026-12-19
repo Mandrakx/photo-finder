@@ -4,6 +4,8 @@ param(
     [Parameter(ParameterSetName='Simulation')][switch]$Simulation,
     [Parameter(Mandatory,ParameterSetName='Pause')][switch]$Pause,
     [Parameter(ParameterSetName='Execution')][switch]$Reprendre,
+    [Parameter(ParameterSetName='Simulation')]
+    [Parameter(ParameterSetName='Execution')][switch]$Parallele,
     [ValidateSet('auto','low','medium','high')][string]$Effort = 'auto'
 )
 
@@ -49,6 +51,7 @@ function Get-ValidatedResults([string]$Id) {
 }
 
 . (Join-Path $PSScriptRoot 'contexte-lot.ps1')
+if ($Parallele) { . (Join-Path $PSScriptRoot 'contexte-parallele.ps1') }
 $logs = Join-Path $repo 'target/plan-unique'
 $pauseFile = Join-Path $logs 'pause'
 if ($Pause) {
@@ -60,7 +63,17 @@ if ($Pause) {
 if ($Simulation) {
     $pending = @(Get-Pending)
     $pending.Line
-    if ($pending.Count) { Get-LotBrief $pending[0].Matches[0].Groups['id'].Value }
+    if ($pending.Count) {
+        $id = $pending[0].Matches[0].Groups['id'].Value
+        if ($Parallele) {
+            $batch = @(Get-PlanParallelBatch $id 3)
+            if ($batch.Count) {
+                Write-Output "Vague proposée (conditions Git et réservations vérifiées à l'exécution) :"
+                foreach ($lot in $batch) { Write-Output ("  {0} · {1}" -f $lot.Id, ($lot.Paths -join ', ')) }
+            } else { Write-Output 'Lot séquentiel : aucune vague compatible déclarée.' }
+        }
+        Get-LotBrief $id
+    }
     return
 }
 if (!(Get-Pending)) { return }
@@ -81,6 +94,22 @@ if ($codex) {
 }
 $model = 'gpt-6.2-sol'
 $niveau = if ($Effort -eq 'auto') { 'medium' } else { $Effort }
+function New-PlanStartInfo([string]$Directory, [string]$Report, [string]$Level) {
+    $info = [Diagnostics.ProcessStartInfo]::new($executable)
+    $info.WorkingDirectory = $Directory
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $info.StandardInputEncoding = $OutputEncoding
+    $info.Environment['PYTEST_ADDOPTS'] = ($env:PYTEST_ADDOPTS + ' -p no:cacheprovider').Trim()
+    foreach ($arg in ($codexPrefix + @('exec','--json','--model',$model,'-c','model_provider="openai"',
+        '-c',"model_reasoning_effort=`"$Level`"",'--approve-for-me','--cd',$Directory,'--output-last-message',$Report,'-'))) {
+        $info.ArgumentList.Add($arg)
+    }
+    $info
+}
 $coord = Join-Path $repo 'target/priorites'
 [void][IO.Directory]::CreateDirectory($logs)
 [void][IO.Directory]::CreateDirectory($coord)
@@ -92,12 +121,33 @@ try {
     $initial = @(Get-CompletedActions)
     $nextMinute = 1
     $stagnations = 0
+    $batchKey = $null
+    $candidates = @()
     while ($pending = @(Get-Pending)) {
         if (Test-Path -LiteralPath $pauseFile) { Write-Output 'Plan en pause. Reprise avec -Reprendre.'; break }
         $id = $pending[0].Matches[0].Groups['id'].Value
         $before = @(Get-ValidatedResults $id)
         $report = Join-Path $logs ("{0}-{1}-{2}.md" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'), $PID, $id)
         $brief = Get-LotBrief $id
+        $parallelBrief = ''
+        if ($Parallele) {
+            $batch = @(Get-PlanParallelBatch $id 3)
+            if ($batch.Count) {
+                $key = "$($brief.revision) $($batch.Id -join ' ')"
+                if ($key -ne $batchKey) {
+                    Write-Output ("Préparation en parallèle · {0}" -f ($batch.Id -join ', '))
+                    $candidates = @(Invoke-PlanParallelBatch $batch $niveau)
+                    $batchKey = $key
+                }
+                if ($candidates.Count) {
+                    $parallelBrief = @"
+Préparations issues de la vague, contrôlées par le lanceur (un commit par worktree, fichiers réservés) :
+$($candidates -join "`n")
+Tu es seul à intégrer. Lis le diff et utilise le rapport comme preuve à vérifier. Juste avant chaque intégration, compare ses chemins aux changements déjà présents depuis sa base et écarte tout chevauchement. Intègre les propositions indépendantes dans l'ordre fourni, une à la fois, avec la suite et la recette applicables. Si l'application du commit échoue, arrête cette intégration, conserve la branche et consigne le blocage. Coche seulement les résultats validés. Si le premier objectif reste ouvert sans proposition recevable, traite-le dans cette session.
+"@
+                }
+            }
+        }
         $mission = @"
 Tu es A0. Livre le résultat observable ci-dessous en une session, de la modification aux tests et à l’intégration locale sur main. Respecte AGENTS.md, les prérequis, le budget et les réservations. Reprends le worktree existant. Sources photo strictement en lecture seule. Pas de lanceur imbriqué.
 Objectif courant (prioritaire sur les anciennes passations) : $($brief.objectif)
@@ -106,22 +156,11 @@ Révision : $($brief.revision)
 Dernières preuves du jalon : $($brief.preuves)
 Réservations actives : $($brief.reservations)
 Dernière passation : $($brief.passation)
+$parallelBrief
 Consulte les sections utiles du plan, des dépendances et des exigences. Groupe les modifications et mesures du même résultat. Utilise "$PSScriptRoot/controler-lot.ps1" pour exécuter les commandes de test depuis le checkout concerné (-Phase Cible, Integration ou Recette, -Commande et -Arguments). Pendant le développement, cible le comportement changé et corrige les tests rouges ici. À l’intégration, exécute une fois la suite applicable et la recette explicite, y compris les tests ignorés requis. Si les entrées externes et l’environnement sont entièrement identifiés, passe leur signature à -ContexteStable. Utilise -Rejouer pour les répétitions exigées. Lis le détail du journal seulement si nécessaire.
 Intègre le produit et les preuves, consigne SHA, résultat, limites et point de reprise dans le plan et libère la réservation. Coche seulement après validation. Rapport bref. Si un prérequis externe empêche tout progrès, termine avec BLOCAGE_EXTERNE sur une ligne puis sa cause et la reprise. Si une correction ciblée échoue encore et qu’un diagnostic complexe est nécessaire, termine avec DIAGNOSTIC_REQUIS sur une ligne puis le test, le diff et les hypothèses éliminées. Pour le prochain lot du même jalon, indique EFFORT_SUIVANT=low sur une ligne seulement pour une modification locale bornée avec test connu, ou EFFORT_SUIVANT=medium pour les changements transversaux.
 "@
-        $startInfo = [Diagnostics.ProcessStartInfo]::new($executable)
-        $startInfo.WorkingDirectory = $repo
-        $startInfo.UseShellExecute = $false
-        $startInfo.CreateNoWindow = $true
-        $startInfo.RedirectStandardInput = $true
-        $startInfo.RedirectStandardOutput = $true
-        $startInfo.RedirectStandardError = $true
-        $startInfo.StandardInputEncoding = $OutputEncoding
-        $startInfo.Environment['PYTEST_ADDOPTS'] = ($env:PYTEST_ADDOPTS + ' -p no:cacheprovider').Trim()
-        foreach ($arg in ($codexPrefix + @('exec','--json','--model',$model,'-c','model_provider="openai"',
-            '-c',"model_reasoning_effort=`"$niveau`"",'--approve-for-me','--cd',$repo,'--output-last-message',$report,'-'))) {
-            $startInfo.ArgumentList.Add($arg)
-        }
+        $startInfo = New-PlanStartInfo $repo $report $niveau
         $process = $null
         $outPath = [IO.Path]::ChangeExtension($report, '.stdout.log')
         $errPath = [IO.Path]::ChangeExtension($report, '.stderr.log')

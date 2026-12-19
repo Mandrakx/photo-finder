@@ -10,7 +10,7 @@ L’audit des licences et notices est en pause jusqu’à demande explicite, y c
 
 Consulter le [plan d’action détaillé](plan-visages.md) pour les recettes de chaque étape et les décisions applicables.
 
-**Priorité absolue.** Commencer par FAC-001. Réutiliser la galerie et la visionneuse locales pour la première recette. Réserver les travaux parallèles à la préparation du corpus, au modèle de données et aux prérequis qui débloquent ce parcours. Les objets, scènes, descriptions et travaux de distribution attendent.
+**Priorité Visages.** Revoir FAC-001 à partir des preuves acquises dans la galerie et la visionneuse locales. Le [plan d’implémentation parallèle](implementation-parallele.md) propose de traiter AI-011 et la reprise de l’import local sur des voies distinctes. Les intégrations de recherche enrichie suivent les jalons U07 à U10.
 
 | Ordre | Travail | Résultat observable |
 |---|---|---|
@@ -180,7 +180,7 @@ Les quatre premiers parcours sont validés. La [recette HEIC et cache](implement
 | Objets | OBJ-001 → OBJ-002 → OBJ-003, avec OBJ-004 dès OBJ-001 | Valider détection, régions, scores et catégories françaises. |
 | Scènes | SRC-001 → SRC-002 → OBJ-005 | Vérifier les libellés sur un corpus indépendant et l’invalidation après changement de contenu. |
 | Tags | OBJ-003 + OBJ-004 + OBJ-005 → OBJ-006 → OBJ-007 | Dédupliquer et conserver rejets et corrections après réanalyse. |
-| Descriptions | OBJ-007 → OBJ-008 | Produire la phrase standard à partir des catégories fiables. Vérifier son indexation et la priorité des corrections. |
+| Descriptions | OBJ-007 → OBJ-008 | Produire une description de scène par IA locale. Vérifier son indexation et la priorité des corrections. |
 
 Le mode `Visible` reprend dès qu’un parcours est prêt. Tant que les prérequis manquent, il peut s’arrêter avec `A_REPRENDRE`. Les évaluations techniques ne cochent aucune case d’interface.
 
@@ -189,7 +189,7 @@ Le mode `Visible` reprend dès qu’un parcours est prêt. Tant que les prérequ
 1. **Prérequis de la recherche.** SRC-001 et OBJ-001 sont adoptés pour l’usage local. Reprendre [VIS-01 à VIS-04](recherche-visuelle.md) après le premier parcours Personnes. Vérifier la réutilisation des sessions, l’indexation progressive et la recherche sans tag.
 2. **Sujets et scènes.** Réutiliser les régions et les vecteurs publiés. Reprendre les [mesures de scènes](../../worker/semantic/evaluation.md) sur des copies indépendantes avec le vocabulaire élargi.
 3. **OBJ-002/003/004 et SRC-002/OBJ-005.** Après adoption des modèles concernés, produire régions, scores et libellés français. Vérifier l’invalidation après changement de contenu. Fusionner les libellés dans OBJ-006, conserver les rejets et corrections dans OBJ-007. Livrer INT-015-OBJETS dès que son parcours fonctionne dans Tauri.
-4. **OBJ-008 · Descriptions.** Après OBJ-007, produire une phrase standard en français. Vérifier la recherche, la correction et le rejet. Réserver les modèles génératifs à VIS-13. [Critères](../adr/0031-visual-tags-captions.md)
+4. **OBJ-008 · Descriptions.** Après OBJ-007, qualifier le module IA local, produire une description de scène à partir de l’aperçu et vérifier sa publication. Le gabarit sert de repli. SRC-010 et SRC-011 raccordent ensuite le rapprochement par paraphrase et le classement fusionné. [Critères](../adr/0035-scene-descriptions-in-search.md)
 5. **INT-015 · Recherche combinée.** Rejouer « ete sable » avec le filtre exact « plage » et un témoin qui mentionne « plage » seulement dans sa description. Vérifier corrections, rejets et résultats après réanalyse et redémarrage.
 
 La première session vérifie les worktrees et les preuves existantes, puis reprend le premier jalon visuel ouvert dont les prérequis sont satisfaits. Chaque session valide un jalon et laisse son SHA, ses tests et sa suite. En cas de blocage, choisir une opération dont les prérequis sont satisfaits. Si le budget est épuisé ou si aucun jalon réalisable ne subsiste, documenter le point de reprise.
@@ -201,7 +201,7 @@ La première session vérifie les worktrees et les preuves existantes, puis repr
 - [x] **INT-014-TAGS** Dans la fiche, ajouter « Rivière », retrouver la photo par « riviere » et par filtre exact, puis retirer le tag. Vérifier que le mot-clé IPTC « Été » reste intact et distinct des ajouts personnels (ANN-002, SRC-006).
 - [x] **INT-014-TEXTE** Saisir « Promenade sur le sable », retrouver la fiche par « ete sable », modifier la phrase et vérifier que l’ancien terme disparaît. Conserver les champs importés et les ajouts personnels séparés (ANN-001, SRC-006).
 - [ ] **INT-015-OBJETS** Dès OBJ-007 validé, afficher les tags automatiques et leur origine, filtrer par objet, corriger ou rejeter une proposition et vérifier les résultats après réanalyse.
-- [ ] **INT-015-PHRASE** Dès OBJ-008 validé, afficher une description française générée localement, la retrouver en plein texte, la corriger et préserver cette correction. En cas d’échec, afficher l’état et garder les autres champs consultables.
+- [ ] **INT-015-PHRASE** Dès OBJ-008 validé, afficher la description française de la scène produite par le module IA local, la retrouver en plein texte, la corriger et préserver cette correction. En cas d’échec, afficher l’état et garder les autres champs consultables.
 - [ ] **INT-015** Après les deux parcours IA et tous les prérequis du plan, déclencher les analyses à l’import et depuis les fiches existantes. Actualiser les résultats à chaque publication. Vérifier le scénario combiné « ete sable » et filtre exact « plage » avec un témoin négatif, sans doublon. Rejouer après redémarrage et clôturer la fiche du plan sur preuves.
 
 **Réalisation.** A0 réserve le premier parcours réalisable et son raccordement. Répartir si utile le flux de données côté Rust, les contrôles React et la recette WebView2 sur des fichiers distincts. Pour les images, utiliser une lecture autorisée par identifiant et des aperçus bornés en mémoire. Aucun chemin source dans la vue. Pour les annotations, écrire uniquement au catalogue et vérifier l’index immédiatement et après redémarrage. La description standard suit les tags actifs. Une simulation seule ne qualifie aucun modèle.

@@ -21,7 +21,7 @@ flowchart TD
   C --> T[INT-014 Recherche locale]
   B --> T
   D --> T
-  E --> P[OBJ-008 Description standard]
+  E --> P[OBJ-008 Description IA locale]
   O --> P
   P --> R[INT-015 Recherche enrichie]
   T --> R
@@ -36,6 +36,7 @@ flowchart TD
   IX --> VS[SRC-005 Recherche par description]
   TX --> VS
   VS --> HY[SRC-010 puis SRC-011]
+  P --> HY
   HY --> U
   AA --> AB[OBJ-005 Scènes]
   X --> AC[OBJ-006 Mots-clés]
@@ -60,7 +61,7 @@ Le graphe résume les échanges entre lots. La liste ci-dessous fait foi pour l�
 
 **Priorité Visages.** Démarrer AI-011 en parallèle de FAC-001. Après FAC-002, exécuter FAC-003 et FAC-012 en parallèle. FAC-004 réunit les deux branches avec CAT-007 et AI-011. FAC-005 peut ensuite comparer les empreintes directement, indépendamment de SRC-004. Dans FAC-006, livrer le rapprochement après identification avant le regroupement des inconnus. Voir la [file active](todo-priorites.md#visages-et-personnes).
 
-**Deuxième priorité.** Après la recette jusqu’à FAC-007, suivre le [plan de recherche visuelle](recherche-visuelle.md). Raccorder SRC-005 à la galerie locale avant la publication des tags. OBJ-008 utilise les catégories corrigibles d’OBJ-007. La génération enrichie est facultative.
+**Deuxième priorité.** Après U06, suivre le [plan de recherche visuelle](recherche-visuelle.md). Raccorder SRC-005 à la galerie locale avant la publication des tags. OBJ-008 qualifie et raccorde la description de scène par IA. SRC-010 utilise ses descriptions actives pour la recherche par paraphrase.
 
 | Niveau | Version | Tâches candidates |
 |---:|---|---|
@@ -76,10 +77,10 @@ Le graphe résume les échanges entre lots. La liste ci-dessous fait foi pour l�
 | 10 | V1 | [SEC-010](implementation-plan.md#sec-010), [IDX-002](implementation-plan.md#idx-002), [IDX-003](implementation-plan.md#idx-003), [AI-010](implementation-plan.md#ai-010), [SRC-002](implementation-plan.md#src-002), [SRC-003](implementation-plan.md#src-003), [SRC-006](implementation-plan.md#src-006), [FAC-002](implementation-plan.md#fac-002), [OBJ-002](implementation-plan.md#obj-002), [OBJ-004](implementation-plan.md#obj-004), [ANN-002](implementation-plan.md#ann-002), [ANN-006](implementation-plan.md#ann-006), [DIST-001](implementation-plan.md#dist-001) |
 | 11 | V1 | [AI-011](implementation-plan.md#ai-011), [SEC-007](implementation-plan.md#sec-007), [IDX-004](implementation-plan.md#idx-004), [SRC-004](implementation-plan.md#src-004), [FAC-003](implementation-plan.md#fac-003), [OBJ-003](implementation-plan.md#obj-003), [OBJ-005](implementation-plan.md#obj-005), [ANN-005](implementation-plan.md#ann-005), [DIST-002](implementation-plan.md#dist-002), [FAC-011](implementation-plan.md#fac-011), [FAC-012](implementation-plan.md#fac-012) |
 | 12 | V1 | [IDX-005](implementation-plan.md#idx-005), [IDX-006](implementation-plan.md#idx-006), [IDX-010](implementation-plan.md#idx-010), [SRC-005](implementation-plan.md#src-005), [SRC-012](implementation-plan.md#src-012), [FAC-004](implementation-plan.md#fac-004), [OBJ-006](implementation-plan.md#obj-006), [ANN-007](implementation-plan.md#ann-007) |
-| 13 | V1 | [SEC-009](implementation-plan.md#sec-009), [IDX-007](implementation-plan.md#idx-007), [IDX-008](implementation-plan.md#idx-008), [IDX-011](implementation-plan.md#idx-011), [SRC-010](implementation-plan.md#src-010), [FAC-005](implementation-plan.md#fac-005), [OBJ-007](implementation-plan.md#obj-007), [GEO-001](implementation-plan.md#geo-001), [ANN-008](implementation-plan.md#ann-008), [IDX-015](implementation-plan.md#idx-015) |
-| 14 | V1 | [OBJ-008](implementation-plan.md#obj-008), [INT-014](implementation-plan.md#int-014), [SEC-008](implementation-plan.md#sec-008), [IDX-009](implementation-plan.md#idx-009), [IDX-012](implementation-plan.md#idx-012), [IDX-013](implementation-plan.md#idx-013), [SRC-011](implementation-plan.md#src-011), [FAC-006](implementation-plan.md#fac-006), [GEO-005](implementation-plan.md#geo-005), [GEO-007](implementation-plan.md#geo-007), [IDX-016](implementation-plan.md#idx-016) |
-| 15 | V1 | [INT-015](implementation-plan.md#int-015), [IDX-014](implementation-plan.md#idx-014), [FAC-007](implementation-plan.md#fac-007), [GEO-006](implementation-plan.md#geo-006), [GEO-008](implementation-plan.md#geo-008), [QA-002](implementation-plan.md#qa-002), [FAC-013](implementation-plan.md#fac-013) |
-| 16 | V1 | [FAC-008](implementation-plan.md#fac-008), [GEO-009](implementation-plan.md#geo-009), [INT-001](implementation-plan.md#int-001) |
+| 13 | V1 | [SEC-009](implementation-plan.md#sec-009), [IDX-007](implementation-plan.md#idx-007), [IDX-008](implementation-plan.md#idx-008), [IDX-011](implementation-plan.md#idx-011), [FAC-005](implementation-plan.md#fac-005), [OBJ-007](implementation-plan.md#obj-007), [GEO-001](implementation-plan.md#geo-001), [ANN-008](implementation-plan.md#ann-008), [IDX-015](implementation-plan.md#idx-015) |
+| 14 | V1 | [OBJ-008](implementation-plan.md#obj-008), [INT-014](implementation-plan.md#int-014), [SEC-008](implementation-plan.md#sec-008), [IDX-009](implementation-plan.md#idx-009), [IDX-012](implementation-plan.md#idx-012), [IDX-013](implementation-plan.md#idx-013), [FAC-006](implementation-plan.md#fac-006), [GEO-005](implementation-plan.md#geo-005), [GEO-007](implementation-plan.md#geo-007), [IDX-016](implementation-plan.md#idx-016) |
+| 15 | V1 | [INT-015](implementation-plan.md#int-015), [SRC-010](implementation-plan.md#src-010), [IDX-014](implementation-plan.md#idx-014), [FAC-007](implementation-plan.md#fac-007), [GEO-006](implementation-plan.md#geo-006), [GEO-008](implementation-plan.md#geo-008), [QA-002](implementation-plan.md#qa-002), [FAC-013](implementation-plan.md#fac-013) |
+| 16 | V1 | [SRC-011](implementation-plan.md#src-011), [FAC-008](implementation-plan.md#fac-008), [GEO-009](implementation-plan.md#geo-009), [INT-001](implementation-plan.md#int-001) |
 | 17 | V1 | [FAC-009](implementation-plan.md#fac-009), [GEO-010](implementation-plan.md#geo-010), [INT-002](implementation-plan.md#int-002), [INT-003](implementation-plan.md#int-003), [QA-009](implementation-plan.md#qa-009), [DIST-007](implementation-plan.md#dist-007) |
 | 18 | V1 | [SEC-013](implementation-plan.md#sec-013), [FAC-010](implementation-plan.md#fac-010), [INT-004](implementation-plan.md#int-004), [INT-008](implementation-plan.md#int-008), [INT-010](implementation-plan.md#int-010), [QA-010](implementation-plan.md#qa-010) |
 | 19 | V1 | [SEC-011](implementation-plan.md#sec-011), [INT-005](implementation-plan.md#int-005), [INT-006](implementation-plan.md#int-006), [INT-007](implementation-plan.md#int-007), [INT-009](implementation-plan.md#int-009), [QA-006](implementation-plan.md#qa-006), [INT-013](implementation-plan.md#int-013) |

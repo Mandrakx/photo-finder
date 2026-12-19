@@ -4,6 +4,8 @@
 
 Afficher les critères reconnus sous forme de filtres que l’on peut modifier ou retirer au clavier ou à la souris sans ressaisir la phrase.
 
+Permettre de choisir des tags et des personnes confirmées tout en gardant la phrase libre dans la barre. Indiquer quand la description d’une scène contribue au rapprochement.
+
 ## Critères d’acceptation
 
 - [ ] L’utilisateur peut corriger une personne ou un lieu ambigu sans perdre les autres critères.

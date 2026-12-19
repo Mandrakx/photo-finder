@@ -1,5 +1,18 @@
 # Piloter le développement
 
+Le [plan d’action unique](plan-action-unique.md#état-au-19-décembre-2026) donne l’état actuel, le prochain critère et les principales fonctionnalités restantes. Pour afficher le prochain lot sans lancer de session, exécuter `pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1 -Simulation` depuis la racine.
+
+Le [plan d’implémentation parallèle](implementation-parallele.md) répartit toutes les fiches V1 ouvertes, propose trois voies de démarrage et indique où leurs travaux se rejoignent.
+
+```powershell
+pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1 -Parallele -Simulation
+pwsh -NoProfile -File .\docs\action-plan\lancer-plan-unique.ps1 -Parallele
+```
+
+Le mode parallèle prépare jusqu’à trois lots compatibles en worktrees isolés. Le checkout de départ doit être propre pour une vague réelle. Une seule session A0 revoit et intègre les propositions. La commande de pause reste `-Pause` et la reprise parallèle utilise `-Parallele -Reprendre`.
+
+## Lanceurs spécialisés
+
 Pour enchaîner des jalons avec un contexte neuf, lancer depuis un terminal PowerShell 7 externe la commande suivante. [Guide du lanceur long](lancement-long.md) · [TODO parallèle](todo-priorites.md)
 
 ```powershell

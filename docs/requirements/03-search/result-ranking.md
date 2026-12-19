@@ -2,13 +2,13 @@
 
 **V1 · MUST** · Spécifié
 
-Combiner les rangs de pertinence textuelle et visuelle après application des filtres. Départager les égalités par identifiant stable.
+Combiner les rangs du plein texte, du rapprochement sémantique avec les descriptions actives et de la proximité avec l’image après application des filtres. Départager les égalités par identifiant stable.
 
 ## Critères d’acceptation
 
-- [ ] Un résultat apparaissant dans les deux listes ne figure qu’une fois. Si une seule liste est disponible, son ordre est conservé.
+- [ ] Un résultat apparaissant dans plusieurs listes ne figure qu’une fois. Si une seule liste est disponible, son ordre est conservé.
 - [ ] À catalogue et requête constants, passer d’une page à la suivante ne produit ni omission ni répétition.
-- [ ] La fiche permet de distinguer correspondance textuelle, visuelle et filtre explicite. Une proximité visuelle ne vaut pas une probabilité d’identification.
+- [ ] La fiche permet de distinguer correspondance textuelle, proximité de description, proximité d’image et filtre explicite. Une proximité visuelle ne vaut pas une probabilité d’identification.
 
 ## Traçabilité
 

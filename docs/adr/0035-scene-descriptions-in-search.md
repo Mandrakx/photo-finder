@@ -1,0 +1,15 @@
+# ADR-0035 — Indexer la description produite par une IA de scène locale
+
+**Statut** — Accepted · 19 décembre 2026 · Décision produit. Précise [ADR-0030](0030-hybrid-photo-search.md) et révise le périmètre de la description dans [ADR-0031](0031-visual-tags-captions.md).
+
+## Décision
+
+- Les détecteurs d’objets et de scènes complètent les tags importés et personnels. Les personnes liées aux visages confirmés sont disponibles comme critères nominatifs via leurs identifiants du catalogue. Le catalogue garde la provenance de chaque association et les décisions de correction ou de rejet.
+- La V1 comprend un module IA local de description de scène qui observe l’aperçu orienté. Le module produit une description française exploitable par la recherche, avec des détails visibles qui peuvent dépasser le vocabulaire des tags. Le gabarit d’ADR-0031 reste un repli et un témoin de qualification. Le choix de modèle et son activation automatique dépendent de mesures sur des copies indépendantes. Les évaluations antérieures restent des preuves de qualification, sans adoption d’un modèle.
+- Le worker reçoit les aperçus et suit l’ordonnanceur AI-011. Le catalogue publie la description active avec sa provenance et sa génération. Un résultat périmé est écarté et une réanalyse respecte les corrections. Une nouvelle description actualise le plein texte et invalide immédiatement son ancienne représentation sémantique. La nouvelle représentation devient disponible après validation de la tâche correspondante.
+- La barre unique accepte ensemble des filtres exacts (tags, personnes confirmées, autres critères existants) et une phrase libre. Le texte résiduel interroge les mots-clés actifs et les descriptions via le plein texte. Un rapprochement texte–texte adapté au français compare aussi ce texte aux descriptions actives pour retrouver les paraphrases. La proximité texte–image SigLIP reste une autre source de résultats, notamment lorsque la photo n’a pas encore de description. Mesurer l’encodeur de descriptions sur les paraphrases françaises avant adoption et versionner l’index séparément des vecteurs d’images.
+- Appliquer les filtres explicites avant les limites de candidats puis fusionner les rangs disponibles selon ADR-0030, avec une seule fiche par photo. Un mot dans la description contribue au rapprochement mais ne valide pas un filtre exact de tag. Les propositions faciales à vérifier ne participent pas aux identifications. En cas d’analyse partielle, garder utilisables les sources de recherche disponibles.
+
+## Validation
+
+Comparer la description IA au gabarit sur la fidélité des faits visibles, la couverture, le français, la durée et les ressources. Dans la galerie, retrouver une photo au moyen d’un tag exact, d’une personne confirmée et d’une paraphrase dont le détail n’apparaît que dans la description. Exclure les témoins qui échouent aux filtres exacts. Vérifier la réindexation après correction ou rejet et la persistance hors ligne. [REQ-OBJ-004](../requirements/05-object-recognition/scene-description.md) · [Plan de recherche](../action-plan/recherche-visuelle.md)

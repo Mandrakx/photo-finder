@@ -56,6 +56,7 @@ Les 76 fiches ont des identifiants stables. MUST est impératif, SHOULD est prio
 ## Objets et scènes
 
 - [REQ-OBJ-003 — Étiquettes proposées et corrections](05-object-recognition/automatic-tagging.md)
+- [REQ-OBJ-004 — Description de scène par IA locale](05-object-recognition/scene-description.md)
 - [REQ-OBJ-001 — Objets et régions détectés](05-object-recognition/object-detection.md)
 - [REQ-OBJ-002 — Catégories de scènes](05-object-recognition/scene-classification.md)
 

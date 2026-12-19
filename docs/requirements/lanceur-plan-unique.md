@@ -32,6 +32,15 @@ $lanceur = '.\docs\action-plan\lancer-plan-unique.ps1'
 
 Simulation, demande de pause et reprise sont des modes distincts. Un plan intégralement coché termine l’appel d’exécution avant la création d’une session. Pendant une exécution, le lanceur détient un accès exclusif à `target/priorites/session.lock`. Une seconde exécution dans le même checkout échoue à la prise du verrou. Un fichier de verrou déjà présent peut être rouvert après libération. Le marqueur de pause est consulté avant chaque nouvelle mission, y compris une relance. La pause prend donc effet à la frontière du lot. Les compteurs de stagnation, de relance et de diagnostic sont propres à chaque invocation.
 
+### Préparation parallèle
+
+`-Parallele` est compatible avec l’exécution, `-Reprendre` et `-Simulation`. La simulation lit la [table des lots exécutables](../action-plan/implementation-parallele.md#lots-exécutables-par-le-lanceur) sans créer de branche, worktree ou journal. Sans ce paramètre, la sélection reste séquentielle.
+
+- Le lanceur part du premier critère ouvert du jalon actif. Il retient jusqu’à trois critères déclarés dont les prérequis sont validés, les chemins disjoints et les ressources exclusives distinctes. Les chemins sont comparés sans distinction de casse, y compris les recouvrements parent/enfant. Un critère non déclaré forme une frontière séquentielle. Avec moins de deux lots compatibles, A0 traite le lot courant en séquence.
+- Avant une vague réelle, le checkout de départ doit être propre et le registre sans réservation active. Sous le même verrou, le lanceur crée une branche de travail par lot et des worktrees à la même base. Il démarre les préparations Codex en parallèle avec des répertoires Cargo distincts et un budget de 30 minutes par préparation. Les recettes GPU et celles qui exigent le premier plan Windows restent en intégration. Le journal des sessions enregistre les chemins, la base, l’échéance et les sorties de chaque préparation.
+- Pour proposer un résultat à A0, il faut un rapport exploitable et un worktree propre avec un seul commit, directement issu de la base commune. Le lanceur contrôle les chemins du diff et écarte les changements hors réservation. Il interrompt la vague si le checkout de départ a changé en cours de préparation.
+- Une seule session A0 reçoit les propositions et les examine dans l’ordre du plan. Elle recontrôle le diff et les recouvrements avec les changements déjà intégrés avant chaque application, puis passe les tests et la recette concernés. Elle seule intègre et coche un résultat. Le lanceur préserve les worktrees et leurs journaux, y compris en cas d’échec. La pause s’applique après la vague et sa revue. Si une invocation s’arrête avant l’intégration, les branches restent disponibles pour revue.
+
 ## 3. Sélection du lot et préparation de la mission
 
 Le fichier de travail doit contenir exactement une ligne de jalon pour chaque identifiant de U01 à U12, dans cet ordre. Le format reconnu commence par `- [ ] **U06 —` pour un jalon ouvert et `- [x] **U06 —` pour un jalon clos. Un ordre invalide, une omission ou un doublon interrompt la lecture. Le premier jalon ouvert détermine la section à examiner. La section finit au prochain jalon ou titre de niveau deux.
@@ -119,6 +128,8 @@ Pour un bilan, additionner `input + sortie` sur les tentatives mesurées. Le cac
 ## 8. Critères d’acceptation et couverture
 
 La recette locale s’exécute avec `pwsh -NoProfile -File .\docs\action-plan\test-plan-unique.ps1`. Elle utilise Git, Node.js, un dépôt temporaire et une doublure Codex. La simulation du dépôt réel permet de relire l’objectif et la passation courants. [Recette automatisée](../action-plan/test-plan-unique.ps1)
+
+La [recette parallèle](../action-plan/test-plan-parallele.ps1) vérifie la simulation, la sélection des lots, le chevauchement effectif des processus, le refus d’un commit hors réservation et l’intégration en séquence par la doublure A0.
 
 | Scénario | Résultat observable | Couverture de référence |
 |---|---|---|

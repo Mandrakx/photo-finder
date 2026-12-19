@@ -41,6 +41,7 @@ Les décisions `Accepted` fixent les règles de conception. Les décisions `Prop
 | [ADR-0032](0032-face-identities.md) | Conserver les identifications par visage dans le catalogue | Accepted |
 | [ADR-0033](0033-face-matching.md) | Déclencher la recherche locale dès la confirmation d’un visage | Accepted |
 | [ADR-0034](0034-background-scheduling.md) | Planifier les calculs lourds selon la disponibilité du poste | Accepted |
+| [ADR-0035](0035-scene-descriptions-in-search.md) | Indexer la description produite par une IA de scène locale | Accepted |
 
 ## Faire évoluer une décision
 

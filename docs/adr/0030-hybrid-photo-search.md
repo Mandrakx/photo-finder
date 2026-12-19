@@ -4,6 +4,8 @@
 
 [Registre](README.md) · [Plan de recherche visuelle](../action-plan/recherche-visuelle.md) · [Protection des originaux](0020-original-files-immutability.md)
 
+[ADR-0035](0035-scene-descriptions-in-search.md) ajoute la correspondance sémantique avec les descriptions actives aux listes de candidats décrites ici.
+
 ## Contexte
 
 « Plage au coucher du soleil » doit retrouver une vue sans texte. « Marie et Paul avec un chien en Bretagne durant l’été 2022 » impose les deux personnes, la région et la période. Une détection manquée ne doit pas disqualifier une image pour le simple mot « chien ». Le filtre explicite « chien » exige en revanche un mot-clé actif.

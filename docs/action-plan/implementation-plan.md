@@ -1,6 +1,6 @@
 # Photo Finder • Plan d’implémentation
 
-[Coordination](agent-coordination.md) · [Dépendances](dependencies.md) · [Matrice](../requirements/traceability-matrix.md) · [ADR](../adr/README.md) · [Passation](passation.md) · [Exécution V1](execution-v1.md)
+[Plan d’action unique](plan-action-unique.md#état-au-19-décembre-2026) · [Travail en parallèle](implementation-parallele.md) · [Coordination](agent-coordination.md) · [Dépendances](dependencies.md) · [Matrice](../requirements/traceability-matrix.md) · [ADR](../adr/README.md) · [Passation](passation.md) · [Exécution V1](execution-v1.md)
 
 **Règle permanente** — [REQ-SEC-001](../requirements/11-non-functional/original-files-immutability.md) et [ADR-0020](../adr/0020-original-files-immutability.md) s’appliquent à chaque tâche. Les originaux et leurs dossiers restent strictement en lecture seule. La sécurité se limite à cet invariant ([ADR-0027](../adr/0027-proportionate-security.md)). N’ajouter aucun contrôle, confinement ni scénario d’attaque au-delà.
 
@@ -16,7 +16,7 @@ En parallèle du premier affichage, réaliser [AI-011](#ai-011) pour permettre d
 
 Le [plan d’action Visages et personnes](plan-visages.md) détaille les tâches à cocher, les responsabilités et le scénario de réception. Appliquer [ADR-0032](../adr/0032-face-identities.md) pour les identifications et [ADR-0033](../adr/0033-face-matching.md) pour le rapprochement local.
 
-La prochaine livraison permet de voir les visages sur une photo, de regrouper les visages similaires et de rattacher chaque visage à une personne existante ou à créer. Une confirmation manuelle déclenche la recherche du même visage dans les autres photos. Une photo peut être liée à plusieurs personnes. Les autres travaux de développement passent après ce parcours, sauf prérequis indispensable ou régression qui le bloque.
+Les recettes U01 à U05 ont vérifié l’affichage des cadres, le nommage, les propositions dans d’autres photos et le regroupement des inconnus. La reprise U06 porte sur l’encodage ArcFace depuis l’import et le rattrapage, puis sur la qualification du changement de moteur et les modes de réanalyse. Le [plan d’action unique](plan-action-unique.md#p1--relier-objets-descriptions-et-recherche-en-français) fixe l’ordre d’exécution. Les fiches ci-dessous portent les critères de clôture V1.
 
 Suivre la [file Visages et personnes](todo-priorites.md#visages-et-personnes). Le [flux de reconnaissance et ses règles de publication](../adr/0008-face-recognition.md#flux-du-premier-parcours-personnes) précisent le rôle du catalogue, du worker et de la revue humaine.
 
@@ -24,7 +24,7 @@ Suivre la [file Visages et personnes](todo-priorites.md#visages-et-personnes). L
 
 ## Deuxième priorité · Recherche visuelle sur RTX 3090
 
-Après la recette Personnes jusqu’à [FAC-007](#fac-007), suivre le [plan de recherche visuelle](recherche-visuelle.md). Réutiliser les sessions d’inférence, retrouver une image sans tag par une phrase, puis publier les objets et environnements, les filtres combinés et les descriptions françaises. La phrase issue des tags actifs résout D1 pour [OBJ-008](#obj-008). Les enrichissements génératifs passent en P2.
+Après U06, suivre les jalons U07 à U10 et le [plan de recherche visuelle](recherche-visuelle.md). Livrer la proximité texte–image, enrichir les tags avec les objets et scènes, puis raccorder le module IA de description de scène et la recherche hybride. La [décision ADR-0035](../adr/0035-scene-descriptions-in-search.md) place le module IA dans [OBJ-008](#obj-008) en V1. La phrase issue des tags sert de repli.
 
 [ADR-0029 · Exécution Windows](../adr/0029-persistent-visual-inference.md) · [ADR-0030 · Recherche hybride](../adr/0030-hybrid-photo-search.md) · [ADR-0031 · Tags et descriptions](../adr/0031-visual-tags-captions.md)
 
@@ -39,11 +39,11 @@ La [revue](revue-2026-12-17.md) constate que la boucle « un jalon par contexte 
 | 2 | A0 raccorde dans Tauri les lots techniquement prouvés : DIST-001, DIST-003, UI-010, IDX-002, puis CAT-010 | Sortie de 5 tâches REVIEW ou BLOCKED |
 | 3 | INT-015 selon la décision D1 sur OBJ-008, puis la suite V1 dans l’ordre de `status-v1.py` | Parcours phare, puis INT-002 à INT-013 |
 
-**Suivi des décisions.** D1 est résolue par ADR-0031. D2 reste ouverte pour les changements de suivi antérieurs et le retrait des worktrees déjà fusionnés.
+**Suivi des décisions.** ADR-0031 avait résolu D1 avec le gabarit. La décision actuelle sur le module IA et son repli figure dans ADR-0035. D2 reste ouverte pour les changements de suivi antérieurs et le retrait des worktrees déjà fusionnés.
 
-## Prochaines fonctionnalités visibles · LON-003
+## Recettes de la galerie locale · LON-003
 
-**Recherche par objet différée après les visages.** La [liste des parcours](todo-priorites.md#parcours-visibles) compte quatre validations sur sept. Les trois parcours restants concernent la recherche enrichie [INT-015](#int-015). Seule une action reproduite dans l’application permet de cocher un parcours.
+La [liste des parcours LON-003](todo-priorites.md#parcours-visibles) compte quatre validations sur sept. Les trois parcours restants concernent la recherche enrichie [INT-015](#int-015). Le [plan d’action unique](plan-action-unique.md#état-au-19-décembre-2026) donne l’ordre de reprise et les principaux travaux au-delà de cette liste. Seule une action reproduite dans l’application permet de cocher un parcours.
 
 | Parcours | Résultat et preuve |
 |---|---|
@@ -126,8 +126,9 @@ Le commit `7bad9bb` a confirmé l’écriture Git et le push du post-mortem sur 
 **Objectif fonctionnel** — Importer un dossier local, ouvrir une fiche puis retrouver la même photo par ses métadonnées, sa description automatique ou ses mots-clés. CAT-006 et SRC-006 fournissent déjà le plein texte. Les jalons suivants détaillent la fiche enrichie dans le [scénario de recherche visuelle](recherche-visuelle.md).
 
 1. **Préserver l’import local validé.** Rejouer [INT-014](#int-014) en cas de modification du catalogue, de l’index ou des images. Vérifier la réindexation sans doublon et la conservation des annotations.
-2. **Produire des tags corrigibles.** Après OBJ-001, avancer sur OBJ-002 puis OBJ-003 et traduire les catégories avec OBJ-004 en parallèle. Après SRC-001, réaliser SRC-002 et OBJ-005 pour les scènes. Réunir les libellés dans OBJ-006, conserver les corrections dans OBJ-007. Construire ensuite les phrases françaises avec [OBJ-008](#obj-008).
-3. **Rechercher dans la fiche enrichie.** Livrer [INT-015](#int-015) sans attendre la recherche unifiée INT-004. Le plein texte combine les termes des différents champs. Le filtre par mot-clé sélectionne un libellé complet et peut se combiner au texte. Afficher une seule occurrence par fiche, même si plusieurs champs correspondent.
+2. **Produire des tags corrigibles.** Après OBJ-001, avancer sur OBJ-002 puis OBJ-003 et traduire les catégories avec OBJ-004 en parallèle. Après SRC-001, réaliser SRC-002 et OBJ-005 pour les scènes. Réunir les libellés dans OBJ-006, conserver les corrections dans OBJ-007.
+3. **Décrire la scène et la publier.** Qualifier puis raccorder le module IA local avec [OBJ-008](#obj-008). Publier tags et descriptions actives et les rendre recherchables dans [INT-015](#int-015).
+4. **Rechercher en langue naturelle avec les filtres.** Raccorder dans [INT-004](#int-004) les tags exacts, les personnes confirmées, le plein texte, le rapprochement avec la description et la proximité avec l’image. Afficher une seule occurrence par fiche même si plusieurs sources correspondent.
 
 **Parcours de référence** — Utiliser des copies isolées annotées et des témoins sans correspondance. Une photo nommée « IMG_42.jpg » porte le mot-clé IPTC « Été ». La retrouver avec « ete » avant analyse. Après analyse, vérifier sur une sortie contrôlée « Un chien court sur le sable » et les tags « chien » et « plage ». La requête « ete sable » avec le filtre « plage » doit retrouver cette seule fiche. Un témoin qui mentionne « plage » uniquement dans sa description doit être exclu par le filtre. Corriger la phrase, rejeter le tag « plage », relancer et vérifier la disparition des anciennes correspondances et la conservation des ajouts manuels. Tester aussi le modèle réel sur le corpus annoté.
 
@@ -574,7 +575,9 @@ A2 · `crates/indexer/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Surveiller les sources** · A2 · P1 · M · TODO
   - Prérequis — [IDX-012](#idx-012), [IDX-013](#idx-013)
   - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-IDX-007](../requirements/01-indexing/network-storage.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0012](../adr/0012-network-storage.md)
-  - Résultat attendu — Les événements locaux sont regroupés et le NAS est réconcilié périodiquement avec concurrence limitée.
+  - Résultat attendu — Les événements locaux sont regroupés et déclenchent un scan incrémental des branches sélectionnées pendant l’exécution. Réconcilier ces branches au démarrage ou après une perte de notifications. Réconcilier périodiquement les sources SMB, avec concurrence limitée, puis reprendre au retour d’une source indisponible.
+  - Lot local — Restaurer le périmètre d’indexation après redémarrage, regrouper les notifications rapprochées et sérialiser le scan automatique avec le scan manuel d’une même source. Ajouter les nouveaux fichiers, invalider seulement les dérivés de contenus modifiés et conserver les annotations lors d’un déplacement reconnu. Marquer une fiche absente après inventaire réussi du périmètre concerné. Rejouer après perte d’événements avec des fichiers synthétiques. Ce sous-lot peut avancer avant la validation SMB. La clôture de la fiche exige les deux parcours.
+  - Lot réseau — Après IDX-012, planifier une réconciliation périodique des sources SMB. Pendant une coupure, conserver les fiches, leurs annotations et les miniatures disponibles. Au retour, reprendre sur le périmètre choisi et vérifier le rattrapage sans doublon.
   - Preuve — À renseigner.
 
 ### IDX-015
@@ -869,9 +872,9 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 ### SRC-010
 
 - [ ] **Combiner filtres et proximité** · A4 · P1 · L · TODO
-  - Prérequis — [SRC-005](#src-005), [SRC-006](#src-006), [SRC-007](#src-007), [SRC-008](#src-008), [SRC-009](#src-009)
+  - Prérequis — [SRC-005](#src-005), [SRC-006](#src-006), [SRC-007](#src-007), [SRC-008](#src-008), [SRC-009](#src-009), [OBJ-008](#obj-008)
   - Références — [REQ-SRC-004](../requirements/03-search/combined-filters.md), [REQ-API-004](../requirements/12-interfaces/search-contract.md), [REQ-SRC-001](../requirements/03-search/natural-language-search.md) · [ADR-0018](../adr/0018-natural-language-search.md)
-  - Résultat attendu — Une phrase mixte respecte chaque filtre confirmé, même sur une sélection très étroite.
+  - Résultat attendu — Appliquer tags exacts et personnes confirmées avant la sélection des candidats. Encoder les descriptions actives et le texte de requête dans un espace texte–texte qualifié en français, distinct de l’index d’images. Écarter une description périmée dès sa correction ou son rejet. Vérifier une paraphrase portant sur un détail absent des tags, puis une sélection étroite avec photo témoin hors filtre. [ADR-0035](../adr/0035-scene-descriptions-in-search.md)
   - Preuve — À renseigner.
 
 ### SRC-011
@@ -879,7 +882,7 @@ A4 · `crates/search/ et worker/semantic/` · [Tableau de bord](#tableau-de-bord
 - [ ] **Ordonner et paginer les résultats** · A4 · P1 · M · TODO
   - Prérequis — [SRC-010](#src-010)
   - Références — [REQ-SRC-006](../requirements/03-search/result-ranking.md), [REQ-API-004](../requirements/12-interfaces/search-contract.md) · [ADR-0018](../adr/0018-natural-language-search.md)
-  - Résultat attendu — Deux pages successives sans modification ne contiennent ni doublon ni saut, même à score égal. Fusionner par rang réciproque selon [ADR-0030](../adr/0030-hybrid-photo-search.md).
+  - Résultat attendu — Fusionner par rang réciproque le plein texte, la proximité de description et la proximité d’image. Indiquer les sources utilisées. Deux pages successives restent stables, même à score égal. [ADR-0030](../adr/0030-hybrid-photo-search.md) · [ADR-0035](../adr/0035-scene-descriptions-in-search.md)
   - Preuve — À renseigner.
 
 ### SRC-012
@@ -1075,7 +1078,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 - [ ] **Générer des mots-clés** · A6 · P1 · L · TODO
   - Prérequis — [OBJ-003](#obj-003), [OBJ-004](#obj-004), [OBJ-005](#obj-005)
   - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0009](../adr/0009-object-detection.md)
-  - Résultat attendu — Les principaux objets et scènes reconnus avec un score suffisant reçoivent automatiquement des mots-clés français. Les libellés sont dédupliqués par photo, restent reliés à leur provenance et sont distingués des saisies humaines.
+  - Résultat attendu — Les principaux objets et scènes reconnus avec un score suffisant complètent les tags importés et personnels par des mots-clés français. Les libellés sont dédupliqués par photo et restent reliés à leur provenance. Les personnes confirmées restent reliées à leurs identifiants et se combinent aux tags dans la recherche.
   - Approche — Classer les objets principaux et les scènes validées. Conserver les régions et les identifiants des catégories. Évaluer les recadrages sélectifs en P2.
   - Preuve — À renseigner.
 
@@ -1089,13 +1092,13 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
 ### OBJ-008
 
-- [ ] **Produire une description française à partir des tags actifs** · A6 · P1 · L · TODO
+- [ ] **Décrire la scène en français par IA locale** · A6 · P1 · L · TODO
   - Prérequis — [AI-008](#ai-008), [CAT-007](#cat-007), [QA-001](#qa-001), [OBJ-007](#obj-007)
-  - Références — [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0031](../adr/0031-visual-tags-captions.md)
-  - Résultat attendu — Construire une phrase française avec les catégories visuelles fiables. Versionner le gabarit et les entrées, permettre l’abstention et la reprise ciblée. Indexer le texte actif et conserver les rejets et corrections. Les essais de modèles génératifs ci-dessous documentent l’ancienne voie.
+  - Références — [REQ-OBJ-004](../requirements/05-object-recognition/scene-description.md) · [ADR-0035](../adr/0035-scene-descriptions-in-search.md)
+  - Résultat attendu — Qualifier un modèle de description sur des aperçus annotés, puis intégrer le module local dans `worker/captions`. Décrire les sujets, le décor et les détails observables au-delà des tags. Publier une description active versionnée, avec provenance, abstention et reprise ciblée. Conserver corrections et rejets. Garder la phrase assemblée à partir des catégories fiables comme repli et témoin.
   - Preuve — `6f790a5` et `d02ac9f`. Sur sept images isolées, SmolVLM produit zéro phrase française fidèle. Avec deux consignes Qwen2-VL-2B produit deux phrases strictement utilisables sur sept pour chacune et projette plus de 24 h pour 60 000 photos. Reprendre avec un candidat qui satisfait la qualité et le débit. [Mesures](../../worker/captions/qualification-qwen.md)
   - Qualification complémentaire — `7f12464` et `092ac4a`, BLIP puis Marian produisent quatre phrases françaises utilisables sur sept et couvrent deux détails attendus sur quatorze, en 0,378 s par photo sur RTX 3090 sous WSL2. Reprendre sur la fidélité des phrases avant activation. [Rapport](../../worker/captions/qualification-blip-marian.md)
-  - Critère de sortie — Vérifier la fidélité aux catégories, la couverture et le coût sur copies annotées. Après une correction de tag, contrôler la phrase recalculée et FTS5, puis vérifier la priorité durable d’une correction de texte. La qualification générative relève de VIS-13.
+  - Critère de sortie — Sur copies annotées indépendantes, vérifier fidélité, couverture, français, coût et au moins un détail utile absent des tags. Vérifier l’indexation FTS5 de la description active, la priorité durable d’une correction et l’abstention. Les preuves synthétiques qualifient le raccordement. La validation du module exige aussi une inférence réelle.
 
 <a id="lot-geo"></a>
 
@@ -1264,8 +1267,9 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 - [ ] **Relier le catalogue à l’import** · A0 · P0 · L · TODO
   - Prérequis — [IDX-008](#idx-008), [IDX-009](#idx-009), [IDX-013](#idx-013), [IDX-014](#idx-014), [UI-009](#ui-009), [UI-010](#ui-010)
   - Références — [REQ-IDX-004](../requirements/01-indexing/incremental-indexing.md), [REQ-UI-007](../requirements/08-user-interface/indexing-dashboard.md), [REQ-UI-008](../requirements/08-user-interface/settings.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-PRD-001](../requirements/00-product/product-vision.md) · [ADR-0011](../adr/0011-incremental-indexing.md), [ADR-0012](../adr/0012-network-storage.md)
-  - Résultat attendu — L’import applique les dossiers et formats sélectionnés. Les premières fiches apparaissent avant la fin et le travail peut être repris. Les originaux et leurs dossiers restent en lecture seule.
+  - Résultat attendu — L’import manuel et l’actualisation automatique appliquent les dossiers et formats sélectionnés. Les premières fiches apparaissent avant la fin, le travail peut être repris et la galerie reflète les publications de l’index. Les originaux et leurs dossiers restent en lecture seule.
   - Recette prioritaire — Sur deux dossiers synthétiques contenant plusieurs formats, sélectionner un dossier et un format. Vérifier que seules les fiches du périmètre choisi sont créées, que les réglages persistent après redémarrage et que les noms, contenus, dates et permissions des fichiers sources sont préservés.
+  - Recette d’actualisation — Dans un dossier de copies, effectuer une modification externe pendant l’exécution, puis une autre application fermée. Comparer le manifeste attendu avec celui relevé après le passage de Photo Finder pour isoler les changements dus à la recette. Vérifier le rattrapage au redémarrage, la mise à jour de la galerie et l’exclusion des branches non sélectionnées.
   - Preuve — À renseigner.
 
 ### INT-002
@@ -1289,7 +1293,7 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 - [ ] **Brancher la recherche unifiée** · A0 · P1 · L · TODO
   - Prérequis — [INT-003](#int-003), [UI-008](#ui-008), [SRC-011](#src-011), [SRC-012](#src-012), [FAC-007](#fac-007), [GEO-008](#geo-008), [OBJ-006](#obj-006), [ANN-002](#ann-002), [GEO-006](#geo-006), [GEO-007](#geo-007), [INT-015](#int-015)
   - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-API-004](../requirements/12-interfaces/search-contract.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-UI-004](../requirements/08-user-interface/search-interface.md), [REQ-SRC-004](../requirements/03-search/combined-filters.md) · [ADR-0018](../adr/0018-natural-language-search.md)
-  - Résultat attendu — Une phrase personne, objet, lieu et date donne des filtres éditables et des résultats cohérents.
+  - Résultat attendu — Une recherche combine tags, personnes confirmées, lieu, date et phrase libre. Dans la galerie, retrouver une paraphrase d’un détail présent uniquement dans la description IA. Vérifier le retrait des filtres, les homonymes, les témoins exclus et le fonctionnement avec un index partiel.
   - Preuve — À renseigner.
 
 ### INT-005
@@ -1378,8 +1382,8 @@ A0 · `src-tauri/ et raccordements dans src/` · [Tableau de bord](#tableau-de-b
 
 - [ ] **Retrouver une photo par sa description et ses objets** · A0 · P1 · L · TODO
   - Prérequis — [INT-014](#int-014), [OBJ-007](#obj-007), [OBJ-008](#obj-008), [AI-009](#ai-009), [AI-010](#ai-010), [AI-011](#ai-011), [SEC-007](#sec-007)
-  - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md), [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md) · [ADR-0031](../adr/0031-visual-tags-captions.md)
-  - Résultat attendu — Déclencher les analyses en arrière-plan à l’import et sur les fiches existantes. Afficher la provenance et publier chaque résultat valide avec son index dans la même transaction. Vérifier le parcours de référence ci-dessus, les corrections, les rejets et la reprise après échec. Réutiliser cette intégration dans INT-003 et INT-006.
+  - Références — [REQ-SRC-003](../requirements/03-search/full-text-search.md), [REQ-OBJ-003](../requirements/05-object-recognition/automatic-tagging.md), [REQ-OBJ-004](../requirements/05-object-recognition/scene-description.md) · [ADR-0035](../adr/0035-scene-descriptions-in-search.md)
+  - Résultat attendu — Déclencher le taggage et la description de scène à l’import et sur les fiches existantes. Afficher la description active et sa provenance. Publier les résultats et le plein texte dans la même transaction et signaler à l’index sémantique les générations à remplacer. Vérifier corrections, rejets et reprise après échec. Réutiliser cette intégration dans INT-003 et INT-006.
   - Preuve — À renseigner.
 
 <a id="lot-qa"></a>
@@ -1435,7 +1439,7 @@ A10 · `qa/` · [Tableau de bord](#tableau-de-bord)
 - [ ] **Évaluer les recherches en français** · A10 · P0 · L · TODO
   - Prérequis — [QA-001](#qa-001), [INT-004](#int-004)
   - Références — [REQ-SRC-001](../requirements/03-search/natural-language-search.md), [REQ-SRC-006](../requirements/03-search/result-ranking.md), [REQ-PRD-004](../requirements/00-product/user-stories.md), [REQ-SRC-002](../requirements/03-search/semantic-search.md) · [ADR-0007](../adr/0007-semantic-search.md), [ADR-0018](../adr/0018-natural-language-search.md)
-  - Résultat attendu — Le rapport sépare précision des filtres et pertinence des dix premiers résultats sur des phrases annotées.
+  - Résultat attendu — Le rapport sépare précision des filtres et pertinence des dix premiers résultats. Comparer plein texte, description sémantique, proximité d’image et fusion sur des phrases annotées. Isoler les paraphrases dont le détail n’apparaît que dans la description, mesurer l’effet des corrections et vérifier l’exclusion des personnes à confirmer.
   - Preuve — À renseigner.
 
 ### QA-007
