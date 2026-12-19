@@ -1,4 +1,4 @@
-use crate::background_policy::{BackgroundPolicy, LoadThresholds, LowUsage};
+use crate::background_policy::{BackgroundDecision, BackgroundPolicy, LoadThresholds, LowUsage};
 use crate::background_schedule::{WeeklySchedule, WeeklyWindow};
 use chrono::NaiveTime;
 use serde::{Deserialize, Serialize};
@@ -19,6 +19,19 @@ pub struct FaceScheduleWait {
 pub(super) enum FaceWaitCondition {
     Schedule { day: String, time: String },
     LowUsage(crate::background_policy::LowUsageWait),
+}
+
+impl FaceWaitCondition {
+    pub(super) fn from_decision(decision: BackgroundDecision) -> Option<Self> {
+        match decision {
+            BackgroundDecision::Allowed => None,
+            BackgroundDecision::WaitUntil { day, time } => Some(Self::Schedule {
+                day: day.to_string(),
+                time: time.format("%H:%M").to_string(),
+            }),
+            BackgroundDecision::WaitForLowUsage(wait) => Some(Self::LowUsage(wait)),
+        }
+    }
 }
 
 #[derive(Default, Deserialize, Serialize)]

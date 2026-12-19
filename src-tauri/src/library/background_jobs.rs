@@ -1,5 +1,5 @@
 use super::{denied, profile_schedule::FaceWaitCondition, FaceScheduleWait, Library};
-use crate::background_policy::{BackgroundDecision, LowUsageWait};
+use crate::background_policy::BackgroundDecision;
 use crate::worker::scheduler::BatchWait;
 use crate::worker::scheduler::{BackgroundDispatcher, BackgroundWake, DispatchStep};
 use chrono::NaiveDateTime;
@@ -17,7 +17,7 @@ pub(super) enum BackgroundWork {
 pub(super) struct DispatchedWait {
     job_id: String,
     sequence: i64,
-    reason: LowUsageWait,
+    decision: BackgroundDecision,
 }
 
 impl Library {
@@ -28,8 +28,9 @@ impl Library {
         let job = self.reader()?.job(&wait.job_id).map_err(io::Error::other)?;
         Ok(job
             .filter(|job| job.sequence == wait.sequence && job.checkpoint.state == JobState::Queued)
-            .map(|_| FaceScheduleWait {
-                condition: FaceWaitCondition::LowUsage(wait.reason),
+            .and_then(|_| FaceWaitCondition::from_decision(wait.decision))
+            .map(|condition| FaceScheduleWait {
+                condition,
                 job_ids: vec![wait.job_id],
             }))
     }
@@ -267,13 +268,13 @@ impl Library {
             };
             let step = batch(now, job)?;
             *self.dispatched_wait.lock().unwrap() = match step {
-                DispatchStep::Waiting(BatchWait::Policy(BackgroundDecision::WaitForLowUsage(
-                    reason,
-                ))) => checkpoint.map(|(job_id, sequence)| DispatchedWait {
-                    job_id,
-                    sequence,
-                    reason,
-                }),
+                DispatchStep::Waiting(BatchWait::Policy(decision)) => {
+                    checkpoint.map(|(job_id, sequence)| DispatchedWait {
+                        job_id,
+                        sequence,
+                        decision,
+                    })
+                }
                 _ => None,
             };
             Ok(step)

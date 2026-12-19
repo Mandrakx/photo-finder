@@ -505,7 +505,10 @@ try {
         } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
         $config = New-Item -ItemType Directory -Force -Path (Join-Path $profile 'config')
         $usage = @{ enabled=$true; idleSeconds=1; cpuResume=90; cpuSuspend=99; gpuResume=25; gpuSuspend=75 }
-        @{ version=1; backgroundSchedule=@{ enabled=$false; windows=@(); lowUsage=$usage } } |
+        $tomorrow = (Get-Date).AddDays(1)
+        $window = @{ day=$tomorrow.ToString('ddd', [cultureinfo]::InvariantCulture); start='12:34'; end='12:35' }
+        $nextDay = $tomorrow.ToString('dddd', [cultureinfo]'fr-FR')
+        @{ version=1; backgroundSchedule=@{ enabled=$true; windows=@($window); lowUsage=$usage } } |
             ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $config 'settings.json')
         $load = Start-Process -FilePath $CudaPython -ArgumentList @('-B', ('"' + (Join-Path $Project 'src-tauri/tests/qualify-gpu-usage.py') + '"'), '--webview-load') -WorkingDirectory $base -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $base 'load.log') -RedirectStandardError (Join-Path $base 'load-errors.log')
         $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -554,6 +557,24 @@ try {
                 Click-Control (Named $app 'Indexation')
                 $gpu = Find-Control $app $elementType::AutomationIdProperty 'job-matrix-batch'
                 $witness = Find-Control $app $elementType::AutomationIdProperty 'job-other-batch'
+                $opening = "Hors créneau. Prochaine ouverture $nextDay à 12:34."
+                $timer.Restart()
+                while (!$gpu.Current.Name.Contains($opening)) {
+                    if ($timer.Elapsed.TotalSeconds -gt 30) { throw "Ouverture CUDA absente. $($gpu.Current.Name)" }
+                    Start-Sleep -Milliseconds 200
+                }
+                $controlLabel = $witness.Current.Name
+                if (!$gpu.Current.Name.Contains('En file') -or !$controlLabel.Contains('En file') -or
+                    $controlLabel.Contains('Hors créneau')) { throw "Attente horaire imprévue. $controlLabel" }
+                Write-Output "PID $($process.Id) · GPU $($gpu.Current.Name) · témoin $controlLabel"
+                Click-Control (Named $app 'Paramètres')
+                $hours = Get-Pattern (Named $app 'Limiter les analyses de visages aux plages horaires') ([Windows.Automation.TogglePattern]::Pattern)
+                $hours.Toggle()
+                Click-Control (Named $app 'Enregistrer les réglages')
+                $null = Named $app 'Réglages enregistrés.'
+                Click-Control (Named $app 'Indexation')
+                $gpu = Find-Control $app $elementType::AutomationIdProperty 'job-matrix-batch'
+                $witness = Find-Control $app $elementType::AutomationIdProperty 'job-other-batch'
                 $gpuWait = "En attente d’une charge GPU durablement faible."
                 $timer.Restart()
                 do {
@@ -561,7 +582,7 @@ try {
                     if ($timer.Elapsed.TotalSeconds -gt 60) { throw "Motif GPU absent. $label" }
                     if (!$label.Contains($gpuWait)) { Start-Sleep -Milliseconds 200 }
                 } until ($label.Contains($gpuWait))
-                $controlLabel = $witness.Current.Name
+                if ($witness.Current.Name -ne $controlLabel -or $label.Contains($opening)) { throw "Transition horaire incorrecte. $label" }
                 if (!$label.Contains('En file') -or !$controlLabel.Contains('En file') -or
                     $controlLabel.Contains('En attente ') -or $controlLabel.Contains('Mesure de')) {
                     throw "Attente imprévue. GPU $label, témoin $controlLabel"

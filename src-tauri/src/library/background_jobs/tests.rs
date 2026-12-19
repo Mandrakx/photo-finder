@@ -1084,6 +1084,41 @@ fn cuda_adopts_schedule_edit_while_face_job_stays_paused() {
         );
     }
 
+    // A closed window takes precedence over low usage on the next queued batch.
+    use chrono::Datelike;
+    let tomorrow = chrono::Local::now().weekday().succ().to_string();
+    library
+        .save_background_settings(
+            true,
+            Some(
+                serde_json::from_value(json!([{
+                    "day": tomorrow, "start": "12:34", "end": "12:35"
+                }]))
+                .unwrap(),
+            ),
+            Some(usage(true)),
+        )
+        .unwrap();
+    let expected = json!({"day": tomorrow, "time": "12:34", "job_ids": [next.spec.job_id]});
+    let changed = Instant::now();
+    loop {
+        if serde_json::to_value(library.dispatched_job_wait().unwrap()).unwrap() == expected {
+            break;
+        }
+        assert!(changed.elapsed() < timeout && !worker.is_finished());
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(
+        library
+            .reader()
+            .unwrap()
+            .job(&next.spec.job_id)
+            .unwrap()
+            .as_ref(),
+        Some(&next)
+    );
+    eprintln!("cuda_next_opening={expected}");
+
     open_schedule();
     assert_eq!(
         published.recv_timeout(timeout).unwrap().0.state,

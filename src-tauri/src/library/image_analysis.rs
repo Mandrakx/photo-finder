@@ -1,5 +1,5 @@
 use super::{DisplaySize, FacePersonChoice, Library};
-use crate::background_policy::{BackgroundDecision, BackgroundPolicy, ComputeBackend};
+use crate::background_policy::{BackgroundPolicy, ComputeBackend};
 use crate::worker::scheduler::{
     BackgroundDispatcher, BackgroundWake, BatchWait, DispatchStep, RestSampler,
 };
@@ -228,13 +228,8 @@ impl Library {
             policy.evaluate(std::time::Instant::now(), now, ComputeBackend::Cpu)
         })?;
         use super::profile_schedule::FaceWaitCondition;
-        let condition = match decision {
-            BackgroundDecision::Allowed => return Ok(None),
-            BackgroundDecision::WaitUntil { day, time } => FaceWaitCondition::Schedule {
-                day: day.to_string(),
-                time: time.format("%H:%M").to_string(),
-            },
-            BackgroundDecision::WaitForLowUsage(wait) => FaceWaitCondition::LowUsage(wait),
+        let Some(condition) = FaceWaitCondition::from_decision(decision) else {
+            return Ok(None);
         };
         let job_ids: Vec<_> = self
             .reader()?
@@ -272,7 +267,7 @@ impl Library {
                         },
                     );
                     match policy.evaluate(now, local, ComputeBackend::Gpu) {
-                        BackgroundDecision::Allowed => None,
+                        crate::background_policy::BackgroundDecision::Allowed => None,
                         wait => Some(BatchWait::Policy(wait)),
                     }
                 },
