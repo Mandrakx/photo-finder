@@ -1,0 +1,29 @@
+[
+  {
+    "file": "S96-14778.jpg",
+    "sha256": "1d5611b2077fc04cda9c39c838d195ae06b1af5410a3682d9b7e37e40d2c0e21",
+    "partition": "test",
+    "event": "nasa-scott-kelly-portrait-1996",
+    "faces": [
+      {"person": "scott-kelly", "role": "reference", "box": [153, 94, 366, 376]}
+    ]
+  },
+  {
+    "file": "S99-05705.jpg",
+    "sha256": "b3afe3b117f8e23dde57d782e837be4f8c949fab2d808bcfc123c5d1b077f834",
+    "partition": "test",
+    "event": "nasa-scott-kelly-portrait-1999",
+    "faces": [
+      {"person": "scott-kelly", "role": "query", "box": [193, 54, 318, 218]}
+    ]
+  },
+  {
+    "file": "jsc2005e20603.jpg",
+    "sha256": "abbd82d3abb65a3760c726fd7a314d499f8aaffdd6a633d756349e7ee234962f",
+    "partition": "test",
+    "event": "nasa-mark-kelly-portrait-2005",
+    "faces": [
+      {"person": "mark-kelly", "role": "query", "box": [210, 82, 350, 255]}
+    ]
+  }
+]
