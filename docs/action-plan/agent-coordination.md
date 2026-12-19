@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-H | A0 | 61b6da2 | diag-004 · catalogue, répartiteur, commande Indexation, recette et suivi | 2026-12-19 05:17 UTC | 8 000 | DONE · après U06-G, dérogation YuNet vérifiée sur main en ef6a0f5, recette V11 en c42b67b, libéré à 05:10 UTC |
 | U06-G | A0 | eadfb0d | diag-004 · recette CUDA, pilote de restitution, RTX exclusive, plan et registre | 2026-12-19 05:12 UTC | 8 000 | DONE · après U06-C/E, restitution vérifiée sur main en 050bfad, réservation libérée à 05:00 UTC |
 | U06-F | A0 | a874129 | diag-004 · library_tests.rs, pilote de mesure mémoire YuNet, suivi U06 et registre | 2026-12-19 05:08 UTC | 8 000 | DONE · après U06-D et E, sortie du worker CPU vérifiée sur main en 7f48f2f, réservation libérée |
 | U06-E | A0 | b99f0c2 | diag-004 · recette Windows de restitution mémoire CUDA, RTX exclusive, suivi U06 et registre | 2026-12-19 05:00 UTC | 8 000 | DONE · mesure des deux PID validée en 8ad7fc6 sur main, réservation libérée |
