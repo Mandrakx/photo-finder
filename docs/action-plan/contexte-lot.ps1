@@ -47,19 +47,39 @@ function Get-ReportState([string]$Path) {
     else { 'présent' }
 }
 
+# Codex : turn.completed, turn.failed, error. Claude : un événement result final.
 function Get-SessionEvents([string]$Path) {
     $usage = $null
     $failure = $null
+    $result = $null
     foreach ($line in [IO.File]::ReadLines($Path)) {
-        if ($line -notmatch '^\s*\{\s*"type"\s*:\s*"(turn.completed|turn.failed|error)"') { continue }
+        if ($line -notmatch '"type"\s*:\s*"(turn\.completed|turn\.failed|error|result)"') { continue }
         try { $event = $line | ConvertFrom-Json -ErrorAction Stop } catch { continue }
-        if ($event.type -eq 'turn.completed' -and $event.usage) {
+        if ($event.type -in @('turn.completed','result') -and $event.usage) {
             if (!$usage) { $usage = @{input=0L; cache=0L; sortie=0L} }
-            $usage.input += $event.usage.input_tokens
-            $usage.cache += $event.usage.cached_input_tokens
+            if ($event.type -eq 'result') {
+                # Même convention que Codex : input inclut les lectures et écritures de cache.
+                $usage.input += $event.usage.input_tokens + $event.usage.cache_read_input_tokens + $event.usage.cache_creation_input_tokens
+                $usage.cache += $event.usage.cache_read_input_tokens
+            } else {
+                $usage.input += $event.usage.input_tokens
+                $usage.cache += $event.usage.cached_input_tokens
+            }
             $usage.sortie += $event.usage.output_tokens
-        } elseif ($event.type -eq 'turn.failed') { $failure = $event.error.message }
+        }
+        if ($event.type -eq 'turn.failed') { $failure = $event.error.message }
         elseif ($event.type -eq 'error') { $failure = $event.message }
+        elseif ($event.type -eq 'result') {
+            if ($event.is_error) { $failure = if ($event.result) { $event.result } else { $event.subtype } }
+            else { $result = $event.result }
+        }
     }
-    [pscustomobject]@{usage=$usage; erreur=$failure}
+    [pscustomobject]@{usage=$usage; erreur=$failure; rapport=$result}
+}
+
+function Write-AgentReport([string]$OutPath, [string]$Report) {
+    # Claude n'a pas d'équivalent à --output-last-message : le rapport est le texte du result final.
+    if ($Moteur -ne 'claude' -or ![IO.File]::Exists($OutPath)) { return }
+    $text = (Get-SessionEvents $OutPath).rapport
+    if ($text) { [IO.File]::WriteAllText($Report, $text) }
 }

@@ -1,4 +1,5 @@
 #Requires -Version 7.2
+param([ValidateSet('codex','claude')][string]$Moteur = 'codex')
 $ErrorActionPreference = 'Stop'
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ("photo-finder-vague-" + [guid]::NewGuid())
 $docs = New-Item -ItemType Directory -Path "$fixture/docs/action-plan" -Force
@@ -32,16 +33,24 @@ $launcher = "$docs/lancer-plan-unique.ps1"
 $originalPath = $env:PATH
 $node = (Get-Command node.exe).Source
 $git = (Get-Command git.exe).Source
-New-Item -ItemType File -Path "$bin/codex.cmd" | Out-Null
+New-Item -ItemType File -Path "$bin/codex.cmd","$bin/claude.cmd" | Out-Null
+$claudeJs = New-Item -ItemType Directory -Path "$bin/node_modules/@anthropic-ai/claude-code" -Force
 @'
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const args = process.argv.slice(2);
-const report = args[args.indexOf('--output-last-message') + 1];
+const claude = args.includes('-p');
+const expected = claude ? '-p --output-format stream-json --verbose --model claude-sonnet-5-5 --effort medium --permission-mode auto'
+    : 'exec --json --model gpt-6.2-sol';
+if (!args.join(' ').startsWith(expected)) process.exit(25);
+const logs = path.dirname(process.env.PHOTO_FINDER_PLAN_ARRET);
+const finish = text => claude
+    ? console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: text }))
+    : fs.writeFileSync(args[args.indexOf('--output-last-message') + 1], text);
 const prompt = fs.readFileSync(0, 'utf8');
 const job = prompt.match(/^Prépare une proposition isolée pour (U01\.\d+)/m)?.[1];
-const markers = path.join(path.dirname(report), 'started');
+const markers = path.join(logs, 'started');
 const git = (...args) => execFileSync('git.exe', args, { encoding: 'utf8' }).trim();
 if (job) {
     if (process.env.PLAN_TEST_ARRET === '1') {
@@ -72,15 +81,15 @@ if (job) {
     if (fs.existsSync('src')) process.exit(22);
     if (!/^U01\.3 · écartée : Fichier hors réservation/m.test(prompt)) process.exit(23);
     for (const [, , sha] of candidates) git('cherry-pick', sha);
-    fs.writeFileSync(path.join(path.dirname(report), 'pause'), 'pause');
+    fs.writeFileSync(path.join(logs, 'pause'), 'pause');
 }
-fs.writeFileSync(report, 'Recette synthétique exécutée');
-'@ | Set-Content "$npm/codex.js"
+finish('Recette synthétique exécutée');
+'@ | Set-Content "$npm/codex.js","$claudeJs/cli.js"
 
 Push-Location $fixture
 try {
     $env:PATH = "$bin;$(Split-Path $git);$(Split-Path $node);$env:SystemRoot/system32"
-    if (Get-Command codex.exe -ErrorAction SilentlyContinue) { throw 'Fixture non isolée du CLI réel.' }
+    if (Get-Command codex.exe,claude.exe -ErrorAction SilentlyContinue) { throw 'Fixture non isolée des CLI réels.' }
     git init -q -b main
     git config user.name Fixture
     git config user.email fixture@example.invalid
@@ -107,7 +116,7 @@ try {
     Remove-Item -LiteralPath (Join-Path $fixture 'dirty.txt')
     if (Test-Path .worktrees) { throw 'Worktree préparé depuis un checkout modifié.' }
 
-    & $launcher -Parallele
+    & $launcher -Parallele -Moteur $Moteur
     if (!(Test-Path src/a/ok.txt) -or !(Test-Path src/c/ok.txt) -or (Test-Path src/outside.txt)) {
         throw 'Résultat intégré inattendu.'
     }
@@ -115,6 +124,7 @@ try {
     $rows = @(Get-Content target/plan-unique/mesures.jsonl | ConvertFrom-Json)
     if ((@($rows | Where-Object phase -eq 'preparation' | Sort-Object lot | ForEach-Object { "$($_.lot):$($_.statut)" }) -join ',') -ne
         'U01.1:proposition,U01.3:ecarte,U01.6:proposition') { throw 'Préparations non mesurées.' }
+    if (@($rows.moteur | Sort-Object -Unique) -join ',' -ne $Moteur) { throw 'Moteur non journalisé.' }
     $trees = @(Get-ChildItem .worktrees -Directory)
     if ($trees.Count -ne 3) { throw 'Nombre de worktrees inattendu.' }
     if (!(Get-ChildItem .worktrees -Directory -Filter 'parallel-u01.3-*' | Where-Object {
@@ -140,7 +150,7 @@ try {
     & $launcher -Avis $addition.id -Decision acceptee -Motif 'Critère inscrit dans le plan synthétique.'
     $env:PLAN_TEST_ARRET = '1'
     $consoleLog = Join-Path $fixture 'target/console-vague.log'
-    $child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-File',$launcher,'-Reprendre','-Parallele') -WorkingDirectory $fixture -PassThru -WindowStyle Hidden -RedirectStandardOutput $consoleLog
+    $child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile','-File',$launcher,'-Reprendre','-Parallele','-Moteur',$Moteur) -WorkingDirectory $fixture -PassThru -WindowStyle Hidden -RedirectStandardOutput $consoleLog
     try {
         $deadline = [DateTime]::UtcNow.AddSeconds(20)
         do {
@@ -176,8 +186,9 @@ try {
         if (!$child.HasExited) { $child.Kill($true); $child.WaitForExit() }
         Remove-Item Env:PLAN_TEST_ARRET -ErrorAction SilentlyContinue
     }
-    Write-Output "Recette parallèle réussie · $fixture"
+    Write-Output "Recette parallèle réussie ($Moteur) · $fixture"
 } finally {
     $env:PATH = $originalPath
     Pop-Location
 }
+if ($Moteur -eq 'codex') { & $PSCommandPath -Moteur claude }
