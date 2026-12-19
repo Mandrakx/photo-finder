@@ -728,7 +728,14 @@ function Check-Faces([int]$pass) {
             if ($timer.Elapsed.TotalSeconds -ge 5) { throw "Plein écran : état $expected non atteint." }
             Start-Sleep -Milliseconds 100
         }
-        $bounds = Get-FaceBounds $viewer 2
+        do {
+            $resized = Get-FaceBounds $viewer 2
+            $ratios = @(0..1 | ForEach-Object { $resized[$_].Width / $bounds[$_].Width })
+            $restored = @($ratios | Where-Object { [Math]::Abs($_ - 1) -gt 0.08 }).Count -eq 0
+            if ($expected -eq [Windows.Automation.ToggleState]::On -or $restored) { break }
+            if ($timer.Elapsed.TotalSeconds -ge 5) { throw 'Cadrage initial non restauré après le plein écran.' }
+            Start-Sleep -Milliseconds 100
+        } while ($true)
     }
     $first = Named $viewer 'Visage 1'
     $faceSelection = Get-Pattern $first ([Windows.Automation.TogglePattern]::Pattern)
