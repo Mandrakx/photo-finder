@@ -975,6 +975,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Un nouveau calcul respecte les séparations, rejets et identifications confirmés.
   - Preuve U06-AL — Après masquage du premier cadre et nouvelle inférence YuNet sur une copie, le second cadre reste confirmé, visible et recherchable au redémarrage. [Recette et limites sous U06](plan-action-unique.md).
+  - Preuve U06-AN — Une ancienne détection masquée sans correspondance reste consultable par zone et version après une nouvelle inférence et un redémarrage. Le cadre manuel nommé reste recherchable. [Recette et limites sous U06](plan-action-unique.md).
 
 ### FAC-010
 
