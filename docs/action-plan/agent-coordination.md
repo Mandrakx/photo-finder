@@ -10,7 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
-| U05-A | A0 | 09a695e | diag-004 · catalogue, recette de voisinage SFace et suivi U05 | 2026-12-19 03:43 UTC | 8 000 | IN_PROGRESS · U04-N validée, CPU |
+| U05-A | A0 | 09a695e | diag-004 · catalogue, recette de voisinage SFace et suivi U05 | 2026-12-19 03:43 UTC | 8 000 | DONE · 72a3348 validé sur main, 53 tests catalogue, réservation libérée |
 | U04-K | A0 | e4aebd7 | runtime-check · recette gallery-{faces,webview}.ps1, seed library_tests.rs, preuves u04-k et suivi U04.2 | 2026-12-19 03:18 UTC | 10 000 | DONE · 62e6fe4 vérifié sur main, libéré à 03:11 UTC |
 | U04-J | A0 | f59a956 | runtime-check · recette gallery-faces.ps1, journaux u04-j et suivi U04.2 | 2026-12-19 03:15 UTC | 5 000 | DONE · U04-I validée, 99dbea8 vérifié sur main, libéré à 03:05 UTC |
 | U04-I | A0 | ddcae9f | runtime-check · liste catalogue SFace, commande galerie, rubrique Personnes et ouverture du cadre, recette WebView et suivi U04.2 | 2026-12-19 03:09 UTC | 8 000 | DONE · U04-H validée, 6c6368a vérifié sur main, libéré à 02:58 UTC |
