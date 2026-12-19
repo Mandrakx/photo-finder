@@ -1,6 +1,6 @@
 use std::ffi::OsStr;
 use std::fs::File;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::windows_access::{DirectoryChain, DirectoryIdentity};
@@ -112,6 +112,44 @@ impl RootRegistry {
             return Err(UnsafeDestination);
         }
         Ok(ApplicationRoot(root))
+    }
+
+    /// Lit les fichiers de premier niveau d’une racine applicative réservée.
+    /// Chaque fichier est ouvert par son handle, son identité est comparée à celle de
+    /// l’inventaire et le visiteur ne reçoit qu’un flux de lecture.
+    pub fn visit_application_files(
+        &self,
+        path: &Path,
+        extension: &str,
+        mut visit: impl FnMut(&mut dyn Read, u64) -> io::Result<()>,
+    ) -> io::Result<()> {
+        let denied = |_| io::Error::from(io::ErrorKind::PermissionDenied);
+        let directory = DirectoryChain::open_for_inventory(path)?;
+        if !self
+            .reserved
+            .iter()
+            .any(|root| &root.identity == directory.identity())
+        {
+            return Err(denied(UnsafeDestination));
+        }
+        let _sources = ensure_separate(&directory, &self.sources).map_err(denied)?;
+        let mut files = directory.enumerate()?;
+        let mut buffer = vec![0; 8192];
+        while let Some(entries) = files.next_page(&mut buffer)? {
+            for entry in entries {
+                if entry.is_directory()
+                    || !Path::new(&entry.name)
+                        .extension()
+                        .and_then(OsStr::to_str)
+                        .is_some_and(|value| value.eq_ignore_ascii_case(extension))
+                {
+                    continue;
+                }
+                let (mut file, metadata) = files.read_file(&entry)?;
+                visit(&mut file, metadata.len())?;
+            }
+        }
+        Ok(())
     }
 
     /// Énumère une racine sous le chemin inscrit au catalogue par le moteur.
