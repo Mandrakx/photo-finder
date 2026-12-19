@@ -16,34 +16,39 @@ function Open-FaceFixture([string]$stem, [string]$extension = 'jpg') {
     $viewer
 }
 
+function New-FaceAlbumReference([string]$stem, [string]$name) {
+    $viewer = Open-FaceFixture $stem 'png'
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $analyze = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
+            $elementType::NameProperty, 'Analyser les visages'))
+        if ($analyze -and $analyze.Current.IsEnabled) {
+            Click-Control $analyze
+            break
+        }
+        $ready = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
+            $elementType::NameProperty, '1 visage détecté.'))
+        if ($ready) { break }
+        Start-Sleep -Milliseconds 100
+    } while ($timer.Elapsed.TotalSeconds -lt 15)
+    $null = Named $viewer '1 visage détecté.' 60
+    (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+    Set-Field (Named $viewer 'Nom de la nouvelle personne') $name
+    Click-Control (Named $viewer 'Créer et associer')
+    $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+    $null = Named $status $name
+    Click-Control (Named $viewer 'Fermer')
+}
+
 function Check-FaceAlbum([int]$pass) {
     if ($pass -eq 1) {
-        $viewer = Open-FaceFixture 'img1' 'png'
-        $timer = [Diagnostics.Stopwatch]::StartNew()
-        do {
-            $analyze = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
-                $elementType::NameProperty, 'Analyser les visages'))
-            if ($analyze -and $analyze.Current.IsEnabled) {
-                Click-Control $analyze
-                break
-            }
-            $ready = $viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new(
-                $elementType::NameProperty, '1 visage détecté.'))
-            if ($ready) { break }
-            Start-Sleep -Milliseconds 100
-        } while ($timer.Elapsed.TotalSeconds -lt 15)
-        $null = Named $viewer '1 visage détecté.' 60
-        (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
-        Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Camille'
-        Click-Control (Named $viewer 'Créer et associer')
-        $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
-        $null = Named $status 'Camille'
-        Click-Control (Named $viewer 'Fermer')
+        New-FaceAlbumReference 'img1' 'Camille'
+        New-FaceAlbumReference 'img13' 'Dominique'
 
         Click-Control (Named $app 'Personnes')
         $buttons = [Windows.Automation.PropertyCondition]::new(
             $elementType::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
-        $timer.Restart()
+        $timer = [Diagnostics.Stopwatch]::StartNew()
         do {
             $items = @($app.FindAll($scope, $buttons) | Where-Object { $_.Current.Name -like 'Camille · *' })
             if ($items.Count -gt 0) { break }
@@ -57,22 +62,26 @@ function Check-FaceAlbum([int]$pass) {
         Click-Control (Named $viewer 'Confirmer Camille')
         $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
         $null = Named $status 'Camille'
+        (Get-Pattern (Named $viewer "Corriger l’association") ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        Click-Control (Named $viewer 'Associer à Dominique')
+        $null = Named $status 'Dominique'
         Click-Control (Named $viewer 'Fermer')
         $null = Named $app 'Aucune proposition à vérifier.'
-        Write-Output "PID $($process.Id) · img6.png découverte depuis Personnes, cadre sélectionné et liste vide après confirmation."
+        Write-Output "PID $($process.Id) · img6.png découverte depuis Personnes, Camille confirmée puis corrigée en Dominique, liste vide."
         return
     }
 
     Click-Control (Named $app 'Personnes')
     $null = Named $app 'Aucune proposition à vérifier.'
     Click-Control (Named $app 'Photothèque')
-    foreach ($stem in 'img1','img6') {
+    $expected = [ordered]@{ img1 = 'Camille'; img6 = 'Dominique'; img13 = 'Dominique' }
+    foreach ($stem in $expected.Keys) {
         $viewer = Open-FaceFixture $stem 'png'
         (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
         $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
-        $null = Named $status 'Camille'
+        $null = Named $status $expected[$stem]
         Click-Control (Named $viewer 'Fermer')
-        Write-Output "PID $($process.Id) · $stem.png · Camille confirmée sur le visage 1."
+        Write-Output "PID $($process.Id) · $stem.png · visage 1 associé à $($expected[$stem])."
     }
 }
 
