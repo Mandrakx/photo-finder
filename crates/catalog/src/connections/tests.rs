@@ -3128,6 +3128,7 @@ fn returning_to_a_reviewed_detector_preserves_the_mask_and_confirmed_neighbor() 
         .unwrap()
         .unwrap();
     assert!(first.prior_masks.is_empty());
+    assert!(first.prior_confirmations.is_empty());
     assert!(first.faces[0].hidden);
     assert!(!first.faces[1].hidden);
     assert_eq!(
@@ -3143,6 +3144,14 @@ fn returning_to_a_reviewed_detector_preserves_the_mask_and_confirmed_neighbor() 
             .gallery_primary_face_analysis("group", "scrfd", version)
             .unwrap()
             .unwrap();
+        let [prior] = stored.prior_confirmations.as_slice() else {
+            panic!("expected only the historical confirmation");
+        };
+        assert_eq!(prior.face_id, "neighbor");
+        assert_eq!(prior.person.display_name, "Camille");
+        assert_eq!(prior.model_id, "yunet");
+        assert_eq!(prior.model_version, "2023mar");
+        assert!(stored.faces.iter().all(|face| face.confirmed_person.is_none()));
         assert!(stored.prior_masks.is_empty());
         assert!(stored.faces[0].hidden);
     }

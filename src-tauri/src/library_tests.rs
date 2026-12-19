@@ -868,6 +868,13 @@ fn prepare_prior_webview_face_generation() {
          RETURNING photo_id,face_id", [], |row| Ok((row.get(0)?, row.get(1)?)),
     )).unwrap();
     assert!(writer.hide_unconfirmed_face(&group, &mask).unwrap());
+    // La confirmation issue du premier passage reste ancrée au détecteur historique.
+    let moved = writer.write(|tx| tx.execute(
+        "UPDATE face_regions SET model_id='scrfd',model_version='fixture-v0'
+         WHERE photo_id=?1 AND face_id IN (SELECT face_id FROM confirmed_face_people)",
+        [&group],
+    )).unwrap();
+    assert_eq!(moved, 1);
     // Le prochain lancement doit refaire l’inférence sur le groupe.
     let expired = writer.write(|tx| tx.execute(
         "DELETE FROM analyses WHERE kind='faces' AND model_id='yunet' AND model_version='2023mar'

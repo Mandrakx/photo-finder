@@ -58,6 +58,7 @@ pub struct ViewerFaceDetections {
     file_id: String,
     revision: i64,
     faces: Vec<ViewerFace>,
+    prior_confirmations: Vec<photo_finder_catalog::PriorConfirmedFace>,
     prior_masks: Vec<photo_finder_catalog::PriorFaceMask>,
 }
 
@@ -100,6 +101,7 @@ impl ViewerFaceDetections {
             .collect();
         faces.extend(stored.manual_faces.into_iter().map(ViewerFace::Manual));
         Ok(Self {
+            prior_confirmations: stored.prior_confirmations,
             prior_masks: stored.prior_masks,
             file_id: stored.file_id,
             revision: stored.revision,

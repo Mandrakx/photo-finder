@@ -180,7 +180,7 @@ function ViewerContents({
   }
   const [faceState, setFaceState] = useState<FaceState>({ status: 'loading' });
   const [selectedFaceId, selectFace] = useState(initialFaceId);
-  const [reviewMaskId, setReviewMaskId] = useState<string>();
+  const [historicalFaceId, setHistoricalFaceId] = useState(initialFaceId);
   const [drawingFace, setDrawingFace] = useState(false);
   const drawStart = useRef<{ x: number; y: number; pointer: number } | null>(null);
   const [draftBox, setDraftBox] = useState<FaceBounds>();
@@ -207,7 +207,7 @@ function ViewerContents({
       setFaceState(current => current.status === 'ready'
         ? { ...current, faces: current.faces.filter(face => face.face_id !== faceId),
             prior_masks: current.prior_masks.filter(mask => mask.face_id !== priorFaceId) } : current);
-      if (priorFaceId) setReviewMaskId(undefined);
+      if (priorFaceId) setHistoricalFaceId(undefined);
       selectFace(current => current === faceId ? undefined : current);
     } catch (error) {
       setFaceState({ status: 'error', diagnostic: analysisErrorDetails(error) });
@@ -253,8 +253,11 @@ function ViewerContents({
   const selectedFace = visibleFaces.findIndex(face => face.face_id === selectedFaceId);
   const drawing = drawingFace && panel === 'faces' && source?.kind === 'preview';
   const priorMasks = faceState.status === 'ready' && panel === 'faces' ? faceState.prior_masks : [];
-  const reviewMask = source?.kind === 'preview' && priorMasks.find(mask => mask.face_id === reviewMaskId);
-  const showRegions = !!reviewMask || drawing || !!photo.regions?.length || !!automaticRegions?.length || visibleFaces.length > 0;
+  const reviewMask = source?.kind === 'preview' && priorMasks.find(mask => mask.face_id === historicalFaceId);
+  const priorConfirmations = faceState.status === 'ready' && panel === 'faces' ? faceState.prior_confirmations : [];
+  const priorConfirmation = source?.kind === 'preview' && priorConfirmations.find(face => face.face_id === historicalFaceId);
+  const historicalRegion = reviewMask || priorConfirmation;
+  const showRegions = !!historicalRegion || drawing || !!photo.regions?.length || !!automaticRegions?.length || visibleFaces.length > 0;
   let faceStatus: string;
   switch (faceState.status) {
     case 'loading': faceStatus = 'Lecture de l’analyse des visages…'; break;
@@ -462,9 +465,9 @@ function ViewerContents({
                 <span className="viewer-region-number">O{index + 1}</span>
               </span>
             ))}
-            {reviewMask && <span className="viewer-region" role="img" aria-label="Ancienne zone masquée"
-              style={{ borderStyle: 'dashed', left: reviewMask.bounds.x * 100 + '%', top: reviewMask.bounds.y * 100 + '%',
-                width: reviewMask.bounds.width * 100 + '%', height: reviewMask.bounds.height * 100 + '%' }} />}
+            {historicalRegion && <span className="viewer-region" role="img" aria-label={priorConfirmation ? "Ancienne zone confirmée" : "Ancienne zone masquée"}
+              style={{ borderStyle: 'dashed', left: historicalRegion.bounds.x * 100 + '%', top: historicalRegion.bounds.y * 100 + '%',
+                width: historicalRegion.bounds.width * 100 + '%', height: historicalRegion.bounds.height * 100 + '%' }} />}
             {visibleFaces.map(({ face_id, x, y, width, height }, index) => (
               <button
                 type="button" className="viewer-region viewer-face-region" key={face_id}
@@ -536,12 +539,23 @@ function ViewerContents({
               {faceState.status === 'error' && faceState.diagnostic
                 && ` Code ${faceState.diagnostic.code} · diagnostic ${faceState.diagnostic.correlationId}.`}
             </p>
+            {priorConfirmations.length > 0 && source?.kind === 'preview' && (
+              <section>
+                <h4>Visages confirmés avec un ancien détecteur</h4>
+                {priorConfirmations.map(face => (
+                  <ActionButton key={face.face_id} aria-pressed={historicalFaceId === face.face_id}
+                    onClick={() => setHistoricalFaceId(historicalFaceId === face.face_id ? undefined : face.face_id)}>
+                    {face.person.display_name} · {face.model_id} {face.model_version}
+                  </ActionButton>
+                ))}
+              </section>
+            )}
             {priorMasks.length > 0 && source?.kind === 'preview' && (
               <section>
                 <h4>Masquages du modèle précédent à vérifier</h4>
                 {priorMasks.map((mask, index) => (
-                  <ActionButton key={mask.face_id} aria-pressed={reviewMaskId === mask.face_id}
-                    onClick={() => setReviewMaskId(reviewMaskId === mask.face_id ? undefined : mask.face_id)}>
+                  <ActionButton key={mask.face_id} aria-pressed={historicalFaceId === mask.face_id}
+                    onClick={() => setHistoricalFaceId(historicalFaceId === mask.face_id ? undefined : mask.face_id)}>
                     Zone masquée {index + 1} · {mask.model_id} {mask.model_version}
                   </ActionButton>
                 ))}

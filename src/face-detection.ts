@@ -11,10 +11,13 @@ export type FacePersonChoice =
 
 export type FaceBounds = { x: number; y: number; width: number; height: number };
 
+type PriorFaceRegion = { face_id: string; model_id: string; model_version: string; bounds: FaceBounds };
+
 export type FaceDetections = {
   file_id: string;
   revision: number;
-  prior_masks: readonly { face_id: string; model_id: string; model_version: string; bounds: FaceBounds }[];
+  prior_masks: readonly PriorFaceRegion[];
+  prior_confirmations: readonly (PriorFaceRegion & { person: Pick<PersonOption, 'person_id' | 'display_name'> })[];
   faces: readonly {
     face_id: string;
     confirmed_person: Pick<PersonOption, 'person_id' | 'display_name'> | null;

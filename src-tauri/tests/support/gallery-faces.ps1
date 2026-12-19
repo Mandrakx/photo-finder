@@ -433,6 +433,12 @@ function Check-AmbiguousMask([int]$pass) {
     if ($pass -eq 1) {
         Click-Control (Named $viewer 'Analyser les visages')
         $null = Named $viewer '2 visages détectés.' 60
+        $null = Get-FaceBounds $viewer 2
+        $left = 1..2 | Sort-Object { (Named $viewer "Visage $_").Current.BoundingRectangle.Left } | Select-Object -First 1
+        (Get-Pattern (Named $viewer "Visage $left") ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        Set-Field (Named $viewer 'Nom de la nouvelle personne') 'Camille'
+        Click-Control (Named $viewer 'Créer et associer')
+        $null = Named (Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection') 'Camille'
     } else {
         if ($pass -eq 2) {
             $null = Named $viewer 'Visages non analysés.'
@@ -462,7 +468,18 @@ function Check-AmbiguousMask([int]$pass) {
         if ($viewer.FindFirst($scope, [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, $priorLabel))) {
             throw 'Le masquage résolu reste en attente.'
         }
-        "Passage $pass · choix du cadre droit conservé, cadre gauche visible."
+        (Get-Pattern (Named $viewer 'Camille · scrfd fixture-v0') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        $confirmed = (Named $viewer 'Ancienne zone confirmée').Current.BoundingRectangle
+        if ($confirmed.IsEmpty -or
+            [Math]::Abs($confirmed.Left - $remaining.Left) -gt .02 * $image.Width -or
+            [Math]::Abs($confirmed.Width - $remaining.Width) -gt .02 * $image.Width -or
+            [Math]::Abs($confirmed.Top - $remaining.Top) -gt .02 * $image.Height -or
+            [Math]::Abs($confirmed.Height - $remaining.Height) -gt .02 * $image.Height) {
+            throw "Zone historique de Camille déplacée ($confirmed sur $image)."
+        }
+        (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+        $null = Named $viewer 'Masquer ce faux visage'
+        "Passage $pass · Camille sur sa zone historique, cadre gauche actuel sans attribution et cadre droit masqué."
     }
     Click-Control (Named $viewer 'Fermer')
 }

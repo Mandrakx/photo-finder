@@ -100,7 +100,17 @@ pub struct PriorFaceMask {
     pub bounds: FaceBounds,
 }
 
+#[derive(Debug, serde::Serialize)]
+pub struct PriorConfirmedFace {
+    pub face_id: String,
+    pub model_id: String,
+    pub model_version: String,
+    pub bounds: FaceBounds,
+    pub person: ConfirmedPerson,
+}
+
 pub struct PrimaryFaceAnalysis {
+    pub prior_confirmations: Vec<PriorConfirmedFace>,
     pub prior_masks: Vec<PriorFaceMask>,
     pub file_id: String,
     pub revision: i64,
@@ -992,7 +1002,24 @@ impl CatalogReader {
                     bounds: FaceBounds { x:r.get(3)?, y:r.get(4)?, width:r.get(5)?, height:r.get(6)? },
                 })
             })?.collect::<Result<_>>()?;
+            let mut query = db.prepare(
+                "SELECT r.face_id,r.model_id,r.model_version,r.x,r.y,r.width,r.height,
+                        p.person_id,p.display_name
+                 FROM visible_face_regions r JOIN confirmed_face_people USING(face_id)
+                 JOIN people p USING(person_id)
+                 WHERE r.photo_id=?1 AND r.model_id<>'manual'
+                   AND (r.model_id<>?2 OR r.model_version<>?3)
+                 ORDER BY r.model_id,r.model_version,r.detection_index",
+            )?;
+            let prior_confirmations = query.query_map((photo_id, model, version), |row| {
+                Ok(PriorConfirmedFace {
+                    face_id: row.get(0)?, model_id: row.get(1)?, model_version: row.get(2)?,
+                    bounds: FaceBounds { x:row.get(3)?, y:row.get(4)?, width:row.get(5)?, height:row.get(6)? },
+                    person: ConfirmedPerson { person_id:row.get(7)?, display_name:row.get(8)? },
+                })
+            })?.collect::<Result<_>>()?;
             Ok(Some(PrimaryFaceAnalysis {
+                prior_confirmations,
                 prior_masks,
                 manual_faces,
                 analysis,

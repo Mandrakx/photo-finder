@@ -41,6 +41,6 @@ pub use region_notes::RegionNote;
 pub use repository::{
     Analysis, CatalogChange, CatalogFace, ConfirmedPerson, Correction, FaceBounds, FacePortrait,
     FileLocation, FileMetadata, ManualFace, PersonMergePreview, PersonOption, PhotoDetails,
-    PhotoEntry, PhotoPage, PrimaryFaceAnalysis, PriorFaceMask, SourceKind,
+    PhotoEntry, PhotoPage, PrimaryFaceAnalysis, PriorConfirmedFace, PriorFaceMask, SourceKind,
 };
 pub use sources::SourceRegistrationError;
