@@ -589,6 +589,24 @@ pub(crate) async fn analyze_photo_faces(
 }
 
 #[tauri::command]
+pub(crate) async fn face_review_items(window: WebviewWindow) -> Result<Vec<Value>, PublicError> {
+    with_library(window, |library| {
+        let mut reader = library.reader().map_err(|_| internal())?;
+        let items = reader.face_review_items().map_err(|_| internal())?;
+        items
+            .into_iter()
+            .map(|item| {
+                let location = reader
+                    .gallery_location(&item.photo_id)
+                    .map_err(|_| internal())?;
+                Ok(json!({ "face": item, "availability": availability(location) }))
+            })
+            .collect()
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn face_person_options(
     window: WebviewWindow,
 ) -> Result<Vec<photo_finder_catalog::PersonOption>, PublicError> {

@@ -147,7 +147,33 @@ pub(crate) fn candidate_person(
     .optional()
 }
 
+#[derive(Debug, serde::Serialize)]
+pub struct FaceReviewItem {
+    pub photo_id: String,
+    pub face_id: String,
+    pub detection_index: usize,
+    pub display_name: String,
+    pub name: String,
+}
+
 impl CatalogReader {
+    pub fn face_review_items(&mut self) -> Result<Vec<FaceReviewItem>> {
+        self.snapshot(|db| {
+            let mut query = db.prepare(include_str!("statements/sface_candidate.sql"))?;
+            let rows = query.query_map((None::<&str>, GENERATION, THRESHOLD, MARGIN), |row| {
+                let relative: String = row.get(5)?;
+                Ok(FaceReviewItem {
+                    display_name: row.get(1)?,
+                    photo_id: row.get(2)?,
+                    face_id: row.get(3)?,
+                    detection_index: row.get(4)?,
+                    name: relative.rsplit('/').next().unwrap_or(&relative).to_owned(),
+                })
+            })?;
+            rows.collect()
+        })
+    }
+
     /// Reprend une révision précise, même après réouverture du catalogue.
     pub fn pending_sface_regions(
         &mut self,
