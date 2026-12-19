@@ -39,6 +39,7 @@ impl Library {
         self.request_image_job(photo_id, worker::OBJECTS, worker::object_provider()?)
     }
 
+    #[cfg(test)]
     pub fn request_image_encoding(&self, photo_id: &str) -> Result<(), PublicError> {
         self.request_image_job(photo_id, worker::IMAGE_VECTOR, "CPUExecutionProvider")
     }

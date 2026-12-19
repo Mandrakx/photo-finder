@@ -105,10 +105,6 @@ impl Library {
         })
     }
 
-    pub fn run_face_job_now(&self, job_id: &str) -> io::Result<Option<StoredJob>> {
-        self.grant_scheduled_job(job_id, None)
-    }
-
     pub fn run_scheduled_job_now(&self, job_id: &str) -> io::Result<Option<StoredJob>> {
         let sequence = self
             .dispatched_wait

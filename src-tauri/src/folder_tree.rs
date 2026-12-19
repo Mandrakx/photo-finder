@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use photo_finder::library::Library;
 use photo_finder_indexer::{FolderScope, ScanReport};
 use serde::{Deserialize, Serialize};
-use source_access::RootRegistry;
+use source_access::{verify_catalog_root, RootRegistry};
 use tauri::{Manager, WebviewWindow};
 
 use crate::error::PublicError;
@@ -166,13 +166,7 @@ fn folder_contents(
     let absolute = root.join(relative);
     let list = || -> io::Result<Vec<String>> {
         let mut registry = RootRegistry::new(&[], &[]).map_err(io::Error::other)?;
-        let pin = registry
-            .prepare_local_source(&root)
-            .map_err(io::Error::other)?;
-        if pin.catalog_key() != identity {
-            return Err(io::ErrorKind::NotFound.into());
-        }
-        pin.activate();
+        verify_catalog_root(&mut registry, &root, &identity)?.activate();
         registry.child_directories(&root, relative)
     };
     let live = list();
@@ -556,13 +550,9 @@ pub(crate) async fn folder_coverage(
         let known = known_sources(library).map_err(io_error)?;
         let (_, root, identity) = lookup(&id, &known, &selected).map_err(io_error)?;
         let mut registry = RootRegistry::new(&[], &[]).map_err(internal_folder)?;
-        let pin = registry
-            .prepare_local_source(&root)
-            .map_err(internal_folder)?;
-        if pin.catalog_key() != identity {
-            return Err(PublicError::from_code("SOURCE_OFFLINE"));
-        }
-        pin.activate();
+        verify_catalog_root(&mut registry, &root, &identity)
+            .map_err(internal_folder)?
+            .activate();
 
         let prefix = format!("{}/", path_key(&root));
         let indexed = library

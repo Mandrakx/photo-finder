@@ -5,11 +5,11 @@ use photo_finder::worker::scheduler::{BackgroundDispatcher, BackgroundWake};
 use photo_finder_catalog::{GalleryPhotoDetails, StoredJob};
 use photo_finder_indexer::ScanReport;
 use serde_json::{json, Value};
-use source_access::{open_original, RootRegistry, SourceRef};
+use source_access::{open_catalog_original, verify_catalog_root, RootRegistry};
 use std::collections::HashMap;
 use std::io;
 use std::num::NonZeroU16;
-use std::path::{Component, Path};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager, WebviewWindow};
 
@@ -323,7 +323,7 @@ fn import_selected(
 }
 
 pub(crate) fn availability(location: Option<(String, Vec<u8>, String)>) -> &'static str {
-    availability_with_root_check(location, |root, identity| root_matches(&root, &identity))
+    availability_with_root_check(location, |root, identity| root_matches(root, &identity))
 }
 
 #[derive(Default)]
@@ -336,7 +336,7 @@ impl AvailabilityCheck {
         availability_with_root_check(location, |root, identity| {
             *self
                 .roots
-                .entry((root, identity))
+                .entry((root.to_owned(), identity))
                 .or_insert_with_key(|(root, identity)| root_matches(root, identity))
         })
     }
@@ -346,31 +346,26 @@ fn root_matches(root: &str, identity: &[u8]) -> bool {
     let Ok(mut registry) = RootRegistry::new(&[], &[]) else {
         return false;
     };
-    registry
-        .prepare_local_source(Path::new(root))
-        .is_ok_and(|pin| pin.catalog_key() == identity)
+    verify_catalog_root(&mut registry, Path::new(root), identity).is_ok()
 }
 
 fn availability_with_root_check(
     location: Option<(String, Vec<u8>, String)>,
-    check_root: impl FnOnce(String, Vec<u8>) -> bool,
+    check_root: impl FnOnce(&str, Vec<u8>) -> bool,
 ) -> &'static str {
     let Some((root, identity, relative)) = location else {
         return "source_offline";
     };
-    let relative = Path::new(&relative);
-    if relative.as_os_str().is_empty()
-        || !relative
-            .components()
-            .all(|c| matches!(c, Component::Normal(_)))
-    {
-        return "source_offline";
-    }
-    let path = Path::new(&root).join(relative);
-    if !check_root(root, identity) {
-        return "source_offline";
-    }
-    match SourceRef::from_path(path).and_then(|s| open_original(&s)) {
+    match open_catalog_original(
+        Path::new(&root),
+        Path::new(&relative),
+        || {
+            check_root(&root, identity)
+                .then_some(())
+                .ok_or_else(|| io::ErrorKind::PermissionDenied.into())
+        },
+        std::convert::identity,
+    ) {
         Ok(_) => "available",
         Err(e) if e.kind() == io::ErrorKind::NotFound => "missing",
         Err(_) => "source_offline",
@@ -487,11 +482,6 @@ pub(crate) async fn resume_job(window: WebviewWindow, request: Request) -> Value
 }
 
 #[tauri::command]
-pub(crate) async fn run_face_job_now(window: WebviewWindow, request: Request) -> Value {
-    control_face_job(window, request, Library::run_face_job_now).await
-}
-
-#[tauri::command]
 pub(crate) async fn run_scheduled_job_now(window: WebviewWindow, request: Request) -> Value {
     control_face_job(window, request, Library::run_scheduled_job_now).await
 }
@@ -583,20 +573,6 @@ async fn gallery_image(
 }
 
 #[tauri::command]
-pub(crate) async fn photo_object_regions(
-    window: WebviewWindow,
-    photo_id: String,
-) -> Result<Option<photo_finder::worker::ObjectRegions>, PublicError> {
-    if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
-        return Err(PublicError::from_code("INVALID_REQUEST"));
-    }
-    with_image_analysis(window, "objects.read", move |library| {
-        library.object_regions(&photo_id)
-    })
-    .await
-}
-
-#[tauri::command]
 pub(crate) async fn photo_object_state(
     window: WebviewWindow,
     photo_id: String,
@@ -621,20 +597,6 @@ pub(crate) async fn analyze_photo_objects(
     }
     with_image_analysis(window, "objects.analyze", move |library| {
         library.request_object_detection(&photo_id)
-    })
-    .await
-}
-
-#[tauri::command]
-pub(crate) async fn encode_photo_image(
-    window: WebviewWindow,
-    photo_id: String,
-) -> Result<(), PublicError> {
-    if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
-        return Err(PublicError::from_code("INVALID_REQUEST"));
-    }
-    with_library(window, move |library| {
-        library.request_image_encoding(&photo_id)
     })
     .await
 }

@@ -46,6 +46,12 @@ impl ApplicationRoot<'_> {
         self.0.directory.check_vacant_name(OsStr::new(name))
     }
 
+    /// Supprime un fichier applicatif ordinaire sous la racine épinglée.
+    pub fn remove_file(&self, name: &OsStr) -> io::Result<()> {
+        let file = self.0.directory.open_for_removal(name)?;
+        mark_for_removal(&file)
+    }
+
     /// Synchronise le fichier de travail avant publication sous un nom libre.
     pub fn publish_new(&self, name: &str, bytes: &[u8]) -> io::Result<()> {
         let rename = Rename::new(name)?;
@@ -73,19 +79,27 @@ impl ApplicationRoot<'_> {
             rename.publish(&staging)
         })();
         if result.is_err() && number_of_links(&staging).is_ok_and(|links| links == 1) {
-            let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
-            // SAFETY: cleanup addresses only the live handle created exclusively above.
-            unsafe {
-                SetFileInformationByHandle(
-                    staging.as_raw_handle(),
-                    FileDispositionInfo,
-                    (&disposition as *const FILE_DISPOSITION_INFO).cast(),
-                    size_of::<FILE_DISPOSITION_INFO>() as u32,
-                );
-            }
+            let _ = mark_for_removal(&staging);
         }
         result
     }
+}
+
+fn mark_for_removal(file: &File) -> io::Result<()> {
+    let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+    // SAFETY: the disposition buffer and file handle remain live during the call.
+    let result = unsafe {
+        SetFileInformationByHandle(
+            file.as_raw_handle(),
+            FileDispositionInfo,
+            (&disposition as *const FILE_DISPOSITION_INFO).cast(),
+            size_of::<FILE_DISPOSITION_INFO>() as u32,
+        )
+    };
+    if result == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 // FILE_RENAME_INFORMATION with room for an entire local filename.
