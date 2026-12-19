@@ -2742,6 +2742,20 @@ fn group_album(
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
     let root = registry.writable_root(&directory).unwrap();
     let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    seed_group_faces(&mut writer, faces, confirmed);
+    let ids = faces
+        .iter()
+        .rev()
+        .map(|(id, _, _)| id.to_string())
+        .collect::<Vec<_>>();
+    reader.unknown_face_groups(&ids).unwrap()
+}
+
+fn seed_group_faces(
+    writer: &mut CatalogWriter,
+    faces: &[(&str, &str, Option<[f32; 128]>)],
+    confirmed: Option<&str>,
+) {
     let mut photos = std::collections::BTreeSet::new();
     writer
         .write(|tx| {
@@ -2768,15 +2782,48 @@ fn group_album(
             writer.create_person_for_face(photo, id, "Camille").unwrap();
         }
     }
-    reader
-        .unknown_face_groups(
-            &faces
-                .iter()
-                .rev()
-                .map(|(id, _, _)| id.to_string())
-                .collect::<Vec<_>>(),
-        )
-        .unwrap()
+}
+
+#[test]
+fn explicit_separation_survives_regrouping_and_reopen() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let vector = Some([1.0; 128]);
+    seed_group_faces(
+        &mut writer,
+        &[
+            ("a", "p1", vector),
+            ("b", "p2", vector),
+            ("c", "p3", vector),
+        ],
+        None,
+    );
+    let ids = ["a", "b", "c"].map(String::from);
+    assert_eq!(
+        reader.unknown_face_groups(&ids).unwrap(),
+        [vec!["a", "b", "c"]]
+    );
+    writer.separate_faces("c", "a").unwrap();
+    writer.separate_faces("a", "c").unwrap();
+    drop(writer);
+    drop(reader);
+    let path = directory.join("catalogue-synthetique.sqlite3");
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        reader.unknown_face_groups(&ids).unwrap(),
+        [vec!["a", "b"], vec!["c"]]
+    );
+    assert_eq!(
+        reader
+            .unknown_face_groups(&[ids[2].clone(), ids[0].clone()])
+            .unwrap(),
+        [vec!["a"], vec!["c"]]
+    );
 }
 
 #[test]

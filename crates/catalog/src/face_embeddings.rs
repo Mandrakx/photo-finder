@@ -50,6 +50,19 @@ pub(crate) fn register_cosine(db: &Connection) -> Result<()> {
 }
 
 impl CatalogWriter {
+    /// Conserve une séparation manuelle entre deux cadres, indépendamment des empreintes.
+    pub fn separate_faces(&mut self, left: &str, right: &str) -> Result<()> {
+        self.write(|tx| {
+            tx.execute(
+                "INSERT INTO face_separations (first_face_id,second_face_id)
+                 VALUES (min(?1,?2),max(?1,?2))
+                 ON CONFLICT (first_face_id,second_face_id) DO NOTHING",
+                (left, right),
+            )?;
+            Ok(())
+        })
+    }
+
     /// Publie le résultat SFace d’une zone YuNet encore courante. Un rejeu garde le premier vecteur.
     pub fn store_sface_embedding(&mut self, face_id: &str, vector: &[f32; 128]) -> Result<()> {
         self.write(|tx| insert_embedding(tx, face_id, vector))
