@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 from statistics import median
@@ -18,7 +20,28 @@ from faces.qualify_resolution import manifest
 from faces.qualify_sface_backends import align_apollo, prepare_ort_encoder
 
 
-def measure(source, yunet, sface, profile, cuda=False):
+def windows_memory():
+    """Lire les compteurs du processus pendant que ses sessions restent chargées."""
+    pid = os.getpid()
+    command = f"""
+        $ErrorActionPreference = 'Stop'
+        $process = Get-Process -Id {pid}
+        $filter = "Name LIKE 'pid[_]{pid}[_]%'"
+        $rows = @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -Filter $filter)
+        $dedicated = ($rows | Measure-Object DedicatedUsage -Sum).Sum
+        [ordered]@{{
+            working_set_bytes = $process.WorkingSet64
+            peak_working_set_bytes = $process.PeakWorkingSet64
+            dedicated_gpu_bytes = [long]$dedicated
+            gpu_adapter_rows = $rows.Count
+        }} | ConvertTo-Json -Compress
+    """
+    output = subprocess.check_output(["pwsh", "-NoProfile", "-NonInteractive", "-Command", command], text=True)
+    return json.loads(output)
+
+
+def measure(source, yunet, sface, profile, cuda=False, memory=False):
+    baseline = windows_memory() if memory else None
     registry = json.loads((Path(__file__).resolve().parents[2] / "crates/models/registry.json").read_text())
     for name, version, path in [("yunet", "2023mar", yunet), ("sface", "2021dec", sface)]:
         entry = next(m for m in registry if (m["model"], m["version"]) == (name, version))
@@ -70,9 +93,15 @@ def measure(source, yunet, sface, profile, cuda=False):
 
     stages = ("read_decode", "detect", "match_align", "encode", "write", "total")
     milliseconds = {name: round(1000 * median(times), 3) for name, times in zip(stages, zip(*timings))}
-    return dict(sface_backend="cuda" if cuda else "opencv-cpu", min_cpu_cosine=lowest_cosine if cuda else None,
+    result = dict(sface_backend="cuda" if cuda else "opencv-cpu", min_cpu_cosine=lowest_cosine if cuda else None,
                 opencv=cv2.__version__, timed_passes=len(timings), faces_per_photo=len(APOLLO_SCENE),
                 median_ms=milliseconds, photos_per_second=len(timings) / sum(t[-1] for t in timings))
+    if memory:
+        final = windows_memory()
+        if cuda and not final["dedicated_gpu_bytes"]:
+            raise RuntimeError("Mémoire dédiée CUDA introuvable pour le processus")
+        result.update(memory_before_models=baseline, memory_after_passes=final)
+    return result
 
 
 def main():
@@ -80,13 +109,15 @@ def main():
     for name in ("samples", "yunet", "sface"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--cuda", action="store_true", help="Encoder avec ONNX Runtime CUDA et comparer à OpenCV CPU")
+    parser.add_argument("--windows-memory", action="store_true", help="Relever la RAM et la mémoire GPU dédiée du PID")
     args = parser.parse_args()
     before = manifest(args.samples)
     if before[APOLLO_FILE][2] != APOLLO_DIGEST:
         raise ValueError("Copie Apollo différente de celle annotée")
     try:
         with TemporaryDirectory() as profile:
-            result = measure(args.samples / APOLLO_FILE, args.yunet, args.sface, Path(profile), args.cuda)
+            result = measure(args.samples / APOLLO_FILE, args.yunet, args.sface, Path(profile), args.cuda,
+                             args.windows_memory)
     finally:
         if manifest(args.samples) != before:
             raise RuntimeError("Manifeste des copies modifié")
