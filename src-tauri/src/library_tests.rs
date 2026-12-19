@@ -21,6 +21,10 @@ impl Fixture {
     pub(super) fn with_image(bytes: &[u8]) -> Self {
         let base =
             std::env::temp_dir().join(format!("photo-finder-int014-{}", uuid::Uuid::new_v4()));
+        Self::with_image_at(base, bytes)
+    }
+
+    fn with_image_at(base: PathBuf, bytes: &[u8]) -> Self {
         let mut registry = RootRegistry::new(&[], &[]).unwrap();
         registry.ensure_application_directory(&base).unwrap();
         let profile = base.join("profile");
@@ -2680,6 +2684,143 @@ impl Library {
         let writer = CatalogWriter::configure(library.storage.open_writer().unwrap()).unwrap();
         (library, writer)
     }
+}
+
+#[test]
+fn import_allows_tag_and_job_pause_during_extraction() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::JobState;
+    use std::{num::NonZeroU16, time::Instant};
+
+    let recipe = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .join("target/recipe-u06.6")
+        .join(uuid::Uuid::new_v4().to_string());
+    fs::create_dir_all(&recipe).unwrap();
+    let image = include_bytes!("../tests/fixtures/exiftool-qualification.jpg");
+    let existing = Fixture::with_image_at(recipe.join("existing"), &[255, 216, 255, 224, 1]);
+    let incoming = Fixture::with_image_at(recipe.join("incoming"), image);
+    let setup = RootRegistry::new(&[], &[]).unwrap();
+    let root = setup.writable_root(&incoming.source).unwrap();
+    for name in ["second.jpg", "third.jpg"] {
+        create_output(&root, name)
+            .unwrap()
+            .write_all(image)
+            .unwrap();
+    }
+    drop(root);
+    let manifests = || {
+        (
+            source_manifest(&existing.source),
+            source_manifest(&incoming.source),
+        )
+    };
+    let before = manifests();
+
+    let seed = |profile: &Path| {
+        let library = Library::open(profile).unwrap();
+        library
+            .import_with("existing", &existing.source, &existing.identity, extract)
+            .unwrap();
+        library
+            .enqueue_imported_face_jobs(&BackgroundDispatcher::default().waker())
+            .unwrap();
+        library
+    };
+    let baseline = seed(&recipe.join("baseline-profile"))
+        .import_with("incoming", &incoming.source, &incoming.identity, extract)
+        .unwrap();
+    assert_eq!((baseline.created, baseline.issues), (3, 0));
+
+    let library = seed(&existing.profile);
+    let mut reader = library.reader().unwrap();
+    let job = reader
+        .jobs_by_state(JobState::Queued, None, NonZeroU16::MIN)
+        .unwrap()
+        .pop()
+        .unwrap();
+    let photo_id = reader
+        .indexed_files("existing", existing.source.to_str().unwrap())
+        .unwrap()
+        .pop()
+        .unwrap()
+        .file
+        .photo_id;
+    let revision = reader
+        .gallery_photo_details(&photo_id)
+        .unwrap()
+        .unwrap()
+        .annotation_revision;
+
+    let report = thread::scope(|scope| {
+        let (entered, extracting) = mpsc::channel();
+        let (resume, waiting) = mpsc::channel::<()>();
+        let library = &library;
+        let incoming = &incoming;
+        let import = scope.spawn(move || {
+            let mut entered = Some(entered);
+            library.import_with(
+                "incoming",
+                &incoming.source,
+                &incoming.identity,
+                |src, size, date| {
+                    if let Some(entered) = entered.take() {
+                        entered.send(()).unwrap();
+                        let _ = waiting.recv();
+                    }
+                    extract(src, size, date)
+                },
+            )
+        });
+        extracting.recv_timeout(Duration::from_secs(10)).unwrap();
+        let (finished, edits) = mpsc::channel();
+        let photo_id = &photo_id;
+        let job_id = &job.spec.job_id;
+        scope.spawn(move || {
+            let start = Instant::now();
+            let tag = library.edit_personal_tag(photo_id, revision, "U06.6", true);
+            let tag_time = start.elapsed();
+            let start = Instant::now();
+            let pause = library.pause_face_job(job_id);
+            let pause_time = start.elapsed();
+            let _ = finished.send((tag, tag_time, pause, pause_time));
+        });
+        let edits = edits.recv_timeout(Duration::from_secs(2));
+        drop(resume);
+        let report = import.join().unwrap().unwrap();
+        let (tag, tag_time, pause, pause_time) =
+            edits.expect("tag and pause must finish while extraction is blocked");
+        eprintln!("U06.6: tag {tag_time:?}, pause {pause_time:?}, report {report:?}");
+        assert!(tag_time < Duration::from_secs(1), "tag: {tag_time:?}");
+        assert!(pause_time < Duration::from_secs(1), "pause: {pause_time:?}");
+        assert_eq!(tag.unwrap().personal_keywords, ["U06.6"]);
+        assert_eq!(pause.unwrap().unwrap().checkpoint.state, JobState::Paused);
+        report
+    });
+
+    assert_eq!(
+        serde_json::to_value(report).unwrap(),
+        serde_json::to_value(baseline).unwrap()
+    );
+    assert_eq!(
+        reader
+            .gallery_photo_details(&photo_id)
+            .unwrap()
+            .unwrap()
+            .personal_keywords,
+        ["U06.6"]
+    );
+    assert_eq!(
+        reader
+            .job(&job.spec.job_id)
+            .unwrap()
+            .unwrap()
+            .checkpoint
+            .state,
+        JobState::Paused
+    );
+    assert_eq!(manifests(), before);
 }
 
 #[test]
