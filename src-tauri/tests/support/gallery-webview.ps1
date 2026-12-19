@@ -154,6 +154,10 @@ if ($FaceJobFixtures) {
     $portrait = [Drawing.Bitmap]::new((Join-Path $source 'img6.png'))
     try { $portrait.Save((Join-Path $source 'temoin.png'), [Drawing.Imaging.ImageFormat]::Png) }
     finally { $portrait.Dispose() }
+    $laterAlbum = New-Item -ItemType Directory -Path (Join-Path $base 'nouvel-album')
+    $portrait = [Drawing.Bitmap]::new((Join-Path $source 'img13.png'))
+    try { $portrait.Save((Join-Path $laterAlbum 'nouvelle.png'), [Drawing.Imaging.ImageFormat]::Png) }
+    finally { $portrait.Dispose() }
 } elseif ($FaceFixtures) {
     foreach ($name in 'visage-groupe.jpg','visage-vide.jpg','visage-illisible.jpg') {
         $fixture = Join-Path $FaceFixtures $name
@@ -181,7 +185,9 @@ if ($FaceJobFixtures) {
     }
 }
 function Get-SourceState {
-    foreach ($item in @((Get-Item -LiteralPath $source.FullName)) + @(Get-ChildItem -LiteralPath $source.FullName -Force -Recurse | Sort-Object FullName)) {
+    $roots = @($source.FullName)
+    if ($FaceAlbum) { $roots += $laterAlbum.FullName }
+    foreach ($item in @((Get-Item -LiteralPath $roots)) + @(Get-ChildItem -LiteralPath $roots -Force -Recurse | Sort-Object FullName)) {
         $item = Get-Item -LiteralPath $item.FullName -Force
         $hash = if (!$item.PSIsContainer) { (Get-FileHash -LiteralPath $item.FullName).Hash }
         @($item.FullName, $item.CreationTimeUtc.Ticks, $item.LastWriteTimeUtc.Ticks, $item.Length, $item.Attributes,
@@ -425,6 +431,7 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls)) { 1 } else { 1..2 }
+    if ($FaceAlbum) { $passes = 1..3 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
@@ -483,6 +490,15 @@ try {
         }
     }
     foreach ($pass in $passes) {
+        if ($FaceAlbum -and $pass -eq 2) {
+            $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
+            try {
+                $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
+                cargo test --offline --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --lib library::tests::import_later_face_webview_album -- --ignored --exact
+                if ($LASTEXITCODE) { throw 'Échec du nouvel import dans le profil Visages.' }
+                Assert-Source
+            } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
+        }
         if ($FaceJobControls -and $pass -eq 2) {
             $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
             try {

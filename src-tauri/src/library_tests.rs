@@ -764,6 +764,28 @@ fn seed_face_webview_catalog() {
 }
 
 #[test]
+#[ignore = "second import entre les deux lancements WebView U04"]
+fn import_later_face_webview_album() {
+    let (first, profile) = webview_case_paths();
+    assert!(profile.is_dir());
+    let source = first.with_file_name("nouvel-album");
+    let before = source_manifest(&source);
+    let library = Library::open(&profile).unwrap();
+    let identity = library
+        .registry
+        .lock()
+        .unwrap()
+        .prepare_local_source(&source)
+        .unwrap()
+        .catalog_key();
+    let imported = library
+        .import_with("nouvel-album", &source, &identity, extract)
+        .unwrap();
+    assert_eq!(imported.created, 1);
+    assert_eq!(source_manifest(&source), before);
+}
+
+#[test]
 fn backfills_registered_albums_across_pages_and_preserves_a_pause() {
     use crate::worker::scheduler::BackgroundDispatcher;
     use photo_finder_catalog::{JobCheckpoint, JobState};
