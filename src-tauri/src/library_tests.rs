@@ -1192,6 +1192,16 @@ fn face_cpu_search_and_suspension_between_batches() {
     assert_eq!(wait(), second.spec.job_id);
     let suspended = Instant::now();
     assert_eq!(second.attempts, 0);
+    if std::env::var_os("PHOTO_FINDER_OBSERVE_YUNET_RELEASE").is_some() {
+        eprintln!("yunet_second_batch_waiting");
+        let (resume, signal) = mpsc::channel();
+        thread::spawn(move || {
+            let mut line = String::new();
+            std::io::stdin().read_line(&mut line).unwrap();
+            let _ = resume.send(line);
+        });
+        assert_eq!(signal.recv_timeout(timeout).unwrap().trim(), "resume");
+    }
     assert_eq!(
         library
             .reader()
