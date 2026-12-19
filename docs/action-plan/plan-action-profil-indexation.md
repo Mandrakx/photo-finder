@@ -4,11 +4,11 @@ Ce plan détaille les critères U00 du lanceur. A0 coche les critères du plan u
 
 ## U00.1 · Distinguer et qualifier les profils
 
-- [ ] Relever l’identifiant et le catalogue résolu pour le binaire de développement, la distribution Windows et les recettes. Vérifier que les lancements ordinaires successifs partagent l’identifiant stable `io.github.mandrakx.photofinder`.
-- [ ] Fournir un point d’entrée documenté pour le lancement ordinaire et un mode de recette explicite. Afficher l’identifiant et la racine applicative au démarrage de la recette. Garder le même profil lors d’une relance de ce cas.
-- [ ] Créer sur une version de référence un profil de validation contenant deux sources de copies, des photos indexées et une annotation témoin. Fermer l’application et conserver un instantané cohérent du catalogue.
-- [ ] Ouvrir ce profil de validation avec la version candidate, puis redémarrer. Relever les sources, les compteurs et l’annotation avant et après. Vérifier aussi qu’un profil de recette distinct démarre vide.
-- [ ] Documenter le retour au profil habituel et consigner le résultat de migration. En cas d’écart, garder les bases et journaux pour diagnostic avant de proposer une réindexation.
+- [x] Relever l’identifiant et le catalogue résolu pour le binaire de développement, la distribution Windows et les recettes. Vérifier que les lancements ordinaires successifs partagent l’identifiant stable `io.github.mandrakx.photofinder`.
+- [x] Fournir un point d’entrée documenté pour le lancement ordinaire et un mode de recette explicite. Afficher l’identifiant et la racine applicative au démarrage de la recette. Garder le même profil lors d’une relance de ce cas.
+- [x] Créer sur une version de référence un profil de validation contenant deux sources de copies, des photos indexées et une annotation témoin. Fermer l’application et conserver un instantané cohérent du catalogue.
+- [x] Ouvrir ce profil de validation avec la version candidate, puis redémarrer. Relever les sources, les compteurs et l’annotation avant et après. Vérifier aussi qu’un profil de recette distinct démarre vide.
+- [x] Documenter le retour au profil habituel et consigner le résultat de migration. En cas d’écart, garder les bases et journaux pour diagnostic avant de proposer une réindexation.
 
 ## U00.2 · Rendre l’indexation possible depuis une sortie neuve
 
