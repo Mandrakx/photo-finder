@@ -708,9 +708,12 @@ function Check-Faces([int]$pass) {
     }
     $null = Named $viewer '2 visages détectés.' 60
     $bounds = Get-FaceBounds $viewer 2
-    $fullscreen = Get-Pattern (Named $viewer 'Plein écran') ([Windows.Automation.TogglePattern]::Pattern)
+    # WebView2 requiert une activation utilisateur pour entrer en plein écran.
+    $fullscreenButton = Named $viewer 'Plein écran'
+    $fullscreen = Get-Pattern $fullscreenButton ([Windows.Automation.TogglePattern]::Pattern)
     foreach ($expected in [Windows.Automation.ToggleState]::On, [Windows.Automation.ToggleState]::Off) {
-        $fullscreen.Toggle()
+        $fullscreenButton.SetFocus()
+        Send-ViewerKey ' '
         $timer = [Diagnostics.Stopwatch]::StartNew()
         while ($fullscreen.Current.ToggleState -ne $expected) {
             if ($timer.Elapsed.TotalSeconds -ge 5) { throw "Plein écran : état $expected non atteint." }
