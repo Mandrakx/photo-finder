@@ -30,6 +30,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0019_backfill_sface_jobs.sql"),
     include_str!("../migrations/0020_sface_index.sql"),
     include_str!("../migrations/0021_face_separations.sql"),
+    include_str!("../migrations/0022_unknown_group_progress.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 

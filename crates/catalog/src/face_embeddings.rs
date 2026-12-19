@@ -204,66 +204,167 @@ impl CatalogReader {
 /// Regroupe les cadres demandés dans un même instantané, par blocs de 128 cadres.
 impl CatalogReader {
     pub fn unknown_face_groups(&mut self, face_ids: &[String]) -> Result<Vec<Vec<String>>> {
-        let mut ordered: Vec<_> = face_ids.iter().collect();
+        let mut ordered = face_ids.to_vec();
         ordered.sort_unstable();
         ordered.dedup();
-        let pages = ordered
-            .chunks(128)
-            .map(serde_json::to_string)
-            .collect::<std::result::Result<Vec<_>, _>>()
-            .map_err(|_| rusqlite::Error::InvalidQuery)?;
+        let pages = group_pages(&ordered)?;
         self.snapshot(|db| {
-            let mut query = db.prepare(include_str!("statements/unknown_face_neighbors.sql"))?;
-            let mut neighbors = std::collections::BTreeMap::<String, Vec<(String, f64)>>::new();
-            // Pages triées et disjointes : chaque paire est visitée exactement une fois.
+            let mut neighbors = Neighbors::new();
             for (index, left) in pages.iter().enumerate() {
                 for right in &pages[index..] {
-                    let mut rows = query.query((left, GENERATION, THRESHOLD, right))?;
-                    while let Some(row) = rows.next()? {
-                        let list = neighbors.entry(row.get(0)?).or_default();
-                        if let Some(other) = row.get::<_, Option<String>>(1)? {
-                            list.push((other, row.get(2)?));
-                            list.sort_unstable_by(|a, b| {
-                                b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0))
-                            });
-                            list.truncate(8);
-                        }
-                    }
+                    collect_block(db, left, right, &mut neighbors)?;
                 }
             }
+            Ok(finish_groups(neighbors))
+        })
+    }
+}
 
-            // Une paire doit figurer dans les deux voisinages. Commencer par les plus proches.
-            let mutual = |a: &str, b: &str| neighbors[b].iter().any(|(id, _)| id == a);
-            let mut edges = Vec::new();
-            for (face, list) in &neighbors {
-                for (other, score) in list {
-                    if face < other && mutual(face, other) {
-                        edges.push((*score, face, other));
-                    }
+// Tous les scores retenus sont positifs. Les bits IEEE préservent leur ordre
+// et leur valeur exacte lors du passage dans le point de reprise JSON.
+type Neighbors = std::collections::BTreeMap<String, Vec<(String, u64)>>;
+
+fn group_pages(ids: &[String]) -> Result<Vec<String>> {
+    ids.chunks(128)
+        .map(|page| serde_json::to_string(page).map_err(|_| rusqlite::Error::InvalidQuery))
+        .collect()
+}
+
+fn collect_block(
+    db: &Connection,
+    left: &str,
+    right: &str,
+    neighbors: &mut Neighbors,
+) -> Result<()> {
+    let mut query = db.prepare_cached(include_str!("statements/unknown_face_neighbors.sql"))?;
+    let mut rows = query.query((left, GENERATION, THRESHOLD, right))?;
+    while let Some(row) = rows.next()? {
+        let list = neighbors.entry(row.get(0)?).or_default();
+        if let Some(other) = row.get::<_, Option<String>>(1)? {
+            list.push((other, row.get::<_, f64>(2)?.to_bits()));
+            list.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            list.truncate(8);
+        }
+    }
+    Ok(())
+}
+
+fn finish_groups(neighbors: Neighbors) -> Vec<Vec<String>> {
+    // Une paire doit figurer dans les deux voisinages. Commencer par les plus proches.
+    let mutual = |a: &str, b: &str| neighbors[b].iter().any(|(id, _)| id == a);
+    let mut edges = Vec::new();
+    for (face, list) in &neighbors {
+        for (other, score) in list {
+            if face < other && mutual(face, other) {
+                edges.push((*score, face, other));
+            }
+        }
+    }
+    edges.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| (a.1, a.2).cmp(&(b.1, b.2))));
+    let mut groups: Vec<Vec<String>> = neighbors.keys().map(|id| vec![id.clone()]).collect();
+    for (_, left, right) in edges {
+        let locate = |id: &String| groups.iter().position(|g| g.contains(id)).unwrap();
+        let (a, b) = (locate(left), locate(right));
+        if a != b
+            && groups[a]
+                .iter()
+                .all(|x| groups[b].iter().all(|y| mutual(x, y) && mutual(y, x)))
+        {
+            let members = groups.remove(a.max(b));
+            groups[a.min(b)].extend(members);
+        }
+    }
+    for group in &mut groups {
+        group.sort();
+    }
+    groups
+}
+
+// Lie la progression aux entrées effectivement utilisées par le calcul. Une
+// correction intervenue pendant la fermeture doit invalider le voisinage.
+fn grouping_inputs(db: &Connection) -> Result<(Vec<String>, Vec<u8>)> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    let mut field = |value: &[u8]| {
+        hash.update((value.len() as u64).to_le_bytes());
+        hash.update(value);
+    };
+    field(GENERATION.as_bytes());
+    field(&THRESHOLD.to_bits().to_le_bytes());
+    let mut query = db.prepare(
+        "SELECT r.face_id,r.photo_id,e.vector FROM current_face_regions r
+         LEFT JOIN face_embeddings e ON e.face_id=r.face_id AND e.generation=?1
+         WHERE NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)
+         ORDER BY r.face_id",
+    )?;
+    let mut rows = query.query([GENERATION])?;
+    let mut ids = Vec::new();
+    while let Some(row) = rows.next()? {
+        let id: String = row.get(0)?;
+        field(id.as_bytes());
+        field(row.get_ref(1)?.as_str()?.as_bytes());
+        field(row.get_ref(2)?.as_blob_or_null()?.unwrap_or_default());
+        ids.push(id);
+    }
+    field(b"");
+    let mut pairs = db.prepare(
+        "SELECT first_face_id,second_face_id FROM face_separations
+                                ORDER BY first_face_id,second_face_id",
+    )?;
+    let mut rows = pairs.query([])?;
+    while let Some(row) = rows.next()? {
+        field(row.get_ref(0)?.as_str()?.as_bytes());
+        field(row.get_ref(1)?.as_str()?.as_bytes());
+    }
+    Ok((ids, hash.finalize().to_vec()))
+}
+
+impl CatalogWriter {
+    /// Traite au plus un couple de pages. Le curseur et le voisinage sont
+    /// validés ensemble. Some contient le résultat complet de la génération courante.
+    pub fn advance_unknown_face_groups(&mut self) -> Result<Option<Vec<Vec<String>>>> {
+        self.write(|db| {
+            let (ids, signature) = grouping_inputs(db)?;
+            let pages = group_pages(&ids)?;
+            let saved = db
+                .query_row(
+                    "SELECT left_page,right_page,neighbors FROM unknown_group_progress
+                 WHERE singleton=1 AND input_signature=?1",
+                    [&signature],
+                    |r| {
+                        Ok((
+                            r.get::<_, usize>(0)?,
+                            r.get::<_, usize>(1)?,
+                            r.get::<_, String>(2)?,
+                        ))
+                    },
+                )
+                .optional()?;
+            let (mut left, mut right, mut neighbors) = match saved {
+                Some((left, right, json)) => (
+                    left,
+                    right,
+                    serde_json::from_str(&json).map_err(|_| rusqlite::Error::InvalidQuery)?,
+                ),
+                None => (0, 0, Neighbors::new()),
+            };
+            if left < pages.len() {
+                collect_block(db, &pages[left], &pages[right], &mut neighbors)?;
+                right += 1;
+                if right == pages.len() {
+                    left += 1;
+                    right = left;
                 }
+                let json =
+                    serde_json::to_string(&neighbors).map_err(|_| rusqlite::Error::InvalidQuery)?;
+                db.execute(
+                    "INSERT OR REPLACE INTO unknown_group_progress
+                    (singleton,input_signature,left_page,right_page,neighbors)
+                    VALUES (1,?1,?2,?3,?4)",
+                    (&signature, left, right, json),
+                )?;
             }
-            edges.sort_by(|a, b| {
-                b.0.total_cmp(&a.0)
-                    .then_with(|| (a.1, a.2).cmp(&(b.1, b.2)))
-            });
-            let mut groups: Vec<Vec<String>> =
-                neighbors.keys().map(|id| vec![id.clone()]).collect();
-            for (_, left, right) in edges {
-                let locate = |id: &String| groups.iter().position(|g| g.contains(id)).unwrap();
-                let (a, b) = (locate(left), locate(right));
-                if a != b
-                    && groups[a]
-                        .iter()
-                        .all(|x| groups[b].iter().all(|y| mutual(x, y) && mutual(y, x)))
-                {
-                    let members = groups.remove(a.max(b));
-                    groups[a.min(b)].extend(members);
-                }
-            }
-            for group in &mut groups {
-                group.sort();
-            }
-            Ok(groups)
+            Ok((left == pages.len()).then(|| finish_groups(neighbors)))
         })
     }
 }

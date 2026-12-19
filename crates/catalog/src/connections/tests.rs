@@ -2748,7 +2748,17 @@ fn group_album(
         .rev()
         .map(|(id, _, _)| id.to_string())
         .collect::<Vec<_>>();
-    reader.unknown_face_groups(&ids).unwrap()
+    let continuous = reader.unknown_face_groups(&ids).unwrap();
+    let pages = ids.len().div_ceil(128);
+    let blocks = pages * (pages + 1) / 2;
+    for _ in 1..blocks {
+        assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    }
+    assert_eq!(
+        writer.advance_unknown_face_groups().unwrap().as_ref(),
+        Some(&continuous)
+    );
+    continuous
 }
 
 fn seed_group_faces(
@@ -2824,6 +2834,54 @@ fn explicit_separation_survives_regrouping_and_reopen() {
             .unwrap(),
         [vec!["a"], vec!["c"]]
     );
+}
+
+#[test]
+fn unknown_group_checkpoint_resumes_and_discards_obsolete_neighbors() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let ids: Vec<_> = (0..130).map(|i| format!("id{i:03}")).collect();
+    let faces: Vec<_> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| {
+            let vector = matches!(i, 0 | 1 | 128).then_some([1.0; 128]);
+            (id.as_str(), id.as_str(), vector)
+        })
+        .collect();
+    seed_group_faces(&mut writer, &faces, None);
+    let expected = reader.unknown_face_groups(&ids).unwrap();
+    assert_eq!(expected[0], ["id000", "id001", "id128"]);
+    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    drop(reader);
+    drop(writer);
+    let path = directory.join("catalogue-synthetique.sqlite3");
+    let mut writer = CatalogWriter::configure(
+        Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap(),
+    )
+    .unwrap();
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    assert_eq!(
+        writer.advance_unknown_face_groups().unwrap(),
+        Some(expected)
+    );
+    writer.separate_faces("id000", "id001").unwrap();
+    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    writer
+        .create_person_for_face("id128", "id128", "Camille")
+        .unwrap();
+    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    assert_eq!(writer.advance_unknown_face_groups().unwrap(), None);
+    let revised = reader.unknown_face_groups(&ids).unwrap();
+    assert_eq!(revised.len(), 129);
+    assert!(revised.iter().all(|g| g.len() == 1 && g[0] != "id128"));
+    assert_eq!(writer.advance_unknown_face_groups().unwrap(), Some(revised));
 }
 
 #[test]
