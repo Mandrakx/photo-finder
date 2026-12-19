@@ -108,3 +108,37 @@ fn reopening_ignores_checkpoint_left_before_rename() {
     assert!(!temporary.exists());
     assert_eq!(ResumePoint::open(&d, "job").next_batch(), 2);
 }
+
+#[cfg(windows)]
+#[test]
+fn failed_checkpoint_rename_preserves_last_validated_batch() {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE};
+
+    let d = dir("rename-error");
+    let checkpoint = d.join("indexing-resume.json");
+    let temporary = d.join("indexing-resume.json.tmp");
+    let mut point = ResumePoint::open(&d, "job");
+    point.commit(0).unwrap();
+    let previous = fs::read(&checkpoint).unwrap();
+
+    // Garder le point lisible, mais bloquer son remplacement par renommage.
+    let reader = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+        .open(&checkpoint)
+        .unwrap();
+    assert!(point.commit(1).is_err());
+    assert!(temporary.is_file());
+    assert_eq!(fs::read(&checkpoint).unwrap(), previous);
+    assert_eq!(point.next_batch(), 1);
+    assert_eq!(ResumePoint::open(&d, "job").next_batch(), 1);
+
+    drop(reader);
+    let mut point = ResumePoint::open(&d, "job");
+    let pending = point.pending(["validé", "à reprendre"]).collect::<Vec<_>>();
+    assert_eq!(pending, [(1, "à reprendre")]);
+    point.commit(pending[0].0).unwrap();
+    assert!(!temporary.exists());
+    assert_eq!(ResumePoint::open(&d, "job").next_batch(), 2);
+}
