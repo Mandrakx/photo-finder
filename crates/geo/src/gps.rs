@@ -1,5 +1,5 @@
 //! Normalisation des coordonnées GPS EXIF en degrés décimaux signés.
-//! Une absence, un champ vide ou la paire (0, 0) ne produit jamais de position.
+//! Les champs absents ou incomplets et la paire (0, 0) ne donnent aucune position.
 
 use std::fmt;
 
@@ -12,7 +12,7 @@ pub enum Angle {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GpsError {
-    /// Un seul axe est renseigné (valeur ou référence manquante).
+    /// Une valeur ou une référence manque pour au moins un axe.
     Incomplete,
     InvalidReference,
     NotFinite,
@@ -38,6 +38,8 @@ impl std::error::Error for GpsError {}
 
 /// Retourne `Ok(None)` si les quatre champs sont absents (ou références vides) ou si le
 /// résultat est exactement (0, 0), valeur typique d'un champ vide écrit par un appareil.
+/// Une coordonnée nulle sur un seul axe est valide. Les champs présents mais incomplets
+/// ou invalides donnent une erreur.
 pub fn normalize_gps(
     latitude: Option<Angle>,
     latitude_ref: Option<&str>,
@@ -76,31 +78,24 @@ fn axis(
     } else {
         return Err(GpsError::InvalidReference);
     };
-    let magnitude = match angle {
-        Angle::Decimal(d) => finite(d, d)?,
-        Angle::Dms(d, m, s) => {
-            let sum = d + m / 60.0 + s / 3600.0;
-            finite(d, m)?;
-            finite(s, sum)?;
-            if m >= 60.0 || s >= 60.0 {
-                return Err(GpsError::OutOfRange);
-            }
-            sum
-        }
+    let (degrees, minutes, seconds) = match angle {
+        Angle::Decimal(degrees) => (degrees, 0.0, 0.0),
+        Angle::Dms(degrees, minutes, seconds) => (degrees, minutes, seconds),
     };
-    if !(0.0..=max).contains(&magnitude) {
-        return Err(GpsError::OutOfRange);
-    }
-    Ok(if negative { -magnitude } else { magnitude })
-}
-
-/// Valide deux valeurs finies et positives ou nulles ; renvoie la seconde.
-fn finite(a: f64, b: f64) -> Result<f64, GpsError> {
-    if !a.is_finite() || !b.is_finite() {
+    if !degrees.is_finite() || !minutes.is_finite() || !seconds.is_finite() {
         return Err(GpsError::NotFinite);
     }
-    if a < 0.0 || b < 0.0 {
+    if !(0.0..=max).contains(&degrees)
+        || !(0.0..60.0).contains(&minutes)
+        || !(0.0..60.0).contains(&seconds)
+    {
         return Err(GpsError::OutOfRange);
     }
-    Ok(b)
+    // Contrôler le reliquat avant la conversion, qui peut arrondir un excès à la borne.
+    let remaining_seconds = minutes.mul_add(-60.0, (max - degrees) * 3600.0);
+    if seconds > remaining_seconds {
+        return Err(GpsError::OutOfRange);
+    }
+    let magnitude = degrees + (minutes * 60.0 + seconds) / 3600.0;
+    Ok(if negative { -magnitude } else { magnitude })
 }
