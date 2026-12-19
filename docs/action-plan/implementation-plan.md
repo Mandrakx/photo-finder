@@ -966,7 +966,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-FAC-005](../requirements/04-face-recognition/manual-corrections.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md), [REQ-UI-005](../requirements/08-user-interface/people-browser.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Deux fiches correspondant à la même personne peuvent être réunies sous l’identité choisie. La fusion conserve les zones, les références nommées manuellement et le statut des associations à vérifier. La galerie résultante affiche chaque photo une fois. La scission continue de porter sur les seuls visages sélectionnés.
   - Recette — Fusionner deux identités dont les galeries se recoupent, puis vérifier les photos distinctes, les zones et la conservation des annotations. Vérifier aussi qu’une annulation conserve les deux identités d’origine.
-  - Preuve — À renseigner.
+  - Preuves U06-AI à AK — Aperçu, annulation et fusion de deux galeries recouvrantes en WebView, puis scission de deux des quatre cadres vers une nouvelle fiche. Après redémarrage, la recherche par chaque nom retrouve deux photos, dont une commune. Les propositions après fusion et le retour arrière transactionnel de la scission sont vérifiés en catalogue. [Recettes et limites sous U06](plan-action-unique.md). La clôture V1 dépend de FAC-007.
 
 ### FAC-009
 
