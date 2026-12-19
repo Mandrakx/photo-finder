@@ -50,6 +50,36 @@ pub(crate) fn register_cosine(db: &Connection) -> Result<()> {
 }
 
 impl CatalogWriter {
+    /// Conserve le premier vecteur ArcFace publié pour ce cadre, ces poids et cet alignement.
+    pub fn store_arcface_embedding(
+        &mut self,
+        face_id: &str,
+        detector_version: &str,
+        weights_sha256: &[u8; 32],
+        alignment_version: &str,
+        vector: &[f32; 512],
+    ) -> Result<()> {
+        if vector.iter().any(|v| !v.is_finite()) || vector.iter().all(|v| *v == 0.0) {
+            return Err(rusqlite::Error::InvalidQuery);
+        }
+        let bytes: Vec<u8> = vector.iter().flat_map(|v| v.to_le_bytes()).collect();
+        self.write(|tx| {
+            let current: String = tx.query_row(
+                "SELECT face_id FROM visible_face_regions
+                 WHERE face_id=?1 AND model_id='scrfd' AND model_version=?2",
+                (face_id, detector_version),
+                |row| row.get(0),
+            )?;
+            tx.execute(
+                "INSERT INTO arcface_embeddings (face_id,weights_sha256,alignment_version,vector)
+                 VALUES (?1,?2,?3,?4)
+                 ON CONFLICT (face_id,weights_sha256,alignment_version) DO NOTHING",
+                (current, &weights_sha256[..], alignment_version, bytes),
+            )?;
+            Ok(())
+        })
+    }
+
     /// Conserve une séparation manuelle entre deux cadres, indépendamment des empreintes.
     pub fn separate_faces(&mut self, left: &str, right: &str) -> Result<()> {
         self.write(|tx| {

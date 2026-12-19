@@ -38,6 +38,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0027_face_match_scores.sql"),
     include_str!("../migrations/0028_hidden_face_regions.sql"),
     include_str!("../migrations/0029_reviewed_face_masks.sql"),
+    include_str!("../migrations/0030_arcface_embeddings.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
@@ -277,6 +278,77 @@ mod tests {
         let current = reopen(&fresh);
         assert_eq!(version(&current), SCHEMA_VERSION);
         assert_eq!(migrate_snapshot(Some(&fresh), None).unwrap(), fresh);
+    }
+
+    #[test]
+    fn arcface_publication_preserves_version_29_confirmations_and_sface_vectors() {
+        use crate::CatalogWriter;
+
+        let mut db = prototype();
+        migrate(&mut db, &MIGRATIONS[..29], |_| Ok(())).unwrap();
+        db.execute_batch(
+            "INSERT INTO face_regions VALUES
+               ('old','p1','f1',1,'c1','yunet','2023mar',0,0.1,0.2,0.3,0.4,0.95),
+               ('new','p1','f1',1,'c1','scrfd','fixture-v1',0,0.1,0.2,0.3,0.4,0.94),
+               ('hidden','p1','f1',1,'c1','scrfd','fixture-v1',1,0.6,0.2,0.3,0.4,0.95);
+             INSERT INTO hidden_face_regions(face_id) VALUES ('hidden');
+             INSERT INTO people VALUES ('one','Camille');
+             INSERT INTO confirmed_face_people VALUES ('old','one');",
+        )
+        .unwrap();
+        let original = [0.25f32.to_le_bytes(); 128].concat();
+        db.execute(
+            "INSERT INTO face_embeddings VALUES ('old',?1,?2)",
+            (crate::SFACE_GENERATION, &original),
+        )
+        .unwrap();
+        migrate(&mut db, MIGRATIONS, |_| Ok(())).unwrap();
+        let path = test_directory().join("catalogue.sqlite3");
+        fs::write(&path, db.serialize(MAIN_DB).unwrap().as_ref()).unwrap();
+        let mut writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+        let digest = [7; 32];
+        assert!(writer
+            .store_arcface_embedding("hidden", "fixture-v1", &digest, "align-v1", &[1.; 512])
+            .is_err());
+        assert!(writer
+            .store_arcface_embedding("old", "fixture-v1", &digest, "align-v1", &[1.; 512])
+            .is_err());
+        assert!(writer
+            .store_arcface_embedding("new", "obsolete", &digest, "align-v1", &[1.; 512])
+            .is_err());
+        writer
+            .store_arcface_embedding("new", "fixture-v1", &digest, "align-v1", &[1.; 512])
+            .unwrap();
+        writer
+            .store_arcface_embedding("new", "fixture-v1", &digest, "align-v1", &[2.; 512])
+            .unwrap();
+        let next_digest = [8; 32];
+        writer
+            .store_arcface_embedding("new", "fixture-v1", &next_digest, "align-v1", &[3.; 512])
+            .unwrap();
+        drop(writer);
+
+        let db = Connection::open(path).unwrap();
+        let (person, vector): (String, Vec<u8>) = db
+            .query_row(
+                "SELECT display_name,vector FROM confirmed_face_people JOIN people USING(person_id)
+             JOIN face_embeddings USING(face_id) WHERE face_id='old' AND generation=?1",
+                [crate::SFACE_GENERATION],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!((person.as_str(), vector), ("Camille", original));
+        let vector: Vec<u8> = db.query_row(
+            "SELECT vector FROM arcface_embeddings JOIN face_regions USING(face_id)
+             WHERE face_id='new' AND model_version='fixture-v1' AND weights_sha256=?1 AND alignment_version='align-v1'",
+            [&digest[..]], |row| row.get(0),
+        ).unwrap();
+        assert_eq!(vector, [1f32.to_le_bytes(); 512].concat());
+        let next: Vec<u8> = db.query_row(
+            "SELECT vector FROM arcface_embeddings WHERE face_id='new' AND weights_sha256=?1 AND alignment_version='align-v1'",
+            [&next_digest[..]], |row| row.get(0),
+        ).unwrap();
+        assert_eq!(next, [3f32.to_le_bytes(); 512].concat());
     }
 
     #[test]
