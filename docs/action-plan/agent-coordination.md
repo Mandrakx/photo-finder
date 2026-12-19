@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-AU | A0 | 2de0e7c | runtime-check · repository.rs, connections/tests.rs du catalogue, fiche FAC-011 et suivi | 2026-12-19 09:45 UTC | 8 000 | DONE · réservé à 09:30 UTC après U03.1 et U06-AR/AT, 8f42a89 vérifié sur main et libéré à 09:32 UTC |
 | U06-AT | A0 | 6b5f2a9 | runtime-check · worker/core, worker/faces, recette SCRFD et suivi | 2026-12-19 09:38 UTC | 8 000 | DONE · réservé à 09:23 UTC après U06-AS, entrée orientée U03.1, dd73a94 vérifié sur main et réservation libérée |
 | U06-AS | A0 | 6a5461a | runtime-check · worker/core, worker/faces, recette ArcFace et suivi | 2026-12-19 09:32 UTC | 8 000 | DONE · réservé à 09:17 UTC après U06-AR, 6dda296 vérifié sur main, libéré à 09:20 UTC |
 | U06-AR | A0 | a474ca3 | runtime-check · schéma des empreintes, test de migration et suivi | 2026-12-19 09:25 UTC | 8 000 | DONE · réservé à 09:10 UTC après U06-AQ, catalogue et fixture v11 vérifiés sur main en 1c05323, libéré à 09:15 UTC |
