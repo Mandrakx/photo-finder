@@ -717,6 +717,7 @@ fn seed_face_webview_catalog() {
             Path::new("img1.png"),
             Path::new("img13.png"),
             Path::new("img6.png"),
+            Path::new("temoin.png"),
         ];
     }
     assert_eq!(names, expected);

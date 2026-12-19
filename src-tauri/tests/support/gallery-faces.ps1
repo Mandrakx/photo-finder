@@ -40,6 +40,20 @@ function New-FaceAlbumReference([string]$stem, [string]$name) {
     Click-Control (Named $viewer 'Fermer')
 }
 
+function Check-AmbiguousFace {
+    $viewer = Open-FaceFixture 'temoin' 'png'
+    (Get-Pattern (Named $viewer 'Visage 1') ([Windows.Automation.TogglePattern]::Pattern)).Toggle()
+    # This field is only available for an unassigned face.
+    $null = Named $viewer 'Nom de la nouvelle personne'
+    foreach ($name in 'Camille','Dominique') {
+        $null = Named $viewer "Associer à $name"
+        $confirm = [Windows.Automation.PropertyCondition]::new($elementType::NameProperty, "Confirmer $name")
+        if ($viewer.FindFirst($scope, $confirm)) { throw "Proposition inattendue pour le témoin ambigu : $name." }
+    }
+    Click-Control (Named $viewer 'Fermer')
+    Write-Output "PID $($process.Id) · temoin.png · visage 1 sans proposition et sans association."
+}
+
 function Check-FaceAlbum([int]$pass) {
     if ($pass -eq 1) {
         New-FaceAlbumReference 'img1' 'Camille'
@@ -51,12 +65,14 @@ function Check-FaceAlbum([int]$pass) {
         $timer = [Diagnostics.Stopwatch]::StartNew()
         do {
             $items = @($app.FindAll($scope, $buttons) | Where-Object { $_.Current.Name -like 'Camille · *' })
-            if ($items.Count -gt 0) { break }
+            if ($items.Count -ge 2) { break }
             Click-Control (Named $app 'Actualiser les propositions')
             Start-Sleep -Milliseconds 1000
         } while ($timer.Elapsed.TotalSeconds -lt 90)
-        if ($items.Count -ne 1) { throw "Nombre de propositions pour Camille : $($items.Count)." }
-        Click-Control $items[0]
+        $witness = @($items | Where-Object { $_.Current.Name -eq 'Camille · temoin.png · Visage 1' })
+        if ($items.Count -ne 2 -or $witness.Count -ne 1) { throw 'Les deux propositions initiales de Camille sont attendues.' }
+        Write-Output "PID $($process.Id) · temoin.png et la seconde vue sont proposés pour Camille."
+        Click-Control ($items | Where-Object { $_.Current.Name -ne $witness[0].Current.Name })
         $viewer = Find-Control $app $elementType::ClassNameProperty 'photo-viewer'
         $null = Named $viewer 'img6.png'
         Click-Control (Named $viewer 'Confirmer Camille')
@@ -68,12 +84,15 @@ function Check-FaceAlbum([int]$pass) {
         Click-Control (Named $viewer 'Fermer')
         $null = Named $app 'Aucune proposition à vérifier.'
         Write-Output "PID $($process.Id) · img6.png découverte depuis Personnes, Camille confirmée puis corrigée en Dominique, liste vide."
+        Click-Control (Named $app 'Photothèque')
+        Check-AmbiguousFace
         return
     }
 
     Click-Control (Named $app 'Personnes')
     $null = Named $app 'Aucune proposition à vérifier.'
     Click-Control (Named $app 'Photothèque')
+    Check-AmbiguousFace
     $expected = [ordered]@{ img1 = 'Camille'; img6 = 'Dominique'; img13 = 'Dominique' }
     foreach ($stem in $expected.Keys) {
         $viewer = Open-FaceFixture $stem 'png'

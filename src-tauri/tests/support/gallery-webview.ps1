@@ -150,6 +150,10 @@ if ($FaceJobFixtures) {
     foreach ($name in 'img1.png','img6.png','img13.png') {
         [IO.File]::Copy((Resolve-Path -LiteralPath (Join-Path $FaceAlbum $name)).Path, (Join-Path $source $name), $false)
     }
+    # Same face pixels, distinct file for an independent decision in the catalog.
+    $portrait = [Drawing.Bitmap]::new((Join-Path $source 'img6.png'))
+    try { $portrait.Save((Join-Path $source 'temoin.png'), [Drawing.Imaging.ImageFormat]::Png) }
+    finally { $portrait.Dispose() }
 } elseif ($FaceFixtures) {
     foreach ($name in 'visage-groupe.jpg','visage-vide.jpg','visage-illisible.jpg') {
         $fixture = Join-Path $FaceFixtures $name
