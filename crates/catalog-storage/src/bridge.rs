@@ -1,9 +1,9 @@
-//! SQLite's native ABI, backed by sqlite-vfs DatabaseHandle for file I/O.
-//! The sqlite-vfs 0.2 WIP WAL adapter returns different page allocations to
-//! each connection. SQLite here receives genuinely shared, stable regions.
-use crate::{handle::Handle, lock, lookup, next_id, Kind};
+//! SQLite's native ABI, including shared WAL-index regions.
+use crate::{
+    handle::{Handle, LockKind},
+    lock, lookup, next_id, Kind,
+};
 use rusqlite::ffi::*;
-use sqlite_vfs::{DatabaseHandle, LockKind};
 use std::ffi::{c_char, c_int, c_void, CStr};
 use std::io::{self, ErrorKind, SeekFrom};
 use std::ptr;

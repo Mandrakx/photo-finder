@@ -60,6 +60,36 @@ fn count(reader: &mut CatalogReader, table: &str) -> usize {
 }
 
 #[test]
+fn keeps_two_latest_migration_backups_in_profile() {
+    let f = Fixture::new();
+    drop(Library::open(&f.profile).unwrap());
+    let backups: Vec<_> = (0..3)
+        .map(|index| {
+            let path = f.profile.join(format!(
+                "catalog-before-migration-{}.sqlite3",
+                uuid::Uuid::new_v4()
+            ));
+            let file = fs::File::create(&path).unwrap();
+            file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000 + index))
+                .unwrap();
+            path
+        })
+        .collect();
+    let unrelated = f
+        .profile
+        .join("catalog-before-migration-not-a-backup.sqlite3");
+    fs::write(&unrelated, b"preserve").unwrap();
+    let before = source_manifest(&f.source);
+
+    drop(Library::open(&f.profile).unwrap());
+
+    assert!(!backups[0].exists());
+    assert!(backups[1..].iter().all(|path| path.is_file()));
+    assert_eq!(fs::read(unrelated).unwrap(), b"preserve");
+    assert_eq!(source_manifest(&f.source), before);
+}
+
+#[test]
 fn upgrades_v11_profile_once_and_preserves_person_links() {
     let f = Fixture::new();
     let original = f.source.join("fixture.jpg");

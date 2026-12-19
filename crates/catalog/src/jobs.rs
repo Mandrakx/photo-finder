@@ -72,6 +72,8 @@ pub struct StoredJob {
     pub checkpoint: JobCheckpoint,
 }
 
+const PAUSABLE_OPERATIONS: [&str; 5] = ["faces", "sface", "arcface", "objects", "image_vector"];
+
 const JOB_SELECT: &str = "SELECT job_id, source_id, operation, target_id, target_revision,
     configuration, sequence, attempts, state, stage, completed, failed, total,
     run_now_sequence IS sequence FROM main.background_jobs";
@@ -280,12 +282,12 @@ impl CatalogWriter {
         self.write(|tx| {
             let changed = tx.execute(
                 "UPDATE main.background_jobs SET state='paused', sequence=sequence+1
-                 WHERE job_id=?1 AND operation IN ('faces','sface','arcface','objects','image_vector') AND state IN ('queued','waiting_source')",
-                [job_id],
+                 WHERE job_id=?1 AND operation IN (?2,?3,?4,?5,?6) AND state IN ('queued','waiting_source')",
+                rusqlite::params_from_iter(std::iter::once(job_id).chain(PAUSABLE_OPERATIONS)),
             )?;
             Ok(load_job(tx, job_id)
                 .optional()?
-                .filter(|job| matches!(job.spec.operation.as_str(), "faces" | "sface" | "arcface" | "objects" | "image_vector"))
+                .filter(|job| PAUSABLE_OPERATIONS.contains(&job.spec.operation.as_str()))
                 .map(|job| (job, changed == 1)))
         })
     }
@@ -297,9 +299,9 @@ impl CatalogWriter {
             let changed = tx.execute(
                 "UPDATE main.background_jobs SET state='queued', sequence=sequence+1,
                      failed=CASE WHEN state='failed' THEN 0 ELSE failed END
-                 WHERE job_id=?1 AND operation IN ('faces','sface','arcface','objects','image_vector')
+                 WHERE job_id=?1 AND operation IN (?2,?3,?4,?5,?6)
                    AND (state IN ('paused','failed') OR (operation IN ('objects','image_vector','arcface') AND state='waiting_source'))",
-                [job_id],
+                rusqlite::params_from_iter(std::iter::once(job_id).chain(PAUSABLE_OPERATIONS)),
             )?;
             if changed == 0 {
                 return Ok(None);

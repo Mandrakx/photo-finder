@@ -13,13 +13,15 @@ use photo_finder_catalog::{
     SourceRegistrationError, TextEdit, TextEdits,
 };
 use photo_finder_indexer::{
-    decode::{render_original, DisplaySize},
+    decode::{render_opened_original, DecodeError, DisplaySize},
     metadata::ExtractedMetadata,
     reconcile_scoped_source, ExactFingerprint, FolderScope, PhotoFormat, ScanReport,
 };
-use source_access::{CatalogFile, CatalogFiles, RootRegistry, SourceRef};
+use source_access::{
+    open_catalog_original, verify_catalog_root, CatalogFile, CatalogFiles, RootRegistry, SourceRef,
+};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
 pub use thumbnail_cache::CacheStats;
@@ -116,6 +118,32 @@ pub fn worker_profile_parent() -> io::Result<PathBuf> {
     }
 }
 
+fn prune_migration_backups(registry: &RootRegistry, profile: &Path) -> io::Result<()> {
+    let root = registry.application_root(profile).map_err(denied)?;
+    let mut backups = Vec::new();
+    for entry in std::fs::read_dir(profile)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(id) = name.to_str().and_then(|name| {
+            name.strip_prefix("catalog-before-migration-")?
+                .strip_suffix(".sqlite3")
+        }) else {
+            continue;
+        };
+        if uuid::Uuid::parse_str(id).is_err() || !entry.file_type()?.is_file() {
+            continue;
+        }
+        let metadata = entry.metadata()?;
+        backups.push((metadata.modified()?, name));
+    }
+    backups.sort_unstable();
+    for (_, name) in backups.iter().rev().skip(2) {
+        // Un fichier occupé sera traité lors d’une prochaine ouverture.
+        let _ = root.remove_file(name);
+    }
+    Ok(())
+}
+
 type JobPublisher = Box<dyn Fn(&photo_finder_catalog::StoredJob) + Send + Sync>;
 
 pub struct Library {
@@ -187,6 +215,7 @@ impl Library {
             )
             .map_err(io::Error::other)?;
         }
+        let _ = prune_migration_backups(&restored, profile);
         let library = Self {
             profile: profile.to_owned(),
             worker_profiles,
@@ -342,23 +371,24 @@ impl Library {
             }
         }
         let relative = Path::new(&location.file.relative_path);
-        if relative.as_os_str().is_empty()
-            || !relative
-                .components()
-                .all(|c| matches!(c, Component::Normal(_)))
-        {
-            return Err(io::ErrorKind::PermissionDenied.into());
-        }
-        let format = PhotoFormat::from_path(relative).ok_or(io::ErrorKind::Unsupported)?;
         let reserved = [self.profile.as_path(), self.worker_profiles.as_path()];
-        let mut registry = RootRegistry::new(&reserved, &[]).map_err(denied)?;
         let root = Path::new(&location.root);
-        let pin = registry.prepare_local_source(root).map_err(denied)?;
-        if pin.catalog_key() != location.root_identity {
-            return Err(io::ErrorKind::PermissionDenied.into());
-        }
-        let source = SourceRef::from_path(root.join(relative))?;
-        let jpeg = render_original(&source, format, fingerprint, size).map_err(io::Error::other)?;
+        let mut registry = RootRegistry::new(&reserved, &[]);
+        let registry = registry
+            .as_mut()
+            .map_err(|_| io::ErrorKind::PermissionDenied);
+        let format = PhotoFormat::from_path(relative).ok_or(io::ErrorKind::Unsupported);
+        let (original, metadata) = open_catalog_original(
+            root,
+            relative,
+            || {
+                format?;
+                verify_catalog_root(registry?, root, &location.root_identity)
+            },
+            |_| io::Error::other(DecodeError::Read),
+        )?;
+        let jpeg = render_opened_original(original, metadata.len(), format?, fingerprint, size)
+            .map_err(io::Error::other)?;
         if thumbnail {
             // Le rendu en mémoire reste disponible si le cache ne peut pas écrire.
             let failed = self.store_thumbnail(&fingerprint, &jpeg).is_err();
@@ -369,17 +399,7 @@ impl Library {
     }
 
     pub fn import(&self, id: &str, path: &Path, identity: &[u8]) -> io::Result<ScanReport> {
-        self.import_scoped(id, path, identity, None)
-    }
-
-    pub fn import_scoped(
-        &self,
-        id: &str,
-        path: &Path,
-        identity: &[u8],
-        scope: Option<&FolderScope>,
-    ) -> io::Result<ScanReport> {
-        self.import_observed(id, path, identity, scope, |_| {})
+        self.import_observed(id, path, identity, None, |_| {})
     }
 
     pub fn import_observed(

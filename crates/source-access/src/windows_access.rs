@@ -234,6 +234,18 @@ impl DirectoryChain {
         Ok(file)
     }
 
+    pub(crate) fn open_for_removal(&self, name: &OsStr) -> io::Result<File> {
+        let file = open_relative(
+            &self.leaf().handle,
+            name,
+            DELETE | FILE_READ_ATTRIBUTES,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+        )?;
+        catalog_file_key(&file)?;
+        Ok(file)
+    }
+
     pub(crate) fn create_staging_file(&self, name: &OsStr) -> io::Result<File> {
         open_relative(
             &self.leaf().handle,

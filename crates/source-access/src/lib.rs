@@ -8,6 +8,7 @@ mod catalog_files;
 mod destination;
 mod inventory;
 mod original;
+pub use original::{open_catalog_original, verify_catalog_root};
 mod root_registry;
 mod windows_access;
 mod windows_names;

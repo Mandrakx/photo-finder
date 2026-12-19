@@ -7,7 +7,7 @@ use std::io::{Cursor, Read};
 use image::codecs::jpeg::JpegEncoder;
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
-use source_access::{open_original, SourceRef};
+use source_access::{open_original, OriginalReader, SourceRef};
 
 use crate::{ExactFingerprint, PhotoFormat};
 
@@ -52,7 +52,8 @@ pub fn decode_original(
     source: &SourceRef,
     format: PhotoFormat,
 ) -> Result<DynamicImage, DecodeError> {
-    decode(source, format, None, None)
+    let (original, metadata) = open_original(source).map_err(|_| DecodeError::Read)?;
+    decode(original, metadata.len(), format, None, None)
 }
 
 /// Produit une vignette JPEG sans métadonnées à partir des octets exacts catalogués.
@@ -77,11 +78,23 @@ pub fn render_original(
     fingerprint: ExactFingerprint,
     size: DisplaySize,
 ) -> Result<Vec<u8>, DecodeError> {
+    let (original, metadata) = open_original(source).map_err(|_| DecodeError::Read)?;
+    render_opened_original(original, metadata.len(), format, fingerprint, size)
+}
+
+/// Produit le même JPEG à partir du flux déjà vérifié par le catalogue.
+pub fn render_opened_original(
+    original: OriginalReader,
+    len: u64,
+    format: PhotoFormat,
+    fingerprint: ExactFingerprint,
+    size: DisplaySize,
+) -> Result<Vec<u8>, DecodeError> {
     let edge = match size {
         DisplaySize::Thumbnail => THUMBNAIL_EDGE,
         DisplaySize::Preview => 1600,
     };
-    let image = decode(source, format, Some(fingerprint), Some(edge))?;
+    let image = decode(original, len, format, Some(fingerprint), Some(edge))?;
     let image = if image.width().max(image.height()) > edge {
         image.thumbnail(edge, edge)
     } else {
@@ -93,20 +106,20 @@ pub fn render_original(
 }
 
 fn decode(
-    source: &SourceRef,
+    mut original: OriginalReader,
+    len: u64,
     format: PhotoFormat,
     fingerprint: Option<ExactFingerprint>,
     edge: Option<u32>,
 ) -> Result<DynamicImage, DecodeError> {
-    let (mut original, metadata) = open_original(source).map_err(|_| DecodeError::Read)?;
-    if metadata.len() > MAX_INPUT {
+    if len > MAX_INPUT {
         return Err(DecodeError::LimitExceeded);
     }
-    if fingerprint.is_some_and(|expected| expected.byte_size != metadata.len()) {
+    if fingerprint.is_some_and(|expected| expected.byte_size != len) {
         return Err(DecodeError::Read);
     }
     // Le même handle Windows exclut les écritures concurrentes pendant la lecture.
-    let mut bytes = vec![0; metadata.len() as usize];
+    let mut bytes = vec![0; len as usize];
     original
         .read_exact(&mut bytes)
         .map_err(|_| DecodeError::Read)?;

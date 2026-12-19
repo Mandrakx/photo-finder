@@ -40,7 +40,7 @@ enum Kind {
 struct Core {
     name: String,
     files: [Mutex<Box<dyn LogicalFile>>; 3],
-    locks: Mutex<HashMap<u64, sqlite_vfs::LockKind>>,
+    locks: Mutex<HashMap<u64, handle::LockKind>>,
     index: Mutex<wal::Index>,
 }
 

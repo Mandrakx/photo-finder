@@ -303,7 +303,6 @@ name = "catalog-storage"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
- "sqlite-vfs",
 ]
 
 [[package]]
@@ -3365,16 +3364,6 @@ name = "source-access"
 version = "0.1.0"
 dependencies = [
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "sqlite-vfs"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0258972cbfaa18f42f8be285c4d237c719a6844d48471c9461cc8556fc9df38"
-dependencies = [
- "log",
- "time",
 ]
 
 [[package]]

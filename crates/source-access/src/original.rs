@@ -3,6 +3,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 
 use crate::windows_access::DirectoryChain;
+use crate::{LocalSourceRegistration, RootRegistry};
 
 /// Référence opaque à un original, destinée aux opérations de lecture.
 ///
@@ -88,6 +89,41 @@ pub fn open_original(source: &SourceRef) -> io::Result<(OriginalReader, Metadata
     let directory = DirectoryChain::open(parent)?;
     let (file, metadata) = directory.open_original(name)?;
     Ok((OriginalReader { file }, metadata))
+}
+
+/// Vérifie l’identité d’une racine cataloguée ou sélectionnée sans la modifier.
+pub fn verify_catalog_root<'a>(
+    registry: &'a mut RootRegistry,
+    root: &Path,
+    identity: &[u8],
+) -> io::Result<LocalSourceRegistration<'a>> {
+    let pin = registry
+        .prepare_local_source(root)
+        .map_err(|_| io::ErrorKind::PermissionDenied)?;
+    if pin.catalog_key() != identity {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(pin)
+}
+
+/// Vérifie le chemin relatif et la racine avant d’ouvrir l’original en lecture seule.
+/// Le résultat de la vérification garde les handles éventuels jusqu’à l’ouverture.
+pub fn open_catalog_original<T>(
+    root: &Path,
+    relative: &Path,
+    verify_root: impl FnOnce() -> io::Result<T>,
+    map_read_error: impl FnOnce(io::Error) -> io::Error,
+) -> io::Result<(OriginalReader, Metadata)> {
+    if relative.as_os_str().is_empty()
+        || !relative
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
+    {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    let _root = verify_root()?;
+    let source = SourceRef::from_path(root.join(relative))?;
+    open_original(&source).map_err(map_read_error)
 }
 
 #[cfg(test)]
