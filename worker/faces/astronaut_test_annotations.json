@@ -1,0 +1,11 @@
+[
+  {
+    "file": "astronaut.png",
+    "sha256": "88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5",
+    "partition": "test",
+    "event": "nasa-eileen-collins-shuttle-portrait",
+    "faces": [
+      {"person": "eileen-collins", "role": "query", "box": [176, 67, 276, 180]}
+    ]
+  }
+]
