@@ -1,0 +1,68 @@
+[
+  {
+    "file": "9710391.jpg",
+    "sha256": "97d1953d401c528d1c4c57c4293612b53d2d4b7ebe67796f1c07dc3fb659388d",
+    "partition": "test",
+    "event": "sts87-training-crew-portrait",
+    "faces": [
+      {
+        "person": "kalpana-chawla",
+        "role": "reference",
+        "box": [113, 272, 190, 381]
+      },
+      {
+        "person": "steven-lindsey",
+        "role": "reference",
+        "box": [335, 354, 432, 489]
+      },
+      {
+        "person": "kevin-kregel",
+        "role": "reference",
+        "box": [890, 320, 995, 455]
+      },
+      {
+        "person": "takao-doi",
+        "role": "reference",
+        "box": [791, 202, 884, 325]
+      }
+    ]
+  },
+  {
+    "file": "sts087-307-002.jpg",
+    "sha256": "3b75c18564f5d16ca97fc5828e506752d11e8701150ed24326ade9aa3315bdc3",
+    "partition": "test",
+    "event": "sts87-middeck-in-flight",
+    "faces": [
+      {
+        "person": "kevin-kregel",
+        "role": "query",
+        "box": [422, 256, 501, 363]
+      },
+      {
+        "person": "kalpana-chawla",
+        "role": "query",
+        "box": [597, 157, 667, 254]
+      },
+      {
+        "person": "leonid-kadenyuk",
+        "role": "query",
+        "box": [754, 242, 830, 341]
+      },
+      {
+        "person": "steven-lindsey",
+        "role": "query",
+        "box": [349, 349, 461, 496]
+      },
+      {
+        "person": "takao-doi",
+        "role": "query",
+        "box": [571, 363, 677, 509]
+      },
+      {
+        "person": "winston-scott",
+        "role": "query",
+        "box": [805, 358, 914, 504]
+      }
+    ]
+  }
+]

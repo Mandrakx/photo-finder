@@ -1,4 +1,4 @@
-"""Comparer OpenCV CPU et CUDA sur les références et requêtes annotées de U03-CG."""
+"""Comparer OpenCV CPU et CUDA sur un test annoté, aux seuils figés de U03-CD."""
 
 import argparse
 import json
@@ -25,11 +25,13 @@ def describe(scores):
     return dict(order=order, proposed=proposed, score=score, margin=gap)
 
 
-def compare(copies, yunet, sface):
+def compare(copies, yunet, sface, annotations=None):
     photos = []
-    for name in ("apollo", "astronaut", "navy", "kelly", "gemini"):
-        annotations = Path(__file__).with_name(f"{name}_test_annotations.json")
-        photos.extend(json.loads(annotations.read_text(encoding="utf-8")))
+    if annotations is None:
+        annotations = [Path(__file__).with_name(f"{name}_test_annotations.json")
+                       for name in ("apollo", "astronaut", "navy", "kelly", "gemini")]
+    for path in annotations:
+        photos.extend(json.loads(path.read_text(encoding="utf-8")))
     cpu = prepare(photos, copies, yunet, sface)["test"]
     with TemporaryDirectory() as profile:
         cuda = prepare(photos, copies, yunet, sface, cuda_profile=Path(profile))["test"]
@@ -46,8 +48,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("copies", "yunet", "sface"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--annotations", type=Path, nargs="+", help="Fichiers du test à comparer")
     args = parser.parse_args()
-    report = compare(args.copies, args.yunet, args.sface)
+    report = compare(args.copies, args.yunet, args.sface, args.annotations)
     print(json.dumps(report, indent=2))
     if any(q["cpu"][key] != q["cuda"][key] for q in report["queries"] for key in ("order", "proposed")):
         raise SystemExit("Divergence de classement ou de proposition")
