@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06.1 | A0 | `d0a06c6` | `.worktrees/u06.10`, branche `task/u06.1` · file et publication catalogue, producteur et consommateur Tauri, recette et suivi | 2026-12-19 16:04 UTC | 10 000 | IN_PROGRESS · réservé à 15:34 UTC après U06.10 et U06-AX. Raccordement sur graphes synthétiques, FAC-002 reste requise pour clôturer FAC-011. |
 | U06.10 | A0 | `fce2c10` | `.worktrees/u06.10` · manifests Cargo, catalog-storage, jobs du catalogue, indexer/decode, source-access, Library, galerie et dossiers Tauri, recettes et suivi | 2026-12-19 15:53 UTC | 10 000 | DONE · réservé à 15:24 UTC après U06.8/U06.9, CPU. Intégré en 768e755 et réservation libérée après les suites et les recettes Windows |
 | U06.8 | A0 | `ee7101b` | Worktree existant, branche `task/u06.8` · FolderTree, galerie Tauri, recettes ciblées et suivi | 2026-12-19 15:27 UTC | 10 000 | DONE · prérequis U06.7 validé, `6536890` intégré et vérifié sur main, réservation libérée |
 | U06.7 | A0 | `f29bbca` | `parallel-u06.5-57d1649a475c`, branche `task/u06.7` · indexeur, inventaire source, galerie Tauri, message d’import et recettes associées, suivi | 2026-12-19 15:10 UTC | 10 000 | DONE · prérequis U06.6 validé, `fdb953b` intégré en `b2570ce`, réservation libérée après recette sur main |
