@@ -284,7 +284,13 @@ impl Library {
         const CUDA_CHECK: &str = r#"
 import torch
 matrix = torch.ones((1024, 1024), device="cuda:0")
+begin = torch.cuda.Event(enable_timing=True)
+end = torch.cuda.Event(enable_timing=True)
+begin.record()
 product = matrix @ matrix
+end.record()
+end.synchronize()
+print(f"cuda_matmul_ms={begin.elapsed_time(end):.3f}", flush=True)
 assert product.is_cuda and (product == 1024).all().item()
 "#;
 

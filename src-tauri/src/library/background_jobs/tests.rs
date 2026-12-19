@@ -929,7 +929,7 @@ fn cuda_adopts_schedule_edit_while_face_job_stays_paused() {
     let library = Arc::new(
         Library::open_for_gallery(&fixture.profile, wake.clone(), move |job| {
             if job.spec.operation == "synthetic-cuda" {
-                events.send(job.checkpoint).unwrap();
+                events.send((job.checkpoint, Instant::now())).unwrap();
             }
         })
         .unwrap(),
@@ -968,43 +968,113 @@ fn cuda_adopts_schedule_edit_while_face_job_stays_paused() {
         )
         .unwrap();
     let consumer = Arc::clone(&library);
+    let dispatch_started = Instant::now();
     let worker =
         thread::spawn(move || consumer.dispatch_qualification_cuda_jobs(dispatcher, &python));
-    let started = Instant::now();
     loop {
         if let Some(wait) = library.dispatched_job_wait().unwrap() {
             assert_eq!(wait.job_ids, vec![gpu.spec.job_id.clone()]);
             break;
         }
-        assert!(started.elapsed() < Duration::from_secs(30) && !worker.is_finished());
+        assert!(dispatch_started.elapsed() < Duration::from_secs(30) && !worker.is_finished());
         thread::sleep(Duration::from_millis(50));
     }
     assert_eq!(
-        library.reader().unwrap().job(&gpu.spec.job_id).unwrap().as_ref(),
+        library
+            .reader()
+            .unwrap()
+            .job(&gpu.spec.job_id)
+            .unwrap()
+            .as_ref(),
         Some(&gpu)
     );
+    let search = || {
+        let start = Instant::now();
+        let hits = library
+            .reader()
+            .unwrap()
+            .search_gallery("", Some("fixture"), None, NonZeroU16::MIN)
+            .unwrap();
+        assert_eq!(hits.entries.len(), 1);
+        start.elapsed()
+    };
+    let waiting_search = search();
     let mut windows = Vec::new();
     for day in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] {
         windows.push(json!({"day":day,"start":"00:00","end":"12:00"}));
         windows.push(json!({"day":day,"start":"12:00","end":"00:00"}));
     }
-    library
-        .save_background_settings(
-            true,
-            Some(serde_json::from_value(json!(windows)).unwrap()),
-            Some(usage(false)),
+    let open_schedule = || {
+        library
+            .save_background_settings(
+                true,
+                Some(serde_json::from_value(json!(windows)).unwrap()),
+                Some(usage(false)),
+            )
+            .unwrap();
+    };
+    let allow_requested = Instant::now();
+    open_schedule();
+    let timeout = Duration::from_secs(30);
+    let (running, admitted_at) = published.recv_timeout(timeout).unwrap();
+    assert_eq!(running.state, JobState::Running);
+    let next = library
+        .enqueue_background_job(
+            &JobSpec {
+                job_id: "matrix-next".into(),
+                target_id: "matrix-next".into(),
+                ..gpu.spec.clone()
+            },
+            &wake,
         )
         .unwrap();
-    let timeout = Duration::from_secs(30);
-    assert_eq!(
-        published.recv_timeout(timeout).unwrap().state,
-        JobState::Running
-    );
-    let done = published.recv_timeout(timeout).unwrap();
+    let active_search = search();
+    let suspend_requested = Instant::now();
+    library
+        .save_background_settings(false, None, Some(usage(true)))
+        .unwrap();
+    let policy_saved = Instant::now();
+    let (done, finished_at) = published.recv_timeout(timeout).unwrap();
     assert_eq!(
         (done.state, done.completed, done.total),
         (JobState::Completed, 1, Some(1))
     );
+    assert!(
+        finished_at >= policy_saved,
+        "policy edit must overlap the admitted batch"
+    );
+    loop {
+        if let Some(wait) = library.dispatched_job_wait().unwrap() {
+            assert_eq!(wait.job_ids, vec![next.spec.job_id.clone()]);
+            break;
+        }
+        assert!(suspend_requested.elapsed() < timeout && !worker.is_finished());
+        thread::sleep(Duration::from_millis(10));
+    }
+    let suspension = suspend_requested.elapsed();
+    assert_eq!(
+        library
+            .reader()
+            .unwrap()
+            .job(&next.spec.job_id)
+            .unwrap()
+            .as_ref(),
+        Some(&next)
+    );
+    eprintln!(
+        "planned_wait_ms={} admission_after_edit_ms={} admitted_batch_ms={} suspension_observed_ms={} search_wait_ms={} search_running_ms={}",
+        (allow_requested - dispatch_started).as_millis(), (admitted_at - allow_requested).as_millis(),
+        (finished_at - admitted_at).as_millis(), suspension.as_millis(),
+        waiting_search.as_millis(), active_search.as_millis()
+    );
+
+    open_schedule();
+    assert_eq!(
+        published.recv_timeout(timeout).unwrap().0.state,
+        JobState::Running
+    );
+    let (resumed, _) = published.recv_timeout(timeout).unwrap();
+    assert_eq!((resumed.state, resumed.completed), (JobState::Completed, 1));
     assert!(library.dispatched_job_wait().unwrap().is_none());
     wake.stop();
     worker.join().unwrap().unwrap();
@@ -1018,6 +1088,8 @@ fn cuda_adopts_schedule_edit_while_face_job_stays_paused() {
     let mut reader = reopened.reader().unwrap();
     let stored = reader.job(&gpu.spec.job_id).unwrap().unwrap();
     assert_eq!((stored.checkpoint, stored.attempts), (done, 1));
+    let second = reader.job(&next.spec.job_id).unwrap().unwrap();
+    assert_eq!((second.checkpoint, second.attempts), (resumed, 1));
     assert_eq!(reader.job(&paused.spec.job_id).unwrap(), Some(paused));
     assert_eq!(source_manifest(&fixture.source), before);
 }
