@@ -653,8 +653,8 @@ pub(crate) fn apply(connection: &Connection, change: &CatalogChange<'_>) -> Resu
             )?;
             insert_analysis(connection, analysis, true)?;
             if analysis.kind == "faces"
-                && analysis.model_id == "yunet"
-                && analysis.model_version == "2023mar"
+                && (analysis.model_id == "scrfd"
+                    || (analysis.model_id == "yunet" && analysis.model_version == "2023mar"))
             {
                 materialize_cached_face_regions(connection, &file.content_id, None)?;
             }
@@ -724,8 +724,8 @@ fn materialize_cached_face_regions(
          FROM main.files f JOIN main.analyses a USING (content_id)
          JOIN json_each(a.payload_json, '$.faces') box
          WHERE f.content_id = ?1 AND (?2 IS NULL OR f.file_id = ?2)
-             AND a.kind = 'faces' AND a.model_id = 'yunet'
-             AND a.model_version = '2023mar'
+             AND a.kind = 'faces' AND (a.model_id = 'scrfd'
+                 OR (a.model_id = 'yunet' AND a.model_version = '2023mar'))
          ON CONFLICT (photo_id, file_id, file_revision, content_id, model_id,
                       model_version, detection_index) DO NOTHING",
         (content_id, file_id),

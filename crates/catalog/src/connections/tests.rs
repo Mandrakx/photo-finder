@@ -2084,6 +2084,15 @@ fn corrects_only_the_selected_face_and_keeps_justified_search_links() {
 
 #[test]
 fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision() {
+    check_published_regions("yunet", "2023mar");
+}
+
+#[test]
+fn persists_scrfd_regions_from_the_kept_analysis_only_for_the_published_revision() {
+    check_published_regions("scrfd", &"ab".repeat(32));
+}
+
+fn check_published_regions(model: &str, version: &str) {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
     let root = registry.writable_root(&directory).unwrap();
@@ -2100,8 +2109,8 @@ fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision
         analysis_id: "faces-1".into(),
         content_id: "c1".into(),
         kind: "faces".into(),
-        model_id: "yunet".into(),
-        model_version: "2023mar".into(),
+        model_id: model.into(),
+        model_version: version.into(),
         payload_json: r#"{"faces":[{"x":0.1,"y":0.2,"width":0.3,"height":0.4,"score":0.9},
                                   {"x":0.5,"y":0.2,"width":0.3,"height":0.4,"score":0.8}]}"#
             .into(),
@@ -2129,6 +2138,11 @@ fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision
     let initial = regions(&mut reader, &first.file_id, 1);
     assert_eq!(initial.iter().map(|r| r.1).collect::<Vec<_>>(), [0.1, 0.5]);
     assert_ne!(initial[0].0, initial[1].0);
+    if model == "scrfd" {
+        writer
+            .store_arcface_embedding(&initial[0].0, version, &[7; 32], "align-v1", &[1.; 512])
+            .unwrap();
+    }
     // La deuxième copie était déjà cataloguée avant cette première publication.
     let shared = regions(&mut reader, &second.file_id, 1);
     assert_eq!(shared.iter().map(|r| r.1).collect::<Vec<_>>(), [0.1, 0.5]);
@@ -2224,6 +2238,18 @@ fn persists_yunet_regions_from_the_kept_analysis_only_for_the_published_revision
     )
     .unwrap();
     let mut reader = CatalogReader::configure(reopened).unwrap();
+    let stored = reader.gallery_primary_face_analysis("copy", model, version).unwrap().unwrap();
+    assert_eq!(stored.faces[0].face_id, copied[0].0);
+    if model == "scrfd" {
+        let vector: Vec<u8> = reader.snapshot(|db| {
+            db.query_row(
+                "SELECT vector FROM arcface_embeddings WHERE face_id=?1 AND weights_sha256=?2
+                 AND alignment_version='align-v1'",
+                (&initial[0].0, &[7u8; 32]), |row| row.get(0),
+            )
+        }).unwrap();
+        assert_eq!(vector, 1f32.to_le_bytes().repeat(512));
+    }
     assert_eq!(regions(&mut reader, &copy.file_id, 1), copied);
     assert_eq!(regions(&mut reader, &second.file_id, 1), shared);
     assert_eq!(regions(&mut reader, &first.file_id, 1), initial);
