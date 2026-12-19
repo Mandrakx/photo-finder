@@ -1448,6 +1448,9 @@ fn open_photo_prefers_its_current_queued_face_job_between_batches() {
             .unwrap()
     };
     assert_eq!(next(&mut reader), portrait);
+    let granted = writer.run_face_job_now("a").unwrap().unwrap();
+    assert!(granted.run_now);
+    assert_eq!(next(&mut reader), granted);
     let running = writer
         .checkpoint_job(
             "a",
@@ -1459,6 +1462,7 @@ fn open_photo_prefers_its_current_queued_face_job_between_batches() {
             &[],
         )
         .unwrap();
+    assert!(!running.run_now);
     assert_eq!(next(&mut reader), running);
     writer
         .checkpoint_job(
@@ -1473,9 +1477,13 @@ fn open_photo_prefers_its_current_queued_face_job_between_batches() {
         )
         .unwrap();
     assert_eq!(next(&mut reader), portrait);
+    assert!(writer.run_face_job_now("c").unwrap().unwrap().run_now);
     let (paused, _) = writer.pause_face_job("c").unwrap().unwrap();
+    assert!(writer.run_face_job_now("c").unwrap().is_none());
+    assert!(!paused.run_now);
     assert_eq!(next(&mut reader).spec.job_id, "b");
     assert_eq!(reader.job("c").unwrap().unwrap(), paused);
+    assert!(!writer.resume_face_job("c").unwrap().unwrap().run_now);
 }
 
 #[test]

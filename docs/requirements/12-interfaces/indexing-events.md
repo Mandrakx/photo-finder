@@ -9,7 +9,7 @@ Publier un instantané `indexing_progress` par travail avec `version`, `job_id`,
 
 ## Instantanés V1
 
-L’événement Tauri `indexing_progress` transporte directement l’[instantané V1](../../../contracts/v1/indexing-progress.schema.json). Les commandes `get_job`, `pause_job` et `resume_job` utilisent la même forme dans leur champ `result`, ou une [erreur publique](error-handling.md) dans leur champ `error`. Les identifiants sont opaques. L’événement contient uniquement les champs du schéma.
+L’événement Tauri `indexing_progress` transporte directement l’[instantané V1](../../../contracts/v1/indexing-progress.schema.json). Les commandes `get_job`, `pause_job`, `resume_job` et `run_face_job_now` utilisent la même forme dans leur champ `result`, ou une [erreur publique](error-handling.md) dans leur champ `error`. Les identifiants sont opaques. L’événement contient uniquement les champs du schéma.
 
 Le moteur attribue la séquence 1 au premier instantané et l’incrémente pour chaque changement publié. Il conserve la séquence par `job_id` lors d’une reprise ou d’un changement d’étape. Une lecture `get_job` restitue l’instantané courant avec sa séquence. Les étapes sont `discovery` pour la découverte, `reading` pour la lecture, `thumbnails` pour les miniatures et `analysis` pour l’analyse. Les changements d’étape réinitialisent les compteurs. Le moteur vérifie l’invariant `completed + failed <= total` quand le total est connu. Les mêmes contrôles sont appliqués par le [consommateur TypeScript](../../../src/indexing-progress.ts).
 

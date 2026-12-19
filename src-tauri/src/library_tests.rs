@@ -82,6 +82,8 @@ fn upgrades_v11_profile_once_and_preserves_person_links() {
         assert_eq!(version, photo_finder_catalog::SCHEMA_VERSION);
         db.execute_batch(
             "BEGIN;
+            DROP INDEX queued_face_run_now;
+            ALTER TABLE background_jobs DROP COLUMN run_now_sequence;
             DROP TABLE unknown_face_group_result;
             DROP TABLE unknown_group_progress;
             DROP TABLE face_separations;

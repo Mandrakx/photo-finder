@@ -61,6 +61,7 @@ fn main() -> tauri::Result<()> {
             gallery::unfinished_indexing_jobs,
             gallery::get_job,
             gallery::pause_job,
+            gallery::run_face_job_now,
             gallery::resume_job,
             gallery::photo_details,
             gallery::photo_object_regions,

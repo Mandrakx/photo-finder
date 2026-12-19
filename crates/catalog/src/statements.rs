@@ -23,10 +23,10 @@ fn authorize_statement(context: AuthContext<'_>) -> Authorization {
             pragma_name: "data_version",
             pragma_value: None,
         } => Authorization::Allow,
-        // SQLite vérifie les contraintes lors de l’ajout de la colonne de texte.
+        // SQLite vérifie les contraintes existantes lors d’un ajout de colonne.
         AuthAction::Pragma {
             pragma_name: "quick_check",
-            pragma_value: Some("photo_annotation_text"),
+            pragma_value: Some("photo_annotation_text" | "background_jobs"),
         } => Authorization::Allow,
         AuthAction::Attach { .. }
         | AuthAction::Detach { .. }

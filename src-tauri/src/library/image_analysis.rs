@@ -241,7 +241,7 @@ impl Library {
             .unfinished_face_jobs()
             .map_err(io::Error::other)?
             .into_iter()
-            .filter(|job| job.checkpoint.state == JobState::Queued)
+            .filter(|job| job.checkpoint.state == JobState::Queued && !job.run_now)
             .map(|job| job.spec.job_id)
             .collect();
         Ok((!job_ids.is_empty()).then_some(super::FaceScheduleWait { condition, job_ids }))
@@ -348,8 +348,11 @@ impl Library {
                         return Err(io::Error::other("Moteur indisponible."));
                     }
                 };
-                if let Some(wait) = admission(&mut model, now)? {
-                    return Ok(DispatchStep::Waiting(wait));
+                let run_now = matches!(&work, BackgroundWork::Job(job) if job.run_now);
+                if !run_now {
+                    if let Some(wait) = admission(&mut model, now)? {
+                        return Ok(DispatchStep::Waiting(wait));
+                    }
                 }
                 let BackgroundWork::Job(job) = work else {
                     let complete = self

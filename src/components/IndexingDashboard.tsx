@@ -139,6 +139,12 @@ export function IndexingDashboard({ view, onControl, onReconnect }: {
                         {count.format(job.failed)} en erreur
                       </span>
                     </p>
+                    {job.state === 'queued' && wait && faceJobIds.has(job.job_id) && (
+                      <ActionButton busy={view.pending.includes(job.job_id)}
+                        onClick={() => onControl('run_face_job_now', job.job_id)}>
+                        Exécuter maintenant
+                      </ActionButton>
+                    )}
                     {job.state !== 'completed' && faceJobIds.has(job.job_id) && (
                       <ActionButton className="ml-auto" busy={view.pending.includes(job.job_id)}
                         onClick={() => onControl(command, job.job_id)}>

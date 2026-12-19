@@ -32,6 +32,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0021_face_separations.sql"),
     include_str!("../migrations/0022_unknown_group_progress.sql"),
     include_str!("../migrations/0023_unknown_groups.sql"),
+    include_str!("../migrations/0024_face_run_now.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 

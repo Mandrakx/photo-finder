@@ -16,6 +16,7 @@ param(
     [switch]$FaceJobLowUsage,
     [switch]$FaceJobGpuUnavailable,
     [switch]$FaceJobActivity,
+    [switch]$FaceJobRunNow,
     [switch]$FaceJobCombined,
     [switch]$FaceJobSchedule,
     [switch]$FaceJobSchedulePause,
@@ -142,6 +143,9 @@ $source = New-Item -ItemType Directory -Path (Join-Path $base 'photos-recette')
 if ($FaceJobFixtures) {
     foreach ($name in 'S69-31739.jpg','iss045e019776.jpg') {
         [IO.File]::Copy((Resolve-Path -LiteralPath (Join-Path $FaceJobFixtures $name)).Path, (Join-Path $source $name), $false)
+    }
+    if ($FaceJobRunNow) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../fixtures/exiftool-qualification.jpg') -Destination (Join-Path $source 'pause.jpg')
     }
 } elseif ($FolderTree) {
     foreach ($name in 'Inclus','Exclus') {
@@ -336,7 +340,8 @@ with tempfile.TemporaryDirectory() as folder:
     if ($LASTEXITCODE) { throw 'Lecture des travaux faciaux impossible.' }
     $jobs = @{}
     foreach ($row in ($rows | ConvertFrom-Json)) { $jobs.Add($row.relative_path, $row) }
-    if ($jobs.Count -ne 2 -or !$jobs['S69-31739.jpg'] -or !$jobs['iss045e019776.jpg']) {
+    $expected = if ($FaceJobRunNow) { 3 } else { 2 }
+    if ($jobs.Count -ne $expected -or !$jobs['S69-31739.jpg'] -or !$jobs['iss045e019776.jpg']) {
         throw 'Travaux Apollo et ISS attendus.'
     }
     $jobs
@@ -744,7 +749,7 @@ try {
                         $idleLabel = "En attente de la durée d’inactivité réglée dans Performances."
                         if ($FaceJobGpuUnavailable) {
                             $waitLabel = 'Mesure de charge GPU indisponible. Vous pouvez choisir les plages horaires dans Performances.'
-                        } elseif (!$FaceJobCombined) { $waitLabel = $idleLabel }
+                        } elseif (!$FaceJobCombined -and !$FaceJobRunNow) { $waitLabel = $idleLabel }
                     }
                     Click-Control (Named $app 'Importer le dossier photos-recette')
                     Click-Control (Named $app 'Indexation')
@@ -784,6 +789,36 @@ try {
                                     Start-Sleep -Milliseconds 200
                                 }
                             }
+                        }
+                        if ($FaceJobRunNow) {
+                            Assert-CombinedFaceWait $queued $waitLabel
+                            $settingsPath = Join-Path $config 'settings.json'
+                            $settingsBefore = Get-Content -Raw -LiteralPath $settingsPath
+                            $schedule = ($settingsBefore | ConvertFrom-Json).backgroundSchedule
+                            if (!$schedule.enabled -or !$schedule.lowUsage.enabled) { throw 'Mode combiné attendu.' }
+                            $held = Find-Control $app $elementType::AutomationIdProperty "job-$($queued['pause.jpg'].job_id)"
+                            Click-Control (Named $held 'Mettre en pause')
+                            $null = Named $held 'Reprendre'
+                            # Choose the last queued ID to exercise priority over the default candidate.
+                            $order = @($queued.Values | Where-Object relative_path -ne 'pause.jpg' | Sort-Object job_id -CaseSensitive)
+                            $selected = Find-Control $app $elementType::AutomationIdProperty "job-$($order[1].job_id)"
+                            Click-Control (Named $selected 'Exécuter maintenant')
+                            $timer = [Diagnostics.Stopwatch]::StartNew()
+                            while ($selected.Current.Name -notmatch 'Terminé\s*1 / 1 réussis · 0 en erreur') {
+                                if ($timer.Elapsed.TotalSeconds -ge 60) { throw "Détection demandée inachevée : $($selected.Current.Name)" }
+                                Start-Sleep -Milliseconds 200
+                            }
+                            Assert-CombinedFaceWait @{$order[0].relative_path = $order[0]} $waitLabel
+                            $snapshot = Read-FaceJobs
+                            $done = $snapshot[$order[1].relative_path]
+                            $paused = $snapshot['pause.jpg']
+                            if ($done.state -ne 'completed' -or $done.attempts -ne 1 -or $null -eq $done.published -or
+                                $paused.state -ne 'paused' -or $paused.attempts -ne 0 -or $null -ne $paused.published -or
+                                (Get-Content -Raw -LiteralPath $settingsPath) -cne $settingsBefore) {
+                                throw 'Publication isolée, pause ou conservation des réglages en échec.'
+                            }
+                            Write-Output "PID $($process.Id) · $($order[1].relative_path) à 1/1 en une tentative, $($order[0].relative_path) en attente et pause.jpg en pause à zéro tentative, réglages combinés identiques."
+                            continue
                         }
                         if ($FaceJobSchedulePause) {
                             $issCardId = "job-$($queued['iss045e019776.jpg'].job_id)"

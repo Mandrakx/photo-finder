@@ -1,7 +1,7 @@
 import { IndexingProgressTracker, isIndexingProgress, type IndexingProgress } from './indexing-progress.ts';
 import type { Request } from './frontend-contract.ts';
 
-type JobCommand = 'get_job' | 'pause_job' | 'resume_job';
+type JobCommand = 'get_job' | 'pause_job' | 'resume_job' | 'run_face_job_now';
 type Unsubscribe = () => void | Promise<void>;
 export type JobControl = Exclude<JobCommand, 'get_job'>;
 export type IndexingTransport = {

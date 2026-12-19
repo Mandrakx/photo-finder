@@ -68,12 +68,13 @@ pub struct StoredJob {
     pub spec: JobSpec,
     pub sequence: i64,
     pub attempts: i64,
+    pub run_now: bool,
     pub checkpoint: JobCheckpoint,
 }
 
 const JOB_SELECT: &str = "SELECT job_id, source_id, operation, target_id, target_revision,
-    configuration, sequence, attempts, state, stage, completed, failed, total
-    FROM main.background_jobs";
+    configuration, sequence, attempts, state, stage, completed, failed, total,
+    run_now_sequence IS sequence FROM main.background_jobs";
 
 impl CatalogWriter {
     /// Inscrit une opération ou renvoie celle qui possède déjà la même clé.
@@ -204,6 +205,20 @@ impl CatalogWriter {
         })
     }
 
+    pub fn run_face_job_now(&mut self, job_id: &str) -> Result<Option<StoredJob>> {
+        self.write(|tx| {
+            let changed = tx.execute(
+                "UPDATE main.background_jobs SET run_now_sequence=sequence
+                 WHERE job_id=?1 AND operation='faces' AND state='queued'",
+                [job_id],
+            )?;
+            if changed == 0 {
+                return Ok(None);
+            }
+            load_job(tx, job_id).map(Some)
+        })
+    }
+
     /// La détection d'un fichier forme un lot indivisible. Si le consommateur
     /// l'a déjà engagé, sa séquence reste valide jusqu'à la publication.
     pub fn pause_face_job(&mut self, job_id: &str) -> Result<Option<(StoredJob, bool)>> {
@@ -295,6 +310,15 @@ impl CatalogReader {
             };
             if let Some(running) = first(JobState::Running)? {
                 return Ok(Some(running));
+            }
+            if operation == "faces" {
+                let mut granted = connection.prepare_cached(&format!(
+                    "{JOB_SELECT} WHERE operation='faces' AND state='queued'
+                     AND run_now_sequence=sequence ORDER BY job_id LIMIT 1"
+                ))?;
+                if let Some(job) = granted.query_row([], read_job).optional()? {
+                    return Ok(Some(job));
+                }
             }
             if let Some(photo_id) = open_photo {
                 let mut preferred = connection.prepare_cached(&format!(
@@ -429,6 +453,7 @@ fn read_job(row: &Row<'_>) -> Result<StoredJob> {
         },
         sequence: row.get(6)?,
         attempts: row.get(7)?,
+        run_now: row.get(13)?,
         checkpoint: JobCheckpoint {
             state: row.get(8)?,
             stage: row.get(9)?,

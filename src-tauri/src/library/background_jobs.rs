@@ -96,6 +96,16 @@ impl Library {
         })
     }
 
+    pub fn run_face_job_now(&self, job_id: &str) -> io::Result<Option<StoredJob>> {
+        let job = self.write_background_jobs(|writer| writer.run_face_job_now(job_id))?;
+        if job.is_some() {
+            if let Some(wake) = &self.face_import_wake {
+                wake.notify();
+            }
+        }
+        Ok(job)
+    }
+
     pub fn resume_face_job(&self, job_id: &str) -> io::Result<Option<StoredJob>> {
         let resumed = self.write_background_jobs(|writer| {
             let resumed = writer.resume_face_job(job_id)?;
