@@ -683,6 +683,15 @@ pub(crate) async fn person_merge_preview(
 }
 
 #[tauri::command]
+pub(crate) async fn merge_people(
+    window: WebviewWindow,
+    keep: String,
+    remove: String,
+) -> Result<(), PublicError> {
+    with_library(window, move |library| library.merge_people(&keep, &remove)).await
+}
+
+#[tauri::command]
 pub(crate) async fn rename_person(
     window: WebviewWindow,
     person_id: String,

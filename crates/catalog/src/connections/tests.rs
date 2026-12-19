@@ -2791,6 +2791,40 @@ fn check_sface_album(reference: &[f32; 128], same: &[f32; 128], unknown: &[f32; 
     );
     writer
         .write(|tx| {
+            tx.execute("INSERT INTO people VALUES ('keep','Dominique')", [])?;
+            tx.execute(
+                "INSERT INTO rejected_face_people VALUES ('copie-00',?1),('copie-00','keep'),('reference','keep')",
+                [&person],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    assert!(!writer.merge_people(&person, &person).unwrap());
+    assert!(writer.merge_people("keep", &person).unwrap());
+    assert!(!writer.merge_people("keep", &person).unwrap());
+    drop(reader);
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    )
+    .unwrap();
+    let merged: Vec<_> = expected[1..]
+        .iter()
+        .map(|(id, _)| (id.clone(), "Dominique".to_owned()))
+        .collect();
+    assert_eq!(review_faces(&mut reader), merged);
+    let rejected: i64 = reader
+        .snapshot(|tx| {
+            tx.query_row(
+                "SELECT count(*) FROM rejected_face_people WHERE person_id='keep'",
+                [],
+                |r| r.get(0),
+            )
+        })
+        .unwrap();
+    assert_eq!(rejected, 1);
+    assert_eq!(reader.person_options().unwrap().len(), 1);
+    writer
+        .write(|tx| {
             tx.execute(
                 "UPDATE files SET file_revision=2 WHERE file_id='reference'",
                 [],

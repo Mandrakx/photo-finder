@@ -271,6 +271,22 @@ function Check-FacePairAlbum([int]$pass) {
     }
 
     Click-Control (Named $app 'Photothèque')
+    if ($pass -eq 3) {
+        Check-FaceGallerySearch 'Alice' @()
+        Check-FaceGallerySearch 'Paul' @('P1.png','P2.png','P3.png')
+        foreach ($stem in 'P1','P2','P3') {
+            $viewer = Open-FaceFixture $stem 'png'
+            $count = if ($stem -eq 'P1') { 2 } else { 1 }
+            foreach ($index in 1..$count) {
+                (Get-Pattern (Named $viewer "Visage $index") $toggle).Toggle()
+                $status = Find-Control $viewer $elementType::AutomationIdProperty 'viewer-face-selection'
+                $null = Named $status 'Paul'
+            }
+            Click-Control (Named $viewer 'Fermer')
+        }
+        Write-Output "PID $($process.Id) · trois photos distinctes et quatre zones associées à Paul après fusion."
+        return
+    }
     Check-FaceGallerySearch 'Alice' @('P1.png','P2.png')
     Check-FaceGallerySearch 'Léa' @()
     $null = Named $app 'Aucune photo chargée ne correspond à ces critères.'
@@ -291,6 +307,16 @@ function Check-FacePairAlbum([int]$pass) {
         }
     }
     Write-Output "PID $($process.Id) · listes individuelles et intersection relues."
+    Click-Control (Named $app 'Personnes')
+    foreach ($name in 'Alice','Paul') {
+        $box = Get-Pattern (Named $app $name) $toggle
+        if ($box.Current.ToggleState -ne 'On') { $box.Toggle() }
+    }
+    Click-Control (Named $app 'Aperçu de fusion')
+    (Get-Pattern (Named $app 'Conserver Paul') ([Windows.Automation.SelectionItemPattern]::Pattern)).Select()
+    Click-Control (Named $app 'Confirmer la fusion')
+    Click-Control (Named $app 'Voir les photos')
+    Check-FaceGalleryResults 'Paul après fusion' @('P1.png','P2.png','P3.png')
 }
 
 function Get-FaceBounds($viewer, [double]$aspect) {

@@ -181,6 +181,53 @@ pub enum CatalogChange<'a> {
 }
 
 impl CatalogWriter {
+    /// Réunit les décisions du catalogue dans la même transaction que le retrait de la fiche.
+    pub fn merge_people(&mut self, keep: &str, remove: &str) -> Result<bool> {
+        self.write(|tx| {
+            let ids = (keep, remove);
+            let count: i64 = tx.query_row(
+                "SELECT count(*) FROM people WHERE person_id IN (?1, ?2)",
+                ids,
+                |row| row.get(0),
+            )?;
+            if count != 2 {
+                return Ok(false);
+            }
+            tx.execute(
+                "UPDATE photos SET annotation_revision = annotation_revision + 1
+                 WHERE photo_id IN (SELECT photo_id FROM photo_people WHERE person_id = ?1)",
+                [remove],
+            )?;
+            tx.execute(
+                "UPDATE confirmed_face_people SET person_id = ?1 WHERE person_id = ?2",
+                ids,
+            )?;
+            for table in [
+                "photo_people",
+                "legacy_photo_people",
+                "rejected_face_people",
+            ] {
+                // Une association commune existe déjà sous l'identité conservée.
+                tx.execute(
+                    &format!("UPDATE OR IGNORE {table} SET person_id = ?1 WHERE person_id = ?2"),
+                    ids,
+                )?;
+                tx.execute(
+                    &format!("DELETE FROM {table} WHERE person_id = ?1"),
+                    [remove],
+                )?;
+            }
+            // Une confirmation manuelle prime sur un rejet de l'autre fiche pour ce cadre.
+            tx.execute(
+                "DELETE FROM rejected_face_people WHERE person_id = ?1 AND face_id IN
+                 (SELECT face_id FROM confirmed_face_people WHERE person_id = ?1)",
+                [keep],
+            )?;
+            tx.execute("DELETE FROM people WHERE person_id = ?1", [remove])?;
+            Ok(true)
+        })
+    }
+
     pub fn rename_person(&mut self, person_id: &str, display_name: &str) -> Result<bool> {
         self.write(|tx| {
             let count = tx.execute(

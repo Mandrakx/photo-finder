@@ -38,7 +38,10 @@ function RenamePerson({ person, onSaved }: { person: PersonOption; onSaved: () =
   </form>;
 }
 
-function PersonMergePreview({ first, second }: { first: PersonOption; second: PersonOption }) {
+function PersonMergePreview({ first, second, onMerged }: {
+  first: PersonOption; second: PersonOption; onMerged: (id: string) => void;
+}) {
+  const [keep, setKeep] = useState(first.person_id);
   const [preview, setPreview] = useState<{ photos: number; faces: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -46,7 +49,28 @@ function PersonMergePreview({ first, second }: { first: PersonOption; second: Pe
   if (preview) return <section aria-label="Aperçu de fusion" className="grid gap-2">
     <h3>{first.display_name} et {second.display_name}</h3>
     <p>{`${preview.faces} visage${preview.faces > 1 ? 's' : ''} · ${preview.photos} photo${preview.photos > 1 ? 's distinctes' : ' distincte'}`}</p>
-    <ActionButton onClick={() => setPreview(null)}>Annuler</ActionButton>
+    <fieldset disabled={busy}>
+      <legend>Identité à conserver</legend>
+      {[first, second].map((person, index) => <label key={person.person_id} className="mr-3">
+        <input type="radio" name="merge-keep" checked={keep === person.person_id}
+          onChange={() => setKeep(person.person_id)} />
+        {`Conserver ${person.display_name}${first.display_name === second.display_name ? ` (fiche ${index + 1})` : ''}`}
+      </label>)}
+    </fieldset>
+    <ActionButton busy={busy} onClick={async () => {
+      setBusy(true);
+      setFailed(false);
+      try {
+        await invoke('merge_people', { keep, remove: keep === first.person_id ? second.person_id : first.person_id });
+        onMerged(keep);
+      } catch {
+        setFailed(true);
+      } finally {
+        setBusy(false);
+      }
+    }}>Confirmer la fusion</ActionButton>
+    <ActionButton disabled={busy} onClick={() => { setFailed(false); setPreview(null); }}>Annuler</ActionButton>
+    {failed && <p role="alert">La fusion a échoué.</p>}
   </section>;
 
   return <div>
@@ -143,7 +167,10 @@ export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRe
         {selectedPeople.length === 1 && <RenamePerson key={JSON.stringify([selectedPeople[0].person_id, selectedPeople[0].display_name])}
           person={selectedPeople[0]} onSaved={() => setRevision(value => value + 1)} />}
         {selectedPeople.length === 2 && <PersonMergePreview key={JSON.stringify(selectedIds)}
-          first={selectedPeople[0]} second={selectedPeople[1]} />}
+          first={selectedPeople[0]} second={selectedPeople[1]} onMerged={id => {
+            setSelectedIds([id]);
+            setRevision(value => value + 1);
+          }} />}
         {selectedPeople.length > 0 && <ActionButton onClick={() => onFindPeople(selectedPeople)}>
           {selectedPeople.length === 1 ? 'Voir les photos' : 'Voir les photos communes'}
         </ActionButton>}
