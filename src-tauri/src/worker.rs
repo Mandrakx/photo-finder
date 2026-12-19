@@ -23,6 +23,8 @@ pub use protocol::{
 };
 use std::time::Duration;
 pub use transport::WorkerRequest;
+#[cfg(test)]
+pub(crate) use transport::SFACE_TEST_FRAMES;
 pub use vectors::IMAGE_VECTOR;
 
 pub struct WorkerSession {

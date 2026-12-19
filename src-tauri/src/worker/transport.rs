@@ -245,6 +245,11 @@ fn write_frames(mut input: impl Write, frames: mpsc::Receiver<Frame>, registry: 
     }
 }
 
+// Only populated by the SFace volume qualification, keyed by its catalogue IDs.
+#[cfg(test)]
+pub(crate) static SFACE_TEST_FRAMES: std::sync::LazyLock<Mutex<HashMap<String, Vec<usize>>>> =
+    std::sync::LazyLock::new(Mutex::default);
+
 fn read_frames(output: impl Read, registry: &Registry) {
     let mut reader = BufReader::new(output);
     let mut bytes = Vec::new();
@@ -278,6 +283,14 @@ fn read_frames(output: impl Read, registry: &Registry) {
                     .map_err(|_| WorkerError::InvalidReply)
                     .and_then(Envelope::unpack)
             };
+            #[cfg(test)]
+            if let Ok(result) = &value {
+                if let Some(id) = result.pointer("/items/0/item_id").and_then(Value::as_str) {
+                    if let Some(sizes) = SFACE_TEST_FRAMES.lock().unwrap().get_mut(id) {
+                        sizes.push(bytes.len());
+                    }
+                }
+            }
             let _ = job.reply.send(value);
         }
     }

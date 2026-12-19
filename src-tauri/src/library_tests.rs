@@ -1575,6 +1575,16 @@ fn unknown_groups_resume_between_admitted_face_batches() {
 #[test]
 #[ignore = "copie de groupe dans PHOTO_FINDER_U04_GROUP et runtime YuNet/SFace adjacent"]
 fn dispatches_only_missing_sface_regions_after_reopen() {
+    check_sface_recovery(None);
+}
+
+#[test]
+#[ignore = "copie PHOTO_FINDER_U04_GROUP et runtime SFace adjacent"]
+fn resumes_sface_group_exceeding_frame_limit() {
+    check_sface_recovery(Some(48));
+}
+
+fn check_sface_recovery(test_regions: Option<usize>) {
     use crate::worker::scheduler::BackgroundDispatcher;
     use photo_finder_catalog::JobState;
 
@@ -1597,9 +1607,34 @@ fn dispatches_only_missing_sface_regions_after_reopen() {
         .unwrap()
         .remove(0)
         .file;
-    library
-        .analyze_faces(&file.photo_id)
-        .unwrap_or_else(|e| panic!("{}", e.code()));
+    if let Some(count) = test_regions {
+        use photo_finder_catalog::{Analysis, CatalogChange};
+        use serde_json::json;
+        // Réutiliser les mêmes repères sur la copie pour isoler le volume du transport.
+        let point = |x, y| json!({"x": x, "y": y});
+        let face = json!({"x":0.2,"y":0.2,"width":0.4,"height":0.5,"score":0.99,
+            "landmarks":{"right_eye":point(0.30,0.35),"left_eye":point(0.50,0.35),
+            "nose":point(0.40,0.45),"right_mouth":point(0.32,0.55),"left_mouth":point(0.48,0.55)}});
+        let analysis = Analysis {
+            analysis_id: "group-volume".into(),
+            content_id: file.content_id.clone(),
+            kind: "faces".into(),
+            model_id: "yunet".into(),
+            model_version: "2023mar".into(),
+            payload_json: json!({"faces": vec![face; count]}).to_string(),
+        };
+        CatalogWriter::configure(library.storage.open_writer().unwrap())
+            .unwrap()
+            .apply_changes(&[CatalogChange::PublishAnalysis {
+                file: &file,
+                analysis: &analysis,
+            }])
+            .unwrap();
+    } else {
+        library
+            .analyze_faces(&file.photo_id)
+            .unwrap_or_else(|e| panic!("{}", e.code()));
+    }
     let pending = |library: &Library| {
         library
             .reader()
@@ -1609,6 +1644,13 @@ fn dispatches_only_missing_sface_regions_after_reopen() {
     };
     let initial = pending(&library);
     assert!(initial.len() >= 2);
+    if let Some(count) = test_regions {
+        assert_eq!(initial.len(), count);
+        let mut frames = crate::worker::SFACE_TEST_FRAMES.lock().unwrap();
+        for region in &initial {
+            assert!(frames.insert(region.face_id.clone(), Vec::new()).is_none());
+        }
+    }
     let job = library
         .reader()
         .unwrap()
@@ -1677,6 +1719,30 @@ fn dispatches_only_missing_sface_regions_after_reopen() {
     assert_eq!(finished.checkpoint.total, Some(total));
     assert_eq!(finished.checkpoint.completed, total);
     assert_eq!(finished.attempts, total);
+    if test_regions.is_some() {
+        drop(library);
+        let library = Library::open(&fixture.profile).unwrap();
+        let mut expected: Vec<_> = initial.iter().map(|r| r.face_id.clone()).collect();
+        expected.sort();
+        let stored: Vec<String> = library.reader().unwrap().snapshot(|tx| {
+            let mut query = tx.prepare(
+                "SELECT face_id FROM face_embeddings WHERE generation=?1 AND length(vector)=512 ORDER BY face_id"
+            )?;
+            let rows = query.query_map([photo_finder_catalog::SFACE_GENERATION], |row| row.get(0))?;
+            rows.collect()
+        }).unwrap();
+        assert_eq!(stored, expected);
+        let mut observed = crate::worker::SFACE_TEST_FRAMES.lock().unwrap();
+        let mut sizes = Vec::new();
+        for id in expected {
+            let frames = observed.remove(&id).unwrap();
+            assert_eq!(frames.len(), 1);
+            sizes.push(frames[0]);
+        }
+        let bytes: usize = sizes.iter().sum();
+        println!("Trames SFace (octets, LF inclus) : {sizes:?}, total {bytes}");
+        assert!(bytes > 65_536 && sizes.iter().all(|n| *n <= 65_536));
+    }
     assert_eq!(source_manifest(&fixture.source), before);
     println!("SFace CPU : 1/{total} avant fermeture, {total}/{total} après reprise");
 }
