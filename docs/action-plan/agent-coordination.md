@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U03-BR | A0 | 0fff0e5 | runtime-check · worker/faces/qualify_sface_input.py, modèle de qualification dans target, suivi U03.1 | 2026-12-19 00:23 UTC | 10 000 | DONE · réservée à 00:13 UTC après U03-A à R, libérée à 00:16 UTC après revue de 87cc234 sur main, CPU |
 | U03-BQ | A0 | 40f6359 | runtime-check · recette WebView CUDA dans src-tauri/tests, profil de qualification dans library_tests.rs, suivi U03 · RTX exclusive | 2026-12-19 00:12 UTC | 10 000 | DONE · réservée à 00:01 UTC après BP, libérée à 00:11 UTC après rejeu de d891d10 sur main |
 | U03-BP | A0 | 74d7f23 | runtime-check · gallery.rs, library/background_jobs et recette matérielle, suivi U03 · RTX exclusive | 2026-12-19 00:03 UTC | 10 000 | DONE · réservé à 23:53 UTC après BN/BO, libéré à 23:59 UTC après le rejeu de dc0795d sur main |
 | U03-BO | A0 | dd78309 | runtime-check · library.rs, background_jobs, image_analysis et test matériel, suivi U03 · RTX exclusive | 2026-12-19 00:04 UTC | 6 000 | DONE · réservé à 23:49 UTC après BI/BJ/BN, libéré à 23:52 UTC après rejeu de dab9493 sur main, progression du lot CUDA validée sur RTX 3090 |
