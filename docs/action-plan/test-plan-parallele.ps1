@@ -112,7 +112,8 @@ try {
     }
     if ((Test-Path .worktrees) -or (Test-Path target)) { throw 'Simulation avec effets de bord.' }
     # Premier critère en attente d'un prérequis : repli séquentiel, sans erreur.
-    (Get-Content "$docs/implementation-plan.md") -replace '- \[x\]','- [ ]' | Set-Content "$docs/implementation-plan.md"
+    (Get-Content "$docs/implementation-plan.md") -replace '- \[x\]','- [ ]' -replace ' DONE$',' TODO' |
+        Set-Content "$docs/implementation-plan.md"
     if (!(& $launcher -Parallele -Simulation | Out-String).Contains('Lot séquentiel')) { throw 'Repli séquentiel absent.' }
     git checkout -q -- docs/action-plan/implementation-plan.md
 

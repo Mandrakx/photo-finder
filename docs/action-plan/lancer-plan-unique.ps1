@@ -50,6 +50,10 @@ function Get-CompletedActions {
 }
 
 function Get-ValidatedResults([string]$Id) {
+    if ($Id -notmatch '^U\d{2}$') {
+        Get-ValidatedTaskIds 'HEAD' | Where-Object { $_ -eq $Id }
+        return
+    }
     $rows = & git -C $repo show HEAD:docs/action-plan/plan-action-unique.md
     if ($LASTEXITCODE -ne 0) { throw 'Impossible de lire les critères intégrés.' }
     $criteria = @($rows -match "^  - \[[ x]\] \*\*$Id\.\d+\*\*")
@@ -235,6 +239,7 @@ if ($Etat) {
         foreach ($lot in $snapshot.lots.Values) {
             "$($lot.id) · $($lot.phase) · $($lot.etat) · $($lot.objectif) · $($lot.worktree)"
             if ($lot.motif) { "  $($lot.motif)" }
+            if ($lot.debloque) { "  Prérequis de $($lot.debloque)" }
         }
         foreach ($item in $snapshot.attente) { "$($item.Id) · en attente · $($item.Objective)" }
         foreach ($request in $snapshot.demandes) {
@@ -256,31 +261,50 @@ if ($Arreter) {
 }
 function Test-PlanStop { Test-Path -LiteralPath $stopFile }
 
-function Find-PlanRunnableLot($Pending, [string]$Revision) {
+function Find-PlanRunnableLot($Pending, [string]$Revision, [switch]$Simulation) {
     $committed = & git -C $repo show "${Revision}:docs/action-plan/plan-action-unique.md"
     if ($LASTEXITCODE) { throw 'Plan intégré indisponible pour vérifier les prérequis.' }
-    $validated = @(Get-PlanCriteria $committed | Where-Object Done | ForEach-Object Id) + @(Get-ValidatedTaskIds $Revision)
+    $cards = Get-PlanTaskCards $Revision
+    $criteriaById = @{}
+    $validated = @(foreach ($criterion in (Get-PlanCriteria $committed)) {
+        $criteriaById[$criterion.Id] = $criterion
+        if ($criterion.Done) { $criterion.Id }
+    }) + @($cards.Values | Where-Object Status -eq 'DONE' | ForEach-Object Id)
+    $lots = if ($planState) { $planState.lots } else { @{} }
+    $unavailable = @($lots.Values | Where-Object etat -eq 'reporte' | ForEach-Object id)
+    $unavailable += @(foreach ($line in (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'agent-coordination.md'))) {
+        if ($line -match '^\|\s*([^|\s]+)\s*\|.*\|\s*IN_PROGRESS\b') { $Matches[1] }
+    })
     $earlierWaiting = $false
     foreach ($row in $Pending) {
         $jalon = $row.Matches[0].Groups['id'].Value
         $criteria = @(Get-PlanOrder $jalon)
         if (!$criteria.Count) {
             # Un jalon déjà détaillé peut avoir besoin d'une session de clôture.
-            if (!$earlierWaiting -and $planState.lots[$jalon].etat -ne 'reporte') {
+            if (!$earlierWaiting -and $jalon -notin $unavailable) {
                 return @{ jalon=$jalon; critere=$null; valides=$validated }
             }
             $earlierWaiting = $true
             continue
         }
         foreach ($criterion in $criteria) {
-            if ($planState.lots[$criterion.Id].etat -eq 'reporte') { $earlierWaiting = $true; continue }
+            if ($criterion.Id -in $unavailable) { $earlierWaiting = $true; continue }
             if ($earlierWaiting -and !(Get-PlanDependencyRow $criterion.Id)) { continue }
             $missing = @(Get-PlanDependencies $criterion.Id | Where-Object { $_ -notin $validated })
             if (!$missing.Count) { return @{ jalon=$jalon; critere=$criterion; valides=$validated } }
             $reason = "Prérequis à valider dans Git : $($missing -join ', ')."
-            if ($planState.lots[$criterion.Id].motif -ne $reason) {
+            if (!$Simulation -and $lots[$criterion.Id].motif -ne $reason) {
                 Set-PlanLot $criterion.Id 'prerequis' 'en_attente' @{ objectif=$criterion.Objective; motif=$reason }
                 Write-Warning "$($criterion.Id) · $reason"
+            }
+            $visited = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+            [void]$visited.Add($criterion.Id)
+            $ready = Find-PlanPrerequisite $missing $cards $criteriaById $validated $unavailable $visited
+            if ($ready) {
+                $ready.jalon = if ($ready.critere) { ($ready.critere.Id -split '\.',2)[0] } else { $jalon }
+                $ready.valides = $validated
+                $ready.debloque = $criterion.Id
+                return $ready
             }
             $earlierWaiting = $true
         }
@@ -289,7 +313,7 @@ function Find-PlanRunnableLot($Pending, [string]$Revision) {
 
 function Defer-PlanLot([string]$Reason) {
     Set-PlanLot $lotId $phase 'reporte' @{ objectif=$brief.objectif; motif=$Reason; code=$exitCode
-        rapport=$report; stdout=$outPath; stderr=$errPath }
+        rapport=$report; stdout=$outPath; stderr=$errPath; debloque=$next.debloque }
     Write-Warning "$lotId · reporté pour cette exécution · $Reason"
 }
 
@@ -303,15 +327,20 @@ if ($Simulation) {
     $pending = @(Get-Pending)
     $pending.Line
     if ($pending.Count) {
+        $preview = Find-PlanRunnableLot $pending 'HEAD' -Simulation
+        if ($preview.debloque) {
+            $target = if ($preview.fiche) { $preview.fiche.Id } else { $preview.critere.Id }
+            Write-Output "Mission de prérequis prioritaire : $target · pour $($preview.debloque)"
+        }
         $id = $pending[0].Matches[0].Groups['id'].Value
-        if ($Parallele) {
+        if ($Parallele -and !$preview.debloque) {
             $batch = @(Get-PlanParallelBatch $id 3)
             if ($batch.Count) {
                 Write-Output "Vague proposée (conditions Git et réservations vérifiées à l'exécution) :"
                 foreach ($lot in $batch) { Write-Output ("  {0} · {1}" -f $lot.Id, ($lot.Paths -join ', ')) }
             } else { Write-Output 'Lot séquentiel : aucune vague compatible déclarée.' }
         }
-        $brief = Get-LotBrief $id
+        $brief = if ($preview.debloque) { Get-LotBrief $target $preview.critere $preview.fiche } else { Get-LotBrief $id }
         if ($brief.id -eq 'U06.2') {
             $issues = @(Get-ModelPrerequisiteErrors $brief.id)
             if ($issues.Count) { Write-Output "U06.2 bloqué · $modelRuntime"; $issues }
@@ -415,10 +444,13 @@ try {
             Write-Output $planState.motif
             break
         }
-        $id = $next.jalon
+        $id = if ($next.fiche) { $next.fiche.Id } else { $next.jalon }
         $before = @(Get-ValidatedResults $id)
-        $brief = Get-LotBrief $id $next.critere
+        $brief = Get-LotBrief $id $next.critere $next.fiche
         $lotId = $brief.id
+        if ($next.debloque -and $lotId -ne $previousLot) {
+            Write-Host "$lotId · mission de prérequis prioritaire · pour $($next.debloque)"
+        }
         if ($lotId -ne $previousLot) {
             $retry = $stagnations = 0
             $diagnostic = $false
@@ -444,7 +476,7 @@ try {
         $rejectedBrief = ''
         $batch = @()
         $parallelUnavailable = $null
-        if ($Parallele -and $next.critere) {
+        if ($Parallele -and $next.critere -and !$next.debloque) {
             $batch = @(Get-PlanParallelBatch $id 3 $lotId $next.valides)
             if ($batch.Count) {
                 $parallelUnavailable = Get-PlanParallelUnavailableReason
@@ -472,14 +504,21 @@ Tu es seul à intégrer. Lis le diff et utilise le rapport comme preuve à véri
             }
         }
         if (Test-PlanStop) { throw "Arrêt demandé avant la session A0. Travaux et journaux conservés : $logs" }
-        $phase = if ($parallelBrief) { 'revue_integration' } else { 'realisation_integration' }
+        $phase = if ($next.fiche) { 'prerequis_v1' } elseif ($parallelBrief) { 'revue_integration' } else { 'realisation_integration' }
         foreach ($proposal in $planState.lots.Values | Where-Object etat -eq 'proposition') {
             $proposal.phase = 'revue_integration'
             $proposal.etat = 'en_cours'
         }
+        $prerequisiteBrief = if ($next.debloque) {
+            "Cette mission est le prérequis $lotId du lot $($next.debloque). Limite la mission au prérequis et laisse la recette du lot dépendant à sa propre session."
+        }
+        if ($next.fiche) {
+            $prerequisiteBrief += " Pour valider $lotId, consigne les preuves dans docs/action-plan/implementation-plan.md, coche la fiche en DONE et actualise le compteur V1 après revue. Intègre le suivi et les preuves sur main."
+        }
         $mission = @"
 Tu es A0. Livre le résultat observable ci-dessous en une session, de la modification aux tests et à l’intégration locale sur main. Respecte AGENTS.md, les prérequis, le budget et les réservations. Reprends le worktree existant. Sources photo strictement en lecture seule. Pas de lanceur imbriqué.
 Objectif courant (prioritaire sur les anciennes passations) : $($brief.objectif)
+$prerequisiteBrief
 Prérequis des fiches citées : $($brief.prerequis)
 $modelBrief
 Révision : $($brief.revision)
@@ -502,7 +541,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         $planState.erreur = $null
         Set-PlanLot $lotId $phase 'en_cours' @{ objectif=$brief.objectif; base=$brief.revision; worktree=$repo
             chemins=@(); reservations=$brief.reservations; rapport=$report; stdout=$outPath; stderr=$errPath
-            controles=$controlTracking; preparation=$preparation; motif=$null }
+            controles=$controlTracking; preparation=$preparation; motif=$null; debloque=$next.debloque }
         $outputLog = $errorLog = $null
         try {
             $outputLog = Open-PlanProcessLog $outPath
@@ -554,7 +593,7 @@ Intègre le produit et les preuves, consigne SHA, résultat, limites et point de
         $events = Get-SessionEvents $outPath
         $after = @(Get-ValidatedResults $id)
         $newResults = @($after | Where-Object { $_ -notin $before })
-        $entry = [ordered]@{ session=[IO.Path]::GetFileNameWithoutExtension($report); phase=$phase; jalon=$id
+        $entry = [ordered]@{ session=[IO.Path]::GetFileNameWithoutExtension($report); phase=$phase; jalon=$next.jalon; lot=$lotId; debloque=$next.debloque
             objectif=$brief.objectif; depart=$brief.revision; fin=(& git -C $repo rev-parse --short HEAD)
             moteur=$Moteur; modele=$model; effort=$niveau; code=$exitCode; rapport=$reportState; valides=$newResults
             usage=$events.usage }

@@ -50,14 +50,52 @@ function Get-PlanDependencies([string]$Id) {
     if ($rule) { $rule.Line.Split('|')[2].Trim() -split ',\s*' | Where-Object { $_ -ne '-' } }
 }
 
-function Get-ValidatedTaskIds([string]$Revision) {
+function Get-PlanTaskCards([string]$Revision) {
     $implementation = if ($Revision) {
-        (& git -C $repo show "${Revision}:docs/action-plan/implementation-plan.md") -join "`n"
-        if ($LASTEXITCODE) { throw 'Fiches V1 intégrées indisponibles.' }
+        $encoding = [Console]::OutputEncoding
+        try {
+            [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+            (& git -C $repo show "${Revision}:docs/action-plan/implementation-plan.md") -join "`n"
+            if ($LASTEXITCODE) { throw 'Fiches V1 intégrées indisponibles.' }
+        } finally { [Console]::OutputEncoding = $encoding }
     } else { Get-Content -LiteralPath (Join-Path $PSScriptRoot 'implementation-plan.md') -Raw }
-    # Seuls la case et le statut ASCII sont requis, aussi pour une console redirigée.
-    [regex]::Matches($implementation, '(?m)^### ([A-Z]+-\d{3})\r?\n\r?\n- \[x\] [^\r\n]+ DONE\r?$') |
-        ForEach-Object { $_.Groups[1].Value }
+    $cards = @{}
+    foreach ($section in [regex]::Matches([string]$implementation, '(?ms)^### ([A-Z]+-\d{3})\r?\n(.*?)(?=^#{1,3} |\z)')) {
+        $id = $section.Groups[1].Value
+        $body = $section.Groups[2].Value.Trim()
+        $record = [regex]::Match($body, '(?m)^- \[([ x])\] \*\*(.+?)\*\* [^\r\n]+ ([A-Z_]+)\r?$')
+        $status = $record.Groups[3].Value
+        if (!$record.Success -or $cards.ContainsKey($id) -or ($record.Groups[1].Value -eq 'x') -ne ($status -eq 'DONE')) {
+            throw "Fiche V1 invalide ou dupliquée : $id."
+        }
+        $prerequisites = [regex]::Match($body, '(?m)^  - Prérequis — ([^\r\n]+)')
+        $dependencies = @([regex]::Matches($prerequisites.Groups[1].Value, '\[((?:V2-)?[A-Z]+-\d{3})\]') |
+            ForEach-Object { $_.Groups[1].Value })
+        $cards[$id] = [pscustomobject]@{
+            Id=$id; Objective=$record.Groups[2].Value; Status=$status; Dependencies=$dependencies; Body=$body
+        }
+    }
+    $cards
+}
+
+function Get-ValidatedTaskIds([string]$Revision) {
+    (Get-PlanTaskCards $Revision).Values | Where-Object Status -eq 'DONE' | ForEach-Object Id
+}
+
+function Find-PlanPrerequisite([string[]]$Ids, $Cards, $Criteria, [string[]]$Validated, [string[]]$Unavailable,
+        [Collections.Generic.HashSet[string]]$Visited) {
+    foreach ($id in $Ids) {
+        if ($id -in $Validated -or $id -in $Unavailable -or !$Visited.Add($id)) { continue }
+        $card = $Cards[$id]
+        $criterion = $Criteria[$id]
+        if ($card -and $card.Status -in @('TODO','REVIEW')) { $dependencies = $card.Dependencies }
+        elseif ($criterion) { $dependencies = @(Get-PlanDependencies $id) }
+        else { continue }
+        $missing = @($dependencies | Where-Object { $_ -notin $Validated })
+        if (!$missing.Count) { return @{ fiche=$card; critere=$criterion } }
+        $ready = Find-PlanPrerequisite $missing $Cards $Criteria $Validated $Unavailable $Visited
+        if ($ready) { return $ready }
+    }
 }
 
 function Get-PlanOrder([string]$Jalon) {

@@ -67,6 +67,26 @@ if (scenario) {
     require('child_process').execFileSync('git.exe',
       ['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qam','U02.1']);
   }
+  if (scenario === 'prerequis' || scenario === 'prerequisBloque') {
+    const implementation = 'docs/action-plan/implementation-plan.md';
+    const id = prompt.match(/Objectif courant .*?\*\*((?:FAC-\d{3}|U01\.1))\*\*/)?.[1];
+    if (!id) process.exit(19);
+    if (scenario === 'prerequisBloque') {
+      if (id !== 'FAC-001') process.exit(20);
+      fs.writeFileSync(report, 'BLOCAGE_EXTERNE\nCorpus manquant pour le test');
+      return;
+    }
+    if (id === 'U01.1') {
+      fs.writeFileSync(plan, fs.readFileSync(plan,'utf8').replace('[ ] **U01 —','[x] **U01 —').replace('[ ] **U01.1**','[x] **U01.1**'));
+    } else {
+      const text = fs.readFileSync(implementation,'utf8');
+      const title = '**Résultat synthétique ' + id + '**';
+      fs.writeFileSync(implementation, text.replace(new RegExp('- \\[ \\] ' + title.replaceAll('*', '\\*') + ' ([^\\r\\n]+) (TODO|REVIEW)'),
+        (line, details) => '- [x] ' + title + ' ' + details + ' DONE'));
+    }
+    require('child_process').execFileSync('git.exe',
+      ['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qam',id]);
+  }
   const reports = { diagnostic: 'DIAGNOSTIC_REQUIS\nTest T.' };
   fs.writeFileSync(report, reports[scenario] || 'Rapport ordinaire');
   return;
@@ -342,5 +362,61 @@ try {
     Assert-Equal "$($snapshot.etat) $($snapshot.lots.'U01.1'.etat) $($snapshot.lots.'U01.2'.etat) $($snapshot.lots.'U02.1'.etat)" 'en_attente reporte en_attente valide'
     Assert-Equal ($snapshot.valides -join ',') 'U02.1'
     if (!(Test-Path -LiteralPath $snapshot.lots.'U01.1'.rapport)) { throw 'Rapport du lot reporté introuvable.' }
+
+    # La sélection remonte les dépendances V1, y compris les fiches en revue.
+    1..12 | ForEach-Object {
+        $check = if ($_ -eq 1) { ' ' } else { 'x' }
+        "- [$check] **U{0:D2} — Résultat synthétique**" -f $_
+        if ($_ -eq 1) { '  - [ ] **U01.1** Résultat synthétique à débloquer.' }
+    } | Set-Content $planFile
+    @('## Prérequis des lots séquentiels', '| U01.1 | FAC-006, FAC-011 |') |
+        Set-Content "$docs/implementation-parallele.md"
+    @'
+### FAC-001
+
+- [ ] **Résultat synthétique FAC-001** · A5 · P0 · S · TODO
+  - Prérequis — Aucun
+
+### FAC-002
+
+- [ ] **Résultat synthétique FAC-002** · A5 · P0 · S · TODO
+  - Prérequis — [FAC-001](#fac-001)
+
+### FAC-005
+
+- [ ] **Résultat synthétique FAC-005** · A5 · P0 · S · TODO
+  - Prérequis — [FAC-002](#fac-002)
+
+### FAC-006
+
+- [ ] **Résultat synthétique FAC-006** · A5 · P0 · S · TODO
+  - Prérequis — [FAC-005](#fac-005), [FAC-002](#fac-002)
+
+### FAC-011
+
+Une preuve déjà produite attend la revue.
+
+- [ ] **Résultat synthétique FAC-011** · A5 · P0 · S · REVIEW
+  - Prérequis — [FAC-002](#fac-002)
+'@ | Set-Content "$docs/implementation-plan.md"
+    git add -- $planFile docs/action-plan/implementation-parallele.md docs/action-plan/implementation-plan.md
+    git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm 'Chaîne V1 synthétique'
+    $count = @(Get-Content target/plan-unique/mesures.jsonl).Count
+    if ((& $launcher -Simulation | Out-String) -notmatch 'Mission de prérequis prioritaire : FAC-001 · pour U01.1') {
+        throw 'Premier prérequis absent de la simulation.'
+    }
+    Assert-Equal @(Get-NewMeasures $count).Count 0
+    $env:PLAN_TEST_SCENARIO = 'prerequisBloque'
+    & $launcher -Reprendre
+    Assert-Equal ((Get-NewMeasures $count).lot -join ',') 'FAC-001'
+    $snapshot = & $launcher -Etat -Json | ConvertFrom-Json
+    Assert-Equal "$($snapshot.etat) $($snapshot.lots.'FAC-001'.etat) $($snapshot.lots.'U01.1'.etat)" 'en_attente reporte en_attente'
+    $count++
+    $env:PLAN_TEST_SCENARIO = 'prerequis'
+    & $launcher -Reprendre
+    $rows = @(Get-NewMeasures $count)
+    Assert-Equal ($rows.lot -join ',') 'FAC-001,FAC-002,FAC-005,FAC-006,FAC-011,U01.1'
+    Assert-Equal (($rows | Where-Object phase -eq 'prerequis_v1').debloque -join ',') 'U01.1,U01.1,U01.1,U01.1,U01.1'
+    Assert-Equal ($rows.valides -join ',') 'FAC-001,FAC-002,FAC-005,FAC-006,FAC-011,U01.1,U01'
     Write-Output "Recette réussie · $fixture"
 } finally { $env:PATH=$originalPath; Remove-Item Env:PLAN_TEST_SCENARIO,Env:PLAN_TEST_CLAUDE -ErrorAction SilentlyContinue; Pop-Location }

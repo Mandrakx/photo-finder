@@ -1,25 +1,31 @@
-function Get-LotBrief([string]$Id, $Selected) {
-    $section = [Collections.Generic.List[string]]::new()
-    $inside = $false
-    foreach ($line in [IO.File]::ReadAllLines($plan)) {
-        if ($line -match '^- \[[ x]\] \*\*(U\d{2}) —') {
-            if ($inside) { break }
-            $inside = $Matches[1] -eq $Id
+function Get-LotBrief([string]$Id, $Selected, $Task) {
+    if ($Task) {
+        $objectif = "**$Id** $($Task.Objective)"
+        $preuves = $Task.Body
+        $preconditions = $Task.Dependencies -join ', '
+    } else {
+        $section = [Collections.Generic.List[string]]::new()
+        $inside = $false
+        foreach ($line in [IO.File]::ReadAllLines($plan)) {
+            if ($line -match '^- \[[ x]\] \*\*(U\d{2}) —') {
+                if ($inside) { break }
+                $inside = $Matches[1] -eq $Id
+            }
+            if ($inside -and $line -match '^## ') { break }
+            if ($inside -and $line.Trim()) { $section.Add($line) }
         }
-        if ($inside -and $line -match '^## ') { break }
-        if ($inside -and $line.Trim()) { $section.Add($line) }
-    }
-    if (!$PSBoundParameters.ContainsKey('Selected')) { $Selected = Get-PlanOrder $Id | Select-Object -First 1 }
-    $critere = if ($selected) { "  - [ ] **$($selected.Id)** $($selected.Objective)" }
-    $objectif = if ($critere) { $critere.Trim() } else { $section[0] }
-    $preuves = @($section | Where-Object { $_ -match '^  - \*\*' } | Select-Object -Last 2)
-    $fiches = @([regex]::Matches(($section[0] + ' ' + $objectif),'\b[A-Z]{2,5}-\d{3}\b').Value | Select-Object -Unique)
-    $preconditions = foreach ($match in Select-String -LiteralPath (Join-Path $PSScriptRoot 'implementation-plan.md') -Pattern '^### ([A-Z]+-\d{3})$' -Context 0,12) {
-        $fiche = $match.Matches[0].Groups[1].Value
-        if ($fiche -in $fiches) {
-            foreach ($detail in $match.Context.PostContext) {
-                if ($detail -match '^### ') { break }
-                if ($detail -match 'Prérequis —') { "$fiche $($detail.Trim())"; break }
+        if (!$PSBoundParameters.ContainsKey('Selected')) { $Selected = Get-PlanOrder $Id | Select-Object -First 1 }
+        $critere = if ($selected) { "- [ ] **$($selected.Id)** $($selected.Objective)" }
+        $objectif = if ($critere) { $critere } else { $section[0] }
+        $preuves = @($section | Where-Object { $_ -match '^  - \*\*' } | Select-Object -Last 2)
+        $fiches = @([regex]::Matches(($section[0] + ' ' + $objectif),'\b[A-Z]{2,5}-\d{3}\b').Value | Select-Object -Unique)
+        $preconditions = foreach ($match in Select-String -LiteralPath (Join-Path $PSScriptRoot 'implementation-plan.md') -Pattern '^### ([A-Z]+-\d{3})$' -Context 0,12) {
+            $fiche = $match.Matches[0].Groups[1].Value
+            if ($fiche -in $fiches) {
+                foreach ($detail in $match.Context.PostContext) {
+                    if ($detail -match '^### ') { break }
+                    if ($detail -match 'Prérequis —') { "$fiche $($detail.Trim())"; break }
+                }
             }
         }
     }
