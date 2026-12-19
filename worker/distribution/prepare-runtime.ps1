@@ -61,6 +61,17 @@ if ($FaceAssets) {
     Add-Content -LiteralPath (Join-Path $runtime 'python312._pth') -Value "`npackages" -Encoding ascii
     $faces = New-Item -ItemType Directory -Path (Join-Path $runtime 'worker/faces')
     Copy-Item -LiteralPath (Join-Path $repo.FullName 'worker/faces/stdio_detector.py') -Destination $faces.FullName
+    Copy-Item -LiteralPath (Join-Path $repo.FullName 'worker/faces/stdio_encoder.py') -Destination $faces.FullName
+    # Les entrées historiques de détection peuvent être préparées sans SFace.
+    $sfaceAsset = Join-Path $FaceAssets 'sface.onnx'
+    if (Test-Path -LiteralPath $sfaceAsset -PathType Leaf) {
+        $sface = New-Item -ItemType Directory -Path (Join-Path $runtime 'sface')
+        $weights = Join-Path $sface.FullName 'model.onnx'
+        Copy-Item -LiteralPath $sfaceAsset -Destination $weights
+        if ((Get-FileHash -LiteralPath $weights).Hash -ne '0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79') {
+            throw 'Empreinte incorrecte pour SFace 2021dec.'
+        }
+    }
     $yunet = New-Item -ItemType Directory -Path (Join-Path $runtime 'yunet')
     Copy-Item -LiteralPath (Join-Path $FaceAssets 'model.onnx') -Destination $yunet.FullName
     & (Join-Path $repo.FullName 'src-tauri/tests/qualify-image-runtime.ps1') -RuntimeRoot $runtime -FacesOnly | Write-Host

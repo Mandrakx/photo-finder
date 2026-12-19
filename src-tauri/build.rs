@@ -36,6 +36,7 @@ fn prepare_face_runtime() {
         "worker/distribution",
         "worker/core",
         "worker/faces/stdio_detector.py",
+        "worker/faces/stdio_encoder.py",
         "contracts/v1/error-codes.json",
         "src-tauri/tests/qualify-image-runtime.ps1",
     ] {
