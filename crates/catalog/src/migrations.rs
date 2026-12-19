@@ -34,6 +34,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0023_unknown_groups.sql"),
     include_str!("../migrations/0024_face_run_now.sql"),
     include_str!("../migrations/0025_scheduled_run_now.sql"),
+    include_str!("../migrations/0026_backfill_face_match_jobs.sql"),
 ];
 pub const SCHEMA_VERSION: i32 = MIGRATIONS.len() as i32;
 
@@ -616,6 +617,51 @@ mod tests {
                 ("f2".into(), 4, "paused".into(), 2)
             ]
         );
+    }
+
+    #[test]
+    fn backfills_missing_face_match_jobs_from_v25() {
+        let mut db = prototype();
+        migrate(&mut db, &MIGRATIONS[..25], |_| Ok(())).unwrap();
+        db.execute_batch(
+            "INSERT INTO people VALUES ('camille','Camille');
+             UPDATE photos SET annotation_revision=4 WHERE photo_id='p1';
+             INSERT INTO face_regions VALUES
+               ('legacy','p1','f1',1,'c1','yunet','2023mar',0,0,0,.2,.2,1),
+               ('existing','p1','f1',1,'c1','yunet','2023mar',1,0,0,.2,.2,1),
+               ('unknown','p1','f1',1,'c1','yunet','2023mar',2,0,0,.2,.2,1),
+               ('obsolete','p1','f1',2,'c1','yunet','2023mar',0,0,0,.2,.2,1);
+             INSERT INTO confirmed_face_people VALUES
+               ('legacy','camille'),('existing','camille'),('obsolete','camille');",
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO background_jobs
+             (job_id,source_id,operation,target_id,target_revision,configuration,state,sequence)
+             VALUES ('keep','s1','face-match','existing',3,?1,'paused',7)",
+            [crate::SFACE_GENERATION],
+        )
+        .unwrap();
+        migrate(&mut db, MIGRATIONS, |previous| {
+            assert_eq!(version(previous), 25);
+            Ok(())
+        })
+        .unwrap();
+        let bytes = db.serialize(MAIN_DB).unwrap();
+        let reopened = reopen(&migrate_snapshot(Some(&bytes), None).unwrap());
+        let (total, added, preserved): (i64, i64, i64) = reopened
+            .query_row(
+                "SELECT count(*),
+                    sum(target_id='legacy' AND target_revision=4 AND configuration=?1
+                        AND source_id='s1' AND state='queued' AND attempts=0),
+                    sum(job_id='keep' AND target_id='existing' AND target_revision=3
+                        AND state='paused' AND sequence=7)
+                 FROM background_jobs WHERE operation='face-match'",
+                [crate::SFACE_GENERATION],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!((total, added, preserved), (2, 1, 1));
     }
 
     #[test]
