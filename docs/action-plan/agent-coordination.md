@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06-AA | A0 | 15506a9 | diag-004 · worker/faces/measure_face_quality.py, copies OBJ-005-B en lecture, suivi U06 | 2026-12-19 07:24 UTC | 8 000 | DONE · réservé à 07:09 UTC après revue U03.1, U03-CP et U02-Z, intégré en a9ae5bf, recette CPU vérifiée et chemins libérés à 07:12 UTC |
 | U06-Z | A0 | 698548e | diag-004 · sélection catalogue, attente du répartiteur Tauri, IndexingDashboard, recette synthétique et suivi U06 | 2026-12-19 07:15 UTC | 10 000 | DONE · réservé à 06:59 UTC après U06-W à Y, intégré en e886321, recette WebView validée et chemins libérés à 07:06 UTC |
 | U06-Y | A0 | dc9c397 | diag-004 · jobs catalogue, image_analysis, gallery, library_tests et suivi U06 ; copies et runtime SRC-002, CPU | 2026-12-19 07:10 UTC | 10 000 | DONE · réservé à 06:53 UTC après U06-X, intégré en 9c7c357 et libéré à 06:58 UTC |
 | U06-X | A0 | e18816d | diag-004 · catalogue jobs, library et worker, gallery et main Tauri, src/{object-regions,main,components/PhotoViewer}, recettes library_tests et qualify-gallery-webview/support/gallery-{faces,webview}, suivi U06 | 2026-12-19 06:55 UTC | 10 000 | DONE · réservé à 06:39 UTC après U06-W, vérifié sur main en 6aa20fb et libéré à 06:51 UTC |
