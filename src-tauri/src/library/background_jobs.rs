@@ -196,6 +196,36 @@ impl Library {
         dispatcher: BackgroundDispatcher,
         operation: &str,
         local_now: impl FnMut() -> NaiveDateTime,
+        batch: impl FnMut(NaiveDateTime, StoredJob) -> io::Result<DispatchStep>,
+    ) -> io::Result<()> {
+        self.dispatch_selected_jobs(
+            dispatcher,
+            local_now,
+            |reader| self.select_job(reader, operation),
+            batch,
+        )
+    }
+
+    pub(super) fn select_job(
+        &self,
+        reader: &mut photo_finder_catalog::CatalogReader,
+        operation: &str,
+    ) -> rusqlite::Result<Option<StoredJob>> {
+        if operation == crate::worker::FACES.kind {
+            if let Some(id) = self.open_photo.lock().unwrap().clone() {
+                return reader.next_face_job_for_open_photo(&id);
+            }
+        }
+        reader.next_background_job(operation)
+    }
+
+    pub(super) fn dispatch_selected_jobs(
+        &self,
+        dispatcher: BackgroundDispatcher,
+        local_now: impl FnMut() -> NaiveDateTime,
+        mut select: impl FnMut(
+            &mut photo_finder_catalog::CatalogReader,
+        ) -> rusqlite::Result<Option<StoredJob>>,
         mut batch: impl FnMut(NaiveDateTime, StoredJob) -> io::Result<DispatchStep>,
     ) -> io::Result<()> {
         let _consumer = self
@@ -209,16 +239,7 @@ impl Library {
             })?;
         let mut reader = self.reader()?;
         let result = dispatcher.run(local_now, |now| {
-            let open_photo = if operation == crate::worker::FACES.kind {
-                self.open_photo.lock().unwrap().clone()
-            } else {
-                None
-            };
-            let next = match open_photo {
-                Some(id) => reader.next_face_job_for_open_photo(&id),
-                None => reader.next_background_job(operation),
-            };
-            let Some(job) = next.map_err(io::Error::other)? else {
+            let Some(job) = select(&mut reader).map_err(io::Error::other)? else {
                 *self.dispatched_wait.lock().unwrap() = None;
                 return Ok(DispatchStep::Idle);
             };

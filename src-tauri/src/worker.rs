@@ -168,6 +168,56 @@ pub(crate) fn infer_preview<'a>(
     })
 }
 
+#[cfg(windows)]
+pub(crate) fn has_sface_runtime() -> bool {
+    installed_runtime().is_some_and(|root| {
+        root.join("sface/model.onnx").is_file()
+            && root.join("worker/faces/stdio_encoder.py").is_file()
+    })
+}
+
+#[cfg(windows)]
+pub(crate) fn encode_sface_region(
+    preview: Vec<u8>,
+    region: &photo_finder_catalog::PendingSfaceRegion,
+) -> Result<[f32; 128], PublicError> {
+    let runtime =
+        installed_runtime().ok_or_else(|| PublicError::from_code("UNSAFE_DESTINATION"))?;
+    let token = uuid::Uuid::new_v4();
+    let reference = token.to_string();
+    let regions = std::collections::BTreeMap::from([(&region.face_id, region.landmarks)]);
+    let invalid = || PublicError::from_code("INTERNAL_ERROR");
+    let mut prelude = serde_json::to_vec(&regions).map_err(|_| invalid())?;
+    prelude.push(b'\n');
+    let session =
+        windows::start_preview_with_prelude(&runtime, "--sface-preview", token, preview, &prelude)?;
+    if session.capabilities().devices != ["cpu"] {
+        return Err(PublicError::from_code("VERSION_MISMATCH"));
+    }
+    let batch = InferenceBatch {
+        model: "sface",
+        model_version: "2021dec",
+        items: &[InferenceItem {
+            item_id: &region.face_id,
+            input: InferenceInput::InputRef(&reference),
+        }],
+    };
+    let mut replies = session
+        .infer(&batch, None, Duration::from_secs(60))
+        .and_then(WorkerRequest::wait_items)
+        .map_err(preview_worker_error)?;
+    let mut output = replies
+        .remove(&region.face_id)
+        .ok_or_else(invalid)?
+        .map_err(preview_worker_error)?;
+    let vector: Vec<f32> = serde_json::from_value(output.remove("embedding").ok_or_else(invalid)?)
+        .map_err(|_| invalid())?;
+    if vector.iter().any(|v| !v.is_finite()) || vector.iter().all(|v| *v == 0.0) {
+        return Err(invalid());
+    }
+    vector.try_into().map_err(|_| invalid())
+}
+
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;

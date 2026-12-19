@@ -170,6 +170,9 @@ impl Library {
         let file = &location.file;
         let analysis = self.face_analysis_for(&location)?;
         self.publish_image_analysis(file, &analysis)?;
+        if let Some(wake) = &self.face_import_wake {
+            wake.notify();
+        }
         self.read_faces(photo_id, Some(file))?.ok_or_else(internal)
     }
 
@@ -296,34 +299,144 @@ impl Library {
         mut publish: impl FnMut(&StoredJob),
         mut admission: impl FnMut(&mut RestSampler, NaiveDateTime) -> io::Result<Option<BatchWait>>,
     ) -> io::Result<()> {
-        self.dispatch_background_jobs(dispatcher, worker::FACES.kind, local_now, |now, job| {
-            let mut model = match self.image_analysis.try_lock() {
-                Ok(model) => model,
-                Err(std::sync::TryLockError::WouldBlock) => {
-                    return Ok(DispatchStep::Waiting(BatchWait::WorkerBusy));
+        self.dispatch_selected_jobs(
+            dispatcher,
+            local_now,
+            |reader| match self.select_job(reader, worker::FACES.kind)? {
+                Some(job) => Ok(Some(job)),
+                None if worker::has_sface_runtime() => reader.next_background_job("sface"),
+                None => Ok(None),
+            },
+            |now, job| {
+                let mut model = match self.image_analysis.try_lock() {
+                    Ok(model) => model,
+                    Err(std::sync::TryLockError::WouldBlock) => {
+                        return Ok(DispatchStep::Waiting(BatchWait::WorkerBusy));
+                    }
+                    Err(std::sync::TryLockError::Poisoned(_)) => {
+                        return Err(io::Error::other("Moteur indisponible."));
+                    }
+                };
+                if let Some(wait) = admission(&mut model, now)? {
+                    return Ok(DispatchStep::Waiting(wait));
                 }
-                Err(std::sync::TryLockError::Poisoned(_)) => {
-                    return Err(io::Error::other("Moteur indisponible."));
+                let spec = worker::FACES;
+                let encoding = job.spec.operation == "sface";
+                if !encoding
+                    && (job.spec.operation != spec.kind
+                        || job.spec.configuration
+                            != format!("{}/{}/cpu", spec.model, spec.model_version))
+                {
+                    return Err(io::Error::other("Configuration de détection incompatible."));
                 }
+                let Some(running) = self.claim_face_batch(&job)? else {
+                    return Ok(DispatchStep::NextBatch);
+                };
+                *model = RestSampler::default();
+                publish(&running);
+                let finished = if encoding {
+                    self.run_sface_batch(&running)?
+                } else {
+                    self.run_face_batch(&running)?
+                };
+                publish(&finished);
+                Ok(DispatchStep::NextBatch)
+            },
+        )
+    }
+
+    fn run_sface_batch(&self, running: &StoredJob) -> io::Result<StoredJob> {
+        let mut reader = self.reader()?;
+        let location = reader
+            .gallery_original_by_file(&running.spec.target_id)
+            .map_err(io::Error::other)?;
+        let outcome: Result<_, PublicError> = (|| {
+            let item = location
+                .as_ref()
+                .filter(|item| {
+                    item.file.revision == running.spec.target_revision
+                        && item.file.source_id == running.spec.source_id
+                        && running.spec.configuration == photo_finder_catalog::SFACE_GENERATION
+                })
+                .ok_or_else(|| PublicError::from_code("REVISION_CONFLICT"))?;
+            let regions = reader
+                .pending_sface_regions(&item.file)
+                .map_err(|_| internal())?;
+            let Some(region) = regions.first() else {
+                return Ok(None);
             };
-            if let Some(wait) = admission(&mut model, now)? {
-                return Ok(DispatchStep::Waiting(wait));
+            let vector = worker::encode_sface_region(self.analysis_preview(item)?, region)?;
+            Ok(Some((region.face_id.clone(), vector, regions.len())))
+        })();
+        let checkpoint = running.checkpoint;
+        match outcome {
+            Ok(Some((face_id, vector, remaining))) => {
+                let total = checkpoint
+                    .total
+                    .ok_or_else(|| io::Error::other("Total SFace absent."))?;
+                let published = self.store_job_checkpoint(
+                    running,
+                    JobCheckpoint {
+                        state: if remaining == 1 {
+                            JobState::Completed
+                        } else {
+                            JobState::Queued
+                        },
+                        completed: total - remaining as i64 + 1,
+                        ..checkpoint
+                    },
+                    &[CatalogChange::PublishSfaceEmbedding {
+                        face_id: &face_id,
+                        vector: &vector,
+                    }],
+                );
+                if published.as_ref().is_err_and(|error| {
+                    matches!(
+                        error
+                            .get_ref()
+                            .and_then(|e| e.downcast_ref::<rusqlite::Error>()),
+                        Some(rusqlite::Error::QueryReturnedNoRows)
+                    )
+                }) {
+                    // La révision peut changer pendant l'inférence. Sa transaction a été annulée.
+                    return self.store_job_checkpoint(
+                        running,
+                        JobCheckpoint {
+                            state: JobState::Failed,
+                            failed: 1,
+                            ..checkpoint
+                        },
+                        &[],
+                    );
+                }
+                published
             }
-            let spec = worker::FACES;
-            if job.spec.operation != spec.kind
-                || job.spec.configuration != format!("{}/{}/cpu", spec.model, spec.model_version)
-            {
-                return Err(io::Error::other("Configuration de détection incompatible."));
+            Ok(None) => self.store_job_checkpoint(
+                running,
+                JobCheckpoint {
+                    state: JobState::Completed,
+                    completed: checkpoint.total.unwrap_or(checkpoint.completed),
+                    ..checkpoint
+                },
+                &[],
+            ),
+            Err(error) => {
+                let offline = error.code() == "SOURCE_OFFLINE";
+                self.store_job_checkpoint(
+                    running,
+                    JobCheckpoint {
+                        state: if offline {
+                            JobState::WaitingSource
+                        } else {
+                            JobState::Failed
+                        },
+                        failed: i64::from(!offline),
+                        ..checkpoint
+                    },
+                    &[],
+                )
             }
-            let Some(running) = self.claim_face_batch(&job)? else {
-                return Ok(DispatchStep::NextBatch);
-            };
-            *model = RestSampler::default();
-            publish(&running);
-            let finished = self.run_face_batch(&running)?;
-            publish(&finished);
-            Ok(DispatchStep::NextBatch)
-        })
+        }
     }
 
     /// Le consommateur détient le verrou du modèle pendant cette opération.
@@ -428,8 +541,22 @@ impl Library {
         location: &'a GalleryOriginal,
         spec: worker::AnalysisSpec<'static>,
     ) -> Result<worker::PhotoResult<'a>, PublicError> {
-        let preview = self
-            .render_snapshot(location, DisplaySize::Preview)
+        let preview = self.analysis_preview(location)?;
+        let file = &location.file;
+        worker::infer_preview(
+            worker::PhotoRevision {
+                file_id: &file.file_id,
+                photo_id: &file.photo_id,
+                file_revision: file.revision,
+                content_id: &file.content_id,
+            },
+            spec,
+            preview,
+        )
+    }
+
+    fn analysis_preview(&self, location: &GalleryOriginal) -> Result<Vec<u8>, PublicError> {
+        self.render_snapshot(location, DisplaySize::Preview)
             .map_err(|error| {
                 PublicError::from_code(match error.kind() {
                     io::ErrorKind::PermissionDenied => "UNSAFE_DESTINATION",
@@ -443,18 +570,7 @@ impl Library {
                     }
                     _ => "INTERNAL_ERROR",
                 })
-            })?;
-        let file = &location.file;
-        worker::infer_preview(
-            worker::PhotoRevision {
-                file_id: &file.file_id,
-                photo_id: &file.photo_id,
-                file_revision: file.revision,
-                content_id: &file.content_id,
-            },
-            spec,
-            preview,
-        )
+            })
     }
 
     fn publish_image_analysis(
