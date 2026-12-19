@@ -431,7 +431,7 @@ $previousWebview = $env:WEBVIEW2_USER_DATA_FOLDER
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $base 'webview'
 try {
     $passes = if ($CudaPython -or $FaceOmission -or ($FaceJobFixtures -and !$FaceJobControls)) { 1 } else { 1..2 }
-    if ($FaceAlbum) { $passes = 1..3 }
+    if ($FaceAlbum) { $passes = 1..4 }
     if ($FaceJobControls -or $FaceJobNavigation -or $FaceJobViewerClose) {
         $null = New-Item -ItemType Directory -Path $profile
         $gate = New-Item -ItemType File -Path (Join-Path $profile 'hold-face-jobs')
@@ -490,12 +490,13 @@ try {
         }
     }
     foreach ($pass in $passes) {
-        if ($FaceAlbum -and $pass -eq 2) {
+        if ($FaceAlbum -and $pass -in 2,3) {
             $previousCase = $env:PHOTO_FINDER_WEBVIEW_CASE
             try {
                 $env:PHOTO_FINDER_WEBVIEW_CASE = $Case
-                cargo test --offline --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --lib library::tests::import_later_face_webview_album -- --ignored --exact
-                if ($LASTEXITCODE) { throw 'Échec du nouvel import dans le profil Visages.' }
+                $step = if ($pass -eq 2) { 'import_later_face_webview_album' } else { 'expire_webview_album_detections' }
+                cargo test --offline --locked --manifest-path (Join-Path $Project 'src-tauri/Cargo.toml') --lib "library::tests::$step" -- --ignored --exact
+                if ($LASTEXITCODE) { throw "Échec de la préparation du passage $pass ($step)." }
                 Assert-Source
             } finally { $env:PHOTO_FINDER_WEBVIEW_CASE = $previousCase }
         }
