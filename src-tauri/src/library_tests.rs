@@ -101,6 +101,7 @@ fn upgrades_v11_profile_once_and_preserves_person_links() {
             DROP TABLE unknown_group_progress;
             DROP TABLE face_separations;
             DROP VIEW current_face_regions;
+            DROP TABLE arcface_embeddings;
             DROP TABLE face_embeddings;
             DROP TABLE rejected_face_people;
             DROP TABLE confirmed_face_people;
