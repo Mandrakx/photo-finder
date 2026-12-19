@@ -155,12 +155,18 @@ pub(crate) fn infer_preview<'a>(
     {
         return Err(PublicError::from_code("VERSION_MISMATCH"));
     }
+    #[cfg(test)]
+    let inference_started = std::time::Instant::now();
     let result = session
         .infer_photo_batch(batch, Duration::from_secs(60))
         .map_err(preview_worker_error)?
         .into_iter()
         .next()
         .ok_or_else(|| PublicError::from_code("INTERNAL_ERROR"))?;
+    #[cfg(test)]
+    if spec == FACES {
+        eprintln!("yunet_inference_request_us={}", inference_started.elapsed().as_micros());
+    }
     Ok(PhotoResult {
         revision,
         analysis: spec,

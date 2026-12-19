@@ -1093,6 +1093,142 @@ fn face_schedule_closes_during_first_batch() {
     assert_eq!(source_manifest(&fixture.source), before);
 }
 
+#[cfg(windows)]
+#[test]
+#[ignore = "copies Apollo et ISS dans PHOTO_FINDER_U03_COPIES, runtime YuNet adjacent"]
+fn face_cpu_search_and_suspension_between_batches() {
+    use crate::worker::scheduler::BackgroundDispatcher;
+    use photo_finder_catalog::JobState;
+    use std::{sync::Arc, time::Instant};
+
+    let fixture = face_copies_fixture();
+    let before = source_manifest(&fixture.source);
+    let dispatcher = BackgroundDispatcher::default();
+    let wake = dispatcher.waker();
+    let library =
+        Arc::new(Library::open_for_gallery(&fixture.profile, wake.clone(), |_| {}).unwrap());
+    library
+        .import_with("album", &fixture.source, &fixture.identity, extract)
+        .unwrap();
+    let queued = library.reader().unwrap().unfinished_face_jobs().unwrap();
+    assert_eq!(queued.len(), 2);
+
+    let defer = |enabled| {
+        let usage = serde_json::json!({
+            "enabled": enabled, "idleSeconds": u32::MAX, "cpuResume": 20,
+            "cpuSuspend": 40, "gpuResume": 10, "gpuSuspend": 30
+        });
+        library
+            .save_background_settings(false, None, Some(serde_json::from_value(usage).unwrap()))
+            .unwrap();
+    };
+    let search = || {
+        let start = Instant::now();
+        let hits = library
+            .reader()
+            .unwrap()
+            .search_gallery("", Some("fixture"), None, std::num::NonZeroU16::MAX)
+            .unwrap();
+        assert_eq!(hits.entries.len(), 2);
+        start.elapsed()
+    };
+    defer(true);
+    let consumer = Arc::clone(&library);
+    let (events, received) = mpsc::channel();
+    let started = Instant::now();
+    let worker = thread::spawn(move || {
+        consumer.dispatch_profile_face_jobs(
+            dispatcher,
+            || chrono::Local::now().naive_local(),
+            |job| {
+                events
+                    .send((
+                        job.spec.job_id.clone(),
+                        job.checkpoint,
+                        job.attempts,
+                        Instant::now(),
+                    ))
+                    .unwrap();
+            },
+        )
+    });
+    let timeout = Duration::from_secs(60);
+    let wait = || {
+        let start = Instant::now();
+        loop {
+            if let Some(wait) = library.dispatched_job_wait().unwrap() {
+                assert_eq!(wait.job_ids.len(), 1);
+                return wait.job_ids.into_iter().next().unwrap();
+            }
+            assert!(start.elapsed() < timeout && !worker.is_finished());
+            thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let first = wait();
+    let second = queued.iter().find(|job| job.spec.job_id != first).unwrap();
+    let waiting_search = search();
+    let allow = Instant::now();
+    defer(false);
+    let event = |id: &str, state| {
+        let (job_id, checkpoint, attempts, at) = received.recv_timeout(timeout).unwrap();
+        assert_eq!(job_id, id);
+        assert_eq!(checkpoint.state, state);
+        assert_eq!(attempts, 1);
+        if state == JobState::Completed {
+            assert_eq!((checkpoint.completed, checkpoint.total), (1, Some(1)));
+        }
+        at
+    };
+    let first_start = event(&first, JobState::Running);
+    let active_search = search();
+    let suspend = Instant::now();
+    defer(true);
+    let saved = Instant::now();
+    let first_end = event(&first, JobState::Completed);
+    assert!(
+        first_end >= saved,
+        "La recherche et la suspension doivent précéder la fin du lot"
+    );
+    assert_eq!(wait(), second.spec.job_id);
+    let suspended = Instant::now();
+    assert_eq!(second.attempts, 0);
+    assert_eq!(
+        library
+            .reader()
+            .unwrap()
+            .job(&second.spec.job_id)
+            .unwrap()
+            .as_ref(),
+        Some(second)
+    );
+    defer(false);
+    let second_start = event(&second.spec.job_id, JobState::Running);
+    let second_end = event(&second.spec.job_id, JobState::Completed);
+    wake.stop();
+    worker.join().unwrap().unwrap();
+    eprintln!(
+        "planned_wait_ms={} admission_after_edit_ms={} first_batch_ms={} suspension_observed_ms={} second_batch_ms={} search_wait_ms={} search_running_ms={}",
+        (allow - started).as_millis(), (first_start - allow).as_millis(), (first_end - first_start).as_millis(),
+        (suspended - suspend).as_millis(), (second_end - second_start).as_millis(), waiting_search.as_millis(), active_search.as_millis()
+    );
+    drop(library);
+    let reopened = Library::open(&fixture.profile).unwrap();
+    let mut reader = reopened.reader().unwrap();
+    for job in queued {
+        let stored = reader.job(&job.spec.job_id).unwrap().unwrap();
+        assert_eq!(
+            (
+                stored.checkpoint.state,
+                stored.checkpoint.completed,
+                stored.attempts
+            ),
+            (JobState::Completed, 1, 1)
+        );
+    }
+    assert_eq!(count(&mut reader, "analyses"), 2);
+    assert_eq!(source_manifest(&fixture.source), before);
+}
+
 #[test]
 fn unknown_groups_resume_between_admitted_face_batches() {
     use crate::worker::scheduler::{BackgroundDispatcher, BatchWait};
