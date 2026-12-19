@@ -593,7 +593,10 @@ pub(crate) async fn encode_photo_image(
     if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
         return Err(PublicError::from_code("INVALID_REQUEST"));
     }
-    with_library(window, move |library| library.encode_image(&photo_id)).await
+    with_library(window, move |library| {
+        library.request_image_encoding(&photo_id)
+    })
+    .await
 }
 
 #[tauri::command]

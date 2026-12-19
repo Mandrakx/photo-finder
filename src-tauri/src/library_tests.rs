@@ -740,7 +740,11 @@ fn seed_face_webview_catalog() {
         }
     }
     if source.join("P1.png").is_file() {
-        expected = vec![Path::new("P1.png"), Path::new("P2.png"), Path::new("P3.png")];
+        expected = vec![
+            Path::new("P1.png"),
+            Path::new("P2.png"),
+            Path::new("P3.png"),
+        ];
     }
     if source.join("formation.jpg").is_file() {
         expected = vec![Path::new("empty-sky.jpg"), Path::new("formation.jpg")];
@@ -1472,7 +1476,10 @@ fn unknown_groups_resume_between_admitted_face_batches() {
             })
             .unwrap()
     };
-    run(&library, &[closing - chrono::TimeDelta::seconds(1), closing]);
+    run(
+        &library,
+        &[closing - chrono::TimeDelta::seconds(1), closing],
+    );
     assert!(library
         .reader()
         .unwrap()
@@ -1661,6 +1668,58 @@ fn publishes_proposal_after_preencoded_confirmation() {
 #[test]
 #[ignore = "copies formation/ciel et runtime RT-DETR adjacent"]
 fn scheduled_objects_publish_after_opening() {
+    check_scheduled_image_analysis(
+        crate::worker::OBJECTS,
+        Library::request_object_detection,
+        |library, file| {
+            let id = &file.photo_id;
+            assert_eq!(
+                library.object_job_state(id).ok().unwrap(),
+                Some("completed")
+            );
+            let analysis =
+                serde_json::to_value(library.object_regions(id).ok().unwrap().unwrap()).unwrap();
+            let regions = analysis["regions"].as_array().unwrap();
+            let count = match file.relative_path.as_str() {
+                "formation.jpg" => 2,
+                "empty-sky.jpg" => 0,
+                other => panic!("Copie inattendue {other}"),
+            };
+            assert_eq!(regions.len(), count);
+            assert!(regions.iter().all(|region| region["label_fr"] == "avion"));
+        },
+    );
+}
+
+#[test]
+#[ignore = "copies SRC-002 et runtime SigLIP adjacent"]
+fn scheduled_vectors_publish_after_opening() {
+    let spec = crate::worker::IMAGE_VECTOR;
+    check_scheduled_image_analysis(spec, Library::request_image_encoding, |library, file| {
+        let analysis = library
+            .reader()
+            .unwrap()
+            .gallery_primary_analysis(&file.photo_id, spec.kind, spec.model, spec.model_version)
+            .unwrap()
+            .unwrap();
+        assert_eq!(analysis.content_id, file.content_id);
+        let payload: serde_json::Value = serde_json::from_str(&analysis.payload_json).unwrap();
+        let vector = payload["vector"].as_array().unwrap();
+        assert_eq!(Some(vector.len()), spec.vector_dimension);
+        let norm = vector
+            .iter()
+            .map(|value| value.as_f64().unwrap().powi(2))
+            .sum::<f64>()
+            .sqrt();
+        assert!((norm - 1.0).abs() <= 1e-3);
+    });
+}
+
+fn check_scheduled_image_analysis(
+    spec: crate::worker::AnalysisSpec<'static>,
+    request: fn(&Library, &str) -> Result<(), crate::PublicError>,
+    verify: impl Fn(&Library, &photo_finder_catalog::FileLocation),
+) {
     use crate::worker::scheduler::BackgroundDispatcher;
     use photo_finder_catalog::JobState;
 
@@ -1679,6 +1738,7 @@ fn scheduled_objects_publish_after_opening() {
         .unwrap()
         .indexed_files("fixtures", source.to_str().unwrap())
         .unwrap();
+    assert_eq!(files.len(), 2);
     let windows = serde_json::json!([{"day":"Mon","start":"22:00","end":"07:00"}]);
     library
         .save_background_schedule(true, Some(serde_json::from_value(windows).unwrap()))
@@ -1689,17 +1749,11 @@ fn scheduled_objects_publish_after_opening() {
     let wake = dispatcher.waker();
     let library = Library::open_for_gallery(&profile, wake.clone(), |_| {}).unwrap();
     for photo in &files {
-        library
-            .request_object_detection(&photo.file.photo_id)
-            .ok()
-            .unwrap();
+        request(&library, &photo.file.photo_id).ok().unwrap();
     }
     drop(library);
     let library = Library::open_for_gallery(&profile, wake.clone(), |_| {}).unwrap();
-    library
-        .request_object_detection(&files[0].file.photo_id)
-        .ok()
-        .unwrap();
+    request(&library, &files[0].file.photo_id).ok().unwrap();
     let opening = chrono::NaiveDate::from_ymd_opt(2026, 12, 21)
         .unwrap()
         .and_hms_opt(22, 0, 0)
@@ -1718,20 +1772,28 @@ fn scheduled_objects_publish_after_opening() {
                     let jobs = library
                         .reader()
                         .unwrap()
-                        .unfinished_jobs(Some("objects"))
+                        .unfinished_jobs(Some(spec.kind))
                         .unwrap();
                     assert_eq!(jobs.len(), 2);
                     assert!(jobs
                         .iter()
                         .all(|job| job.attempts == 0 && job.checkpoint.state == JobState::Queued));
                     for photo in &files {
-                        assert_eq!(
-                            library.object_job_state(&photo.file.photo_id).ok().unwrap(),
-                            Some("queued")
-                        );
+                        if spec == crate::worker::OBJECTS {
+                            assert_eq!(
+                                library.object_job_state(&photo.file.photo_id).ok().unwrap(),
+                                Some("queued")
+                            );
+                        }
                         assert!(library
-                            .object_regions(&photo.file.photo_id)
-                            .ok()
+                            .reader()
+                            .unwrap()
+                            .gallery_primary_analysis(
+                                &photo.file.photo_id,
+                                spec.kind,
+                                spec.model,
+                                spec.model_version
+                            )
                             .unwrap()
                             .is_none());
                     }
@@ -1740,7 +1802,7 @@ fn scheduled_objects_publish_after_opening() {
             },
             |job| {
                 assert!(at_opening.get());
-                assert_eq!(job.spec.operation, "objects");
+                assert_eq!(job.spec.operation, spec.kind);
                 assert_eq!(job.attempts, 1);
                 if job.checkpoint.state != JobState::Running {
                     assert_eq!(job.checkpoint.state, JobState::Completed);
@@ -1755,21 +1817,7 @@ fn scheduled_objects_publish_after_opening() {
     drop(library);
     let library = Library::open(&profile).unwrap();
     for photo in files {
-        let id = &photo.file.photo_id;
-        assert_eq!(
-            library.object_job_state(id).ok().unwrap(),
-            Some("completed")
-        );
-        let analysis =
-            serde_json::to_value(library.object_regions(id).ok().unwrap().unwrap()).unwrap();
-        let regions = analysis["regions"].as_array().unwrap();
-        let count = match photo.file.relative_path.as_str() {
-            "formation.jpg" => 2,
-            "empty-sky.jpg" => 0,
-            other => panic!("Copie inattendue {other}"),
-        };
-        assert_eq!(regions.len(), count);
-        assert!(regions.iter().all(|region| region["label_fr"] == "avion"));
+        verify(&library, &photo.file);
     }
     assert_eq!(source_manifest(&source), before);
 }

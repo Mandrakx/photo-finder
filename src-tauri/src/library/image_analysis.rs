@@ -31,13 +31,25 @@ impl Library {
         photo_id: &str,
         wake: &BackgroundWake,
     ) -> Result<StoredJob, PublicError> {
-        self.enqueue_detector(photo_id, worker::FACES, "cpu", wake)
+        self.enqueue_image_job(photo_id, worker::FACES, "cpu", wake)
     }
 
     pub fn request_object_detection(&self, photo_id: &str) -> Result<(), PublicError> {
+        self.request_image_job(photo_id, worker::OBJECTS, worker::object_provider()?)
+    }
+
+    pub fn request_image_encoding(&self, photo_id: &str) -> Result<(), PublicError> {
+        self.request_image_job(photo_id, worker::IMAGE_VECTOR, "CPUExecutionProvider")
+    }
+
+    fn request_image_job(
+        &self,
+        photo_id: &str,
+        spec: worker::AnalysisSpec<'static>,
+        provider: &str,
+    ) -> Result<(), PublicError> {
         let wake = self.face_import_wake.as_ref().ok_or_else(internal)?;
-        let job =
-            self.enqueue_detector(photo_id, worker::OBJECTS, worker::object_provider()?, wake)?;
+        let job = self.enqueue_image_job(photo_id, spec, provider, wake)?;
         if matches!(
             job.checkpoint.state,
             JobState::Failed | JobState::WaitingSource
@@ -59,7 +71,7 @@ impl Library {
             .map_err(|_| internal())
     }
 
-    fn enqueue_detector(
+    fn enqueue_image_job(
         &self,
         photo_id: &str,
         spec: worker::AnalysisSpec<'static>,
@@ -373,6 +385,9 @@ impl Library {
                 if job.is_none() {
                     job = reader.next_background_job(worker::OBJECTS.kind)?;
                 }
+                if job.is_none() {
+                    job = reader.next_background_job(worker::IMAGE_VECTOR.kind)?;
+                }
                 if job.is_none() && worker::has_sface_runtime() {
                     job = reader.next_background_job("sface")?;
                 }
@@ -425,8 +440,8 @@ impl Library {
                 let spec = worker::FACES;
                 let encoding = job.spec.operation == "sface";
                 let matching = job.spec.operation == "face-match";
-                let objects = job.spec.operation == worker::OBJECTS.kind;
-                if !objects
+                if job.spec.operation != worker::OBJECTS.kind
+                    && job.spec.operation != worker::IMAGE_VECTOR.kind
                     && !encoding
                     && !matching
                     && (job.spec.operation != spec.kind
@@ -451,7 +466,7 @@ impl Library {
                 let finished = if encoding {
                     self.run_sface_batch(&running)?
                 } else {
-                    self.run_detection_batch(&running, objects)?
+                    self.run_image_batch(&running)?
                 };
                 publish(&finished);
                 Ok(DispatchStep::NextBatch)
@@ -554,7 +569,7 @@ impl Library {
     }
 
     /// Le consommateur détient le verrou du modèle pendant cette opération.
-    fn run_detection_batch(&self, running: &StoredJob, objects: bool) -> io::Result<StoredJob> {
+    fn run_image_batch(&self, running: &StoredJob) -> io::Result<StoredJob> {
         let location = self
             .reader()?
             .gallery_original_by_file(&running.spec.target_id)
@@ -567,7 +582,15 @@ impl Library {
             })
             .ok_or_else(|| PublicError::from_code("REVISION_CONFLICT"))
             .and_then(|item| {
-                let analysis = if objects {
+                let analysis = if running.spec.operation == worker::IMAGE_VECTOR.kind {
+                    let spec = worker::IMAGE_VECTOR;
+                    if running.spec.configuration
+                        != format!("{}/{}/CPUExecutionProvider", spec.model, spec.model_version)
+                    {
+                        return Err(PublicError::from_code("VERSION_MISMATCH"));
+                    }
+                    self.image_vector_for(item)?
+                } else if running.spec.operation == worker::OBJECTS.kind {
                     let spec = worker::OBJECTS;
                     let provider = worker::object_provider()?;
                     if running.spec.configuration
@@ -581,38 +604,50 @@ impl Library {
                 };
                 Ok((&item.file, analysis))
             });
-        match outcome {
-            Ok((file, analysis)) => self.store_job_checkpoint(
-                running,
-                JobCheckpoint {
-                    state: JobState::Completed,
-                    completed: 1,
-                    total: Some(1),
-                    ..running.checkpoint
-                },
-                &[CatalogChange::PublishAnalysis {
-                    file,
-                    analysis: &analysis,
-                }],
-            ),
-            Err(error) => {
-                let offline = error.code() == "SOURCE_OFFLINE";
-                self.store_job_checkpoint(
+        let error = match outcome {
+            Ok((file, analysis)) => {
+                let published = self.store_job_checkpoint(
                     running,
                     JobCheckpoint {
-                        state: if offline {
-                            JobState::WaitingSource
-                        } else {
-                            JobState::Failed
-                        },
-                        failed: i64::from(!offline),
+                        state: JobState::Completed,
+                        completed: 1,
                         total: Some(1),
                         ..running.checkpoint
                     },
-                    &[],
-                )
+                    &[CatalogChange::PublishAnalysis {
+                        file,
+                        analysis: &analysis,
+                    }],
+                );
+                if !published.as_ref().is_err_and(|error| {
+                    matches!(
+                        error
+                            .get_ref()
+                            .and_then(|cause| cause.downcast_ref::<rusqlite::Error>()),
+                        Some(rusqlite::Error::QueryReturnedNoRows)
+                    )
+                }) {
+                    return published;
+                }
+                PublicError::from_code("REVISION_CONFLICT")
             }
-        }
+            Err(error) => error,
+        };
+        let offline = error.code() == "SOURCE_OFFLINE";
+        self.store_job_checkpoint(
+            running,
+            JobCheckpoint {
+                state: if offline {
+                    JobState::WaitingSource
+                } else {
+                    JobState::Failed
+                },
+                failed: i64::from(!offline),
+                total: Some(1),
+                ..running.checkpoint
+            },
+            &[],
+        )
     }
 
     /// Analyse l'aperçu du fichier principal et publie pour la révision lue.
@@ -647,17 +682,19 @@ impl Library {
         // Un seul modèle d'image chargé à la fois pour ce profil.
         let _model = self.interactive_model()?;
         let location = self.analysis_source(photo_id)?;
-        let file = &location.file;
+        let analysis = self.image_vector_for(&location)?;
+        self.publish_image_analysis(&location.file, &analysis)
+    }
+
+    fn image_vector_for(&self, location: &GalleryOriginal) -> Result<Analysis, PublicError> {
         let spec = worker::IMAGE_VECTOR;
-        let analysis = match self.stored_image_analysis(file, spec)? {
-            Some(stored) => stored,
+        match self.stored_image_analysis(&location.file, spec)? {
+            Some(stored) => Ok(stored),
             None => self
-                .infer_image(&location, spec)?
+                .infer_image(location, spec)?
                 .into_image_vector()
-                .map_err(worker::preview_worker_error)?,
-        };
-        // CAT-007 valide la révision même si le vecteur est déjà présent.
-        self.publish_image_analysis(file, &analysis)
+                .map_err(worker::preview_worker_error),
+        }
     }
 
     fn analysis_source(&self, photo_id: &str) -> Result<GalleryOriginal, PublicError> {
