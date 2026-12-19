@@ -124,6 +124,7 @@ pub struct Library {
     worker_profiles: PathBuf,
     storage: CatalogStorage,
     registry: Mutex<RootRegistry>,
+    import_scan: Mutex<()>,
     image_decoder: Mutex<()>,
     image_analysis: Mutex<crate::worker::scheduler::RestSampler>,
     face_policy: Mutex<Option<crate::background_policy::BackgroundPolicy>>,
@@ -190,6 +191,7 @@ impl Library {
             worker_profiles,
             storage,
             registry: Mutex::new(restored),
+            import_scan: Mutex::new(()),
             image_decoder: Mutex::new(()),
             image_analysis: Mutex::default(),
             face_policy: Mutex::default(),
@@ -260,8 +262,8 @@ impl Library {
         photo_id: &str,
         edit: impl FnOnce(&mut CatalogWriter) -> Result<i64, AnnotationEditError>,
     ) -> io::Result<GalleryPhotoDetails> {
-        // Imports and edits share the writer lock. Pin the verified application
-        // destination and registered sources through the final WAL checkpoint.
+        // Pin the verified application destination and registered sources
+        // through the final WAL checkpoint.
         let registry = self
             .registry
             .lock()
@@ -419,8 +421,9 @@ impl Library {
         extract: impl FnMut(&SourceRef, u64, SystemTime) -> io::Result<ExtractedMetadata>,
         observe: impl FnMut(&ScanReport),
     ) -> io::Result<ScanReport> {
-        let mut registry = self
-            .registry
+        // Serialize import scans so their reconciliation snapshots cannot overlap.
+        let scan = self
+            .import_scan
             .lock()
             .map_err(|_| io::Error::other("Import indisponible."))?;
         let mut reader = self.reader()?;
@@ -436,12 +439,21 @@ impl Library {
         }
 
         // Both existing and selected roots stay pinned through writer shutdown,
-        // including WAL checkpointing. Readers never take the import mutex.
+        // including WAL checkpointing.
         let mut writer =
             CatalogWriter::configure(self.storage.open_writer().map_err(io::Error::other)?)
                 .map_err(io::Error::other)?;
-        let effective = writer
-            .register_local_source(&mut registry, id, path)
+        let effective = {
+            let mut registry = self
+                .registry
+                .lock()
+                .map_err(|_| io::Error::other("Import indisponible."))?;
+            writer
+                .register_local_source(&mut registry, id, path)
+                .map_err(source_error)?
+        };
+        let registry = reader
+            .load_source_registry(&reserved)
             .map_err(source_error)?;
         let registered: String = reader
             .snapshot(|tx| {
@@ -464,7 +476,7 @@ impl Library {
             observe,
         );
         drop(writer);
-        drop(registry);
+        drop(scan);
         // Earlier batches can be durable even when the last batch failed.
         if let Some(wake) = &self.face_import_wake {
             // The import outcome wins: the backfill enqueues missed face jobs at the next opening.
