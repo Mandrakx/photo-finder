@@ -52,36 +52,32 @@ pub(crate) fn register_cosine(db: &Connection) -> Result<()> {
 impl CatalogWriter {
     /// Publie le résultat SFace d’une zone YuNet encore courante. Un rejeu garde le premier vecteur.
     pub fn store_sface_embedding(&mut self, face_id: &str, vector: &[f32; 128]) -> Result<()> {
-        if vector.iter().any(|v| !v.is_finite()) || vector.iter().all(|v| *v == 0.0) {
-            return Err(rusqlite::Error::InvalidQuery);
-        }
-        let bytes: Vec<u8> = vector.iter().flat_map(|v| v.to_le_bytes()).collect();
-        self.write(|tx| {
-            let current: String = tx.query_row(
-                "SELECT face_id FROM current_face_regions WHERE face_id=?1
-                 AND model_id='yunet' AND model_version='2023mar'",
-                [face_id],
-                |row| row.get(0),
-            )?;
-            tx.execute(
-                "INSERT INTO face_embeddings VALUES (?1,?2,?3)
-                 ON CONFLICT (face_id,generation) DO NOTHING",
-                (&current, GENERATION, &bytes),
-            )?;
-            Ok(())
-        })
+        self.write(|tx| insert_embedding(tx, face_id, vector))
     }
 }
 
-impl CatalogReader {
-    /// Reprend une révision précise, même après réouverture du catalogue.
-    pub fn pending_sface_regions(
-        &mut self,
-        file: &FileLocation,
-    ) -> Result<Vec<PendingSfaceRegion>> {
-        self.snapshot(|db| {
-            let mut query = db.prepare(
-                "SELECT r.face_id, box.value -> 'landmarks'
+pub(crate) fn insert_embedding(tx: &Connection, face_id: &str, vector: &[f32; 128]) -> Result<()> {
+    if vector.iter().any(|v| !v.is_finite()) || vector.iter().all(|v| *v == 0.0) {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    let bytes: Vec<u8> = vector.iter().flat_map(|v| v.to_le_bytes()).collect();
+    let current: String = tx.query_row(
+        "SELECT face_id FROM current_face_regions WHERE face_id=?1
+                 AND model_id='yunet' AND model_version='2023mar'",
+        [face_id],
+        |row| row.get(0),
+    )?;
+    tx.execute(
+        "INSERT INTO face_embeddings VALUES (?1,?2,?3)
+                 ON CONFLICT (face_id,generation) DO NOTHING",
+        (&current, GENERATION, &bytes),
+    )?;
+    Ok(())
+}
+
+fn pending_regions(db: &Connection, file: &FileLocation) -> Result<Vec<PendingSfaceRegion>> {
+    let mut query = db.prepare(
+        "SELECT r.face_id, box.value -> 'landmarks'
                  FROM analyses a JOIN json_each(a.payload_json,'$.faces') box
                  JOIN current_face_regions r ON r.content_id=a.content_id
                    AND r.model_id=a.model_id AND r.model_version=a.model_version
@@ -91,26 +87,56 @@ impl CatalogReader {
                    AND NOT EXISTS (SELECT 1 FROM face_embeddings e
                                    WHERE e.face_id=r.face_id AND e.generation=?5)
                  ORDER BY r.detection_index",
-            )?;
-            let mut rows = query.query((
-                &file.photo_id,
+    )?;
+    let mut rows = query.query((
+        &file.photo_id,
+        &file.file_id,
+        file.revision,
+        &file.content_id,
+        GENERATION,
+    ))?;
+    let mut pending = Vec::new();
+    while let Some(row) = rows.next()? {
+        let json: Option<String> = row.get(1)?;
+        if let Some(landmarks) = json.as_deref().and_then(yunet_landmarks) {
+            pending.push(PendingSfaceRegion {
+                face_id: row.get(0)?,
+                landmarks,
+            });
+        }
+    }
+    Ok(pending)
+}
+
+// La publication YuNet et la demande de calcul partagent la transaction.
+pub(crate) fn enqueue_pending(db: &Connection, file: &FileLocation) -> Result<()> {
+    let count = pending_regions(db, file)?.len();
+    if count > 0 {
+        db.execute(
+            "INSERT INTO background_jobs
+             (job_id, source_id, operation, target_id, target_revision, configuration, stage, total)
+             VALUES (lower(hex(randomblob(16))), ?1, 'sface', ?2, ?3, ?4, 'analysis', ?5)
+             ON CONFLICT (source_id, operation, target_id, target_revision, configuration)
+             DO NOTHING",
+            (
+                &file.source_id,
                 &file.file_id,
                 file.revision,
-                &file.content_id,
                 GENERATION,
-            ))?;
-            let mut pending = Vec::new();
-            while let Some(row) = rows.next()? {
-                let json: Option<String> = row.get(1)?;
-                if let Some(landmarks) = json.as_deref().and_then(yunet_landmarks) {
-                    pending.push(PendingSfaceRegion {
-                        face_id: row.get(0)?,
-                        landmarks,
-                    });
-                }
-            }
-            Ok(pending)
-        })
+                count,
+            ),
+        )?;
+    }
+    Ok(())
+}
+
+impl CatalogReader {
+    /// Reprend une révision précise, même après réouverture du catalogue.
+    pub fn pending_sface_regions(
+        &mut self,
+        file: &FileLocation,
+    ) -> Result<Vec<PendingSfaceRegion>> {
+        self.snapshot(|db| pending_regions(db, file))
     }
 
     /// Proposition expérimentale CK pour un cadre. Le catalogue ne confirme jamais ce résultat.
