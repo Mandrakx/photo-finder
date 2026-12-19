@@ -153,7 +153,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Infrastructure IA](#lot-ai) | A3 | 10 / 11 | 91 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 5 / 12 | 42 % |
-| [Visages](#lot-fac) | A5 | 2 / 13 | 15 % |
+| [Visages](#lot-fac) | A5 | 3 / 13 | 23 % |
 | [Objets et scènes](#lot-obj) | A6 | 4 / 8 | 50 % |
 | [Géographie](#lot-geo) | A7 | 4 / 10 | 40 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
@@ -161,7 +161,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **86 / 161** | **53 %** |
+| **V1 uniquement** | A0 | **87 / 161** | **54 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -1021,12 +1021,16 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-012
 
-- [ ] **Modéliser, nommer et évaluer un visage** · A5 · P0 · M · TODO
+- [x] **Modéliser, nommer et évaluer un visage** · A5 · P0 · M · DONE
   - Prérequis — [FAC-002](#fac-002)
   - Références — [REQ-FAC-001](../requirements/04-face-recognition/face-detection.md), [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-FAC-004](../requirements/04-face-recognition/person-management.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0014](../adr/0014-non-destructive-annotations.md)
   - Résultat attendu — Conserver par visage zone orientée, origine, score, qualité, empreinte optionnelle, statut et identité stable. Nommer deux zones indépendamment depuis la visionneuse, même sans empreinte. Protéger les liens historiques et actualiser la recherche par nom à chaque correction selon [ADR-0028](../adr/0028-face-retrieval.md). Vérifier que les suggestions sont absentes du plein texte et de l’export.
   - Recette — Régler taille, flou et confiance sur le lot de calibration de FAC-001. Vérifier au redémarrage les confirmations et la file de rapprochement à traiter dès disponibilité des empreintes. Garder toute zone non exploitable visible et nommable.
-  - Revue U06-AE — U02-A/C protège les liens historiques et attribue des identifiants aux zones. U02-V/Z vérifie la correction du plein texte et les exports JSON, CSV et XMP avec une proposition témoin. U06-AA à AD a calibré la qualité et vérifié en WebView deux zones nommées avant encodage, puis relues avec les mêmes identifiants et mesures. U06-O et U06-U/V couvrent la reprise du rapprochement après encodage ou ouverture du créneau. Le prérequis V1 FAC-002 reste ouvert. [Recettes et limites](plan-action-unique.md)
+  - Revue A0 sur main à `2afe09c` — FAC-002 validée (`86956eb`). Les migrations `11fa92f` et `94eb515` préservent les liens historiques et stabilisent les identifiants par cadre et révision. La suite Rust catalogue et Tauri (168 succès, `Integration-9bd2527c-c5ea-4971-b4f4-32ffba1c22c6.log`) vérifie la correction ciblée et l’actualisation du plein texte (`12d1da7`), ainsi que l’exclusion d’une suggestion non confirmée du plein texte et des exports JSON, CSV et XMP (`d64a7a6`).
+  - Recette WebView2 — Les deux cadres YuNet du JPEG orienté ont été nommés séparément avant encodage, avec relecture des confirmations et des mêmes identifiants et mesures après redémarrage (`2ca877b`, `6e38f39`, `Recette-9925d977-af38-4e42-a580-f7b7a946467c.log`). Petits côtés de 45,60 et 45,39 px, variances du laplacien de 569,84 et 516,83, confiances de 0,9471 et 0,9429. Le test Rust sur un cadre de 24 px et de variance nulle vérifie qu’il reste nommable. Le premier rejeu sur bureau interactif a échoué à l’entrée en plein écran au second passage. Le rejeu complet a réussi sur deux processus.
+  - Calibration — Les rejeux CK et CL sur copies et dégradations en mémoire (`Recette-26c15bce-2fbe-4375-9b67-efabed7b2d44.log`, `Recette-ad9f3808-6208-4b1b-bf5f-5e401ddfa281.log`) confirment les mesures U06-AA à AC. YuNet conserve une confiance minimale de 0,90. Le petit côté de 32 px et la variance de 20 ont été évalués comme seuils de filtre. Aucune proposition gagnée ou perdue sur ce corpus. Les mesures servent d’indicateurs de qualité selon ADR-0028.
+  - Rapprochement — Les deux recettes Rust ignorées par défaut ont réussi à côté du runtime YuNet/SFace avec les trois copies U04-A (`Recette-7f834dbf-9fca-4869-b7a2-1bf6c5ee0ee4.log`, `Recette-cea33473-8a1a-4e6d-9067-a3f17bcc4397.log`). Elles vérifient la reprise et la publication après encodage ou après ouverture du créneau. U06-V (`1692cf0`) couvre la liste « À vérifier » déjà ouverte.
+  - Reprise — Journaux sous `target/plan-unique/controles`. Manifestes FAC-001-B et U04-A identiques. Aucun original utilisé. Réservation libérée. Poursuivre les prérequis de FAC-004. La recette U06.3 garde sa propre session après FAC-006 et FAC-011. [Recettes et limites](plan-action-unique.md)
 
 ### FAC-013
 

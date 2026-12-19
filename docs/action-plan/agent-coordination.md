@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| FAC-012 | A0 | `2afe09c` | `.worktrees/fac-003` · fiche V1 et registre · copies FAC-001 en lecture | 2026-12-20 00:05 UTC | 12 000 partagés avec la vague | DONE · suite Rust, deux recettes de rapprochement, calibration et WebView2 rejoués sur main à `2afe09c`. Réservation libérée. |
 | FAC-003 | A0 | `7801745` | `.worktrees/fac-003` · fiche V1 et registre · copies U03 et U04 en lecture · RTX 3090 exclusive pour le rejeu | 2026-12-19 23:40 UTC | 12 000 | DONE · seuils CK, tests indépendants CL/CO, RTX 3090 et repli CPU, suites et recette Rust revue sur main. SFace retenu pour les propositions à confirmer. Réservation libérée. |
 | U11.2 | A0 | `7801745` | `PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-19 23:40 UTC | 12 000 partagés | REVIEW · `00ba92a` intégré, Chromium et build validés. Cible du clic natif en plein écran à confirmer. Worktree conservé, réservation libérée. |
 | U11.4 | A0 | `7801745` | `worker/distribution` | 2026-12-19 23:40 UTC | 12 000 partagés | REVIEW · `611c39e` intégré, release, NSIS et Python validés sur le poste. Recette Windows sans Python système en attente. Worktree conservé, réservation libérée. |
