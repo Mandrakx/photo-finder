@@ -85,4 +85,3 @@ if __name__ == "__main__":
     parser.add_argument("confirmation", type=Path)
     args = parser.parse_args()
     print(json.dumps(measure(Path(sys.executable).parent, args.calibration, args.confirmation), indent=2))
-
