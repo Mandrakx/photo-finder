@@ -3,8 +3,10 @@
 
 use image::imageops::{resize, FilterType};
 use image::DynamicImage;
+use source_access::SourceRef;
 
-use crate::decode::DecodeError;
+use crate::decode::{decode_original, DecodeError};
+use crate::PhotoFormat;
 
 /// Distance de Hamming au plus égale à ce seuil : candidat proche doublon.
 /// Provisoire : à mesurer sur un corpus autorisé (ADR-0021).
@@ -19,6 +21,12 @@ pub enum PerceptualHash {
 }
 
 impl PerceptualHash {
+    /// Ouvre la source en lecture seule et calcule le dHash des pixels orientés.
+    pub fn from_original(source: &SourceRef, format: PhotoFormat) -> Self {
+        let decoded = decode_original(source, format);
+        Self::from_decode(Some(decoded.as_ref().map_err(|error| *error)))
+    }
+
     /// `None` : décodage non tenté, donc empreinte absente.
     pub fn from_decode(decoded: Option<Result<&DynamicImage, DecodeError>>) -> Self {
         match decoded {
@@ -30,6 +38,7 @@ impl PerceptualHash {
 }
 
 /// dHash : niveaux de gris réduits à 9x8, un bit par comparaison horizontale.
+/// Les pixels doivent déjà être orientés pour l’affichage.
 pub fn dhash(image: &DynamicImage) -> u64 {
     let small = resize(&image.to_luma8(), 9, 8, FilterType::Triangle);
     let mut hash = 0u64;
