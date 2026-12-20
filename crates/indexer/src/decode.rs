@@ -134,16 +134,12 @@ fn decode(
         PhotoFormat::Tiff => ImageFormat::Tiff,
         PhotoFormat::Heic if format.matches_header(&bytes) => return heic::decode(&bytes, edge),
         PhotoFormat::Heic => return Err(DecodeError::InvalidImage),
-        // Aperçu intégré : lecture seule des octets déjà chargés, puis chemin JPEG habituel.
         PhotoFormat::Cr2
+        | PhotoFormat::Cr3
         | PhotoFormat::Nef
         | PhotoFormat::Arw
         | PhotoFormat::Dng
-        | PhotoFormat::Raf => {
-            bytes = raw::preview(&bytes)?;
-            ImageFormat::Jpeg
-        }
-        _ => return Err(DecodeError::Unsupported),
+        | PhotoFormat::Raf => return raw::decode(&bytes, format, edge),
     };
     let png_orientation = match codec {
         ImageFormat::Jpeg if !complete_jpeg(&bytes) => return Err(DecodeError::InvalidImage),
@@ -156,18 +152,26 @@ fn decode(
         _ => None,
     };
 
+    decode_image(&bytes, codec, png_orientation)
+}
+
+fn decode_image(
+    bytes: &[u8],
+    codec: ImageFormat,
+    orientation: Option<Orientation>,
+) -> Result<DynamicImage, DecodeError> {
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_DIMENSION);
     limits.max_image_height = Some(MAX_DIMENSION);
     limits.max_alloc = Some(PIXEL_BUDGET);
-    let mut reader = ImageReader::with_format(Cursor::new(&bytes), codec);
+    let mut reader = ImageReader::with_format(Cursor::new(bytes), codec);
     reader.limits(limits.clone());
     let mut decoder = reader.into_decoder()?;
     // Réserver la sortie et un second tampon pour les rotations à 90°.
     limits.reserve(decoder.total_bytes())?;
     limits.reserve(decoder.total_bytes())?;
     decoder.set_limits(limits)?;
-    let orientation = match png_orientation {
+    let orientation = match orientation {
         Some(value) => value,
         None => decoder.orientation()?,
     };

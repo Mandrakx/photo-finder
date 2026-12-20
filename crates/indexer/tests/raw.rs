@@ -5,8 +5,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{ExtendedColorType, ImageEncoder};
-use photo_finder_indexer::decode::{decode_original, DecodeError};
-use photo_finder_indexer::PhotoFormat;
+use photo_finder_indexer::decode::{decode_original, render_original, DecodeError, DisplaySize};
+use photo_finder_indexer::{ExactFingerprint, PhotoFormat};
 use source_access::{create_output, RootRegistry, SourceRef};
 
 fn fixture(files: &[(&str, &[u8])]) -> PathBuf {
@@ -84,7 +84,11 @@ fn open(files: &[(&str, &[u8])], name: &str) -> SourceRef {
 
 #[test]
 fn picks_the_largest_embedded_preview() {
-    let (small, large) = (jpeg(8, 4), jpeg(32, 16));
+    let (mut small, large) = (jpeg(8, 4), jpeg(32, 16));
+    // Un segment de commentaire rend le JPEG miniature plus lourd que le grand aperçu.
+    let comment = [0xff, 0xfe, 0x04, 0x02].into_iter().chain([b' '; 1024]);
+    small.splice(2..2, comment);
+    assert!(small.len() > large.len());
     let file = open(&[("a.nef", &raw(&small, Some(&large)))], "a.nef");
     let image = decode_original(&file, PhotoFormat::Nef).unwrap();
     assert_eq!((image.width(), image.height()), (32, 16));
@@ -95,6 +99,19 @@ fn falls_back_to_the_only_preview() {
     let file = open(&[("a.dng", &raw(&jpeg(8, 4), None))], "a.dng");
     let image = decode_original(&file, PhotoFormat::Dng).unwrap();
     assert_eq!((image.width(), image.height()), (8, 4));
+}
+
+#[test]
+fn rendered_preview_keeps_small_jpeg_when_raw_decoding_is_unavailable() {
+    let bytes = raw(&jpeg(32, 16), None);
+    let file = open(&[("a.dng", &bytes)], "a.dng");
+    let fingerprint = ExactFingerprint {
+        byte_size: bytes.len() as u64,
+        blake3: *blake3::hash(&bytes).as_bytes(),
+    };
+    let jpeg = render_original(&file, PhotoFormat::Dng, fingerprint, DisplaySize::Preview).unwrap();
+    let image = image::load_from_memory(&jpeg).unwrap();
+    assert_eq!((image.width(), image.height()), (32, 16));
 }
 
 #[test]
@@ -149,6 +166,7 @@ fn source_stays_byte_identical() {
     let dir = fixture(&[("r.nef", &bytes)]);
     let path = dir.join("r.nef");
     let before = fs::metadata(&path).unwrap().modified().unwrap();
+    let permissions = fs::metadata(&path).unwrap().permissions();
     decode_original(
         &SourceRef::from_path(path.clone()).unwrap(),
         PhotoFormat::Nef,
@@ -156,5 +174,6 @@ fn source_stays_byte_identical() {
     .unwrap();
     assert_eq!(fs::read(&path).unwrap(), bytes);
     assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), before);
+    assert_eq!(fs::metadata(&path).unwrap().permissions(), permissions);
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
 }
