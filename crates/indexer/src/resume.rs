@@ -108,6 +108,41 @@ impl ResumePoint {
     ) -> impl Iterator<Item = (usize, T)> {
         batches.into_iter().enumerate().skip(self.validated)
     }
+
+    /// Traite les lots en attente et rend le nombre validé pendant cet appel.
+    ///
+    /// Consulte `stop` avant chaque lot, entre deux points de reprise. Si
+    /// l'état du travail ne peut pas être lu, propage l'erreur avant de lancer
+    /// le lot. Un arrêt demandé en cours de traitement laisse le lot se terminer.
+    /// Un lot publié dont le point n'a pas été enregistré peut être retenté :
+    /// `process` doit publier ses résultats de façon idempotente.
+    pub fn process_batches<T>(
+        &mut self,
+        items: &[T],
+        batch_size: usize,
+        mut stop: impl FnMut() -> io::Result<bool>,
+        mut process: impl FnMut(&[T]) -> io::Result<()>,
+    ) -> io::Result<usize> {
+        let batches = items.chunks(batch_size.max(1));
+        let first = self.next_batch();
+        if first > batches.len() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Le point de reprise dépasse le nombre de lots.",
+            ));
+        }
+
+        let mut processed = 0;
+        for (index, batch) in batches.enumerate().skip(first) {
+            if stop()? {
+                break;
+            }
+            process(batch)?;
+            self.commit(index)?;
+            processed += 1;
+        }
+        Ok(processed)
+    }
 }
 
 /// Traite `items` par lots de `batch_size`, en reprenant après le dernier lot validé.
@@ -124,25 +159,7 @@ pub fn process_in_batches<T>(
     batch_size: usize,
     point: &mut ResumePoint,
     stop: impl Fn() -> bool,
-    mut process: impl FnMut(&[T]) -> io::Result<()>,
+    process: impl FnMut(&[T]) -> io::Result<()>,
 ) -> io::Result<usize> {
-    let batches = items.chunks(batch_size.max(1));
-    let first = point.next_batch();
-    if first > batches.len() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "Le point de reprise dépasse le nombre de lots.",
-        ));
-    }
-
-    let mut processed = 0;
-    for (index, batch) in batches.enumerate().skip(first) {
-        if stop() {
-            break;
-        }
-        process(batch)?;
-        point.commit(index)?;
-        processed += 1;
-    }
-    Ok(processed)
+    point.process_batches(items, batch_size, || Ok(stop()), process)
 }

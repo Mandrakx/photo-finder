@@ -79,6 +79,58 @@ fn persisted_pause_finishes_current_batch_and_resumes_without_replay() {
 }
 
 #[test]
+fn unavailable_pause_state_blocks_next_batch_until_reopened() {
+    let d = dir("pause-read-error");
+    let items = [0, 1, 2, 3, 4];
+    let mut seen = Vec::new();
+    {
+        let mut point = ResumePoint::try_open(&d, "job").unwrap();
+        let mut checks = 0;
+        let error = point
+            .process_batches(
+                &items,
+                2,
+                || {
+                    checks += 1;
+                    if checks == 2 {
+                        Err(io::Error::other("État de pause indisponible"))
+                    } else {
+                        Ok(false)
+                    }
+                },
+                |batch| {
+                    seen.extend_from_slice(batch);
+                    Ok(())
+                },
+            )
+            .unwrap_err();
+        assert_eq!(error.to_string(), "État de pause indisponible");
+        assert_eq!(checks, 2);
+        assert_eq!(point.next_batch(), 1);
+        assert_eq!(seen, [0, 1]);
+    }
+
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    assert_eq!(point.next_batch(), 1);
+    assert_eq!(
+        point
+            .process_batches(
+                &items,
+                2,
+                || Ok(false),
+                |batch| {
+                    seen.extend_from_slice(batch);
+                    Ok(())
+                },
+            )
+            .unwrap(),
+        2
+    );
+    assert_eq!(seen, items);
+    assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 3);
+}
+
+#[test]
 fn failed_batch_is_retried_without_replaying_the_previous_batch() {
     let d = dir("process-error");
     let items = [0, 1, 2, 3, 4];
