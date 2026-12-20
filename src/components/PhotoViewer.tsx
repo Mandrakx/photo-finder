@@ -461,6 +461,16 @@ function ViewerContents({
     target?.focus({ preventScroll: true });
   }
 
+  function guardContextMenuKeys(event: KeyboardEvent) {
+    if (!contextMenu || !source) return;
+    if (event.target instanceof Element && event.target.closest('.viewer-context-menu')) return;
+
+    // The host may move focus back to the photo or toolbar while the menu is open.
+    event.stopPropagation();
+    if (event.key === 'Tab') closeContextMenu();
+    else event.preventDefault();
+  }
+
   function useShortcut(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target instanceof HTMLElement && event.target.closest('.viewer-panel')) return;
@@ -479,7 +489,8 @@ function ViewerContents({
   }
 
   return (
-    <div className="viewer-layout" data-panel={panel !== null} onKeyDown={useShortcut}>
+    <div className="viewer-layout" data-panel={panel !== null}
+      onKeyDownCapture={guardContextMenuKeys} onKeyDown={useShortcut}>
       <header className="viewer-toolbar">
         <h2 id="viewer-title" className="min-w-0 break-words text-lg font-semibold">{photo.title}</h2>
         <div className="viewer-toolbar-actions">

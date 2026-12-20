@@ -171,6 +171,10 @@ test("VC-01 dans Chromium sans fenêtre", {
       await menu.waitFor();
       // Rejoue une remise du clavier à la zone photo après une perte de focus du menu.
       await stage.focus();
+      await page.keyboard.press("0");
+      assert.deepEqual(await photoState(), before, `${mode} : le menu ouvert intercepte la réinitialisation du zoom`);
+      await page.keyboard.press("ArrowRight");
+      assert.equal(await image.isVisible(), true, `${mode} : le menu ouvert intercepte le changement de photo`);
       await page.keyboard.press("Escape");
       await menu.waitFor({ state: "hidden" });
       assert.equal(await dialog.isVisible(), true);
@@ -202,6 +206,7 @@ test("VC-01 dans Chromium sans fenêtre", {
     // Une sortie gérée par l’hôte peut se produire sans événement clavier dans la page.
     const beforeHostExit = await photoState();
     await page.evaluate(() => document.exitFullscreen());
+    await page.setViewportSize({ width: 480, height: 500 });
     await menu.waitFor({ state: "hidden" });
     assert.equal(await dialog.isVisible(), true);
     assert.equal(await isFocused(stage), true);
@@ -211,7 +216,10 @@ test("VC-01 dans Chromium sans fenêtre", {
     assert.equal(afterHostExit.fullscreen, false);
     assert.equal(afterHostExit.source, beforeHostExit.source);
     assert.equal(afterHostExit.transform, beforeHostExit.transform);
+    assert.notDeepEqual(afterHostExit.viewport, beforeHostExit.viewport);
+    assert.notDeepEqual(afterHostExit.rect, beforeHostExit.rect);
     assert.equal(await page.getByRole("button", { name: /^Zoom 200 %/ }).isVisible(), true);
+    await page.setViewportSize({ width: 520, height: 540 });
 
     await page.keyboard.press("ContextMenu");
     await menu.waitFor();
