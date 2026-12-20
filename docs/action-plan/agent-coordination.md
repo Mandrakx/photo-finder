@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| FAC-004 | A0 | `c3bc932` | `.worktrees/fac-003`, branche `task/fac-004` · fiche V1, compteur et registre · copie U04 en lecture | 2026-12-20 00:47 UTC | 6 000 | DONE · suite intégrée et les deux recettes SFace natives réussies sur la base. Réservation libérée. |
 | AI-011 | A0 | `b27136a` | `.worktrees/fac-003`, branche `task/ai-011` · `src-tauri/src/library_tests.rs`, fiche V1, compteur et registre | 2026-12-20 00:25 UTC | 12 000 partagés | DONE · suite intégrée et recettes natives YuNet/CUDA validées en `092e78e`. Preuves et limites consignées dans AI-011. Réservation libérée. |
 | U11.2 | A0 | `b27136a` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 00:25 UTC | 12 000 partagés | REVIEW · `060fa9f` intégré. Chromium réussi, géométrie WebView2 à vérifier après Échap en plein écran. Worktree conservé, réservation libérée. |
 | U11.4 | A0 | `b27136a` | `worker/distribution` | 2026-12-20 00:25 UTC | 12 000 partagés | REVIEW · `bc6bc4d` intégré. Paquet, installation locale et transport Rust validés. Rejeu sur VM sans Python système en attente. Worktree conservé, réservation libérée. |

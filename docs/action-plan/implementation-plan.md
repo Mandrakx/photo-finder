@@ -153,7 +153,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Infrastructure IA](#lot-ai) | A3 | 10 / 11 | 91 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 5 / 12 | 42 % |
-| [Visages](#lot-fac) | A5 | 3 / 13 | 23 % |
+| [Visages](#lot-fac) | A5 | 4 / 13 | 31 % |
 | [Objets et scènes](#lot-obj) | A6 | 4 / 8 | 50 % |
 | [Géographie](#lot-geo) | A7 | 4 / 10 | 40 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
@@ -161,7 +161,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **88 / 161** | **55 %** |
+| **V1 uniquement** | A0 | **89 / 161** | **55 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -941,12 +941,15 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-004
 
-- [ ] **Encoder chaque visage** · A5 · P0 · M · TODO
+- [x] **Encoder chaque visage** · A5 · P0 · M · DONE
   - Prérequis — [FAC-003](#fac-003), [FAC-012](#fac-012), [CAT-007](#cat-007), [AI-011](#ai-011)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — Relier chaque empreinte à sa zone, sa révision, ses poids et son prétraitement. Une analyse interrompue reprend sans doublon. Vérifier un groupe dépassant 64 Kio de résultats sans perte de visage ni dépassement de trame du worker.
   - Revue U06-AE — U04-B à F vérifie la reprise par cadre et génération. Sur trois visages, arrêt à 1/3 puis arrivée à 3/3 après réouverture (`a40ffd1`). La recette de groupe dont les résultats SFace cumulés dépassent 64 Kio reste à produire.
   - Recette U06-AF (`288a9b4`) — 48 zones de test sur une copie, 131 904 octets cumulés. Après fermeture à 1/48 et reprise, une empreinte courante par identifiant. [Preuves sous U06](plan-action-unique.md).
+  - Validation A0 sur main à `c3bc932` — FAC-003, FAC-012, CAT-007 et AI-011 sont DONE. La publication catalogue lie l’empreinte à l’identifiant du cadre de la révision courante et à la génération YuNet 2023mar / SFace 2021dec, qui identifie les poids par SHA-256 et le prétraitement `opencv-alignCrop-bgr-v1`. Les cadres sans vecteur restent annotables selon la validation FAC-012.
+  - Rejeu natif Windows CPU — Les deux recettes ignorées ont réussi avec le binaire compilé sur `c3bc932`. Sur trois visages détectés, reprise de 1/3 à 3/3. Sur 48 zones de test à repères identiques, reprise de 1/48 à 48/48, exactement une empreinte de 512 octets par identifiant de la génération courante après réouverture. 48 trames de 2 748 octets, soit 131 904 octets cumulés et une taille individuelle inférieure à 64 Kio. Manifeste de la copie isolée identique, aucun original utilisé.
+  - Vérifications et reprise — Suite Tauri/catalogue, 168 succès et 56 ignorés par défaut. Journaux sous `target/plan-unique/controles` : `Integration-97a1a192-75e8-420d-b168-dd87f22ce122.log` et `Recette-8899ee38-4a4a-4d38-b21d-8f4a11f3f1bc.log`. Encodage et instrumentation déjà intégrés, aucun changement produit requis. FAC-005 devient disponible. La recette U06.3 garde sa propre session après FAC-006 et FAC-011. Réservation libérée.
 
 ### FAC-005
 
