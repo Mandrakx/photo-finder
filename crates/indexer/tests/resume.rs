@@ -161,7 +161,10 @@ fn failed_checkpoint_rename_preserves_last_validated_batch() {
     let d = dir("rename-error");
     let checkpoint = d.join("indexing-resume.json");
     let temporary = d.join("indexing-resume.json.tmp");
-    let mut point = ResumePoint::open(&d, "job");
+    let items = [0, 1, 2, 3, 4];
+    let mut attempted = Vec::new();
+    let mut reported = Vec::new();
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
     point.commit(0).unwrap();
     let previous = fs::read(&checkpoint).unwrap();
 
@@ -171,17 +174,48 @@ fn failed_checkpoint_rename_preserves_last_validated_batch() {
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
         .open(&checkpoint)
         .unwrap();
-    assert!(point.commit(1).is_err());
+    assert!(point
+        .process_batches_with_progress(
+            &items,
+            2,
+            || Ok(false),
+            |batch| {
+                attempted.push(batch[0]);
+                Ok(())
+            },
+            |_| panic!("Progression publiée sans point de reprise"),
+        )
+        .is_err());
+    assert_eq!(attempted, [2]);
     assert!(temporary.is_file());
     assert_eq!(fs::read(&checkpoint).unwrap(), previous);
     assert_eq!(point.next_batch(), 1);
-    assert_eq!(ResumePoint::open(&d, "job").next_batch(), 1);
+    assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 1);
 
     drop(reader);
-    let mut point = ResumePoint::open(&d, "job");
-    let pending = point.pending(["validé", "à reprendre"]).collect::<Vec<_>>();
-    assert_eq!(pending, [(1, "à reprendre")]);
-    point.commit(pending[0].0).unwrap();
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    assert_eq!(
+        point
+            .process_batches_with_progress(
+                &items,
+                2,
+                || Ok(false),
+                |batch| {
+                    attempted.push(batch[0]);
+                    Ok(())
+                },
+                |validated| {
+                    let persisted = ResumePoint::try_open(&d, "job")?;
+                    assert_eq!(persisted.next_batch(), validated);
+                    reported.push(persisted.validated_items(items.len(), 2)?);
+                    Ok(())
+                },
+            )
+            .unwrap(),
+        2
+    );
+    assert_eq!(attempted, [2, 2, 4]);
+    assert_eq!(reported, [4, 5]);
     assert!(!temporary.exists());
-    assert_eq!(ResumePoint::open(&d, "job").next_batch(), 2);
+    assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 3);
 }
