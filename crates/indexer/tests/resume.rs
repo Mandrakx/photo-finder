@@ -36,6 +36,23 @@ fn no_point_starts_from_zero() {
 }
 
 #[test]
+fn validated_items_checks_plan_bounds_and_caps_partial_batch() {
+    let d = dir("validated-items");
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    assert_eq!(point.validated_items(0, 2).unwrap(), 0);
+    point.commit(0).unwrap();
+    assert_eq!(point.validated_items(5, 0).unwrap(), 1);
+    point.commit(1).unwrap();
+
+    let point = ResumePoint::try_open(&d, "job").unwrap();
+    assert_eq!(point.validated_items(3, 2).unwrap(), 3);
+    assert_eq!(
+        point.validated_items(2, 2).unwrap_err().kind(),
+        io::ErrorKind::InvalidInput
+    );
+}
+
+#[test]
 fn corrupt_point_restarts_from_zero() {
     let d = dir("corrupt");
     run(&d, 2);

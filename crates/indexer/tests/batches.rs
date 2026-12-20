@@ -162,6 +162,7 @@ fn failed_progress_notification_preserves_checkpoint_and_skips_validated_batch()
 
     let mut point = ResumePoint::try_open(&d, "job").unwrap();
     assert_eq!(point.next_batch(), 1);
+    assert_eq!(point.validated_items(items.len(), 2).unwrap(), 2);
     let count = point
         .process_batches_with_progress(
             &items,
@@ -181,6 +182,52 @@ fn failed_progress_notification_preserves_checkpoint_and_skips_validated_batch()
     assert_eq!(count, 2);
     assert_eq!(processed, items);
     assert_eq!(reported, [1, 2, 3]);
+}
+
+#[test]
+fn terminal_progress_is_recoverable_after_notification_failure() {
+    let d = dir("terminal-progress-error");
+    let items = [0, 1, 2, 3, 4];
+    let mut processed = Vec::new();
+    {
+        let mut point = ResumePoint::try_open(&d, "job").unwrap();
+        let error = point
+            .process_batches_with_progress(
+                &items,
+                2,
+                || Ok(false),
+                |batch| {
+                    processed.extend_from_slice(batch);
+                    Ok(())
+                },
+                |validated| {
+                    if validated == 3 {
+                        Err(io::Error::other("Suivi final indisponible"))
+                    } else {
+                        Ok(())
+                    }
+                },
+            )
+            .unwrap_err();
+        assert_eq!(error.to_string(), "Suivi final indisponible");
+    }
+
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    assert_eq!(processed, items);
+    assert_eq!(point.next_batch(), 3);
+    assert_eq!(point.validated_items(items.len(), 2).unwrap(), items.len());
+    assert_eq!(
+        point
+            .process_batches_with_progress(
+                &items,
+                2,
+                || panic!("Arrêt consulté après le dernier lot"),
+                |_| panic!("Lot validé rejoué"),
+                |_| panic!("Notification dupliquée"),
+            )
+            .unwrap(),
+        0
+    );
 }
 
 #[test]

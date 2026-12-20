@@ -74,6 +74,23 @@ impl ResumePoint {
         self.validated
     }
 
+    /// Nombre d'éléments couverts par le point de reprise pour le plan du travail.
+    ///
+    /// Utile pour reconstruire le suivi après réouverture, y compris si le
+    /// dernier lot est partiel. Le résultat couvre tous les éléments des lots
+    /// validés ; l'appelant conserve la répartition des réussites et échecs.
+    /// Le total et la taille de lot doivent provenir du même plan qu'à l'origine.
+    pub fn validated_items(&self, total_items: usize, batch_size: usize) -> io::Result<usize> {
+        let batch_size = batch_size.max(1);
+        if self.validated > total_items.div_ceil(batch_size) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Le point de reprise dépasse le nombre de lots.",
+            ));
+        }
+        Ok(self.validated.saturating_mul(batch_size).min(total_items))
+    }
+
     /// Valide le prochain lot après publication de ses résultats.
     ///
     /// Une validation répétée laisse le point intact. Un saut est refusé pour
@@ -132,7 +149,8 @@ impl ResumePoint {
     /// y compris ceux validés avant cet appel. Il n'est appelé ni pour les
     /// lots sautés ni pour un lot dont la validation échoue. Si la notification
     /// échoue, l'erreur stoppe la boucle mais le point déjà enregistré reste
-    /// acquis. L'appelant peut relire `next_batch` pour rattraper le suivi.
+    /// acquis. L'appelant peut relire `next_batch` ou `validated_items` pour
+    /// rattraper le suivi, même si aucun lot ne reste à traiter.
     pub fn process_batches_with_progress<T>(
         &mut self,
         items: &[T],
@@ -141,17 +159,12 @@ impl ResumePoint {
         mut process: impl FnMut(&[T]) -> io::Result<()>,
         mut on_validated: impl FnMut(usize) -> io::Result<()>,
     ) -> io::Result<usize> {
-        let batches = items.chunks(batch_size.max(1));
+        let offset = self.validated_items(items.len(), batch_size)?;
+        let batches = items[offset..].chunks(batch_size.max(1));
         let first = self.next_batch();
-        if first > batches.len() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Le point de reprise dépasse le nombre de lots.",
-            ));
-        }
 
         let mut processed = 0;
-        for (index, batch) in batches.enumerate().skip(first) {
+        for (index, batch) in (first..).zip(batches) {
             if stop()? {
                 break;
             }
