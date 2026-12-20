@@ -131,6 +131,59 @@ fn unavailable_pause_state_blocks_next_batch_until_reopened() {
 }
 
 #[test]
+fn failed_progress_notification_preserves_checkpoint_and_skips_validated_batch() {
+    let d = dir("progress-error");
+    let items = [0, 1, 2, 3, 4];
+    let mut processed = Vec::new();
+    let mut reported = Vec::new();
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+
+    let error = point
+        .process_batches_with_progress(
+            &items,
+            2,
+            || Ok(false),
+            |batch| {
+                processed.extend_from_slice(batch);
+                Ok(())
+            },
+            |validated| {
+                assert_eq!(ResumePoint::try_open(&d, "job")?.next_batch(), validated);
+                reported.push(validated);
+                Err(io::Error::other("Suivi indisponible"))
+            },
+        )
+        .unwrap_err();
+    assert_eq!(error.to_string(), "Suivi indisponible");
+    assert_eq!(point.next_batch(), 1);
+    assert_eq!(processed, [0, 1]);
+    assert_eq!(reported, [1]);
+    drop(point);
+
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    assert_eq!(point.next_batch(), 1);
+    let count = point
+        .process_batches_with_progress(
+            &items,
+            2,
+            || Ok(false),
+            |batch| {
+                processed.extend_from_slice(batch);
+                Ok(())
+            },
+            |validated| {
+                assert_eq!(ResumePoint::try_open(&d, "job")?.next_batch(), validated);
+                reported.push(validated);
+                Ok(())
+            },
+        )
+        .unwrap();
+    assert_eq!(count, 2);
+    assert_eq!(processed, items);
+    assert_eq!(reported, [1, 2, 3]);
+}
+
+#[test]
 fn failed_batch_is_retried_without_replaying_the_previous_batch() {
     let d = dir("process-error");
     let items = [0, 1, 2, 3, 4];
@@ -292,11 +345,11 @@ fn published_batch_without_checkpoint_is_the_first_retried() {
     let mut attempts = Vec::new();
 
     let mut point = ResumePoint::try_open(&d, "job").unwrap();
-    let result = process_in_batches(
+    let mut reported = Vec::new();
+    let result = point.process_batches_with_progress(
         &items,
         2,
-        &mut point,
-        || false,
+        || Ok(false),
         |batch| {
             attempts.push(batch[0]);
             publish_batch(&mut db, batch);
@@ -305,9 +358,14 @@ fn published_batch_without_checkpoint_is_the_first_retried() {
             }
             Ok(())
         },
+        |validated| {
+            reported.push(validated);
+            Ok(())
+        },
     );
     assert!(result.is_err());
     assert_eq!(attempts, [0, 2]);
+    assert_eq!(reported, [1]);
     assert_eq!(point.next_batch(), 1);
     drop(point);
     drop(db);

@@ -120,8 +120,26 @@ impl ResumePoint {
         &mut self,
         items: &[T],
         batch_size: usize,
+        stop: impl FnMut() -> io::Result<bool>,
+        process: impl FnMut(&[T]) -> io::Result<()>,
+    ) -> io::Result<usize> {
+        self.process_batches_with_progress(items, batch_size, stop, process, |_| Ok(()))
+    }
+
+    /// Variante avec notification après enregistrement du point de reprise.
+    ///
+    /// `on_validated` reçoit le nombre total de lots validés pour ce travail,
+    /// y compris ceux validés avant cet appel. Il n'est appelé ni pour les
+    /// lots sautés ni pour un lot dont la validation échoue. Si la notification
+    /// échoue, l'erreur stoppe la boucle mais le point déjà enregistré reste
+    /// acquis. L'appelant peut relire `next_batch` pour rattraper le suivi.
+    pub fn process_batches_with_progress<T>(
+        &mut self,
+        items: &[T],
+        batch_size: usize,
         mut stop: impl FnMut() -> io::Result<bool>,
         mut process: impl FnMut(&[T]) -> io::Result<()>,
+        mut on_validated: impl FnMut(usize) -> io::Result<()>,
     ) -> io::Result<usize> {
         let batches = items.chunks(batch_size.max(1));
         let first = self.next_batch();
@@ -139,6 +157,7 @@ impl ResumePoint {
             }
             process(batch)?;
             self.commit(index)?;
+            on_validated(self.next_batch())?;
             processed += 1;
         }
         Ok(processed)
