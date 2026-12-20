@@ -160,6 +160,31 @@ test("VC-01 dans Chromium sans fenêtre", {
       assert.equal(await image.isVisible(), true);
       assert.deepEqual(await photoState(), before, `${mode} : Échap conserve le cadrage`);
 
+      // Laisser Chromium traduire le raccourci en contextmenu sans livrer le keydown à React.
+      for (const shortcut of ["ContextMenu", "Shift+F10"]) {
+        await stage.focus();
+        await page.evaluate(() => {
+          function skipShortcut(event) {
+            if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+            event.stopPropagation();
+            document.removeEventListener("keydown", skipShortcut, true);
+          }
+          document.addEventListener("keydown", skipShortcut, true);
+        });
+        await page.keyboard.press(shortcut);
+        assert.equal(await menu.isVisible(), true, `${mode} : contextmenu natif après ${shortcut}`);
+        assert.equal(await isFocused(menu.getByRole("menuitem").first()), true);
+        const box = await menu.boundingBox();
+        const [left, top] = points[0];
+        assert.ok(Math.abs(box.x - Math.max(8, Math.min(left - 1, width - box.width - 8))) < 2 &&
+          Math.abs(box.y - Math.max(8, Math.min(top - 1, height - box.height - 8))) < 2,
+          `${mode} : ${shortcut} ancre le menu au coin visible de la photo`);
+        await page.keyboard.press("Escape");
+        await menu.waitFor({ state: "hidden" });
+        assert.equal(await isFocused(stage), true);
+        assert.deepEqual(await photoState(), before, `${mode} : ${shortcut} puis Échap conserve le cadrage`);
+      }
+
       await page.keyboard.press("Shift+F10");
       await menu.waitFor();
       await page.keyboard.down("Escape");

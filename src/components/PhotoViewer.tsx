@@ -468,6 +468,20 @@ function ViewerContents({
     target?.focus({ preventScroll: true });
   }
 
+  function openContextMenuAtTrigger(trigger: HTMLElement) {
+    const frame = stage.current;
+    const anchor = trigger === frame ? image.current : trigger;
+    if (!frame || !anchor) return false;
+    const bounds = anchor.getBoundingClientRect();
+    const frameBounds = frame.getBoundingClientRect();
+    setContextMenu({
+      x: Math.max(0, bounds.left, frameBounds.left),
+      y: Math.max(0, bounds.top, frameBounds.top),
+      trigger,
+    });
+    return true;
+  }
+
   function guardContextMenuKeys(event: KeyboardEvent) {
     if (!contextMenu || !source) return;
     if (event.target instanceof Element && event.target.closest('.viewer-context-menu')) return;
@@ -533,6 +547,13 @@ function ViewerContents({
         data-pannable={!drawing && zoom > 1 && source !== null}
         onContextMenu={(event) => {
           const face = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.viewer-face-region') : null;
+          const trigger = face ?? event.currentTarget;
+          // Chromium can deliver Menu or Shift+F10 as a contextmenu with no changed button.
+          if (event.button === -1 && document.activeElement === trigger &&
+            (face || event.target === trigger)) {
+            if (openContextMenuAtTrigger(trigger)) event.preventDefault();
+            return;
+          }
           if (event.target !== image.current && !face) {
             const photoImage = image.current;
             if (event.target !== event.currentTarget || !photoImage?.naturalWidth) return;
@@ -547,20 +568,12 @@ function ViewerContents({
               clientY >= Math.min(photoBounds.bottom, stageBounds.bottom)) return;
           }
           event.preventDefault();
-          setContextMenu({ x: event.clientX, y: event.clientY, trigger: face ?? event.currentTarget });
+          setContextMenu({ x: event.clientX, y: event.clientY, trigger });
         }}
         onKeyDown={(event) => {
           if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
           const trigger = event.target instanceof HTMLButtonElement ? event.target : event.currentTarget;
-          const rect = (trigger === event.currentTarget ? image.current : trigger)?.getBoundingClientRect();
-          if (!rect) return;
-          event.preventDefault();
-          const frame = event.currentTarget.getBoundingClientRect();
-          setContextMenu({
-            x: Math.max(0, rect.left, frame.left),
-            y: Math.max(0, rect.top, frame.top),
-            trigger,
-          });
+          if (openContextMenuAtTrigger(trigger)) event.preventDefault();
         }}
         onPointerDown={(event) => {
           if (drawing) {
