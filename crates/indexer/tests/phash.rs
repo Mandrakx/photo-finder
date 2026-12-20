@@ -128,6 +128,7 @@ fn resized_and_jpeg_copies_stay_within_threshold() {
             panic!("{name} : {actual:?}");
         };
         let distance = hamming_distance(reference, hash);
+        eprintln!("{name} : distance de Hamming {distance}");
         assert!(
             distance <= CANDIDATE_MAX_DISTANCE,
             "{name} : distance {distance}"
@@ -256,9 +257,18 @@ fn derived_storage_rebuilds_computed_hashes_and_has_no_row_for_other_states() {
     for (name, bytes, _) in &samples {
         fs::write(fixtures.join(name), bytes).unwrap();
     }
+    let content_ids = samples.each_ref().map(|(_, bytes, _)| {
+        // Identifiant stable de recette, indépendant du nom du fichier.
+        blake3::hash(bytes).to_hex().to_string()
+    });
+    let source_metadata = samples
+        .each_ref()
+        .map(|(name, _, _)| fs::metadata(fixtures.join(name)).unwrap());
 
     let database = DerivedDatabase::PerceptualHashes;
     let version = "dhash64-u11.23-recette";
+    let previous_version = "dhash64-u11.23-temoin";
+    let previous_bytes = [0xA5; 8];
     let profile = recipe_profile();
     let registry = RootRegistry::new(&[&profile], &[&fixtures]).unwrap();
     let root = registry.application_root(&profile).unwrap();
@@ -272,7 +282,7 @@ fn derived_storage_rebuilds_computed_hashes_and_has_no_row_for_other_states() {
         assert_eq!(
             database
                 .rebuild_missing(&root, |rows| {
-                    for (name, _, expected) in &samples {
+                    for ((name, _, expected), content_id) in samples.iter().zip(&content_ids) {
                         let actual = if *expected == PerceptualHash::Absent {
                             PerceptualHash::from_decode(None)
                         } else {
@@ -280,7 +290,8 @@ fn derived_storage_rebuilds_computed_hashes_and_has_no_row_for_other_states() {
                         };
                         assert_eq!(actual, *expected, "{name}");
                         if let PerceptualHash::Computed(hash) = actual {
-                            rows.insert_fingerprint(name, version, &hash.to_be_bytes())?;
+                            rows.insert_fingerprint(content_id, version, &hash.to_be_bytes())?;
+                            rows.insert_fingerprint(content_id, previous_version, &previous_bytes)?;
                         }
                     }
                     Ok(())
@@ -292,22 +303,43 @@ fn derived_storage_rebuilds_computed_hashes_and_has_no_row_for_other_states() {
         let mut reader =
             Connection::open_with_flags(&database_path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
         let snapshot = database.read_snapshot(&mut reader).unwrap();
-        for (name, _, expected) in &samples {
-            let stored: Option<Vec<u8>> = snapshot
-                .query_row(
-                    "SELECT fingerprint FROM perceptual_hashes
+        let mut lookup = snapshot
+            .prepare(
+                "SELECT fingerprint FROM perceptual_hashes
                      WHERE content_id = ?1 AND algorithm_version = ?2",
-                    [*name, version],
-                    |row| row.get(0),
-                )
-                .optional()
-                .unwrap();
+            )
+            .unwrap();
+        for ((name, _, expected), content_id) in samples.iter().zip(&content_ids) {
             // Le schéma actuel ne stocke que les empreintes calculées.
-            let expected_bytes = match expected {
-                PerceptualHash::Computed(hash) => Some(hash.to_be_bytes().to_vec()),
-                PerceptualHash::DecodeFailed(_) | PerceptualHash::Absent => None,
+            let (current, previous) = match expected {
+                PerceptualHash::Computed(hash) => (Some(hash.to_be_bytes()), Some(previous_bytes)),
+                PerceptualHash::DecodeFailed(_) | PerceptualHash::Absent => (None, None),
             };
-            assert_eq!(stored, expected_bytes, "{name}, passage {pass}");
+            for (version, expected_bytes) in [(version, current), (previous_version, previous)] {
+                let stored: Option<Vec<u8>> = lookup
+                    .query_row([content_id.as_str(), version], |row| row.get(0))
+                    .optional()
+                    .unwrap();
+                assert_eq!(
+                    stored.as_deref(),
+                    expected_bytes.as_ref().map(|bytes| bytes.as_slice()),
+                    "{name}, version {version}, passage {pass}"
+                );
+            }
         }
     }
+
+    for ((name, bytes, _), before) in samples.iter().zip(source_metadata) {
+        let path = fixtures.join(name);
+        let after = fs::metadata(&path).unwrap();
+        assert_eq!(fs::read(path).unwrap(), *bytes, "{name}");
+        assert_eq!(after.len(), before.len(), "{name}");
+        assert_eq!(
+            after.modified().unwrap(),
+            before.modified().unwrap(),
+            "{name}"
+        );
+        assert_eq!(after.permissions(), before.permissions(), "{name}");
+    }
+    assert_eq!(fs::read_dir(fixtures).unwrap().count(), samples.len());
 }
