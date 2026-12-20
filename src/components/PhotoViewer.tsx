@@ -510,9 +510,13 @@ function ViewerContents({
     const face = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.viewer-face-region') : null;
     const trigger = face ?? frame;
     // Chromium can deliver Menu or Shift+F10 as a contextmenu with no changed button.
-    if (event.button === -1 && document.activeElement === trigger &&
-      (face || event.target === frame)) {
-      if (openContextMenuAtTrigger(trigger)) event.preventDefault();
+    if (event.button === -1) {
+      if (!face && event.target !== frame && event.target !== event.currentTarget) return;
+      const focused = document.activeElement;
+      if (!(focused instanceof HTMLElement)) return;
+      const focusedFace = focused instanceof HTMLButtonElement && frame.contains(focused) &&
+        focused.matches('.viewer-face-region');
+      if ((focused === frame || focusedFace) && openContextMenuAtTrigger(focused)) event.preventDefault();
       return;
     }
 

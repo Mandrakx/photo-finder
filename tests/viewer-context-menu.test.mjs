@@ -87,7 +87,14 @@ test("VC-01 dans Chromium sans fenêtre", {
     const image = page.getByRole("img", { name: "Photo synthétique A" });
     await image.evaluate(element => element.decode());
     const fullscreen = page.getByRole("button", { name: "Plein écran", exact: true });
+    const layout = page.locator(".viewer-layout");
     const isFocused = (locator) => locator.evaluate(element => element === document.activeElement);
+    const sendKeyboardContextMenu = (target) => target.evaluate(element => {
+      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      // Reproduit la valeur exposée par Chromium pour un contextmenu issu du clavier.
+      Object.defineProperty(event, "button", { value: -1 });
+      return !element.dispatchEvent(event);
+    });
     const photoState = () => image.evaluate(element => ({
       source: element.currentSrc,
       transform: getComputedStyle(element).transform,
@@ -168,7 +175,7 @@ test("VC-01 dans Chromium sans fenêtre", {
 
       // Rejoue un clic central remis à un conteneur plutôt qu’à l’image.
       const [x, y] = points.at(-1);
-      for (const target of [stage, page.locator(".viewer-layout")]) {
+      for (const target of [stage, layout]) {
         const handled = await target.evaluate((element, [clientX, clientY]) => !element.dispatchEvent(
           new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX, clientY }),
         ), [x, y]);
@@ -180,11 +187,23 @@ test("VC-01 dans Chromium sans fenêtre", {
         assert.deepEqual(await photoState(), before, `${mode} : Échap conserve le cadrage`);
       }
 
-      const handledOutside = await page.locator(".viewer-layout").evaluate(element => !element.dispatchEvent(
+      const handledOutside = await layout.evaluate(element => !element.dispatchEvent(
         new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 2, clientY: 2 }),
       ));
       assert.equal(handledOutside, false, `${mode} : le conteneur doit laisser passer le clic hors photo`);
       assert.equal(await menu.count(), 0);
+
+      await next.focus();
+      assert.equal(await sendKeyboardContextMenu(layout), false, `${mode} : le raccourci hors photo reste disponible`);
+      assert.equal(await menu.count(), 0);
+      await stage.focus();
+      assert.equal(await sendKeyboardContextMenu(layout), true, `${mode} : le conteneur relaie le raccourci de la photo`);
+      await menu.waitFor();
+      assert.equal(await isFocused(menu.getByRole("menuitem").first()), true);
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "hidden" });
+      assert.equal(await isFocused(stage), true);
+      assert.deepEqual(await photoState(), before, `${mode} : le raccourci relayé conserve le cadrage`);
 
       // Laisser Chromium traduire le raccourci en contextmenu sans livrer le keydown à React.
       for (const shortcut of ["ContextMenu", "Shift+F10"]) {
@@ -351,6 +370,13 @@ test("VC-01 dans Chromium sans fenêtre", {
     await menu.waitFor({ state: "hidden" });
     assert.equal(await isFocused(face), true, "Échap doit rendre le focus au cadre invoqué au clavier.");
     assert.equal(await face.getAttribute("aria-pressed"), "false");
+
+    assert.equal(await sendKeyboardContextMenu(layout), true, "Le conteneur doit relayer le raccourci du visage actif.");
+    await menu.waitFor();
+    assert.deepEqual(await menu.boundingBox(), anchoredMenu);
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(await isFocused(face), true);
 
     await face.click({ button: "right" });
     await menu.waitFor();
