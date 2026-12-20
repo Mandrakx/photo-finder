@@ -209,8 +209,12 @@ impl<'a> Tiff<'a> {
                 _ => {}
             }
         }
-        if let Some((at, len)) = jpeg_at.zip(jpeg_len) {
-            found.extend(declared_jpeg(self.bytes, at, len));
+        match (jpeg_at, jpeg_len) {
+            (Some(at), Some(len)) => found.extend(declared_jpeg(self.bytes, at, len)),
+            (Some(value), None) | (None, Some(value)) if value != 0 => {
+                found.push(Err(DecodeError::InvalidImage));
+            }
+            _ => {}
         }
         // Une bande TIFF peut contenir des pixels RAW sans aperçu JPEG.
         if let Some((at, len)) = strip_at.zip(strip_len).filter(|&(at, len)| {
@@ -297,5 +301,19 @@ mod tests {
             })
             .unwrap_err();
         assert_eq!(error, DecodeError::InvalidImage);
+    }
+
+    #[test]
+    fn incomplete_tiff_preview_still_tries_raw_decoding() {
+        // IFD0 : offset JPEG renseigné, champ de longueur absent.
+        let bytes = b"II*\0\x08\0\0\0\x01\0\x01\x02\x04\0\x01\0\0\0\x1a\0\0\0\0\0\0\0";
+        let image = decode_with_fallback(bytes, PhotoFormat::Nef, Some(64), |raw, format, edge| {
+            assert_eq!(raw, bytes);
+            assert_eq!(format, PhotoFormat::Nef);
+            assert_eq!(edge, Some(64));
+            Ok(DynamicImage::new_rgb8(64, 32))
+        })
+        .unwrap();
+        assert_eq!((image.width(), image.height()), (64, 32));
     }
 }

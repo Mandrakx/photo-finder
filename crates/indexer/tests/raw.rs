@@ -201,14 +201,57 @@ fn truncated_preview_is_not_used_and_never_panics() {
     let file = open(&[("t.nef", cut)], "t.nef");
     let image = decode_original(&file, PhotoFormat::Nef).unwrap();
     assert_eq!(image.width(), 8);
-    // Coupé avant la fin de l’IFD0 : modèle non pris en charge, pas de panique.
-    for len in [3, 12, 20, 40] {
+    // Coupé avant toute déclaration d’aperçu : format indisponible.
+    for len in [3, 12, 20] {
         let file = open(&[("t.nef", &whole[..len])], "t.nef");
         assert_eq!(
             decode_original(&file, PhotoFormat::Nef).unwrap_err(),
             DecodeError::Unsupported
         );
     }
+}
+
+#[test]
+fn incomplete_tiff_preview_declaration_is_reported_at_each_entry_point() {
+    let jpeg = jpeg(32, 16);
+    let mut truncated = raw(&jpeg, None);
+    truncated.truncate(40); // La valeur de JPEGInterchangeFormatLength manque.
+
+    let offset_only = [(0x0201, 26)];
+    let length_only = [(0x0202, jpeg.len() as u32)];
+    for (name, entries) in [
+        ("offset-only.nef", offset_only),
+        ("length-only.nef", length_only),
+    ] {
+        let mut bytes = b"II*\0\x08\0\0\0".to_vec();
+        bytes.extend(ifd(&entries, 0));
+        bytes.extend(&jpeg);
+        assert_invalid_preview(name, &bytes);
+    }
+    assert_invalid_preview("truncated-ifd.nef", &truncated);
+}
+
+fn assert_invalid_preview(name: &str, bytes: &[u8]) {
+    let file = open(&[(name, bytes)], name);
+    let fingerprint = ExactFingerprint {
+        byte_size: bytes.len() as u64,
+        blake3: *blake3::hash(bytes).as_bytes(),
+    };
+    assert_eq!(
+        decode_original(&file, PhotoFormat::Nef).unwrap_err(),
+        DecodeError::InvalidImage,
+        "{name}"
+    );
+    assert_eq!(
+        thumbnail_original(&file, PhotoFormat::Nef, fingerprint),
+        Err(DecodeError::InvalidImage),
+        "{name}"
+    );
+    assert_eq!(
+        render_original(&file, PhotoFormat::Nef, fingerprint, DisplaySize::Preview),
+        Err(DecodeError::InvalidImage),
+        "{name}"
+    );
 }
 
 #[test]
@@ -267,20 +310,6 @@ fn incomplete_embedded_jpeg_is_reported_when_raw_decoding_is_unavailable() {
             &truncated_container[..preview_offset + 1],
         ),
     ] {
-        let file = open(&[(name, bytes)], name);
-        assert_eq!(
-            decode_original(&file, PhotoFormat::Nef).unwrap_err(),
-            DecodeError::InvalidImage,
-            "{name}"
-        );
-        let fingerprint = ExactFingerprint {
-            byte_size: bytes.len() as u64,
-            blake3: *blake3::hash(bytes).as_bytes(),
-        };
-        assert_eq!(
-            thumbnail_original(&file, PhotoFormat::Nef, fingerprint),
-            Err(DecodeError::InvalidImage),
-            "{name}"
-        );
+        assert_invalid_preview(name, bytes);
     }
 }
