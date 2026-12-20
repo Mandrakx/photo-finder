@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| AI-011 | A0 | `b27136a` | `.worktrees/fac-003`, branche `task/ai-011` · `src-tauri/src/library_tests.rs`, fiche V1, compteur et registre | 2026-12-20 00:25 UTC | 12 000 partagés | DONE · suite intégrée et recettes natives YuNet/CUDA validées en `092e78e`. Preuves et limites consignées dans AI-011. Réservation libérée. |
 | FAC-012 | A0 | `2afe09c` | `.worktrees/fac-003` · fiche V1 et registre · copies FAC-001 en lecture | 2026-12-20 00:05 UTC | 12 000 partagés avec la vague | DONE · suite Rust, deux recettes de rapprochement, calibration et WebView2 rejoués sur main à `2afe09c`. Réservation libérée. |
 | U11.2 | A0 | `2afe09c` | `PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 00:05 UTC | 12 000 partagés | REVIEW · `c2e94c0` intégré. Chromium validé. Échap en plein écran WebView2 à diagnostiquer. Worktree conservé, réservation libérée. |
 | U11.4 | A0 | `2afe09c` | `worker/distribution` | 2026-12-20 00:05 UTC | 12 000 partagés | REVIEW · `8403d47` intégré. Release, NSIS et recette locale validés. Recette Windows sans Python système à effectuer. Worktree conservé, réservation libérée. |
