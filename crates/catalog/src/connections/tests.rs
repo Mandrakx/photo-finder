@@ -3479,6 +3479,86 @@ fn face_matching_modes_preserve_decisions_after_reopen() {
 }
 
 #[test]
+fn arcface_matching_modes_use_only_compatible_confirmed_references_after_reopen() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, reader) = open_test_catalog(&directory, &root);
+    let detector = "aa".repeat(32);
+    let other_detector = "bb".repeat(32);
+    let weights = [0x11; 32];
+    let digest = "11".repeat(32);
+    seed_group_faces(
+        &mut writer,
+        &[
+            ("reference", "portrait", None),
+            ("candidate", "group", None),
+            ("other-weights", "group", None),
+            ("other-detector", "group", None),
+        ],
+        None,
+    );
+    writer.write(|tx| {
+        tx.execute(
+            "UPDATE face_regions SET model_id='scrfd',model_version=?1",
+            [&detector],
+        )?;
+        tx.execute(
+            "UPDATE face_regions SET model_version=?1 WHERE face_id='other-detector'",
+            [&other_detector],
+        )?;
+        Ok(())
+    }).unwrap();
+    writer.create_person_for_face("portrait", "reference", "Camille").unwrap();
+    for (face, version, weights) in [
+        ("reference", &detector, weights),
+        ("candidate", &detector, weights),
+        ("other-weights", &detector, [0x22; 32]),
+        ("other-detector", &other_detector, weights),
+    ] {
+        writer.store_arcface_embedding(face, version, &weights, crate::ARCFACE_ALIGNMENT, &[1.0; 512]).unwrap();
+    }
+    assert_eq!(writer.rebuild_arcface_references(&detector, &digest).unwrap(), 1);
+    drop(reader);
+    drop(writer);
+
+    let path = directory.join("catalogue-synthetique.sqlite3");
+    let mut writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    ).unwrap();
+    let configuration = crate::arcface_match_configuration(&detector, &digest);
+    for pass in 0..2 {
+        if pass == 1 {
+            assert_eq!(writer.rerun_face_matching_for(&configuration).unwrap(), 1);
+        }
+        let job = reader.next_encoded_face_match().unwrap().unwrap();
+        assert_eq!(job.spec.target_id, "reference");
+        assert_eq!(job.spec.configuration, configuration);
+        let running = writer.checkpoint_job(
+            &job.spec.job_id,
+            job.sequence,
+            crate::JobCheckpoint { state: crate::JobState::Running, ..job.checkpoint },
+            &[],
+        ).unwrap();
+        let finished = writer.advance_face_match(&running).unwrap().unwrap();
+        assert_eq!(finished.checkpoint.state, crate::JobState::Completed);
+        assert_eq!(finished.checkpoint.completed, 1);
+        reader.snapshot(|tx| {
+            let (face, score): (String, f64) = tx.query_row(
+                "SELECT face_id,score FROM face_match_scores WHERE job_id=?1",
+                [&job.spec.job_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            assert_eq!(face, "candidate");
+            assert!((score - 1.0).abs() < 1e-6);
+            Ok(())
+        }).unwrap();
+    }
+    assert!(reader.unfinished_jobs(Some("faces")).unwrap().is_empty());
+}
+
+#[test]
 fn confirmation_enqueues_matching_atomically_for_preencoded_faces() {
     let directory = test_directory();
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();

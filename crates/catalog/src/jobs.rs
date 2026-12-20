@@ -50,7 +50,7 @@ pub struct JobSpec {
     pub operation: String,
     pub target_id: String,
     pub target_revision: i64,
-    /// Identifiant stable de la configuration de l’opération, fourni par le moteur.
+    /// Identifiant stable de la configuration de lâ€™opÃ©ration, fourni par le moteur.
     pub configuration: String,
 }
 
@@ -78,20 +78,32 @@ const JOB_SELECT: &str = "SELECT job_id, source_id, operation, target_id, target
     configuration, sequence, attempts, state, stage, completed, failed, total,
     run_now_sequence IS sequence FROM main.background_jobs";
 
+/// Configuration figée à la mise en file, indépendante du profil rouvert.
+pub fn arcface_match_configuration(detector: &str, weights: &str) -> String {
+    format!(
+        "scrfd/{detector}/arcface/{weights}/{}",
+        crate::ARCFACE_ALIGNMENT
+    )
+}
+
 impl CatalogWriter {
-    /// Recalcule les scores des références SFace existantes, à partir du catalogue.
+    /// Recalcule les scores des rÃ©fÃ©rences SFace existantes, Ã  partir du catalogue.
     pub fn rerun_face_matching(&mut self) -> Result<usize> {
+        self.rerun_face_matching_for(crate::SFACE_GENERATION)
+    }
+
+    pub fn rerun_face_matching_for(&mut self, configuration: &str) -> Result<usize> {
         self.write(|tx| {
             tx.execute(
                 "DELETE FROM main.face_match_scores WHERE job_id IN
                  (SELECT job_id FROM main.background_jobs WHERE operation='face-match' AND configuration=?1)",
-                [crate::SFACE_GENERATION],
+                [configuration],
             )?;
             tx.execute(
                 "UPDATE main.background_jobs SET state='queued', sequence=sequence+1,
                  completed=0, failed=0, total=NULL
                  WHERE operation='face-match' AND configuration=?1",
-                [crate::SFACE_GENERATION],
+                [configuration],
             )
         })
     }
@@ -117,36 +129,77 @@ impl CatalogWriter {
             )
         })
     }
-    /// Calcule au plus 128 scores et valide le point de reprise dans la même transaction.
+    /// Reconstruit les références ArcFace déjà encodées pour cette génération.
+    pub fn rebuild_arcface_references(&mut self, detector: &str, weights: &str) -> Result<usize> {
+        let configuration = arcface_match_configuration(detector, weights);
+        self.write(|tx| {
+            tx.execute(
+                "DELETE FROM main.background_jobs WHERE operation='face-match' AND configuration=?1",
+                [&configuration],
+            )?;
+            tx.execute(
+                "INSERT INTO main.background_jobs
+                 (job_id, source_id, operation, target_id, target_revision, configuration)
+                 SELECT lower(hex(randomblob(16))), f.source_id, 'face-match', r.face_id,
+                        p.annotation_revision, ?1
+                 FROM visible_face_regions r
+                 JOIN confirmed_face_people USING(face_id)
+                 JOIN main.files f ON f.file_id=r.file_id
+                 JOIN main.photos p ON p.photo_id=r.photo_id
+                 JOIN arcface_embeddings e ON e.face_id=r.face_id
+                   AND lower(hex(e.weights_sha256))=?3 AND e.alignment_version=?4
+                 WHERE r.model_id='scrfd' AND r.model_version=?2",
+                (&configuration, detector, weights, crate::ARCFACE_ALIGNMENT),
+            )
+        })
+    }
+
+    /// Calcule au plus 128 scores et valide le point de reprise dans la mÃªme transaction.
     pub fn advance_face_match(&mut self, running: &StoredJob) -> Result<Option<StoredJob>> {
         self.write(|tx| {
             let id = &running.spec.job_id;
             let Some(job) = load_job(tx, id).optional()? else {
-                return Ok(None); // La référence a été réattribuée après admission.
+                return Ok(None); // La rÃ©fÃ©rence a Ã©tÃ© rÃ©attribuÃ©e aprÃ¨s admission.
             };
             if job.sequence != running.sequence || job.checkpoint.state != JobState::Running
                 || job.spec.operation != "face-match"
             {
                 return Ok(None);
             }
+            let configuration = job.spec.configuration.as_str();
+            let arcface = configuration.strip_prefix("scrfd/").and_then(|generation| {
+                let (detector, generation) = generation.split_once("/arcface/")?;
+                let (weights, alignment) = generation.split_once('/')?;
+                (alignment == crate::ARCFACE_ALIGNMENT).then_some((detector, weights, alignment))
+            });
+            let (detector, weights, alignment) = arcface.unwrap_or(("", "", ""));
+            let embeddings = "WITH compatible(face_id,vector) AS NOT MATERIALIZED (
+                SELECT face_id,vector FROM face_embeddings WHERE generation=?2 AND ?2=?3
+                UNION ALL
+                SELECT e.face_id,e.vector FROM arcface_embeddings e
+                JOIN visible_face_regions r USING(face_id)
+                WHERE r.model_id='scrfd' AND r.model_version=?4
+                  AND lower(hex(e.weights_sha256))=?5 AND e.alignment_version=?6
+            )";
             let reference = tx.query_row(
-                "SELECT r.photo_id,e.vector FROM visible_face_regions r
+                &format!("{embeddings}
+                 SELECT r.photo_id,e.vector FROM visible_face_regions r
                  JOIN confirmed_face_people USING(face_id)
-                 JOIN face_embeddings e USING(face_id)
-                 WHERE r.face_id=?1 AND e.generation=?2 AND e.generation=?3",
-                (&job.spec.target_id, &job.spec.configuration, crate::SFACE_GENERATION),
+                 JOIN compatible e USING(face_id) WHERE r.face_id=?1"),
+                (&job.spec.target_id, configuration, crate::SFACE_GENERATION, detector, weights, alignment),
                 |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?)),
             ).optional()?;
             if let Some((photo, vector)) = reference {
                 let added = tx.execute(
-                    "INSERT INTO face_match_scores(job_id,face_id,score)
-                     SELECT ?1,r.face_id,sface_cosine(?2,e.vector)
-                     FROM visible_face_regions r JOIN face_embeddings e USING(face_id)
-                     WHERE e.generation=?3 AND r.photo_id<>?4
+                    &format!("{embeddings}
+                     INSERT INTO face_match_scores(job_id,face_id,score)
+                     SELECT ?1,r.face_id,sface_cosine(?7,e.vector)
+                     FROM visible_face_regions r JOIN compatible e USING(face_id)
+                     WHERE r.photo_id<>?8
                        AND NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)
                        AND NOT EXISTS (SELECT 1 FROM face_match_scores s WHERE s.job_id=?1 AND s.face_id=r.face_id)
-                     ORDER BY e.face_id LIMIT 128",
-                    (id, vector, crate::SFACE_GENERATION, photo),
+                     ORDER BY e.face_id LIMIT 128"),
+                    (id, configuration, crate::SFACE_GENERATION, detector, weights, alignment, vector, photo),
                 )?;
                 tx.execute(
                     "UPDATE background_jobs SET sequence=sequence+1, completed=completed+?2,
@@ -162,7 +215,7 @@ impl CatalogWriter {
         })
     }
 
-    /// Inscrit une opération ou renvoie celle qui possède déjà la même clé.
+    /// Inscrit une opÃ©ration ou renvoie celle qui possÃ¨de dÃ©jÃ  la mÃªme clÃ©.
     pub fn enqueue_job(&mut self, job: &JobSpec) -> Result<StoredJob> {
         self.write(|transaction| {
             insert_job(transaction, job)?;
@@ -183,7 +236,7 @@ impl CatalogWriter {
         })
     }
 
-    /// Renvoie le curseur exclusif et les instantanés initiaux après validation de la page.
+    /// Renvoie le curseur exclusif et les instantanÃ©s initiaux aprÃ¨s validation de la page.
     pub fn enqueue_missing_face_page(
         &mut self,
         source: &str,
@@ -251,8 +304,8 @@ impl CatalogWriter {
         })
     }
 
-    /// Enregistre l’avancement et les résultats du lot dans une même transaction.
-    /// Toute réponse portant une séquence ancienne est refusée avant publication.
+    /// Enregistre lâ€™avancement et les rÃ©sultats du lot dans une mÃªme transaction.
+    /// Toute rÃ©ponse portant une sÃ©quence ancienne est refusÃ©e avant publication.
     pub fn checkpoint_job(
         &mut self,
         job_id: &str,
@@ -314,8 +367,8 @@ impl CatalogWriter {
         })
     }
 
-    /// La détection d'un fichier forme un lot indivisible. Si le consommateur
-    /// l'a déjà engagé, sa séquence reste valide jusqu'à la publication.
+    /// La dÃ©tection d'un fichier forme un lot indivisible. Si le consommateur
+    /// l'a dÃ©jÃ  engagÃ©, sa sÃ©quence reste valide jusqu'Ã  la publication.
     pub fn pause_face_job(&mut self, job_id: &str) -> Result<Option<(StoredJob, bool)>> {
         self.write(|tx| {
             let changed = tx.execute(
@@ -331,7 +384,7 @@ impl CatalogWriter {
     }
 
     /// Une analyse faciale porte sur un seul fichier. Une nouvelle tentative
-    /// après échec remet ce fichier en attente sans compter l'erreur précédente.
+    /// aprÃ¨s Ã©chec remet ce fichier en attente sans compter l'erreur prÃ©cÃ©dente.
     pub fn resume_face_job(&mut self, job_id: &str) -> Result<Option<StoredJob>> {
         self.write(|tx| {
             let changed = tx.execute(
@@ -348,7 +401,7 @@ impl CatalogWriter {
         })
     }
 
-    /// À appeler au démarrage avant de reprendre les travaux. Invalide les anciennes séquences.
+    /// Ã€ appeler au dÃ©marrage avant de reprendre les travaux. Invalide les anciennes sÃ©quences.
     pub fn recover_interrupted_jobs(&mut self) -> Result<usize> {
         self.write(|transaction| {
             transaction.execute(
@@ -380,8 +433,10 @@ impl CatalogReader {
     pub fn next_encoded_face_match(&mut self) -> Result<Option<StoredJob>> {
         self.snapshot(|db| {
             db.query_row(&format!(
-                "{JOB_SELECT} WHERE operation='face-match' AND state='queued' AND configuration=?1
-                 AND EXISTS (SELECT 1 FROM face_embeddings e WHERE e.face_id=target_id AND e.generation=?1)
+                "{JOB_SELECT} WHERE operation='face-match' AND state='queued'
+                 AND ((configuration=?1 AND EXISTS (
+                      SELECT 1 FROM face_embeddings e WHERE e.face_id=target_id AND e.generation=?1))
+                      OR configuration LIKE 'scrfd/%/arcface/%')
                  ORDER BY (run_now_sequence IS sequence) DESC, job_id LIMIT 1"
             ), [crate::SFACE_GENERATION], read_job).optional()
         })
@@ -401,8 +456,8 @@ impl CatalogReader {
         self.snapshot(|connection| load_job(connection, job_id).optional())
     }
 
-    /// Termine d'abord le travail engagé, puis sélectionne une demande en attente
-    /// pour l'opération du consommateur. Les pauses ne sont reprises que sur action.
+    /// Termine d'abord le travail engagÃ©, puis sÃ©lectionne une demande en attente
+    /// pour l'opÃ©ration du consommateur. Les pauses ne sont reprises que sur action.
     pub fn next_background_job(&mut self, operation: &str) -> Result<Option<StoredJob>> {
         self.select_background_job(operation, None)
     }
@@ -455,7 +510,7 @@ impl CatalogReader {
         })
     }
 
-    /// Parcourt les travaux d’un état par identifiant, après une borne exclusive.
+    /// Parcourt les travaux dâ€™un Ã©tat par identifiant, aprÃ¨s une borne exclusive.
     pub fn jobs_by_state(
         &mut self,
         state: JobState,
@@ -507,7 +562,7 @@ fn valid_transition(job: &StoredJob, to: JobCheckpoint) -> bool {
     let from = job.checkpoint;
     use JobState::*;
 
-    // Entre deux cadres SFace, la file rend la main à la politique et à la pause.
+    // Entre deux cadres SFace, la file rend la main Ã  la politique et Ã  la pause.
     let next_region = job.spec.operation == "sface"
         && from.state == Running
         && to.state == Queued

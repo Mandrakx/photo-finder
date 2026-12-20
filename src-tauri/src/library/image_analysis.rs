@@ -412,7 +412,16 @@ impl Library {
 
     pub fn rerun_face_matching(&self) -> io::Result<usize> {
         let wake = self.face_action_wake()?;
-        let queued = self.write_background_jobs(CatalogWriter::rerun_face_matching)?;
+        let engine = worker::FaceEngine::from_profile(&self.profile).map_err(|error| io::Error::other(error.code()))?;
+        let spec = engine.detector().map_err(|error| io::Error::other(error.code()))?;
+        let queued = match engine.arcface_weights() {
+            Some(weights) => {
+                let configuration = photo_finder_catalog::arcface_match_configuration(spec.model_version, weights);
+                self.write_background_jobs(|writer| writer.rerun_face_matching_for(&configuration))?
+            }
+            None if spec.model == "scrfd" => 0,
+            None => self.write_background_jobs(CatalogWriter::rerun_face_matching)?,
+        };
         wake.notify();
         Ok(queued)
     }
@@ -425,7 +434,15 @@ impl Library {
 
     pub fn rebuild_face_references(&self) -> io::Result<usize> {
         let wake = self.face_action_wake()?;
-        let queued = self.write_background_jobs(CatalogWriter::rebuild_face_references)?;
+        let engine = worker::FaceEngine::from_profile(&self.profile).map_err(|error| io::Error::other(error.code()))?;
+        let spec = engine.detector().map_err(|error| io::Error::other(error.code()))?;
+        let queued = match engine.arcface_weights() {
+            Some(weights) => self.write_background_jobs(|writer| {
+                writer.rebuild_arcface_references(spec.model_version, weights)
+            })?,
+            None if spec.model == "scrfd" => 0,
+            None => self.write_background_jobs(CatalogWriter::rebuild_face_references)?,
+        };
         wake.notify();
         Ok(queued)
     }

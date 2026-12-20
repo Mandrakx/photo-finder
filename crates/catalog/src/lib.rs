@@ -34,7 +34,9 @@ pub use face_embeddings::{
     PendingFaceRegion as PendingSfaceRegion, UnknownFaceGrouping, ARCFACE_ALIGNMENT, GENERATION as SFACE_GENERATION,
 };
 pub use gallery::{GalleryOriginal, GalleryPage, GalleryPhoto, GalleryPhotoDetails};
-pub use jobs::{JobCheckpoint, JobSpec, JobStage, JobState, StoredJob};
+pub use jobs::{
+    arcface_match_configuration, JobCheckpoint, JobSpec, JobStage, JobState, StoredJob,
+};
 pub use keywords::{KeywordEdit, KeywordListEdit, PhotoKeywords};
 pub use migrations::{
     migrate_profile_catalog, migrate_snapshot, BackupDestination, MigrationError, SCHEMA_VERSION,
