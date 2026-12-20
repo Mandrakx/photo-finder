@@ -1,16 +1,18 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use image::codecs::{jpeg::JpegEncoder, png::PngEncoder};
 use image::imageops::{resize, FilterType};
 use image::{DynamicImage, ExtendedColorType, GrayImage, ImageEncoder, ImageFormat, Luma};
+use photo_finder_catalog::{DerivedDatabase, RebuildOutcome};
 use photo_finder_indexer::decode::DecodeError;
 use photo_finder_indexer::phash::{
     dhash, hamming_distance, PerceptualHash, CANDIDATE_MAX_DISTANCE,
 };
 use photo_finder_indexer::PhotoFormat;
-use source_access::SourceRef;
+use rusqlite::{Connection, OpenFlags};
+use source_access::{RootRegistry, SourceRef};
 
 // Dégradés et blocs déterministes, sans aléa.
 fn scene(seed: u32) -> DynamicImage {
@@ -56,6 +58,24 @@ fn png_with_orientation(image: &DynamicImage, orientation: u8) -> Vec<u8> {
     bytes
 }
 
+fn recipe_profile() -> PathBuf {
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let profile = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join("u11.23")
+        .join(format!("{}-{nonce}", std::process::id()));
+    fs::create_dir_all(&profile).unwrap();
+    profile
+}
+
+fn hash_source(directory: &Path, name: &str, format: PhotoFormat) -> PerceptualHash {
+    let source = SourceRef::from_path(directory.join(name)).unwrap();
+    PerceptualHash::from_original(&source, format)
+}
+
 #[test]
 fn identical_images_have_distance_zero() {
     assert_eq!(hamming_distance(dhash(&scene(0)), dhash(&scene(0))), 0);
@@ -63,23 +83,43 @@ fn identical_images_have_distance_zero() {
 
 #[test]
 fn resized_and_jpeg_copies_stay_within_threshold() {
-    let original = scene(0);
-    let half =
-        DynamicImage::ImageLuma8(resize(&original.to_luma8(), 128, 96, FilterType::Triangle));
-    for (variant, copy) in [("moitié et JPEG 70", &half), ("JPEG 70", &original)] {
-        let decoded =
-            image::load_from_memory_with_format(&jpeg(copy, 70), ImageFormat::Jpeg).unwrap();
-        let distance = hamming_distance(dhash(&original), dhash(&decoded));
+    let reference = jpeg(&scene(0), 95);
+    let decoded = image::load_from_memory_with_format(&reference, ImageFormat::Jpeg).unwrap();
+    let half = DynamicImage::ImageLuma8(resize(&decoded.to_luma8(), 128, 96, FilterType::Triangle));
+    let variants = [
+        ("reference.jpg", reference, PhotoFormat::Jpeg),
+        ("recompresse.jpg", jpeg(&decoded, 70), PhotoFormat::Jpeg),
+        (
+            "moitie.png",
+            png_with_orientation(&half, 1),
+            PhotoFormat::Png,
+        ),
+        (
+            "moitie-recompressee.jpg",
+            jpeg(&half, 70),
+            PhotoFormat::Jpeg,
+        ),
+    ];
+    let profile = recipe_profile();
+    for (name, bytes, _) in &variants {
+        fs::write(profile.join(name), bytes).unwrap();
+    }
+
+    let PerceptualHash::Computed(reference) = hash_source(&profile, variants[0].0, variants[0].2)
+    else {
+        panic!("empreinte de référence indisponible");
+    };
+    for (name, _, format) in &variants[1..] {
+        let actual = hash_source(&profile, name, *format);
+        let PerceptualHash::Computed(hash) = actual else {
+            panic!("{name} : {actual:?}");
+        };
+        let distance = hamming_distance(reference, hash);
         assert!(
             distance <= CANDIDATE_MAX_DISTANCE,
-            "{variant} : distance {distance}"
+            "{name} : distance {distance}"
         );
     }
-    let distance = hamming_distance(dhash(&original), dhash(&half));
-    assert!(
-        distance <= CANDIDATE_MAX_DISTANCE,
-        "moitié : distance {distance}"
-    );
 }
 
 #[test]
@@ -102,6 +142,11 @@ fn decode_failure_is_not_absence() {
     assert_eq!(
         PerceptualHash::from_decode(Some(Ok(&image))),
         PerceptualHash::Computed(dhash(&image))
+    );
+    let flat = DynamicImage::ImageLuma8(GrayImage::from_pixel(32, 32, Luma([128])));
+    assert_eq!(
+        PerceptualHash::from_decode(Some(Ok(&flat))),
+        PerceptualHash::Computed(0)
     );
 }
 
@@ -144,15 +189,7 @@ fn hashes_display_orientation_and_reports_truncated_jpeg() {
     ];
 
     // Profil de recette local. Les fichiers sont générés avant de servir de sources.
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let profile = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("target")
-        .join("u11.23")
-        .join(format!("{}-{nonce}", std::process::id()));
-    fs::create_dir_all(&profile).unwrap();
+    let profile = recipe_profile();
     for (name, bytes, _, _) in &files {
         fs::write(profile.join(name), bytes).unwrap();
     }
@@ -160,8 +197,7 @@ fn hashes_display_orientation_and_reports_truncated_jpeg() {
     for (name, bytes, format, expected) in &files {
         let path = profile.join(name);
         let before = fs::metadata(&path).unwrap();
-        let source = SourceRef::from_path(path.clone()).unwrap();
-        let actual = PerceptualHash::from_original(&source, *format);
+        let actual = hash_source(&profile, name, *format);
         assert_eq!(actual, *expected, "{name}");
         assert_ne!(actual, PerceptualHash::Absent, "{name}");
         let after = fs::metadata(&path).unwrap();
@@ -175,4 +211,40 @@ fn hashes_display_orientation_and_reports_truncated_jpeg() {
         assert_eq!(after.permissions(), before.permissions(), "{name}");
     }
     assert_eq!(fs::read_dir(profile).unwrap().count(), files.len());
+}
+
+#[test]
+fn computed_hash_round_trips_through_derived_storage() {
+    let profile = recipe_profile();
+    let root_registry = RootRegistry::new(&[&profile], &[]).unwrap();
+    let root = root_registry.application_root(&profile).unwrap();
+    let database = DerivedDatabase::PerceptualHashes;
+    let content_id = "scene-synthetique";
+    let version = "dhash64-u11.23-recette";
+    // Un BLOB de huit octets conserve les 64 bits, indépendamment du signe.
+    let fingerprint = dhash(&scene(0)).to_be_bytes();
+    assert_eq!(
+        database
+            .rebuild_missing(&root, |rows| {
+                rows.insert_fingerprint(content_id, version, &fingerprint)
+            })
+            .unwrap(),
+        RebuildOutcome::Published
+    );
+
+    let mut reader = Connection::open_with_flags(
+        profile.join(database.file_name()),
+        OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .unwrap();
+    let snapshot = database.read_snapshot(&mut reader).unwrap();
+    let stored: Vec<u8> = snapshot
+        .query_row(
+            "SELECT fingerprint FROM perceptual_hashes
+             WHERE content_id = ?1 AND algorithm_version = ?2",
+            [content_id, version],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(stored, fingerprint);
 }

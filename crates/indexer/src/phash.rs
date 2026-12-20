@@ -12,11 +12,14 @@ use crate::PhotoFormat;
 /// Provisoire : à mesurer sur un corpus autorisé (ADR-0021).
 pub const CANDIDATE_MAX_DISTANCE: u32 = 10;
 
-/// Une empreinte absente (jamais tentée) reste distincte d’un échec de décodage.
+/// Résultat du calcul perceptuel pour un contenu.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PerceptualHash {
+    /// Empreinte calculée, y compris si ses 64 bits valent zéro.
     Computed(u64),
+    /// Décodage tenté sans obtenir de pixels.
     DecodeFailed(DecodeError),
+    /// Calcul non tenté.
     Absent,
 }
 
@@ -27,7 +30,8 @@ impl PerceptualHash {
         Self::from_decode(Some(decoded.as_ref().map_err(|error| *error)))
     }
 
-    /// `None` : décodage non tenté, donc empreinte absente.
+    /// Réutilise les pixels déjà orientés du décodeur. `None` signifie que
+    /// le décodage n'a pas été tenté.
     pub fn from_decode(decoded: Option<Result<&DynamicImage, DecodeError>>) -> Self {
         match decoded {
             None => Self::Absent,
