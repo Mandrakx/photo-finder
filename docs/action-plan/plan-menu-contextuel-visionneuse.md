@@ -26,6 +26,8 @@ Avant le développement, A0 confirme les prérequis, le budget et l’heure de f
 - [ ] Ouvrir le menu applicatif au clic droit sur l’image active. Placer le menu dans la zone visible et proposer l’étoile, « Ajouter à un album », « Identifier une personne » et « Identifier un objet ».
 - [ ] Fermer le menu au clic extérieur et à Échap. À la fermeture, garder la photo affichée, son zoom et son déplacement. Un changement de photo ferme le menu de la photo précédente.
 
+Rejeu U11.2 sur `5bb5078`. Build et suite Node de 33 succès avec le test Chromium ignoré par défaut (`Integration-2e9b8bc0-0ddd-465f-8fb0-4d054ea63835.log`, `Integration-5c2aed31-6c10-482e-91cd-2345ee319c80.log`). Avec le navigateur activé, Chrome et Edge expirent à l’entrée en plein écran avant l’assertion sur les raccourcis (`Recette-87613f2c-42bc-4ecf-9807-68eaae9d11e5.log`, `Recette-5364f048-183d-435e-8320-e9bac4c4b36e.log`). La recette native charge la galerie de copies et atteint la visionneuse, puis la sonde DOM sur le port local 49382 refuse la connexion, y compris au rejeu avec l’argument WebView2 explicite (`Recette-fa152750-f5be-4d8c-9321-90506f5133db.log`, `Recette-521f3c51-3edb-4f1e-a8f7-8671a9c14be0.log`). Reprendre l’initialisation de la sonde et le relevé de la géométrie native après Échap. Aucun original utilisé.
+
 ### VC-02 · Ajouter ou retirer un favori
 
 - [ ] Relier la lecture et la modification des préférences au catalogue par les commandes Tauri nécessaires. Modifier le seul champ favori en respectant la révision du catalogue.
