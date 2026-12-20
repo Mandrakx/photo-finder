@@ -127,5 +127,15 @@ if ($PackageManifest) {
 }
 & (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime -InPlace -FacePreview | Write-Host
 & $probe.FullName -AppExecutable $app -FacesOnly | Write-Host
+if ($PackageManifest) {
+    $after = @(& "$PSScriptRoot/get-package-files.ps1" -Root $installed)
+    $difference = @(Compare-Object -ReferenceObject $actual -DifferenceObject $after `
+        -Property Path, Length, Sha256, LastWriteTimeUtc -CaseSensitive)
+    if ($difference.Count) {
+        $paths = ($difference | Select-Object -First 5 -ExpandProperty Path -Unique) -join ', '
+        throw "Les fichiers installés ont changé pendant les sondes ($($difference.Count) écarts). Chemins $paths."
+    }
+    Write-Host "Les $($after.Count) fichiers installés sont restés identiques pendant les sondes."
+}
 Write-Host "Installation et démarrage qualifiés dans $installed."
 Get-Item -LiteralPath $installed
