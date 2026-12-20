@@ -91,6 +91,84 @@ fn persisted_pause_finishes_current_batch_and_resumes_without_replay() {
 }
 
 #[test]
+fn pause_before_first_batch_survives_reopen_without_checkpoint() {
+    let profile = dir("pause-before-first-batch");
+    let pause = profile.join("paused");
+    fs::write(&pause, b"paused").unwrap();
+    let items = [10, 20, 30];
+
+    for _ in 0..2 {
+        let mut point = ResumePoint::try_open(&profile, "import").unwrap();
+        assert_eq!(
+            point
+                .process_batches_with_progress(
+                    &items,
+                    2,
+                    || pause.try_exists(),
+                    |_| panic!("Premier lot lancé en pause"),
+                    |_| panic!("Progression publiée en pause"),
+                )
+                .unwrap(),
+            0
+        );
+        assert!(point.validated_items(items.len(), 2).unwrap() < items.len());
+        assert!(!profile.join("indexing-resume.json").exists());
+    }
+
+    fs::remove_file(pause).unwrap();
+    let mut point = ResumePoint::try_open(&profile, "import").unwrap();
+    let mut seen = Vec::new();
+    assert_eq!(
+        point
+            .process_batches(
+                &items,
+                2,
+                || Ok(false),
+                |batch| {
+                    seen.extend_from_slice(batch);
+                    Ok(())
+                }
+            )
+            .unwrap(),
+        2
+    );
+    assert_eq!(seen, items);
+    let mut point = ResumePoint::try_open(&profile, "import").unwrap();
+    assert_eq!(point.validated_items(items.len(), 2).unwrap(), items.len());
+    assert_eq!(
+        point
+            .process_batches(
+                &items,
+                2,
+                || panic!("Arrêt consulté après le dernier lot"),
+                |_| panic!("Lot validé rejoué"),
+            )
+            .unwrap(),
+        0
+    );
+}
+
+#[test]
+fn empty_plan_is_finished_without_pause_check_or_progress_callback() {
+    let profile = dir("empty-plan");
+    let mut point = ResumePoint::try_open(&profile, "import").unwrap();
+    assert_eq!(
+        point
+            .process_batches_with_progress(
+                &[] as &[u32],
+                2,
+                || panic!("Arrêt consulté pour un plan vide"),
+                |_| panic!("Lot lancé pour un plan vide"),
+                |_| panic!("Notification pour un plan vide"),
+            )
+            .unwrap(),
+        0
+    );
+    assert_eq!(point.validated_items(0, 2).unwrap(), 0);
+    assert!(!profile.join("indexing-resume.json").exists());
+}
+
+#[test]
 fn paused_import_keeps_its_checkpoint_while_another_import_completes() {
     let profile = dir("independent-imports");
     let first = profile.join("first-job");

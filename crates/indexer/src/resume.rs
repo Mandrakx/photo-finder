@@ -211,7 +211,10 @@ impl ResumePoint {
     /// rattraper le suivi, même si aucun lot ne reste à traiter.
     /// Le nombre renvoyé compte les lots traités pendant cet appel. Pour
     /// distinguer une pause avant le premier lot d'un travail terminé,
-    /// comparer `validated_items` au total du plan.
+    /// comparer `validated_items` au total du plan. Un plan vide est déjà
+    /// terminé : il ne consulte pas `stop` et ne produit aucun rappel. Une
+    /// pause avant le premier lot ne crée aucun point de reprise ; l'appelant
+    /// doit persister séparément l'état du travail et publier son instantané.
     pub fn process_batches_with_progress<T>(
         &mut self,
         items: &[T],
