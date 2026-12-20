@@ -324,6 +324,74 @@ fn terminal_progress_is_recoverable_after_notification_failure() {
 }
 
 #[test]
+fn reopening_recovers_success_and_failure_counts_without_replaying_validated_items() {
+    let profile = dir("reopen-outcomes");
+    let db_path = profile.join("outcomes.sqlite");
+    let items = [0, 1, 2, 3, 4];
+    let mut attempts = Vec::new();
+    let mut publish = |db: &mut Connection, batch: &[u32]| {
+        let tx = db.transaction().unwrap();
+        for &item in batch {
+            attempts.push(item);
+            tx.execute(
+                "INSERT INTO outcomes (id, failed) VALUES (?1, ?2)",
+                (item, item == 1 || item == 4),
+            )
+            .unwrap();
+        }
+        tx.commit().unwrap();
+        Ok(())
+    };
+    let counts = |db: &Connection, covered: usize| -> (usize, usize) {
+        db.query_row(
+            "SELECT count(*) - coalesce(sum(failed), 0), coalesce(sum(failed), 0)
+             FROM outcomes WHERE id < ?1",
+            [covered],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap()
+    };
+
+    {
+        let mut db = Connection::open(&db_path).unwrap();
+        db.execute(
+            "CREATE TABLE outcomes (id INTEGER PRIMARY KEY, failed INTEGER NOT NULL)",
+            [],
+        )
+        .unwrap();
+        let mut point = ResumePoint::try_open(&profile, "import").unwrap();
+        let error = point
+            .process_batches_with_progress(
+                &items,
+                2,
+                || Ok(false),
+                |batch| publish(&mut db, batch),
+                |_| Err(io::Error::other("Instantané non publié")),
+            )
+            .unwrap_err();
+        assert_eq!(error.to_string(), "Instantané non publié");
+    }
+
+    let mut db = Connection::open(&db_path).unwrap();
+    let mut point = ResumePoint::try_open(&profile, "import").unwrap();
+    assert_eq!(point.next_batch(), 1);
+    let covered = point.validated_items(items.len(), 2).unwrap();
+    assert_eq!(covered, 2);
+    assert_eq!(counts(&db, covered), (1, 1));
+    assert_eq!(
+        point
+            .process_batches(&items, 2, || Ok(false), |batch| publish(&mut db, batch))
+            .unwrap(),
+        2
+    );
+    assert_eq!(attempts, items);
+    let point = ResumePoint::try_open(&profile, "import").unwrap();
+    let covered = point.validated_items(items.len(), 2).unwrap();
+    assert_eq!(covered, items.len());
+    assert_eq!(counts(&db, covered), (3, 2));
+}
+
+#[test]
 fn failed_batch_is_retried_without_replaying_the_previous_batch() {
     let d = dir("process-error");
     let items = [0, 1, 2, 3, 4];

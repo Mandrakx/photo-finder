@@ -80,7 +80,9 @@ impl ResumePoint {
     ///
     /// Utile pour reconstruire le suivi après réouverture, y compris si le
     /// dernier lot est partiel. Le résultat couvre tous les éléments des lots
-    /// validés ; l'appelant conserve la répartition des réussites et échecs.
+    /// validés ; ce total ne représente pas le nombre de réussites. Pour
+    /// reconstruire le suivi, l'appelant conserve les résultats individuels
+    /// et compte uniquement ceux des lots couverts par ce point.
     /// Le total et la taille de lot doivent provenir du même plan qu'à l'origine.
     pub fn validated_items(&self, total_items: usize, batch_size: usize) -> io::Result<usize> {
         let batch_size = batch_size.max(1);
