@@ -52,11 +52,15 @@ try {
 
     $probe = @'
 import sys
+import sysconfig
 from pathlib import Path
 
 root = Path.cwd()
 if sys.implementation.name != 'cpython' or sys.version_info[:3] != (3, 12, 10):
     sys.exit(f'CPython 3.12.10 attendu, version trouvee : {sys.version}')
+platform = sysconfig.get_platform()
+if platform != 'win-amd64':
+    sys.exit(f'CPython Windows AMD64 attendu, plateforme trouvee : {platform}')
 if Path(sys.executable) != root / 'python.exe' or Path(sys.prefix) != root or Path(sys.base_prefix) != root:
     sys.exit(f'Interpreteur ou prefixes hors du runtime : {sys.executable}, {sys.prefix}, {sys.base_prefix}')
 if any(not Path(path).is_relative_to(root) for path in sys.path):
@@ -71,7 +75,7 @@ if any(not Path(path).is_relative_to(root) for path in sys.path):
     if ($hello.version -ne 1 -or $hello.id -cne 'verify' -or 1 -notin $hello.result.versions) {
         throw 'Réponse de négociation V1 inattendue.'
     }
-    'OK : CPython 3.12.10 embarqué négocie V1 avec un PATH vide.'
+    'OK : CPython 3.12.10 AMD64 embarqué négocie V1 avec un PATH vide.'
     if ($FacePreview) {
         $checkMediaFoundation = @'
 from ctypes import WinDLL
