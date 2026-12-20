@@ -544,7 +544,7 @@ fn interrupted_transaction_rolls_back_before_resume() {
 #[test]
 fn published_batch_without_checkpoint_is_the_first_retried() {
     let d = dir("checkpoint-error");
-    let items = [0, 1, 2, 3, 4];
+    let items = [40, 10, 30, 20, 50];
     let temporary = d.join("indexing-resume.json.tmp");
     let db_path = d.join("published.sqlite");
     let mut db = Connection::open(&db_path).unwrap();
@@ -561,7 +561,7 @@ fn published_batch_without_checkpoint_is_the_first_retried() {
         |batch| {
             attempts.push(batch[0]);
             publish_batch(&mut db, batch);
-            if batch[0] == 2 {
+            if batch[0] == 30 {
                 fs::create_dir(&temporary).unwrap();
             }
             Ok(())
@@ -572,7 +572,7 @@ fn published_batch_without_checkpoint_is_the_first_retried() {
         },
     );
     assert!(result.is_err());
-    assert_eq!(attempts, [0, 2]);
+    assert_eq!(attempts, [40, 30]);
     assert_eq!(reported, [1]);
     assert_eq!(point.next_batch(), 1);
     drop(point);
@@ -580,25 +580,40 @@ fn published_batch_without_checkpoint_is_the_first_retried() {
 
     fs::remove_dir(&temporary).unwrap();
     let mut db = Connection::open(&db_path).unwrap();
-    assert_eq!(published_items(&db), [0, 1, 2, 3]);
+    let published = published_items(&db);
+    assert_eq!(published, [10, 20, 30, 40]);
     let mut point = ResumePoint::try_open(&d, "job").unwrap();
     assert_eq!(point.next_batch(), 1);
+    let covered = point.validated_items(items.len(), 2).unwrap();
+    let recovered: Vec<_> = published
+        .into_iter()
+        .filter(|id| items[..covered].contains(id))
+        .collect();
+    assert_eq!(recovered, [10, 40]);
+
     assert_eq!(
-        process_in_batches(
-            &items,
-            2,
-            &mut point,
-            || false,
-            |batch| {
-                attempts.push(batch[0]);
-                publish_batch(&mut db, batch);
-                Ok(())
-            },
-        )
-        .unwrap(),
+        point
+            .process_batches_with_progress(
+                &items,
+                2,
+                || Ok(false),
+                |batch| {
+                    attempts.push(batch[0]);
+                    publish_batch(&mut db, batch);
+                    Ok(())
+                },
+                |validated| {
+                    let persisted = ResumePoint::try_open(&d, "job")?;
+                    assert_eq!(persisted.next_batch(), validated);
+                    reported.push(validated);
+                    Ok(())
+                },
+            )
+            .unwrap(),
         2
     );
-    assert_eq!(attempts, [0, 2, 2, 4]);
-    assert_eq!(published_items(&db), items);
+    assert_eq!(attempts, [40, 30, 30, 50]);
+    assert_eq!(reported, [1, 2, 3]);
+    assert_eq!(published_items(&db), [10, 20, 30, 40, 50]);
     assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 3);
 }
