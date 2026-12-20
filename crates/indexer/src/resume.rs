@@ -14,6 +14,27 @@ struct Stored {
     job_id: String,
     /// Nombre de lots validés : les lots `0..validated` ne sont pas rejoués.
     validated: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    layout: Option<BatchLayout>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+struct BatchLayout {
+    total_items: usize,
+    batch_size: usize,
+}
+
+impl BatchLayout {
+    fn new(total_items: usize, batch_size: usize) -> Self {
+        Self {
+            total_items,
+            batch_size: batch_size.max(1),
+        }
+    }
+
+    fn batch_count(self) -> usize {
+        self.total_items.div_ceil(self.batch_size)
+    }
 }
 
 #[derive(Debug)]
@@ -22,12 +43,14 @@ struct Stored {
 /// L’identifiant est stocké dans le point de reprise, mais le nom du fichier
 /// est fixe. Utiliser un sous-répertoire distinct par travail si plusieurs
 /// travaux doivent rester reprenables. L’appelant sérialise les traitements
-/// et écritures dans chaque répertoire. Pour un même travail, l’ordre des
-/// éléments et la taille des lots doivent rester stables entre deux ouvertures.
+/// et écritures dans chaque répertoire. La boucle par lots conserve le total
+/// et la taille de lot au premier point publié. L’appelant conserve le plan
+/// ordonné des éléments entre deux ouvertures.
 pub struct ResumePoint {
     path: PathBuf,
     job_id: String,
     validated: usize,
+    layout: Option<BatchLayout>,
 }
 
 impl ResumePoint {
@@ -37,7 +60,7 @@ impl ResumePoint {
     /// Utiliser `try_open` pour suspendre un travail si son point est illisible.
     pub fn open(app_dir: &Path, job_id: &str) -> Self {
         Self::try_open(app_dir, job_id)
-            .unwrap_or_else(|_| Self::new(app_dir.join(FILE_NAME), job_id, 0))
+            .unwrap_or_else(|_| Self::new(app_dir.join(FILE_NAME), job_id, 0, None))
     }
 
     /// Charge le point publié avant une reprise explicite.
@@ -47,27 +70,36 @@ impl ResumePoint {
     /// éviter de rejouer des lots déjà validés.
     pub fn try_open(app_dir: &Path, job_id: &str) -> io::Result<Self> {
         let path = app_dir.join(FILE_NAME);
-        let validated = match fs::read(&path) {
+        let (validated, layout) = match fs::read(&path) {
             Ok(bytes) => {
                 let stored: Stored = serde_json::from_slice(&bytes)
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
                 if stored.job_id == job_id {
-                    stored.validated
+                    if let Some(layout) = stored.layout {
+                        if layout.batch_size == 0 || stored.validated > layout.batch_count() {
+                            return Err(io::Error::new(
+                                io::ErrorKind::InvalidData,
+                                "Découpage invalide dans le point de reprise.",
+                            ));
+                        }
+                    }
+                    (stored.validated, stored.layout)
                 } else {
-                    0
+                    (0, None)
                 }
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => 0,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => (0, None),
             Err(error) => return Err(error),
         };
-        Ok(Self::new(path, job_id, validated))
+        Ok(Self::new(path, job_id, validated, layout))
     }
 
-    fn new(path: PathBuf, job_id: &str, validated: usize) -> Self {
+    fn new(path: PathBuf, job_id: &str, validated: usize, layout: Option<BatchLayout>) -> Self {
         Self {
             path,
             job_id: job_id.to_owned(),
             validated,
+            layout,
         }
     }
 
@@ -85,15 +117,28 @@ impl ResumePoint {
     /// éléments du préfixe validé du plan. Le catalogue peut déjà contenir les
     /// résultats du lot suivant si l'enregistrement de son point a échoué.
     /// Le total et la taille de lot doivent provenir du même plan qu'à l'origine.
+    /// Les points anciens sans découpage restent bornés par le nombre de lots.
     pub fn validated_items(&self, total_items: usize, batch_size: usize) -> io::Result<usize> {
-        let batch_size = batch_size.max(1);
-        if self.validated > total_items.div_ceil(batch_size) {
+        self.validated_offset(BatchLayout::new(total_items, batch_size))
+    }
+
+    fn validated_offset(&self, layout: BatchLayout) -> io::Result<usize> {
+        if self.layout.is_some_and(|stored| stored != layout) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Le découpage du plan diffère du point de reprise.",
+            ));
+        }
+        if self.validated > layout.batch_count() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "Le point de reprise dépasse le nombre de lots.",
             ));
         }
-        Ok(self.validated.saturating_mul(batch_size).min(total_items))
+        Ok(self
+            .validated
+            .saturating_mul(layout.batch_size)
+            .min(layout.total_items))
     }
 
     /// Valide le prochain lot après publication de ses résultats.
@@ -101,16 +146,23 @@ impl ResumePoint {
     /// Une validation répétée laisse le point intact. Un saut est refusé pour
     /// que tous les lots précédant le point de reprise aient été validés.
     pub fn commit(&mut self, batch: usize) -> io::Result<()> {
+        self.commit_with_layout(batch, self.layout)
+    }
+
+    fn commit_with_layout(&mut self, batch: usize, layout: Option<BatchLayout>) -> io::Result<()> {
         if batch < self.validated {
             return Ok(());
         }
         let validated = batch
             .checked_add(1)
-            .filter(|_| batch == self.validated)
+            .filter(|_| {
+                batch == self.validated && layout.is_none_or(|layout| batch < layout.batch_count())
+            })
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Lot hors séquence."))?;
         let stored = Stored {
             job_id: self.job_id.clone(),
             validated,
+            layout,
         };
         let tmp = self.path.with_extension("json.tmp");
         {
@@ -120,6 +172,7 @@ impl ResumePoint {
         }
         fs::rename(&tmp, &self.path)?;
         self.validated = stored.validated;
+        self.layout = stored.layout;
         Ok(())
     }
 
@@ -164,8 +217,9 @@ impl ResumePoint {
         mut process: impl FnMut(&[T]) -> io::Result<()>,
         mut on_validated: impl FnMut(usize) -> io::Result<()>,
     ) -> io::Result<usize> {
-        let offset = self.validated_items(items.len(), batch_size)?;
-        let batches = items[offset..].chunks(batch_size.max(1));
+        let layout = BatchLayout::new(items.len(), batch_size);
+        let offset = self.validated_offset(layout)?;
+        let batches = items[offset..].chunks(layout.batch_size);
         let first = self.next_batch();
 
         let mut processed = 0;
@@ -174,7 +228,7 @@ impl ResumePoint {
                 break;
             }
             process(batch)?;
-            self.commit(index)?;
+            self.commit_with_layout(index, Some(layout))?;
             on_validated(self.next_batch())?;
             processed += 1;
         }
@@ -189,7 +243,7 @@ impl ResumePoint {
 /// être enregistré, le lot reste à traiter. La publication doit donc être idempotente.
 /// Il en va de même après un arrêt entre la publication et le renommage du
 /// point de reprise. Ce fichier et les résultats du lot sont validés séparément.
-/// Refuse un point au-delà du nombre de lots, qui signalerait un plan raccourci.
+/// Refuse un découpage modifié ou un point au-delà du nombre de lots.
 /// Rend le nombre de lots traités pendant cet appel.
 pub fn process_in_batches<T>(
     items: &[T],

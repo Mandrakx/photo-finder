@@ -53,6 +53,61 @@ fn validated_items_checks_plan_bounds_and_caps_partial_batch() {
 }
 
 #[test]
+fn legacy_checkpoint_records_normalized_layout_after_next_batch() {
+    let d = dir("legacy-layout");
+    let checkpoint = d.join("indexing-resume.json");
+    fs::write(&checkpoint, br#"{ "job_id": "job", "validated": 1 }"#).unwrap();
+
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    let mut seen = Vec::new();
+    assert_eq!(
+        point
+            .process_batches(
+                &[0, 1, 2],
+                0,
+                || Ok(false),
+                |batch| {
+                    seen.extend_from_slice(batch);
+                    Ok(())
+                },
+            )
+            .unwrap(),
+        2
+    );
+    assert_eq!(seen, [1, 2]);
+
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    assert_eq!(point.validated_items(3, 1).unwrap(), 3);
+    assert_eq!(point.validated_items(3, 0).unwrap(), 3);
+    assert_eq!(
+        point.commit(3).unwrap_err().kind(),
+        io::ErrorKind::InvalidInput
+    );
+    assert_eq!(
+        point.validated_items(4, 1).unwrap_err().kind(),
+        io::ErrorKind::InvalidInput
+    );
+}
+
+#[test]
+fn invalid_persisted_layout_blocks_strict_reopen() {
+    let d = dir("invalid-layout");
+    let checkpoint = d.join("indexing-resume.json");
+    for layout in [
+        r#""total_items": 3, "batch_size": 0"#,
+        r#""total_items": 1, "batch_size": 1"#,
+    ] {
+        let stored = format!(r#"{{ "job_id": "job", "validated": 2, "layout": {{ {layout} }} }}"#);
+        fs::write(&checkpoint, &stored).unwrap();
+        assert_eq!(
+            ResumePoint::try_open(&d, "job").unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert_eq!(fs::read_to_string(&checkpoint).unwrap(), stored);
+    }
+}
+
+#[test]
 fn corrupt_point_restarts_from_zero() {
     let d = dir("corrupt");
     run(&d, 2);

@@ -433,14 +433,83 @@ fn failed_batch_is_retried_without_replaying_the_previous_batch() {
 }
 
 #[test]
+fn reopening_rejects_changed_batch_layout_before_resuming_original_plan() {
+    let d = dir("changed-layout");
+    let items = [0, 1, 2, 3, 4];
+    let mut attempted = Vec::new();
+    {
+        let mut point = ResumePoint::try_open(&d, "job").unwrap();
+        let stop = std::cell::Cell::new(false);
+        assert_eq!(
+            point
+                .process_batches(
+                    &items,
+                    3,
+                    || Ok(stop.get()),
+                    |batch| {
+                        attempted.extend_from_slice(batch);
+                        stop.set(true);
+                        Ok(())
+                    },
+                )
+                .unwrap(),
+            1
+        );
+    }
+
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    let checkpoint = d.join("indexing-resume.json");
+    let persisted = fs::read(&checkpoint).unwrap();
+    // Both changed plans still contain two lots, so a lot count check alone passes.
+    for (plan, batch_size) in [(&items[..], 4), (&items[..4], 3)] {
+        assert_eq!(
+            point
+                .validated_items(plan.len(), batch_size)
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::InvalidInput
+        );
+        let error = point
+            .process_batches_with_progress(
+                plan,
+                batch_size,
+                || panic!("Pause consultée avec un plan incompatible"),
+                |_| panic!("Lot lancé avec un plan incompatible"),
+                |_| panic!("Progression publiée avec un plan incompatible"),
+            )
+            .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+        assert_eq!(fs::read(&checkpoint).unwrap(), persisted);
+    }
+
+    assert_eq!(point.validated_items(items.len(), 3).unwrap(), 3);
+    assert_eq!(
+        point
+            .process_batches(
+                &items,
+                3,
+                || Ok(false),
+                |batch| {
+                    attempted.extend_from_slice(batch);
+                    Ok(())
+                },
+            )
+            .unwrap(),
+        1
+    );
+    assert_eq!(attempted, items);
+    let point = ResumePoint::try_open(&d, "job").unwrap();
+    assert_eq!(point.validated_items(items.len(), 3).unwrap(), items.len());
+}
+
+#[test]
 fn checkpoint_beyond_batch_count_rejects_shortened_plan() {
     let d = dir("shortened-plan");
     let mut point = ResumePoint::try_open(&d, "job").unwrap();
     let items = [0, 1, 2, 3, 4];
-    assert_eq!(
-        process_in_batches(&items, 2, &mut point, || false, |_| Ok(())).unwrap(),
-        3
-    );
+    for index in 0..3 {
+        point.commit(index).unwrap();
+    }
     drop(point);
 
     let mut point = ResumePoint::try_open(&d, "job").unwrap();
