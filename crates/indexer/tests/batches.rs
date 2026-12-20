@@ -19,56 +19,68 @@ fn persisted_pause_finishes_current_batch_and_resumes_without_replay() {
     let pause = d.join("paused");
     let items: Vec<u32> = (0..10).collect(); // lots de 3 : 4 lots
     let mut seen: Vec<u32> = Vec::new();
+    let mut reported = Vec::new();
+    let mut report = |validated| {
+        let persisted = ResumePoint::try_open(&d, "job")?;
+        assert_eq!(persisted.next_batch(), validated);
+        reported.push(persisted.validated_items(items.len(), 3)?);
+        Ok(())
+    };
 
     let mut point = ResumePoint::try_open(&d, "job").unwrap();
-    let n = process_in_batches(
-        &items,
-        3,
-        &mut point,
-        || pause.try_exists().unwrap(),
-        |batch| {
-            if batch[0] == 3 {
-                fs::write(&pause, b"paused").unwrap();
-            }
-            seen.extend_from_slice(batch);
-            Ok(())
-        },
-    )
-    .unwrap();
+    let n = point
+        .process_batches_with_progress(
+            &items,
+            3,
+            || pause.try_exists(),
+            |batch| {
+                if batch[0] == 3 {
+                    fs::write(&pause, b"paused").unwrap();
+                }
+                seen.extend_from_slice(batch);
+                Ok(())
+            },
+            &mut report,
+        )
+        .unwrap();
     assert_eq!(n, 2);
     assert_eq!(seen, vec![0, 1, 2, 3, 4, 5]);
     drop(point);
 
     let mut point = ResumePoint::try_open(&d, "job").unwrap();
     assert_eq!(point.next_batch(), 2);
+    assert_eq!(point.validated_items(items.len(), 3).unwrap(), 6);
     assert_eq!(
-        process_in_batches(
-            &items,
-            3,
-            &mut point,
-            || pause.try_exists().unwrap(),
-            |_| panic!("Lot lancé en pause")
-        )
-        .unwrap(),
+        point
+            .process_batches_with_progress(
+                &items,
+                3,
+                || pause.try_exists(),
+                |_| panic!("Lot lancé en pause"),
+                |_| panic!("Progression republiée en pause"),
+            )
+            .unwrap(),
         0
     );
     assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 2);
 
     fs::remove_file(&pause).unwrap();
-    let n = process_in_batches(
-        &items,
-        3,
-        &mut point,
-        || pause.try_exists().unwrap(),
-        |b| {
-            assert!(b[0] >= 6, "lot rejoué : {b:?}");
-            seen.extend_from_slice(b);
-            Ok(())
-        },
-    )
-    .unwrap();
+    let n = point
+        .process_batches_with_progress(
+            &items,
+            3,
+            || pause.try_exists(),
+            |b| {
+                assert!(b[0] >= 6, "lot rejoué : {b:?}");
+                seen.extend_from_slice(b);
+                Ok(())
+            },
+            &mut report,
+        )
+        .unwrap();
     assert_eq!(n, 2);
     assert_eq!(seen, items);
+    assert_eq!(reported, [3, 6, 9, 10]);
 
     let mut point = ResumePoint::try_open(&d, "job").unwrap();
     assert_eq!(point.next_batch(), 4);
