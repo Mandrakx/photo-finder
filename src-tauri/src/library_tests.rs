@@ -2985,18 +2985,33 @@ fn scoped_import_excludes_siblings_and_preserves_existing_entries() {
 fn configured_scrfd_detects_and_restores_corrected_regions() {
     use serde_json::json;
     let f = Fixture::with_image(include_bytes!("../tests/fixtures/scrfd-two-cells.jpg"));
+    fs::write(
+        f.source.join("witness.jpg"),
+        include_bytes!("../tests/fixtures/grid-orientation-6.jpg"),
+    )
+    .unwrap();
     let before = source_manifest(&f.source);
     let lib = Library::open(&f.profile).unwrap();
     lib.import_with("one", &f.source, &f.identity, extract)
         .unwrap();
-    let file = lib
+    let files = lib
         .reader()
         .unwrap()
         .indexed_files("one", f.source.to_str().unwrap())
+        .unwrap();
+    assert_eq!(files.len(), 2);
+    let photo = &files
+        .iter()
+        .find(|entry| entry.file.relative_path == "fixture.jpg")
         .unwrap()
-        .remove(0)
-        .file;
-    let photo = &file.photo_id;
+        .file
+        .photo_id;
+    let witness = &files
+        .iter()
+        .find(|entry| entry.file.relative_path == "witness.jpg")
+        .unwrap()
+        .file
+        .photo_id;
     let analyze = |lib: &Library| {
         serde_json::to_value(lib.analyze_faces(photo).map_err(|e| e.code()).unwrap()).unwrap()
     };
@@ -3033,6 +3048,15 @@ fn configured_scrfd_detects_and_restores_corrected_regions() {
         .unwrap();
     drop(lib);
     let reopened = Library::open(&f.profile).unwrap();
+    reopened
+        .rescan_photo_faces(photo)
+        .map_err(|error| error.code())
+        .unwrap();
+    assert!(reopened
+        .face_detections(witness)
+        .map_err(|error| error.code())
+        .unwrap()
+        .is_none());
     let corrected = analyze(&reopened);
     assert_eq!(corrected["faces"].as_array().unwrap().len(), 1);
     assert_eq!(corrected["faces"][0]["face_id"], first);

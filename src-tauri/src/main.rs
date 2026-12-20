@@ -82,6 +82,7 @@ fn main() -> tauri::Result<()> {
             gallery::photo_face_detections,
             gallery::set_open_photo,
             gallery::analyze_photo_faces,
+            gallery::rescan_photo_faces,
             gallery::analyze_new_faces,
             gallery::rerun_face_matching,
             gallery::rebuild_face_references,

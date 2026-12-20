@@ -3,6 +3,7 @@ import { createLibrarySearch, type SearchState, type SearchTransport } from '../
 import type { DetailLookup, PhotoDetails, UpdatePersonalTag, UpdatePersonalText } from '../photo-details';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import { usePhotoDetails } from '../use-photo-details';
+import { invoke } from '@tauri-apps/api/core';
 import { FaceReview } from './FaceReview';
 import { FolderTree } from './FolderTree';
 import { ActionButton } from './ActionButton';
@@ -168,6 +169,28 @@ export function LibraryNavigation({
   const unfiltered = criteria && ('query' in criteria ? !criteria.query
     : !criteria.visual_text && !criteria.filters.person_ids.length && !criteria.filters.place_id
       && !criteria.filters.dates && !criteria.filters.objects.length);
+  const [rescan, setRescan] = useState({ pending: false, message: '' });
+
+  async function rescanSelection() {
+    const photos = Array.from(context.selection);
+    setRescan({ pending: true, message: '' });
+    let checked = 0;
+    for (const photoId of photos) {
+      try {
+        await invoke('rescan_photo_faces', { photoId });
+        checked += 1;
+      } catch {
+        // Continuer avec les autres photos de la sélection.
+      }
+    }
+    setRescan({
+      pending: false,
+      message: checked === photos.length
+        ? `Rescan terminé pour ${checked} sur ${photos.length}. Cadres et décisions conservés.`
+        : `Rescan terminé pour ${checked} sur ${photos.length}. Autres photos sans analyse compatible, inaccessibles ou avec des cadres différents.`,
+    });
+  }
+
   const selected = useMemo(
     () => context.selection.size > 0 ? visible.find(({ id }) => context.selection.has(id)) : undefined,
     [context.selection, visible],
@@ -349,6 +372,10 @@ export function LibraryNavigation({
                       ))}
                     </select>
                   </label>
+                  {faceDetection && <ActionButton disabled={context.selection.size === 0 || rescan.pending}
+                    busy={rescan.pending} onClick={() => void rescanSelection()}>
+                    Rescanner la sélection
+                  </ActionButton>}
                   <ActionButton className="inline-flex items-center gap-2" aria-expanded={showDetails}
                     aria-controls="photo-details" onClick={() => setDetailsOpen(!detailsOpen)}>
                     <Icon name="panel" /> Détails
@@ -362,6 +389,7 @@ export function LibraryNavigation({
                 {importSucceeded && <ActionButton onClick={openImportedPhotos}>Ouvrir la photothèque</ActionButton>}
               </div>
             )}
+            {gallery && rescan.message && <p role="status">{rescan.message}</p>}
             {gallery && (
               <>
                 {searching && searchState.status === 'pending' && (

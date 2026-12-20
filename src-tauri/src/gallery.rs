@@ -630,6 +630,20 @@ pub(crate) async fn analyze_photo_faces(
 }
 
 #[tauri::command]
+pub(crate) async fn rescan_photo_faces(
+    window: WebviewWindow,
+    photo_id: String,
+) -> Result<(), PublicError> {
+    if !photo_finder::frontend_contract::is_photo_id(&photo_id) {
+        return Err(PublicError::from_code("INVALID_REQUEST"));
+    }
+    with_image_analysis(window, "faces.rescan", move |library| {
+        library.rescan_photo_faces(&photo_id)
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn analyze_new_faces(window: WebviewWindow) -> Result<(), PublicError> {
     with_library(window, |library| library.analyze_new_faces().map_err(io_error)).await
 }

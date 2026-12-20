@@ -352,6 +352,27 @@ impl Library {
             .ok_or_else(internal)
     }
 
+    /// Relance le détecteur pour cette photo et vérifie les cadres avant de réutiliser leurs identifiants.
+    pub fn rescan_photo_faces(&self, photo_id: &str) -> Result<(), PublicError> {
+        let _model = self.interactive_model()?;
+        let location = self.analysis_source(photo_id)?;
+        let engine = worker::FaceEngine::from_profile(&self.profile)?;
+        let spec = engine.detector()?;
+        let Some(previous) = self.stored_image_analysis(&location.file, spec)? else {
+            return Err(PublicError::from_code("INVALID_REQUEST"));
+        };
+        let latest = engine.detect(
+            photo_revision(&location.file),
+            self.analysis_preview(&location)?,
+        )?;
+        if latest.payload_json != previous.payload_json {
+            return Err(PublicError::from_code("REVISION_CONFLICT"));
+        }
+        self.read_faces(photo_id, Some(&location.file), spec)?
+            .ok_or_else(internal)?;
+        Ok(())
+    }
+
     fn face_analysis_for(
         &self,
         location: &GalleryOriginal,
