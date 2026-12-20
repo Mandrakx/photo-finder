@@ -117,6 +117,7 @@ impl ResumePoint {
 /// être enregistré, le lot reste à traiter. La publication doit donc être idempotente.
 /// Il en va de même après un arrêt entre la publication et le renommage du
 /// point de reprise. Ce fichier et les résultats du lot sont validés séparément.
+/// Refuse un point au-delà du nombre de lots, qui signalerait un plan raccourci.
 /// Rend le nombre de lots traités pendant cet appel.
 pub fn process_in_batches<T>(
     items: &[T],
@@ -125,9 +126,17 @@ pub fn process_in_batches<T>(
     stop: impl Fn() -> bool,
     mut process: impl FnMut(&[T]) -> io::Result<()>,
 ) -> io::Result<usize> {
-    let mut processed = 0;
+    let batches = items.chunks(batch_size.max(1));
     let first = point.next_batch();
-    for (index, batch) in items.chunks(batch_size.max(1)).enumerate().skip(first) {
+    if first > batches.len() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Le point de reprise dépasse le nombre de lots.",
+        ));
+    }
+
+    let mut processed = 0;
+    for (index, batch) in batches.enumerate().skip(first) {
         if stop() {
             break;
         }

@@ -1,7 +1,8 @@
-use std::{cell::Cell, collections::BTreeSet};
+use std::cell::Cell;
 use std::{fs, io, path::PathBuf};
 
 use photo_finder_indexer::{process_in_batches, ResumePoint};
+use rusqlite::Connection;
 
 fn dir(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!(
@@ -118,14 +119,60 @@ fn failed_batch_is_retried_without_replaying_the_previous_batch() {
 }
 
 #[test]
+fn checkpoint_beyond_batch_count_rejects_shortened_plan() {
+    let d = dir("shortened-plan");
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    let items = [0, 1, 2, 3, 4];
+    assert_eq!(
+        process_in_batches(&items, 2, &mut point, || false, |_| Ok(())).unwrap(),
+        3
+    );
+    drop(point);
+
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    let error = process_in_batches(
+        &items[..4],
+        2,
+        &mut point,
+        || panic!("Arrêt consulté avec un plan incompatible"),
+        |_| panic!("Lot lancé avec un plan incompatible"),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    assert_eq!(point.next_batch(), 3);
+    assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 3);
+}
+
+fn publish_batch(db: &mut Connection, batch: &[u32]) {
+    let tx = db.transaction().unwrap();
+    for item in batch {
+        tx.execute("INSERT OR IGNORE INTO published (id) VALUES (?1)", [item])
+            .unwrap();
+    }
+    tx.commit().unwrap();
+}
+
+fn published_items(db: &Connection) -> Vec<u32> {
+    db.prepare("SELECT id FROM published ORDER BY id")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
 fn published_batch_without_checkpoint_is_the_first_retried() {
     let d = dir("checkpoint-error");
     let items = [0, 1, 2, 3, 4];
     let temporary = d.join("indexing-resume.json.tmp");
+    let db_path = d.join("published.sqlite");
+    let mut db = Connection::open(&db_path).unwrap();
+    db.execute("CREATE TABLE published (id INTEGER PRIMARY KEY)", [])
+        .unwrap();
     let mut attempts = Vec::new();
-    let mut published = BTreeSet::new();
 
-    let mut point = ResumePoint::open(&d, "job");
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
     let result = process_in_batches(
         &items,
         2,
@@ -133,7 +180,7 @@ fn published_batch_without_checkpoint_is_the_first_retried() {
         || false,
         |batch| {
             attempts.push(batch[0]);
-            published.extend(batch.iter().copied());
+            publish_batch(&mut db, batch);
             if batch[0] == 2 {
                 fs::create_dir(&temporary).unwrap();
             }
@@ -142,11 +189,14 @@ fn published_batch_without_checkpoint_is_the_first_retried() {
     );
     assert!(result.is_err());
     assert_eq!(attempts, [0, 2]);
-    assert_eq!(published.iter().copied().collect::<Vec<_>>(), [0, 1, 2, 3]);
     assert_eq!(point.next_batch(), 1);
+    drop(point);
+    drop(db);
 
     fs::remove_dir(&temporary).unwrap();
-    let mut point = ResumePoint::open(&d, "job");
+    let mut db = Connection::open(&db_path).unwrap();
+    assert_eq!(published_items(&db), [0, 1, 2, 3]);
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
     assert_eq!(point.next_batch(), 1);
     assert_eq!(
         process_in_batches(
@@ -156,7 +206,7 @@ fn published_batch_without_checkpoint_is_the_first_retried() {
             || false,
             |batch| {
                 attempts.push(batch[0]);
-                published.extend(batch.iter().copied());
+                publish_batch(&mut db, batch);
                 Ok(())
             },
         )
@@ -164,6 +214,6 @@ fn published_batch_without_checkpoint_is_the_first_retried() {
         2
     );
     assert_eq!(attempts, [0, 2, 2, 4]);
-    assert_eq!(published.into_iter().collect::<Vec<_>>(), items);
-    assert_eq!(ResumePoint::open(&d, "job").next_batch(), 3);
+    assert_eq!(published_items(&db), items);
+    assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 3);
 }
