@@ -545,6 +545,70 @@ fn published_items(db: &Connection) -> Vec<u32> {
 }
 
 #[test]
+fn first_published_batch_without_checkpoint_is_retried_after_reopen() {
+    let d = dir("first-checkpoint-error");
+    let items = [10, 20, 30];
+    let db_path = d.join("published.sqlite");
+    let temporary = d.join("indexing-resume.json.tmp");
+    let mut attempts = Vec::new();
+    {
+        let mut db = Connection::open(&db_path).unwrap();
+        db.execute("CREATE TABLE published (id INTEGER PRIMARY KEY)", [])
+            .unwrap();
+        fs::create_dir(&temporary).unwrap();
+        let mut point = ResumePoint::try_open(&d, "job").unwrap();
+        assert!(point
+            .process_batches_with_progress(
+                &items,
+                2,
+                || Ok(false),
+                |batch| {
+                    attempts.push(batch[0]);
+                    publish_batch(&mut db, batch);
+                    Ok(())
+                },
+                |_| panic!("Notification avant le premier point de reprise"),
+            )
+            .is_err());
+        assert_eq!(point.next_batch(), 0);
+        assert!(!d.join("indexing-resume.json").exists());
+    }
+
+    let mut db = Connection::open(&db_path).unwrap();
+    assert_eq!(published_items(&db), [10, 20]);
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    assert_eq!(point.validated_items(items.len(), 2).unwrap(), 0);
+    assert_eq!(attempts, [10]);
+    fs::remove_dir(&temporary).unwrap();
+
+    let mut notified = Vec::new();
+    assert_eq!(
+        point
+            .process_batches_with_progress(
+                &items,
+                2,
+                || Ok(false),
+                |batch| {
+                    attempts.push(batch[0]);
+                    publish_batch(&mut db, batch);
+                    Ok(())
+                },
+                |validated| {
+                    let stored = ResumePoint::try_open(&d, "job")?;
+                    assert_eq!(stored.next_batch(), validated);
+                    notified.push(stored.validated_items(items.len(), 2)?);
+                    Ok(())
+                },
+            )
+            .unwrap(),
+        2
+    );
+    assert_eq!(attempts, [10, 10, 30]);
+    assert_eq!(notified, [2, 3]);
+    assert_eq!(published_items(&db), items);
+}
+
+#[test]
 fn interrupted_transaction_rolls_back_before_resume() {
     let d = dir("transaction-interrupted");
     let items = [0, 1, 2, 3, 4];

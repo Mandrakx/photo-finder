@@ -209,6 +209,9 @@ impl ResumePoint {
     /// échoue, l'erreur stoppe la boucle mais le point déjà enregistré reste
     /// acquis. L'appelant peut relire `next_batch` ou `validated_items` pour
     /// rattraper le suivi, même si aucun lot ne reste à traiter.
+    /// Le nombre renvoyé compte les lots traités pendant cet appel. Pour
+    /// distinguer une pause avant le premier lot d'un travail terminé,
+    /// comparer `validated_items` au total du plan.
     pub fn process_batches_with_progress<T>(
         &mut self,
         items: &[T],
