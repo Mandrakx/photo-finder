@@ -162,6 +162,72 @@ fn published_items(db: &Connection) -> Vec<u32> {
 }
 
 #[test]
+fn interrupted_transaction_rolls_back_before_resume() {
+    let d = dir("transaction-interrupted");
+    let items = [0, 1, 2, 3, 4];
+    let db_path = d.join("published.sqlite");
+    let mut attempts = Vec::new();
+
+    {
+        let mut db = Connection::open(&db_path).unwrap();
+        db.execute("CREATE TABLE published (id INTEGER PRIMARY KEY)", [])
+            .unwrap();
+        let mut point = ResumePoint::try_open(&d, "job").unwrap();
+        let error = process_in_batches(
+            &items,
+            2,
+            &mut point,
+            || false,
+            |batch| {
+                attempts.push(batch[0]);
+                let tx = db.transaction().unwrap();
+                for item in batch {
+                    tx.execute("INSERT INTO published (id) VALUES (?1)", [item])
+                        .unwrap();
+                    if *item == 2 {
+                        return Err(io::ErrorKind::Interrupted.into());
+                    }
+                }
+                tx.commit().unwrap();
+                Ok(())
+            },
+        )
+        .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::Interrupted);
+        assert_eq!(attempts, [0, 2]);
+        assert_eq!(point.next_batch(), 1);
+    }
+
+    let mut db = Connection::open(&db_path).unwrap();
+    assert_eq!(published_items(&db), [0, 1]);
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
+    assert_eq!(point.next_batch(), 1);
+    assert_eq!(
+        process_in_batches(
+            &items,
+            2,
+            &mut point,
+            || false,
+            |batch| {
+                attempts.push(batch[0]);
+                let tx = db.transaction().unwrap();
+                for item in batch {
+                    tx.execute("INSERT INTO published (id) VALUES (?1)", [item])
+                        .unwrap();
+                }
+                tx.commit().unwrap();
+                Ok(())
+            },
+        )
+        .unwrap(),
+        2
+    );
+    assert_eq!(attempts, [0, 2, 2, 4]);
+    assert_eq!(published_items(&db), items);
+    assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 3);
+}
+
+#[test]
 fn published_batch_without_checkpoint_is_the_first_retried() {
     let d = dir("checkpoint-error");
     let items = [0, 1, 2, 3, 4];
