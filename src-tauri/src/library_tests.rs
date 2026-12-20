@@ -1334,6 +1334,10 @@ fn face_schedule_closes_during_first_batch() {
             .unwrap()
             .jobs_by_state(state, None, std::num::NonZeroU16::MAX)
             .unwrap()
+            .into_iter()
+            // Ignorer les demandes SFace produites par la détection.
+            .filter(|job| job.spec.operation == crate::worker::FACES.kind)
+            .collect::<Vec<_>>()
     };
     assert_eq!(jobs(JobState::Queued).len(), 2);
     library
