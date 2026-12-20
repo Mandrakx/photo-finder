@@ -3031,7 +3031,17 @@ fn configured_scrfd_detects_and_restores_corrected_regions() {
     );
     assert!(lib.face_detections(photo).ok().unwrap().is_none());
     configure("289618d96683353c97bd9da427346ce128b0f0db7af2288bbfc3c1c237c13dd4");
-    let result = analyze(&lib);
+    assert!(lib.face_detections(photo).ok().unwrap().is_none());
+    lib.rescan_photo_faces(photo)
+        .map_err(|error| error.code())
+        .unwrap();
+    let result = serde_json::to_value(
+        lib.face_detections(photo)
+            .map_err(|error| error.code())
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
     let faces = result["faces"].as_array().unwrap();
     assert_eq!(faces.len(), 2);
     let first = faces[0]["face_id"].as_str().unwrap();

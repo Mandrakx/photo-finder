@@ -358,15 +358,23 @@ impl Library {
         let location = self.analysis_source(photo_id)?;
         let engine = worker::FaceEngine::from_profile(&self.profile)?;
         let spec = engine.detector()?;
-        let Some(previous) = self.stored_image_analysis(&location.file, spec)? else {
-            return Err(PublicError::from_code("INVALID_REQUEST"));
-        };
+        let previous = self.stored_image_analysis(&location.file, spec)?;
         let latest = engine.detect(
             photo_revision(&location.file),
             self.analysis_preview(&location)?,
         )?;
-        if latest.payload_json != previous.payload_json {
-            return Err(PublicError::from_code("REVISION_CONFLICT"));
+        match previous {
+            Some(previous) if latest.payload_json != previous.payload_json => {
+                return Err(PublicError::from_code("REVISION_CONFLICT"));
+            }
+            Some(_) => {}
+            None => {
+                let changes = analysis_changes(&location.file, &latest, engine.arcface_weights());
+                self.publish_analysis_changes(&changes)?;
+                if let Some(wake) = &self.face_import_wake {
+                    wake.notify();
+                }
+            }
         }
         self.read_faces(photo_id, Some(&location.file), spec)?
             .ok_or_else(internal)?;
