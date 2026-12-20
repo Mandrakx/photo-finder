@@ -5,7 +5,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{ExtendedColorType, ImageEncoder};
-use photo_finder_indexer::decode::{decode_original, render_original, DecodeError, DisplaySize};
+use photo_finder_indexer::decode::{
+    decode_original, render_original, thumbnail_original, DecodeError, DisplaySize,
+};
 use photo_finder_indexer::{ExactFingerprint, PhotoFormat};
 use source_access::{create_output, RootRegistry, SourceRef};
 
@@ -118,24 +120,36 @@ fn rendered_preview_keeps_small_jpeg_when_raw_decoding_is_unavailable() {
 fn reports_unsupported_without_preview_or_with_foreign_bytes() {
     let mut bare = b"II*\0\x08\0\0\0".to_vec();
     bare.extend(ifd(&[], 0));
-    let files: [(&str, &[u8]); 3] = [
+    let files: [(&str, &[u8]); 4] = [
         ("bare.arw", &bare),
         ("cr3.cr3", b"\0\0\0\x18ftypcrx \0\0\0\0"),
         (
             "loop.cr2",
             b"II*\0\x08\0\0\0\x01\0\x4a\x01\x04\0\x01\0\0\0\x08\0\0\0\x08\0\0\0",
         ),
+        ("foreign.dng", b"un autre format"),
     ];
     let dir = fixture(&files);
-    for (name, format) in [
-        ("bare.arw", PhotoFormat::Arw),
-        ("cr3.cr3", PhotoFormat::Cr3),
-        ("loop.cr2", PhotoFormat::Cr2),
-    ] {
+    let formats = [
+        PhotoFormat::Arw,
+        PhotoFormat::Cr3,
+        PhotoFormat::Cr2,
+        PhotoFormat::Dng,
+    ];
+    for ((name, bytes), format) in files.into_iter().zip(formats) {
         let file = SourceRef::from_path(dir.join(name)).unwrap();
         assert_eq!(
             decode_original(&file, format).unwrap_err(),
             DecodeError::Unsupported,
+            "{name}"
+        );
+        let fingerprint = ExactFingerprint {
+            byte_size: bytes.len() as u64,
+            blake3: *blake3::hash(bytes).as_bytes(),
+        };
+        assert_eq!(
+            thumbnail_original(&file, format, fingerprint),
+            Err(DecodeError::Unsupported),
             "{name}"
         );
     }
@@ -162,18 +176,45 @@ fn truncated_preview_is_not_used_and_never_panics() {
 
 #[test]
 fn source_stays_byte_identical() {
-    let bytes = raw(&jpeg(8, 4), Some(&jpeg(32, 16)));
+    let bytes = raw(&jpeg(8, 4), Some(&jpeg(640, 320)));
     let dir = fixture(&[("r.nef", &bytes)]);
     let path = dir.join("r.nef");
     let before = fs::metadata(&path).unwrap().modified().unwrap();
     let permissions = fs::metadata(&path).unwrap().permissions();
-    decode_original(
-        &SourceRef::from_path(path.clone()).unwrap(),
-        PhotoFormat::Nef,
-    )
-    .unwrap();
+    let file = SourceRef::from_path(path.clone()).unwrap();
+    let fingerprint = ExactFingerprint {
+        byte_size: bytes.len() as u64,
+        blake3: *blake3::hash(&bytes).as_bytes(),
+    };
+    let thumbnail = thumbnail_original(&file, PhotoFormat::Nef, fingerprint).unwrap();
+    let preview =
+        render_original(&file, PhotoFormat::Nef, fingerprint, DisplaySize::Preview).unwrap();
+    for (jpeg, expected) in [(thumbnail, (320, 160)), (preview, (640, 320))] {
+        let image = image::load_from_memory_with_format(&jpeg, image::ImageFormat::Jpeg).unwrap();
+        assert_eq!((image.width(), image.height()), expected);
+    }
+    let stale = ExactFingerprint {
+        blake3: [0; 32],
+        ..fingerprint
+    };
+    assert_eq!(
+        thumbnail_original(&file, PhotoFormat::Nef, stale),
+        Err(DecodeError::Read)
+    );
     assert_eq!(fs::read(&path).unwrap(), bytes);
     assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), before);
     assert_eq!(fs::metadata(&path).unwrap().permissions(), permissions);
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+}
+
+#[test]
+fn incomplete_embedded_jpeg_is_reported_when_raw_decoding_is_unavailable() {
+    let mut broken = jpeg(32, 16);
+    broken.truncate(broken.len() - 2);
+    let bytes = raw(&broken, None);
+    let file = open(&[("broken.nef", &bytes)], "broken.nef");
+    assert_eq!(
+        decode_original(&file, PhotoFormat::Nef).unwrap_err(),
+        DecodeError::InvalidImage
+    );
 }

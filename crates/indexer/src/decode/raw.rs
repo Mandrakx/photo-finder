@@ -50,19 +50,27 @@ fn decode_preview(bytes: &[u8]) -> Result<DynamicImage, DecodeError> {
     let mut error = DecodeError::Unsupported;
     let mut previews: Vec<_> = embedded_jpegs(bytes)
         .into_iter()
-        .filter(|jpeg| complete_jpeg(jpeg))
-        .filter_map(|jpeg| match JpegDecoder::new(Cursor::new(jpeg)) {
-            Ok(decoder) => {
-                let (width, height) = decoder.dimensions();
-                Some((
-                    width.max(height),
-                    u64::from(width) * u64::from(height),
-                    jpeg,
-                ))
+        .filter_map(|jpeg| {
+            if !complete_jpeg(jpeg) {
+                // Une bande TIFF peut contenir des pixels RAW sans aperçu JPEG.
+                if jpeg.starts_with(&[0xff, 0xd8]) {
+                    error = DecodeError::InvalidImage;
+                }
+                return None;
             }
-            Err(cause) => {
-                error = cause.into();
-                None
+            match JpegDecoder::new(Cursor::new(jpeg)) {
+                Ok(decoder) => {
+                    let (width, height) = decoder.dimensions();
+                    Some((
+                        width.max(height),
+                        u64::from(width) * u64::from(height),
+                        jpeg,
+                    ))
+                }
+                Err(cause) => {
+                    error = cause.into();
+                    None
+                }
             }
         })
         .collect();
@@ -225,9 +233,13 @@ mod tests {
     #[test]
     fn insufficient_or_missing_preview_uses_raw_decoding() {
         let raf = synthetic_raf();
+        let mut truncated = raf[..raf.len() - 2].to_vec();
+        let jpeg_len = (truncated.len() - 92) as u32;
+        truncated[88..92].copy_from_slice(&jpeg_len.to_be_bytes());
         let cr3 = b"\0\0\0\x10ftypcrx \0\0\0\0";
         for (raw, format) in [
             (raf.as_slice(), PhotoFormat::Raf),
+            (truncated.as_slice(), PhotoFormat::Raf),
             (cr3.as_slice(), PhotoFormat::Cr3),
         ] {
             let image = decode_with_fallback(raw, format, Some(64), |bytes, kind, edge| {
