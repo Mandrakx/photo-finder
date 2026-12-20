@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06.3 | A0 | `98cc440` | `.worktrees/u06.10`, `task/u06.3` · `crates/catalog/src/{jobs.rs,lib.rs,connections/tests.rs}`, `src-tauri/src/library/image_analysis.rs`, plan et registre | 2026-12-20 02:47 UTC | 10 000 | IN_PROGRESS · Références et scores ArcFace. |
 | U06.3 | A0 | `97035bd` | `.worktrees/u06.10`, `task/u06.3` · image_analysis.rs, library_tests.rs et suivi | 2026-12-20 02:35 UTC | 10 000 | REVIEW · `75af13f` intégré. Rescan initial, suite Rust et recettes natives validés. Divergences et références ArcFace à reprendre. Réservation libérée. |
 | U11.2 | A0 | `97035bd` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 02:35 UTC | 5 000 | REVIEW · `8348c71` intégré. Chromium et clic droit en fenêtre WebView2 validés. Cadrage après Échap en plein écran à reprendre. Worktree conservé, réservation libérée. |
 | U11.4 | A0 | `97035bd` | `worker/distribution` | 2026-12-20 02:35 UTC | 5 000 | REVIEW · `51a9d41` intégré. Paquet, sondes et transport Rust vérifiés. Instantané sans Python requis. Worktree conservé, réservation libérée. |
