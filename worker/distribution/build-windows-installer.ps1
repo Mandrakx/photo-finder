@@ -18,6 +18,12 @@ if (!$MakeNsis) {
 }
 $bundle = [IO.Directory]::CreateDirectory((Join-Path $release 'bundle/nsis')).FullName
 $installer = Join-Path $bundle 'Photo-Finder-x64-setup.exe'
+$files = @(& "$PSScriptRoot/get-package-files.ps1" -Root $release -BuildInput | Sort-Object Path)
 & $MakeNsis /V2 "/DRELEASE=$release" "/DOUTPUT=$installer" "$PSScriptRoot/photo-finder.nsi"
 if ($LASTEXITCODE) { throw "Échec de la construction NSIS ($LASTEXITCODE)." }
+$manifest = [ordered]@{
+    InstallerSha256 = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
+    Files = $files
+}
+$manifest | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath "$installer.manifest.json" -Encoding utf8
 Get-Item -LiteralPath $installer

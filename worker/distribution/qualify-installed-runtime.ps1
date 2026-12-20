@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory)][string]$RecipeRoot,
     [string]$FaceProbe = (Join-Path $PSScriptRoot '../../src-tauri/tests/qualify-image-runtime.ps1'),
     [ValidatePattern('\A[0-9a-fA-F]{64}\z')][string]$ExpectedInstallerSha256,
-    [ValidateNotNullOrWhiteSpace()][string]$CleanWindowsSnapshot
+    [ValidateNotNullOrWhiteSpace()][string]$CleanWindowsSnapshot,
+    [ValidateNotNullOrWhiteSpace()][string]$PackageManifest
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,6 +23,12 @@ if ($setup.PSIsContainer -or $setup.Extension -ne '.exe' -or !$profile.PSIsConta
 $installerHash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash
 if ($ExpectedInstallerSha256 -and $installerHash -ne $ExpectedInstallerSha256) {
     throw "Empreinte SHA-256 du paquet incorrecte. Attendue $ExpectedInstallerSha256, mesurée $installerHash."
+}
+if ($PackageManifest) {
+    $manifest = Get-Content -LiteralPath $PackageManifest -Raw | ConvertFrom-Json
+    if ($manifest.InstallerSha256 -ne $installerHash -or !$manifest.Files) {
+        throw 'Manifeste absent, vide ou associé à un autre paquet NSIS.'
+    }
 }
 if ($CleanWindowsSnapshot) {
     if (!$ExpectedInstallerSha256) {
@@ -108,6 +115,16 @@ if (!(Test-Path -LiteralPath $app -PathType Leaf)) {
     throw "Binaire Photo Finder absent de $installed."
 }
 $runtime = Join-Path $installed 'worker-runtime'
+if ($PackageManifest) {
+    $actual = @(& "$PSScriptRoot/get-package-files.ps1" -Root $installed)
+    $difference = @(Compare-Object -ReferenceObject $manifest.Files -DifferenceObject $actual `
+        -Property Path, Length, Sha256 -CaseSensitive)
+    if ($difference.Count) {
+        $paths = ($difference | Select-Object -First 5 -ExpandProperty Path -Unique) -join ', '
+        throw "Le contenu installé diffère du manifeste ($($difference.Count) écarts). Chemins $paths."
+    }
+    Write-Host "Manifeste vérifié pour $($actual.Count) fichiers installés."
+}
 & (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime -InPlace -FacePreview | Write-Host
 & $probe.FullName -AppExecutable $app -FacesOnly | Write-Host
 Write-Host "Installation et démarrage qualifiés dans $installed."
