@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| FAC-006 | A0 | `e006180` | `.worktrees/fac-003`, branche `task/fac-006` · preuve catalogue, plan et registre · copies et vecteurs U04/U05 en lecture | 2026-12-20 01:15 UTC | 10 000 | DONE · `d292c09`, propositions et groupes validés. Rejeu WebView2 partiel, parcours complet documenté dans U04-M/N. Réservation libérée. |
 | FAC-005 | A0 | `7205fb6` | `.worktrees/fac-003`, branche `task/fac-005` · plan V1 et registre · vecteurs U04-C en lecture | 2026-12-20 00:49 UTC | 10 000 | DONE · reconstruction/relecture, mesure des 60 000 photos et suite catalogue validées. Réservation libérée. |
 | U11.2 | A0 | `7205fb6` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 00:48 UTC | 5 000 | REVIEW · `5bb5078`. Build et tests hors navigateur validés. Entrée plein écran et sonde DOM à diagnostiquer. Worktree conservé, réservation libérée. |
 | U11.4 | A0 | `7205fb6` | `worker/distribution` | 2026-12-20 00:50 UTC | 5 000 | REVIEW · `1a95282`. NSIS et sonde YuNet installée sur ce poste validés. Instantané Windows sans Python et galerie à qualifier. Worktree conservé, réservation libérée. |

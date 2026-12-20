@@ -153,7 +153,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Infrastructure IA](#lot-ai) | A3 | 10 / 11 | 91 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 5 / 12 | 42 % |
-| [Visages](#lot-fac) | A5 | 5 / 13 | 38 % |
+| [Visages](#lot-fac) | A5 | 6 / 13 | 46 % |
 | [Objets et scènes](#lot-obj) | A6 | 4 / 8 | 50 % |
 | [Géographie](#lot-geo) | A7 | 4 / 10 | 40 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
@@ -161,7 +161,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **90 / 161** | **56 %** |
+| **V1 uniquement** | A0 | **91 / 161** | **56 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -968,7 +968,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-006
 
-- [ ] **Regrouper les visages proches et proposer les personnes connues** · A5 · P0 · M · TODO
+- [x] **Regrouper les visages proches et proposer les personnes connues** · A5 · P0 · M · DONE
   - Prérequis — [FAC-005](#fac-005)
   - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Une personne nommée est retrouvée dans les autres photos et les visages inconnus sont proposés par groupes révisables.
@@ -976,6 +976,11 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Recette manuelle du 19 décembre — L’utilisateur a associé un visage à une personne et confirmé que les propositions du moteur désignaient la bonne personne sur les visages examinés. Preuve partielle. L’ordre import puis identification ou identification puis import, les cas ambigus et la persistance des rejets restent à documenter pour cet essai. [Suivi de la recette](plan-visages.md#4-retrouver-automatiquement-les-autres-photos).
   - FAC-006-B — Regrouper les inconnus en arrière-plan avec voisins réciproques et contrôle du groupe entier. Rejouer le cas A proche de B, B proche de C, A incompatible avec C. Respecter les séparations et les visages distincts de la même photo. Garder les isolés visibles. Les deux sous-jalons sont requis.
   - Revue U06-AE — U04-H à M couvre proposition, correction, nouvel import et réanalyse. U06-Q protège la correction pendant le calcul. U05-A à E couvre les voisins réciproques, la chaîne incompatible, les séparations et la reprise par blocs. U06-W vérifie la fermeture du créneau entre deux blocs. La clôture dépend de FAC-005.
+
+  - Revue A0 sur `d292c09` — FAC-005 est DONE (`04d0eaa`). FAC-006-A : le runtime YuNet/SFace sur trois copies confirme la proposition après nomination avant encodage et après nomination sur album préencodé. Le témoin reste sans identité. U04-K à M établissent l’abstention face aux deux références concurrentes, la proposition pour un import ultérieur et la relecture après réanalyse. U06-Q vérifie le refus de publication tardive après correction. `d292c09` ajoute dans `crates/catalog/src/connections/tests.rs` la réouverture après rejet et vérifie l’absence de la proposition dans la liste et pour le cadre, sur vecteurs synthétiques et sur les copies U04-C.
+  - FAC-006-B — Suite catalogue : chaîne incompatible, voisins réciproques entre pages, exclusion de deux cadres de la même photo, séparation persistante, isolés et reprise. La suite Tauri rejoue la fermeture du créneau entre deux blocs et la publication après réouverture. Sur 25 vecteurs annotés CL : 30 paires de même identité réunies, 8 séparées, aucune des 262 paires d’identités différentes fusionnée. U05-F à I couvrent la révision des groupes dans Personnes.
+  - Journaux (`target/plan-unique/controles`) — Suite Tauri/catalogue `Integration-8c60ec7d-8626-436c-ac6c-d83b2adee9aa.log`, propositions natives `Recette-ecad649f-be39-451d-975e-4c26318a5d09.log`, vecteurs copiés `Recette-61e48217-1106-4039-bc1e-d49be58dce59.log` et mesure `Recette-6030e5ae-49ca-4150-bf79-04a70e68d84d.log`.
+  - Limite et reprise — Le rejeu WebView2 a confirmé la proposition du nouvel import et l’abstention sur le témoin. En relisant la grille, le pilote a expiré sur `nouvelle.png` avant la fin de la recette (`Recette-e101863d-7d0d-4dde-9508-231bcdbf841a.log`). Pour ce parcours complet, la revue s’appuie aussi sur les preuves intégrées U04-M/N. Aucun original utilisé. Réservation libérée. Poursuivre FAC-007 ou, après FAC-011, la recette distincte U06.3.
 
 ### FAC-007
 
