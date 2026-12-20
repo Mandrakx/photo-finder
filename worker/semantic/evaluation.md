@@ -582,3 +582,36 @@ Le SHA-256 de l’archive Cargo de ndarray 0.16.1 est `882ed72dce9365842bf196bde
 ## SRC-001-AY · Licence de la crate numpy 0.25.0
 
 Le SHA-256 de l’archive Cargo de rust-numpy est `29f1dee9aa8d3f6f8e8b9af3803006101bb3653866ef056d530d53ae68587191`, conforme au verrou des bindings Python de SRC-001-K. Le manifeste déclare BSD-2-Clause. Pour une redistribution binaire, la licence demande de reproduire la mention de copyright, les conditions et la clause de non-responsabilité dans la documentation ou les pièces jointes. La copie reprend les 1 321 octets du LICENSE de Toshiki Teramura (2017). L’audit contrôle son empreinte et la trace de la crate dans tokenizers.pyd. [Archive Cargo](https://static.crates.io/crates/numpy/numpy-0.25.0.crate) · [Notice BSD](notices/tokenizers-0.22.1/numpy-0.25.0-LICENSE-NOTICE)
+
+## OBJ-005-D · Validation puis confirmation sur des copies inédites
+
+Sur 52 copies Open Images annotées avant le calcul, les seuils de la moyenne
+renormalisée des formulations U07.4 donnent 40 vrais positifs, 21 faux positifs,
+29 omissions et 14 abstentions. Les cosinus et le bilan concordent entre le
+worker stdio et la session ONNX réutilisée. [Annotations](scene_obj005_validation.json) · [Scores](scene_obj005_calibration.json)
+
+Ces 52 vues deviennent des données de calibration, avec les 26 vues de
+calibration U07.4. La minimisation des faux positifs, puis des omissions, fixe
+plage à 0,05, montagne à 0,09 et jardin à 0,09 avant une nouvelle inférence sur
+[44 copies inédites](scene_obj005_confirmation.json). Les vues côtières
+montagneuses viennent de [Paal Svendsen](https://commons.wikimedia.org/wiki/File:Hauklandsanden,_Vestv%C3%A5g%C3%B8y,_Lofoten.JPG)
+et [Sberla_](https://commons.wikimedia.org/wiki/File:Hauklandstrand_beach.jpg).
+
+| Catégorie | Vrais positifs | Faux positifs | Omissions |
+|---|---:|---:|---:|
+| Plage | 6 | 3 | 2 |
+| Montagne | 4 | 0 | 9 |
+| Jardin | 3 | 1 | 4 |
+
+Le second lot donne 27 abstentions. Les deux vues côtières reçoivent « plage »
+seule. A0 écarte ce réglage pour l’activation. Reprendre le diagnostic sur les
+confusions rivage/étendue d’eau et montagne au second plan. Le classificateur
+accepte un seuil par catégorie et ignore les catégories sans seuil.
+
+Pour reproduire, télécharger les JPEG des manifestes dans deux dossiers dédiés.
+Utiliser le champ URL quand il existe et sinon
+`https://open-images-dataset.s3.amazonaws.com/validation/<image_id>.jpg`.
+Avec le runtime embarqué SRC-001-AZ et la commande U07.4 ci-dessus, remplacer
+`--vis06` par `--obj005` pour le lot de 52 copies puis par `--obj005-confirm`
+pour le lot de 44 copies. Les recettes vérifient les empreintes des copies et
+le manifeste avant et après lecture. Aucun original de photothèque utilisé.

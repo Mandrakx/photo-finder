@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| OBJ-005 | A0 | `432cc6f` | `.worktrees/obj-005` · `worker/semantic`, plan et registre | 2026-12-20 03:10 UTC | 8 000 | REVIEW · Seuils écartés après deux mesures sur copies isolées. OBJ-005 reste TODO. Réservation libérée. |
 | U07.3 | A0 | `b8f9202` | Aucun chemin réservé | — | Revue des prérequis | BLOCKED · U06 ouverte (FAC-013). Aucune proposition ni worktree U07.3. |
 | U11.2 | A0 | `b8f9202` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | Vague A0 | Revue | BLOCKED · `f6d54fb` conservé. Permission refusée sur `.git/index.lock`. Réservation libérée. |
 | U11.4 | A0 | `b8f9202` | `worker/distribution` | Vague A0 | Revue | REVIEW · `8ceb368` intégré. Release et recette CPU réussies. Instantané Windows sans Python requis. Worktree conservé, réservation libérée. |

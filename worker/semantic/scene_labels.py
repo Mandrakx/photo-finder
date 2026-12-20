@@ -1,6 +1,7 @@
 """Vocabulaire de scènes et scores cosinus pour les vecteurs SigLIP 2 qualifiés."""
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -45,6 +46,23 @@ VIS06_VOCABULARY = VOCABULARY + (
 )
 
 
+ALTERNATIVE_PROMPTS = {
+    "landscape": "une vue panoramique de la nature",
+    "beach": "le rivage de la mer avec du sable ou des galets",
+    "mountain": "des sommets montagneux",
+    "garden": "un jardin avec des plantations entretenues",
+    "building": "une façade ou un édifice vu de dehors",
+    "meal": "un plat préparé prêt à manger",
+    "event": "une fête, une cérémonie ou un défilé",
+    "activity": "une personne en mouvement qui fait du sport ou un loisir",
+    "city": "un paysage de ville",
+    "forest": "des bois avec des arbres serrés",
+    "countryside": "une vue de campagne avec prés, cultures ou village",
+    "tropical_forest": "une forêt tropicale avec des palmes et des fougères",
+    "lake": "une étendue d’eau intérieure bordée de terre",
+}
+
+
 @dataclass(frozen=True)
 class SceneScore:
     scene: Scene
@@ -85,8 +103,15 @@ class SceneClassifier:
         ])
 
     def classify(self, image_payload, *, expected_image_key, minimum_cosine):
-        """Classe plusieurs scènes ou s'abstient, avec un seuil fourni par l'appelant."""
-        if not math.isfinite(minimum_cosine) or not -1 <= minimum_cosine <= 1:
+        """Applique un seuil global ou les seuils des seules scènes à proposer."""
+        scene_ids = {scene.id for scene in self._vocabulary}
+        if isinstance(minimum_cosine, Mapping):
+            thresholds = minimum_cosine
+            if not thresholds.keys() <= scene_ids:
+                raise ValueError("Seuil fourni pour une scène étrangère au vocabulaire.")
+        else:
+            thresholds = dict.fromkeys(scene_ids, minimum_cosine)
+        if any(not math.isfinite(value) or not -1 <= value <= 1 for value in thresholds.values()):
             raise ValueError("Le seuil cosinus doit être compris entre -1 et 1.")
         if not expected_image_key:
             raise ValueError("Clé d’invalidation de l’image obligatoire.")
@@ -95,7 +120,7 @@ class SceneClassifier:
         scores = [
             SceneScore(scene, float(cosine))
             for scene, cosine in zip(self._vocabulary, cosines, strict=True)
-            if float(cosine) >= minimum_cosine
+            if scene.id in thresholds and float(cosine) >= thresholds[scene.id]
         ]
         return sorted(scores, key=lambda score: (-score.cosine, score.scene.id))
 

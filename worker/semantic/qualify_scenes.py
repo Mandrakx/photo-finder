@@ -118,11 +118,15 @@ def worker_outputs(runtime, items, jpeg=None):
     return payloads
 
 
-def image_payload(runtime, image):
+def preview_jpeg(image):
     image.thumbnail((1600, 1600))
     buffer = BytesIO()
     image.save(buffer, format="JPEG", quality=85)
-    jpeg = buffer.getvalue()
+    return buffer.getvalue()
+
+
+def image_payload(runtime, image):
+    jpeg = preview_jpeg(image)
     payload = worker_outputs(runtime, [{"item_id": "image", "input_ref": str(uuid4())}], jpeg)["image"]
     key = invalidation_key(read_preview(BytesIO(jpeg)), MODEL_ID, REVISION)
     return payload, key

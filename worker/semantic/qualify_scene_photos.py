@@ -4,40 +4,32 @@ import argparse
 import json
 import sys
 from dataclasses import asdict
+from io import BytesIO
 from pathlib import Path
 
 import onnxruntime as ort
 from PIL import Image, ImageOps
 
-from semantic.compare_scene_thresholds import evaluate, fit_formulations
+from core.preview import read_preview
+from semantic.compare_scene_thresholds import REFERENCE, choose_thresholds, evaluate, fit_formulations
+from semantic.encode_images import encode_image
 from semantic.qualify_scenes import (
-    choose_threshold, describe, image_payload, metrics, score_image, worker_outputs,
+    choose_threshold, describe, image_payload, metrics, preview_jpeg, score_image, worker_outputs,
 )
 from semantic.qualify_worker import MODEL, sample_manifest
 from semantic.scene_labels import (
-    VIS06_VOCABULARY, VIS06_VOCABULARY_REVISION, VOCABULARY, VOCABULARY_REVISION, SceneClassifier,
+    ALTERNATIVE_PROMPTS, VIS06_VOCABULARY, VIS06_VOCABULARY_REVISION, VOCABULARY, VOCABULARY_REVISION, SceneClassifier,
 )
-from semantic.stdio_encoder import ARTIFACTS, PROVIDER
+from semantic.stdio_encoder import ARTIFACTS, MODEL_ID, PROVIDER, REVISION, SiglipEncoder
+from semantic.vector_payload import to_payload_json
 
 
 CORPUS = Path(__file__).with_name("scene_photo_corpus.json")
+OBJ005_VALIDATION = Path(__file__).with_name("scene_obj005_validation.json")
+OBJ005_CONFIRMATION = Path(__file__).with_name("scene_obj005_confirmation.json")
+OBJ005_CALIBRATION = Path(__file__).with_name("scene_obj005_calibration.json")
 SPLITS = ("calibration", "validation")
 PREVIOUS_THRESHOLD = 0.06
-ALTERNATIVE_PROMPTS = {
-    "landscape": "une vue panoramique de la nature",
-    "beach": "le rivage de la mer avec du sable ou des galets",
-    "mountain": "des sommets montagneux",
-    "garden": "un jardin avec des plantations entretenues",
-    "building": "une façade ou un édifice vu de dehors",
-    "meal": "un plat préparé prêt à manger",
-    "event": "une fête, une cérémonie ou un défilé",
-    "activity": "une personne en mouvement qui fait du sport ou un loisir",
-    "city": "un paysage de ville",
-    "forest": "des bois avec des arbres serrés",
-    "countryside": "une vue de campagne avec prés, cultures ou village",
-    "tropical_forest": "une forêt tropicale avec des palmes et des fougères",
-    "lake": "une étendue d’eau intérieure bordée de terre",
-}
 
 
 def verify_corpus(corpus, files, vocabulary=VOCABULARY, previous_samples=()):
@@ -144,13 +136,13 @@ def build_classifiers(runtime, profiles):
     }
 
 
-def score_profiles(samples, runtime, classifiers, copies):
+def score_profiles(samples, encode_preview, classifiers, copies):
     views = {name: {} for name in classifiers}
     for sample in samples:
         image_id = sample["image_id"]
         with Image.open(copies / (image_id + ".jpg")) as source:
             image = ImageOps.exif_transpose(source).convert("RGB")
-        payload, key = image_payload(runtime, image)
+        payload, key = encode_preview(image)
         for name, classifier in classifiers.items():
             scores = classifier.classify(payload, expected_image_key=key, minimum_cosine=-1)
             views[name][image_id] = {
@@ -158,6 +150,63 @@ def score_profiles(samples, runtime, classifiers, copies):
                 "cosines": {score.scene.id: score.cosine for score in scores},
             }
     return views
+
+
+def run_obj005(runtime, copies, *, confirm=False):
+    manifest = OBJ005_CONFIRMATION if confirm else OBJ005_VALIDATION
+    samples = json.loads(manifest.read_text(encoding="utf-8"))
+    prior = json.loads(CORPUS.read_text(encoding="utf-8"))
+    previous_hashes = {
+        sample["sha256"]
+        for corpus in (prior, prior["u07_4"])
+        for split in SPLITS
+        for sample in corpus[split]
+    }
+    if confirm:
+        previous_hashes.update(
+            sample["sha256"]
+            for sample in json.loads(OBJ005_VALIDATION.read_text(encoding="utf-8"))
+        )
+    before = sample_manifest(copies)
+    expected_hashes = {sample["image_id"] + ".jpg": sample["sha256"] for sample in samples}
+    if (
+        len(expected_hashes) != len(samples)
+        or len(set(expected_hashes.values())) != len(samples)
+        or previous_hashes.intersection(expected_hashes.values())
+        or {name: info[2] for name, info in before.items()} != expected_hashes
+    ):
+        raise ValueError("Copies OBJ-005 absentes, modifiées ou déjà mesurées.")
+
+    formulations = formulation_profiles()["mean"]
+    reference = json.loads(REFERENCE.read_text(encoding="utf-8"))["u07_4"]
+    calibration = reference["calibration"]["views"]["mean"]
+    categories = list(formulations)
+    if confirm:
+        calibration |= json.loads(OBJ005_CALIBRATION.read_text(encoding="utf-8"))
+        categories = ("beach", "mountain", "garden")
+    thresholds = choose_thresholds(calibration, categories)
+    classifiers = build_classifiers(runtime, {"mean": formulations})
+    encoder = SiglipEncoder(runtime / "siglip2", previews=True)
+
+    def encode_preview(image):
+        preview = read_preview(BytesIO(preview_jpeg(image)))
+        encoded = encode_image(preview, encoder.vision, MODEL_ID, REVISION)
+        return to_payload_json(encoded), encoded["key"]
+
+    views = score_profiles(samples, encode_preview, classifiers, copies)["mean"]
+    if sample_manifest(copies) != before:
+        raise ValueError("Le manifeste des copies d’essai a changé.")
+    return {
+        "thresholds": thresholds,
+        "views": views,
+        "mixed": {
+            image_id: [category for category, threshold in thresholds.items()
+                       if view["cosines"][category] >= threshold]
+            for image_id, view in views.items()
+            if {"beach", "mountain"} <= set(view["expected"])
+        },
+        "validation": evaluate(views, thresholds),
+    }
 
 
 def run_vis06(runtime, copies):
@@ -168,14 +217,17 @@ def run_vis06(runtime, copies):
     verify_corpus(corpus, before, VIS06_VOCABULARY, previous_samples)
     profiles = formulation_profiles()
     classifiers = build_classifiers(runtime, profiles)
-    calibration = score_profiles(corpus["calibration"], runtime, classifiers, copies)
+    def encode_preview(image):
+        return image_payload(runtime, image)
+
+    calibration = score_profiles(corpus["calibration"], encode_preview, classifiers, copies)
     selected, candidates = fit_formulations(calibration, [scene.id for scene in VIS06_VOCABULARY])
 
     # Le candidat est fixé avant le premier encodage d’image de validation.
     choice = candidates[selected]
     profile, thresholds = choice["formulation"], choice["thresholds"]
     validation = score_profiles(
-        corpus["validation"], runtime, {profile: classifiers[profile]}, copies,
+        corpus["validation"], encode_preview, {profile: classifiers[profile]}, copies,
     )[profile]
     for view in validation.values():
         view["suggested"] = [
@@ -198,8 +250,14 @@ def run_vis06(runtime, copies):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("copies", type=Path, help="dossier dédié des copies JPEG du corpus choisi")
-    parser.add_argument("--vis06", action="store_true", help="rejouer la qualification U07.4")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--vis06", action="store_true", help="rejouer la qualification U07.4")
+    group.add_argument("--obj005", action="store_true", help="valider les scènes OBJ-005")
+    group.add_argument("--obj005-confirm", action="store_true", help="confirmer le profil OBJ-005")
     args = parser.parse_args()
-    recipe = run_vis06 if args.vis06 else run
-    print(json.dumps(recipe(Path(sys.executable).resolve().parent, args.copies),
-                     indent=2, ensure_ascii=True, allow_nan=False))
+    runtime = Path(sys.executable).resolve().parent
+    if args.obj005 or args.obj005_confirm:
+        result = run_obj005(runtime, args.copies, confirm=args.obj005_confirm)
+    else:
+        result = (run_vis06 if args.vis06 else run)(runtime, args.copies)
+    print(json.dumps(result, indent=2, ensure_ascii=True, allow_nan=False))

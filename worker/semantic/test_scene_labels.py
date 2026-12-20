@@ -39,6 +39,21 @@ def test_abstains_when_no_scene_meets_threshold(text_payloads):
     ) == []
 
 
+def test_suggests_only_scenes_with_qualified_thresholds(text_payloads):
+    classifier = SceneClassifier(text_payloads)
+    scores = classifier.classify(
+        payload(0, "content-1"), expected_image_key="content-1",
+        minimum_cosine={"mountain": 0.8, "garden": 0.1},
+    )
+    assert [score.scene.id for score in scores] == ["mountain"]
+
+    with pytest.raises(ValueError, match="étrangère"):
+        classifier.classify(
+            payload(0, "content-1"), expected_image_key="content-1",
+            minimum_cosine={"unknown": 0.1},
+        )
+
+
 def test_rejects_vectors_from_another_revision(text_payloads):
     classifier = SceneClassifier(text_payloads)
     other = json.loads(payload(0, "content-1"))

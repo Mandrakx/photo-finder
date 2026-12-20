@@ -1,0 +1,377 @@
+[
+  {
+    "image_id": "051ea30a7abae758",
+    "sha256": "1daf5b9a6881b671755040cdae5a3617a8cce768316e33ac138e3d7ceae88183",
+    "expected": []
+  },
+  {
+    "image_id": "111b8f9f49f2c6d2",
+    "sha256": "925d89318f17be46f5a4f7449d3312721310dfa7973778f89c3ab031456fb7b0",
+    "expected": [
+      "landscape",
+      "mountain",
+      "lake"
+    ]
+  },
+  {
+    "image_id": "13b9d8ab697d0893",
+    "sha256": "7a4fe8e4d8e3b2e16fc9a8f45339930f6c20509105ebb8608305e1195501d678",
+    "expected": [
+      "activity"
+    ]
+  },
+  {
+    "image_id": "154bf3c92a7c6d27",
+    "sha256": "9e138862eddf9d1b857c8ed91d6a5ba1c8dd9e155f0cb3c3a275a8f7a49e588c",
+    "expected": [
+      "activity"
+    ]
+  },
+  {
+    "image_id": "178337c4d74f696d",
+    "sha256": "4503e9c97791363abacb82fa1f2392b811c7ae2505d678141ba00b501eb1caa9",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "1c481eaee6b2f16b",
+    "sha256": "c7964adb28136355352b7c4e4912fc2d5919c3d87936ec7c2fda776dfd7dbf69",
+    "expected": []
+  },
+  {
+    "image_id": "1de38c170bce1b3c",
+    "sha256": "d539b4927c7d6cb2fcd5583311176d677cb3b3d101fdc31946c04ce4d505d9c4",
+    "expected": [
+      "event"
+    ]
+  },
+  {
+    "image_id": "218a3bbec860492f",
+    "sha256": "713adfb99e2b7115e0bc209906176f0103575fb84c3c4d95c8d0c25366e31672",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "24f3fe496aec8e50",
+    "sha256": "6e5ee90738cd9b93780dce2004cd54d0acaf29b1d1e3a82f7d0edc0aeca32c73",
+    "expected": [
+      "activity"
+    ]
+  },
+  {
+    "image_id": "2d3e71fb4b3ff54c",
+    "sha256": "a626bdafd99786e6015b8d8c10f49445565353948754c113be419c2d7bb74fa9",
+    "expected": [
+      "landscape"
+    ]
+  },
+  {
+    "image_id": "308ddd26e1cbc45e",
+    "sha256": "96af9dfa75e3f4cdc9aeb12eab139ff6ab8d77a6f1fbd457b0f59ee201f9985c",
+    "expected": [
+      "landscape",
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "350b2117fd67fe32",
+    "sha256": "24dc07ff2d1f4528fe99fc40b1233fd19679517e49b106ad18740fd1b5c3f26f",
+    "expected": [
+      "landscape",
+      "mountain",
+      "countryside"
+    ]
+  },
+  {
+    "image_id": "39f7fee3d5351468",
+    "sha256": "7943f21354fd48de921e9a386a8c8033cd33d9cb9bb16e5ca4f2d6b054998ecb",
+    "expected": [
+      "beach"
+    ]
+  },
+  {
+    "image_id": "3bebf9287407551a",
+    "sha256": "3ab7d92dde4a2dd2197a496e69bf07448e0929d407cf570d094673757a1d8caf",
+    "expected": [
+      "activity",
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "4c77c9ef015b4788",
+    "sha256": "3d84fb6124b7c3e05dc4ce8b008d9a9ed4eb2a0f8d63d0c5f37095dfdbf97051",
+    "expected": [
+      "city",
+      "building"
+    ]
+  },
+  {
+    "image_id": "5076fe95c0ea798d",
+    "sha256": "200a599cd4b1194ab1aef41b33753474632aae24ad97dfc835afc97a3ed7cd25",
+    "expected": [
+      "meal"
+    ]
+  },
+  {
+    "image_id": "53f97fb694c551e0",
+    "sha256": "5b0236b792a3413e89c8775a3873447608655dafb661e76d43fafdf9cc6cf29b",
+    "expected": [
+      "activity",
+      "beach"
+    ]
+  },
+  {
+    "image_id": "53ff3adecb247cac",
+    "sha256": "6fe0359d8b91e22fed07c555811d704e07c6e471a550a1f06355a01ef99b8e7c",
+    "expected": [
+      "event"
+    ]
+  },
+  {
+    "image_id": "59b9e39f275e1b67",
+    "sha256": "4bc1ca3e779e4718cc57e2a10c6b8eccd1ac5a1395bbf24b0b634a144479dca8",
+    "expected": [
+      "landscape",
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "5b4a70d4ffeed764",
+    "sha256": "4d90cb61f3b3a22e8833da9580014f485f01c068a90b02624cac440cc8a4ed74",
+    "expected": [
+      "landscape",
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "5ec82b7d44ba2100",
+    "sha256": "7ba60ec89dbbe9a9a5784e0aee51e7fa4dd473cdb00da781dfceb48eb804794f",
+    "expected": []
+  },
+  {
+    "image_id": "639ff4d9b0d39f07",
+    "sha256": "0cbd21bb6d791fbbc065dca6cc0251b9e1dbb55c3859840131b5ef93a2e5defb",
+    "expected": [
+      "beach"
+    ]
+  },
+  {
+    "image_id": "686b5c05292d5665",
+    "sha256": "b122ea3e37a25f73230ef2dc920fb4047687f89fed9ad7c7283a0606d6174803",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "68a6b366ad1a361d",
+    "sha256": "9abed79fef65fcd6a5c413b15775fe1d3a8b722486f0fe8f7184483fe9d1247e",
+    "expected": [
+      "beach"
+    ]
+  },
+  {
+    "image_id": "74b46f809c0243fc",
+    "sha256": "e0f18b0c1bf6ca5f092bb9432dc62b9b4bd4579bfd997d45971306a37890e97b",
+    "expected": [
+      "event"
+    ]
+  },
+  {
+    "image_id": "820b3f5e1212b773",
+    "sha256": "b9129be9ef7a6cdebb7b4cc6ebe082cc955f40f4fe70a337a75a4f091646b48d",
+    "expected": [
+      "landscape",
+      "beach"
+    ]
+  },
+  {
+    "image_id": "85013940405ea1f5",
+    "sha256": "667dee14566a85d40c607a709198619e6e12aad6e3391c1cc4ceeed472ee3887",
+    "expected": [
+      "building"
+    ]
+  },
+  {
+    "image_id": "89131ede1c90e359",
+    "sha256": "ecc4ff70f3ef7a3beca8288b3e1c702d8f532d1fb15ffc6752f710871b671d06",
+    "expected": [
+      "landscape",
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "8a850a6b6bafc4de",
+    "sha256": "3e26f03c4609c31c0a50eccc819eb7116fee3a09d00b8affaaab94c4c4469118",
+    "expected": [
+      "landscape",
+      "beach"
+    ]
+  },
+  {
+    "image_id": "92051ba4e40b87d5",
+    "sha256": "1b0d1ae931fd48a2e3484186ca81b117371b6c7c787e71599c0dfde7f8b9fbfb",
+    "expected": [
+      "activity"
+    ]
+  },
+  {
+    "image_id": "949d21a7732699d4",
+    "sha256": "89f9ddba1b479b83e7dde631a55fea677276542d61cdd71afadf849c2a30c62b",
+    "expected": [
+      "meal"
+    ]
+  },
+  {
+    "image_id": "95cddaef02ea78b0",
+    "sha256": "b7e9244b4d0b4ff35a2af6f0f1aeadabf90f272956c45eae82b20f8d1576c6ce",
+    "expected": [
+      "countryside",
+      "landscape"
+    ]
+  },
+  {
+    "image_id": "9dc2fe2bbaf242db",
+    "sha256": "4ea1795621be90cbe010e6700c54e5e9affa2dfa3535ab2c313a066f14fb9441",
+    "expected": [
+      "landscape",
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "a7ca89a923ab15da",
+    "sha256": "d75e62db858fc944f0ec0f25831e1dd3e1ce065cdf6a83954c387db78a00cf9c",
+    "expected": [
+      "meal"
+    ]
+  },
+  {
+    "image_id": "b053b1f12641af60",
+    "sha256": "587c8ae8dd930fa57b02cc9313a954548dc0fe0ba6053decb164f7748e1517b8",
+    "expected": [
+      "event"
+    ]
+  },
+  {
+    "image_id": "b22a4af224e2a84a",
+    "sha256": "524a61772c2911a4b04b29848d53280c780ee296f4db557c7fb586fad3df3bef",
+    "expected": []
+  },
+  {
+    "image_id": "bc5748ab0bd25ca3",
+    "sha256": "f6dafe204fa22955d3fe542023489ca8a618602dc42247e8b5fcd14aefa684ec",
+    "expected": [
+      "activity",
+      "event"
+    ]
+  },
+  {
+    "image_id": "c356d5295be0af07",
+    "sha256": "1b1d5adb3d2927083ea72d54dbf8378d1f73db4b348ea125aa0c99cf5aefb306",
+    "expected": [
+      "landscape",
+      "mountain",
+      "lake"
+    ]
+  },
+  {
+    "image_id": "c3f17429ad8aa24a",
+    "sha256": "341b2fdf7f19cc163806bcb609feda1ba64b1d996debe0ba05282072fabdecad",
+    "expected": [
+      "landscape",
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "c7c27900d21d2349",
+    "sha256": "0d7dbd074d3e4dc6d0349dbe22e0fe7e4c7c98aa765959c80d05d195cac3570c",
+    "expected": [
+      "landscape",
+      "beach"
+    ]
+  },
+  {
+    "image_id": "c9815148435b858a",
+    "sha256": "ade42233ae653a85a6980c6224d447d3dfb8237e8b46167fff066211494a119c",
+    "expected": [
+      "meal"
+    ]
+  },
+  {
+    "image_id": "cd4ebc8c8d092a6c",
+    "sha256": "02353749a6647030bba86df0c100c36bebdc4d4d89f2e2c74ffc680d3d6d1e0f",
+    "expected": [
+      "landscape",
+      "beach"
+    ]
+  },
+  {
+    "image_id": "d1bfca8d8e838a5e",
+    "sha256": "e7e39db3dde463b8dc9ffbd4469fe75e4cc1df49d04b6d13dc1d02c71adbc005",
+    "expected": [
+      "beach"
+    ]
+  },
+  {
+    "image_id": "d560cfc36aecabb4",
+    "sha256": "dc7cb4a87ff44cd170e2cd2be527b9437292c39b56a93e777e8334b5b5e2848f",
+    "expected": []
+  },
+  {
+    "image_id": "dce32e6a7c351d8c",
+    "sha256": "6272311810c62cd34ad88ef6c516595782f03fa9498f33d4f95af7afec826c12",
+    "expected": [
+      "landscape",
+      "beach"
+    ]
+  },
+  {
+    "image_id": "df8140d5af869697",
+    "sha256": "edf2d03d012865e92ec961a535f1cfa9da268d05a72e6d268820ab786e9283d2",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "e1c01a809bcb4124",
+    "sha256": "6c5c60d87dc2fec04c505b7596bff8fde59beb89fd775d6c47eced91f0256bb0",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "e39cc50e36371233",
+    "sha256": "d902026d71a29b7a447692ae5743be3a7b90aafe0c0c8989999eb3c06b0244da",
+    "expected": [
+      "meal"
+    ]
+  },
+  {
+    "image_id": "e42ce843c6e48119",
+    "sha256": "5c6205272794f7b10c9558f8d9b68b933b98bc34f5a4f2053aade4fdaf393422",
+    "expected": []
+  },
+  {
+    "image_id": "eebfea64ff1c01f5",
+    "sha256": "f760db5f4b1f92034ad05df7526a5214ac039557f20bfaa76304cd54778b32fd",
+    "expected": [
+      "landscape",
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "f55f5ac16b1df397",
+    "sha256": "1762b82f2659ea6e6282c841a01498af5991acde3ef5be7e2811d45b86f77741",
+    "expected": [
+      "meal"
+    ]
+  },
+  {
+    "image_id": "fa3c3e6da95d850b",
+    "sha256": "b25dba10ba2351664c0bff55101e5704db6aa6ed6655be1aa816673248cd7c0c",
+    "expected": [
+      "garden"
+    ]
+  }
+]

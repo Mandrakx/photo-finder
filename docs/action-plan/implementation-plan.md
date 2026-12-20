@@ -1119,6 +1119,7 @@ A6 · `crates/objects/ et worker/objects/` · [Tableau de bord](#tableau-de-bord
 
   - Décision complémentaire — [OBJ-005-C](../../worker/semantic/evaluation.md#obj-005-c--décision-sur-les-seuils-par-catégorie). Les seuils par catégorie donnent 14 vrais positifs, 5 faux positifs et 5 omissions sur la validation d’OBJ-005-B. Trois témoins sur cinq reçoivent un libellé. Les seuils sont écartés pour l’usage local. Comparer les formulations et valider sur un lot inédit avant de publier.
   - Qualification U07.4 — `c6761c4`. Comparaison des formulations sur 26 copies de calibration et rejeu sur 26 vues indépendantes. Les seuils descriptifs par catégorie reproduisent 21 vrais positifs, 2 faux positifs, 17 omissions et 11 abstentions. Activités, événements et combinaison ville + montagne restent manqués. Les seuils sont écartés pour l’activation. [Rapport](../../worker/semantic/evaluation.md#u074--qualification-cpu-des-scènes-vis-06-et-obj-005)
+  - Qualification OBJ-005-D — 52 copies puis 44 copies indépendantes. Les seuils resserrés donnent 13 vrais positifs, 4 faux positifs, 15 omissions et 27 abstentions. Les deux vues côtières restent sans « montagne ». A0 écarte le réglage pour l’activation. Reprendre le diagnostic des confusions avant une nouvelle validation. [Mesures et recette](../../worker/semantic/evaluation.md#obj-005-d--validation-puis-confirmation-sur-des-copies-inédites).
 
 ### OBJ-006
 

@@ -1,0 +1,278 @@
+[
+  {
+    "image_id": "8fa5ad9fc2178522",
+    "sha256": "962292c42276ec363317e4cea651dfb5ac6f0e33f55fae682ec86bfe5d9bfdd4",
+    "expected": [
+      "beach"
+    ]
+  },
+  {
+    "image_id": "56d9d3bee0841ece",
+    "sha256": "20a9f4a154f0e955f0770a85dbdf88d912dabb43c2a705ee4d134d3e86a8603d",
+    "expected": [
+      "beach"
+    ]
+  },
+  {
+    "image_id": "4dc43f97ba18fc31",
+    "sha256": "0da3becce5bc5f873d48f8cf733ea6ffcdeb785b0d0ca46be46467acf54b6027",
+    "expected": [
+      "beach"
+    ]
+  },
+  {
+    "image_id": "378136f8b3bf6366",
+    "sha256": "c59dcf1b85fd829c16ab28dda50451fc7e8c0be7095f59411430eb704fc5cc8e",
+    "expected": [
+      "beach"
+    ]
+  },
+  {
+    "image_id": "576f4e819b9ba0db",
+    "sha256": "be6867e8cb5e2859b476448447a1dd487d9c7c6c08c20f1edeeb40655732d086",
+    "expected": [
+      "beach"
+    ]
+  },
+  {
+    "image_id": "8b25fb7c3a1063ad",
+    "sha256": "c93f4421ff2726ce6dac6649cdd3dad9cec6d62c720de49a0babd7b7da7af164",
+    "expected": [
+      "beach"
+    ]
+  },
+  {
+    "image_id": "597547554e00b06d",
+    "sha256": "196e564d1fd135a05c8d616874dea53c0664e29850cc9364f4ca1782a9d41715",
+    "expected": [
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "2a8a86be9ef3e35f",
+    "sha256": "5bc0040bda1e2bb8b9e02c17d4bfc68522110cfdef93023db1327afc091acfae",
+    "expected": [
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "2f8150548f24eb53",
+    "sha256": "980c1a57694faa398dadf278b69a0145b6282f4143b0057e4eb18b8f05d1ac01",
+    "expected": [
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "c8a4a228c9df91ef",
+    "sha256": "0fbb53e3b66a7e368c4189a2c12afa1d62b1fc4094f387e9d955cdd45d831650",
+    "expected": [
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "74bfeee03bc90d49",
+    "sha256": "4d0aff6201cd4ffb7f7b5553e4f8f12ffa521d0dbccbaf9198ac60adb3981026",
+    "expected": [
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "e79e86c9f93542c0",
+    "sha256": "5a69bbf1768c1a975c1c118aa544f5ff22e3b63b498515de5c6c49d5190e1590",
+    "expected": [
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "4501d194b55edb7c",
+    "sha256": "d4724f3a6ebca463e5a7793373f29ef590e3672560b628e2763cb47d4231420e",
+    "expected": [
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "b051b798174bb2d5",
+    "sha256": "807b7ac8e97dffc8995ded9578ad12656759bdf547892e670dd755aa1f3d7564",
+    "expected": [
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "a8f69948ed559956",
+    "sha256": "bfc98f881a8ac37c17461deaf108c0ee71c13f2a192357b359dfb8735b089c5d",
+    "expected": [
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "192a8a56057de19c",
+    "sha256": "0e9727576dd6d33e8edee67694bfe4abdc0e55370ab5befc48633c3a591adbf7",
+    "expected": [
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "a59a9feb4a2e0504",
+    "sha256": "f8ef8d76df19d0f59071fa1990783634ccb2baf6c64da19ead31dec2de8d8941",
+    "expected": [
+      "mountain"
+    ]
+  },
+  {
+    "image_id": "1326b7f63f97c3a4",
+    "sha256": "e00a19d83ae22369c05a485644ca07d9a8319343684770e6c37d21e01de110ff",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "99851fca35d2229d",
+    "sha256": "25f1fe410bb0582aff844c75a1043c12e108ca00cda5974d8acf9432fd5d9902",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "c9a2767147d5855d",
+    "sha256": "fda9262b3f0ee05bf45480f6dcbe250989a1fb5783015a8986edd85f7a255d72",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "7d6859f9bb3c3273",
+    "sha256": "b973f69f791610f4830a8b113df628938a9aa653d44ff137db00c700c8326178",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "c59e9d3e7354b456",
+    "sha256": "98e59d01e15619e4ae8295bde1795da0b05534358f5527d08fbc30ec3eec1034",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "11bec52dc74930ea",
+    "sha256": "20b15bfc662ba7fc5c2c02aae4b4f10df349e3e7277c6e18e006bcb50e289c34",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "13297cec0d5901ae",
+    "sha256": "041262ebc27464493733efa187742be962ffcc65d496001f96f22d6a58b69d7d",
+    "expected": [
+      "garden"
+    ]
+  },
+  {
+    "image_id": "d730d6eb25cc61f2",
+    "sha256": "c4ae9322191ae55b532e00e378381d58a87e3bfe9eaaa07c4e9df1ec69e0f502",
+    "expected": []
+  },
+  {
+    "image_id": "be82f74b497d6999",
+    "sha256": "f0da8f08ee2b5b11e7285af80eb25830b9f9a79a438de926e501671960c7d273",
+    "expected": []
+  },
+  {
+    "image_id": "9c9044b0bbbb287c",
+    "sha256": "17b45feb00b7180277e279cb5099fe77d55a1b2f2f982eca45556bee7aeb4fe1",
+    "expected": []
+  },
+  {
+    "image_id": "c119b9b10ce1fa97",
+    "sha256": "da98aef2ccbe1903cea9a63b566a2bcfb10fcd404cb0f63575cedd744d28d320",
+    "expected": []
+  },
+  {
+    "image_id": "41f397759e9aa70c",
+    "sha256": "392698a586b787123dd6fbe037cd535b372c5bfffa3977fcb1d05976a362f024",
+    "expected": []
+  },
+  {
+    "image_id": "9e366fe71f25d226",
+    "sha256": "606489c7396bf9772f512f6f0ab2576a39edd0bf160ec49812b766a14169c737",
+    "expected": []
+  },
+  {
+    "image_id": "582569bfd2362e5a",
+    "sha256": "8f014091505decb2ff50bade34fbe36b60885de470e3157004cdd5af65a92801",
+    "expected": []
+  },
+  {
+    "image_id": "25bed79c007ca4ef",
+    "sha256": "592f991ec47569338e8d76dfe9359f26c1d026553e948986f0a0c8471b3c5e72",
+    "expected": []
+  },
+  {
+    "image_id": "16a61577260c3147",
+    "sha256": "62fc4d612ecd87fd8b092eb3f992c82196938709e278b50f52d19c75eb4d97e9",
+    "expected": []
+  },
+  {
+    "image_id": "1b5a2df8bba6d498",
+    "sha256": "64334f02eb25211787fa465874c4dfbacb8227cb70b3abe0eff7fb29e29edb71",
+    "expected": []
+  },
+  {
+    "image_id": "3838d7bebf4a2914",
+    "sha256": "8a5625c6c8c37c0677c1392dc20507d7d97e903c5b1485e312c0ab7488724297",
+    "expected": []
+  },
+  {
+    "image_id": "39a036b3e04726f2",
+    "sha256": "439fac3d81e9a5b5bad32f49fe22b598817da0a0fbd6fb864fd51d77caaabcb0",
+    "expected": []
+  },
+  {
+    "image_id": "74d87253cbb1de54",
+    "sha256": "1c21ed44bc78ec2c8b42eb6f5089e2ca6ce92595a8b447ac33a196a766fe897b",
+    "expected": []
+  },
+  {
+    "image_id": "9498d0aff8f9ff8c",
+    "sha256": "6b02f17930d720fc6033888beb92cd045d5339681e26b82a5a3a537ce48823d3",
+    "expected": []
+  },
+  {
+    "image_id": "a38a3c068ee5f042",
+    "sha256": "d47f99752bcc4db13e3536af74f5c8e225c252183c30e63a5c145fd179300234",
+    "expected": []
+  },
+  {
+    "image_id": "b193070a9c45b5ab",
+    "sha256": "2372ca1c69610681ac185842d8eaa467186c235cdad39e0468c26dbe54feebe1",
+    "expected": []
+  },
+  {
+    "image_id": "dcc84286122fff8c",
+    "sha256": "3aa63aa5dc35f78700b99891a7da347f0674f89994e79a2e518b1563e71995bc",
+    "expected": []
+  },
+  {
+    "image_id": "e93a0b0f61cdb76c",
+    "sha256": "6de5838a35b494e11dd1d5e60bce5506e7312cb9ec1288eb51a5838366858be0",
+    "expected": []
+  },
+  {
+    "image_id": "hauklandsanden",
+    "sha256": "44b98156323dc5510fc37d18a1c87d174ef496dbf2f462972fa528f8f80270a8",
+    "expected": [
+      "beach",
+      "mountain"
+    ],
+    "url": "https://upload.wikimedia.org/wikipedia/commons/3/38/Hauklandsanden%2C_Vestv%C3%A5g%C3%B8y%2C_Lofoten.JPG"
+  },
+  {
+    "image_id": "hauklandstrand",
+    "sha256": "8249fc63f61f58c9686cc00ba52d51bb6f7aa30c22120d9b760354c227957dfd",
+    "expected": [
+      "beach",
+      "mountain"
+    ],
+    "url": "https://upload.wikimedia.org/wikipedia/commons/e/e2/Hauklandstrand_beach.jpg"
+  }
+]
