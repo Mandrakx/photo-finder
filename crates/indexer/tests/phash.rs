@@ -11,7 +11,7 @@ use photo_finder_indexer::phash::{
     dhash, hamming_distance, PerceptualHash, CANDIDATE_MAX_DISTANCE,
 };
 use photo_finder_indexer::PhotoFormat;
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use source_access::{RootRegistry, SourceRef};
 
 // Dégradés et blocs déterministes, sans aléa.
@@ -227,7 +227,7 @@ fn hashes_display_orientation_and_reports_truncated_jpeg() {
 }
 
 #[test]
-fn computed_hashes_survive_reopening_and_rebuilding_derived_storage() {
+fn derived_storage_rebuilds_computed_hashes_and_has_no_row_for_other_states() {
     let fixtures = recipe_profile();
     let scene = scene(0);
     let flat = DynamicImage::ImageLuma8(GrayImage::from_pixel(32, 32, Luma([128])));
@@ -235,9 +235,23 @@ fn computed_hashes_survive_reopening_and_rebuilding_derived_storage() {
         (
             "scene.png",
             png_with_orientation(&scene.rotate270(), 6),
-            dhash(&scene),
+            PerceptualHash::Computed(dhash(&scene)),
         ),
-        ("uniforme.png", png_with_orientation(&flat, 1), 0),
+        (
+            "uniforme.png",
+            png_with_orientation(&flat, 1),
+            PerceptualHash::Computed(0),
+        ),
+        (
+            "invalide.png",
+            b"PNG invalide".to_vec(),
+            PerceptualHash::DecodeFailed(DecodeError::InvalidImage),
+        ),
+        (
+            "differe.png",
+            png_with_orientation(&scene, 1),
+            PerceptualHash::Absent,
+        ),
     ];
     for (name, bytes, _) in &samples {
         fs::write(fixtures.join(name), bytes).unwrap();
@@ -245,19 +259,29 @@ fn computed_hashes_survive_reopening_and_rebuilding_derived_storage() {
 
     let database = DerivedDatabase::PerceptualHashes;
     let version = "dhash64-u11.23-recette";
-    // Deux profils indépendants rejouent la reconstruction d’une base absente.
-    for profile in [recipe_profile(), recipe_profile()] {
-        let registry = RootRegistry::new(&[&profile], &[&fixtures]).unwrap();
-        let root = registry.application_root(&profile).unwrap();
+    let profile = recipe_profile();
+    let registry = RootRegistry::new(&[&profile], &[&fixtures]).unwrap();
+    let root = registry.application_root(&profile).unwrap();
+    let database_path = profile.join(database.file_name());
+
+    for pass in 0..2 {
+        if pass == 1 {
+            // Seul le fichier dérivé créé par cette recette est supprimé.
+            fs::remove_file(&database_path).unwrap();
+        }
         assert_eq!(
             database
                 .rebuild_missing(&root, |rows| {
-                    for (name, _, _) in &samples {
-                        let actual = hash_source(&fixtures, name, PhotoFormat::Png);
-                        let PerceptualHash::Computed(hash) = actual else {
-                            panic!("{name} : {actual:?}");
+                    for (name, _, expected) in &samples {
+                        let actual = if *expected == PerceptualHash::Absent {
+                            PerceptualHash::from_decode(None)
+                        } else {
+                            hash_source(&fixtures, name, PhotoFormat::Png)
                         };
-                        rows.insert_fingerprint(name, version, &hash.to_be_bytes())?;
+                        assert_eq!(actual, *expected, "{name}");
+                        if let PerceptualHash::Computed(hash) = actual {
+                            rows.insert_fingerprint(name, version, &hash.to_be_bytes())?;
+                        }
                     }
                     Ok(())
                 })
@@ -265,22 +289,25 @@ fn computed_hashes_survive_reopening_and_rebuilding_derived_storage() {
             RebuildOutcome::Published
         );
 
-        let mut reader = Connection::open_with_flags(
-            profile.join(database.file_name()),
-            OpenFlags::SQLITE_OPEN_READ_ONLY,
-        )
-        .unwrap();
+        let mut reader =
+            Connection::open_with_flags(&database_path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
         let snapshot = database.read_snapshot(&mut reader).unwrap();
         for (name, _, expected) in &samples {
-            let stored: Vec<u8> = snapshot
+            let stored: Option<Vec<u8>> = snapshot
                 .query_row(
                     "SELECT fingerprint FROM perceptual_hashes
                      WHERE content_id = ?1 AND algorithm_version = ?2",
                     [*name, version],
                     |row| row.get(0),
                 )
+                .optional()
                 .unwrap();
-            assert_eq!(stored, expected.to_be_bytes(), "{name}");
+            // Le schéma actuel ne stocke que les empreintes calculées.
+            let expected_bytes = match expected {
+                PerceptualHash::Computed(hash) => Some(hash.to_be_bytes().to_vec()),
+                PerceptualHash::DecodeFailed(_) | PerceptualHash::Absent => None,
+            };
+            assert_eq!(stored, expected_bytes, "{name}, passage {pass}");
         }
     }
 }
