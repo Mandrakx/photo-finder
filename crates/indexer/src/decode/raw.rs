@@ -94,7 +94,7 @@ fn embedded_jpegs(bytes: &[u8]) -> Vec<Result<&[u8], DecodeError>> {
         // RAF : décalage et taille du JPEG en gros-boutiste aux octets 84 et 88.
         let word = |at: usize| Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
         if let (Some(start), Some(len)) = (word(84), word(88)) {
-            found.extend(embedded_jpeg(bytes, start, len));
+            found.extend(declared_jpeg(bytes, start, len));
         }
     } else if let Some(tiff) = Tiff::new(bytes) {
         let mut queue: Vec<_> = tiff.u32(4).into_iter().collect();
@@ -108,13 +108,16 @@ fn embedded_jpegs(bytes: &[u8]) -> Vec<Result<&[u8], DecodeError>> {
     found
 }
 
-fn embedded_jpeg(bytes: &[u8], start: u32, len: u32) -> Option<Result<&[u8], DecodeError>> {
-    let tail = bytes.get(start as usize..)?;
-    // Une bande TIFF peut contenir des pixels RAW sans aperçu JPEG.
-    if len < 2 || !tail.starts_with(&[0xff, 0xd8]) {
+fn declared_jpeg(bytes: &[u8], start: u32, len: u32) -> Option<Result<&[u8], DecodeError>> {
+    // Deux champs à zéro indiquent une absence d’aperçu.
+    if start == 0 && len == 0 {
         return None;
     }
-    Some(tail.get(..len as usize).ok_or(DecodeError::InvalidImage))
+    let jpeg = bytes
+        .get(start as usize..)
+        .and_then(|tail| tail.get(..len as usize))
+        .filter(|jpeg| jpeg.starts_with(&[0xff, 0xd8]));
+    Some(jpeg.ok_or(DecodeError::InvalidImage))
 }
 
 struct Tiff<'a> {
@@ -202,10 +205,18 @@ impl<'a> Tiff<'a> {
                 _ => {}
             }
         }
-        for (at, len) in [(jpeg_at, jpeg_len), (strip_at, strip_len)] {
-            if let Some((at, len)) = at.zip(len) {
-                found.extend(embedded_jpeg(self.bytes, at, len));
-            }
+        if let Some((at, len)) = jpeg_at.zip(jpeg_len) {
+            found.extend(declared_jpeg(self.bytes, at, len));
+        }
+        // Une bande TIFF peut contenir des pixels RAW sans aperçu JPEG.
+        if let Some((at, len)) = strip_at.zip(strip_len).filter(|&(at, len)| {
+            len >= 2
+                && self
+                    .bytes
+                    .get(at as usize..)
+                    .is_some_and(|tail| tail.starts_with(&[0xff, 0xd8]))
+        }) {
+            found.extend(declared_jpeg(self.bytes, at, len));
         }
         // IFD suivant (IFD1 : miniature).
         if let Some(next) = self.u32(base + 2 + usize::from(n) * 12) {
@@ -235,12 +246,14 @@ mod tests {
 
     #[test]
     fn sufficient_preview_skips_raw_decoding() {
-        let image =
-            decode_with_fallback(&synthetic_raf(), PhotoFormat::Raf, Some(32), |_, _, _| {
+        let raf = synthetic_raf();
+        for edge in [None, Some(32)] {
+            let image = decode_with_fallback(&raf, PhotoFormat::Raf, edge, |_, _, _| {
                 panic!("l’aperçu suffit")
             })
             .unwrap();
-        assert_eq!((image.width(), image.height()), (32, 16));
+            assert_eq!((image.width(), image.height()), (32, 16));
+        }
     }
 
     #[test]
@@ -251,6 +264,8 @@ mod tests {
         for (raw, format) in [
             (raf.as_slice(), PhotoFormat::Raf),
             (truncated, PhotoFormat::Raf),
+            (&raf[..92], PhotoFormat::Raf),
+            (&raf[..93], PhotoFormat::Raf),
             (cr3.as_slice(), PhotoFormat::Cr3),
         ] {
             let image = decode_with_fallback(raw, format, Some(64), |bytes, kind, edge| {
@@ -261,6 +276,12 @@ mod tests {
             })
             .unwrap();
             assert_eq!((image.width(), image.height()), (64, 32));
+        }
+        for cut in [&raf[..92], &raf[..93]] {
+            assert_eq!(
+                decode(cut, PhotoFormat::Raf, Some(64)).unwrap_err(),
+                DecodeError::InvalidImage
+            );
         }
     }
 

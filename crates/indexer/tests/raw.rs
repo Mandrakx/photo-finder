@@ -120,8 +120,12 @@ fn rendered_preview_keeps_small_jpeg_when_raw_decoding_is_unavailable() {
 fn reports_unsupported_without_preview_or_with_foreign_bytes() {
     let mut bare = b"II*\0\x08\0\0\0".to_vec();
     bare.extend(ifd(&[], 0));
-    let files: [(&str, &[u8]); 4] = [
+    let mut raw_strip = bare[..8].to_vec();
+    raw_strip.extend(ifd(&[(0x0111, 38), (0x0117, 4)], 0));
+    raw_strip.extend([20, 40, 60, 80]);
+    let files: [(&str, &[u8]); 5] = [
         ("bare.arw", &bare),
+        ("pixels.dng", &raw_strip),
         ("cr3.cr3", b"\0\0\0\x18ftypcrx \0\0\0\0"),
         (
             "loop.cr2",
@@ -132,6 +136,7 @@ fn reports_unsupported_without_preview_or_with_foreign_bytes() {
     let dir = fixture(&files);
     let formats = [
         PhotoFormat::Arw,
+        PhotoFormat::Dng,
         PhotoFormat::Cr3,
         PhotoFormat::Cr2,
         PhotoFormat::Dng,
@@ -212,12 +217,25 @@ fn incomplete_embedded_jpeg_is_reported_when_raw_decoding_is_unavailable() {
     let jpeg = jpeg(32, 16);
     let missing_eoi = raw(&jpeg[..jpeg.len() - 2], None);
     let mut truncated_container = raw(&jpeg, None);
+    let preview_offset = truncated_container.len() - jpeg.len();
     truncated_container.truncate(truncated_container.len() - 2);
     for (name, bytes) in [
-        ("missing-eoi.nef", missing_eoi),
-        ("truncated-container.nef", truncated_container),
+        ("missing-eoi.nef", missing_eoi.as_slice()),
+        ("truncated-container.nef", truncated_container.as_slice()),
+        (
+            "before-preview.nef",
+            &truncated_container[..preview_offset - 1],
+        ),
+        (
+            "missing-preview.nef",
+            &truncated_container[..preview_offset],
+        ),
+        (
+            "partial-signature.nef",
+            &truncated_container[..preview_offset + 1],
+        ),
     ] {
-        let file = open(&[(name, &bytes)], name);
+        let file = open(&[(name, bytes)], name);
         assert_eq!(
             decode_original(&file, PhotoFormat::Nef).unwrap_err(),
             DecodeError::InvalidImage,
@@ -225,7 +243,7 @@ fn incomplete_embedded_jpeg_is_reported_when_raw_decoding_is_unavailable() {
         );
         let fingerprint = ExactFingerprint {
             byte_size: bytes.len() as u64,
-            blake3: *blake3::hash(&bytes).as_bytes(),
+            blake3: *blake3::hash(bytes).as_bytes(),
         };
         assert_eq!(
             thumbnail_original(&file, PhotoFormat::Nef, fingerprint),
