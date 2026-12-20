@@ -100,31 +100,48 @@ print(b64encode(preview.getvalue()).decode("ascii"))
 '@
         $encoded = Invoke-Runtime @('-I', '-B', '-S', '-c', $makePreview) $null
         $jpeg = [Convert]::FromBase64String($encoded)
-        $token = [guid]::NewGuid().ToString()
-        $inferFrame = @"
-{"version":1,"id":"infer","method":"infer","params":{"model":"yunet","model_version":"2023mar","items":[{"item_id":"blank","input_ref":"$token"}]}}
+        function Invoke-FacePreview([string]$Model, [string]$ModelVersion, [string]$Regions = '') {
+            $token = [guid]::NewGuid().ToString()
+            $inferFrame = @"
+{"version":1,"id":"infer","method":"infer","params":{"model":"$Model","model_version":"$ModelVersion","items":[{"item_id":"blank","input_ref":"$token"}]}}
 "@ + "`n"
-        # Le transport envoie les octets JPEG avant les trames JSON, sans chemin de fichier.
-        $payload = $jpeg + [Text.Encoding]::UTF8.GetBytes($helloFrame + $inferFrame)
-        $reply = Invoke-Runtime ($workerArguments + @('--yunet-preview', $token, "$($jpeg.Length)")) $payload
-        $frames = $reply.TrimEnd("`r", "`n") -split '\r?\n'
-        if ($frames.Count -ne 2) { throw 'Deux réponses V1 attendues pour la sonde YuNet.' }
-        $hello = $frames[0] | ConvertFrom-Json
-        $infer = $frames[1] | ConvertFrom-Json
-        $models = $hello.result.models
-        $devices = $hello.result.devices
-        $items = $infer.result.items
-        if ($hello.version -ne 1 -or $hello.id -cne 'verify' -or 1 -notin $hello.result.versions -or
-            $devices.Count -ne 1 -or $devices[0] -cne 'cpu' -or
-            $models.Count -ne 1 -or $models[0].model -cne 'yunet' -or $models[0].model_version -cne '2023mar') {
-            throw 'Capacités V1 inattendues pour la sonde YuNet CPU.'
+            # Octets JPEG, éventuels repères, puis trames V1. Aucun chemin d’image.
+            $payload = $jpeg + [Text.Encoding]::UTF8.GetBytes($Regions + $helloFrame + $inferFrame)
+            $reply = Invoke-Runtime ($workerArguments + @("--$Model-preview", $token, "$($jpeg.Length)")) $payload
+            $frames = $reply.TrimEnd("`r", "`n") -split '\r?\n'
+            if ($frames.Count -ne 2) { throw "Deux réponses V1 attendues pour la sonde $Model." }
+            $hello = $frames[0] | ConvertFrom-Json
+            $infer = $frames[1] | ConvertFrom-Json
+            $models = $hello.result.models
+            $devices = $hello.result.devices
+            $items = $infer.result.items
+            if ($hello.version -ne 1 -or $hello.id -cne 'verify' -or 1 -notin $hello.result.versions -or
+                $devices.Count -ne 1 -or $devices[0] -cne 'cpu' -or $models.Count -ne 1 -or
+                $models[0].model -cne $Model -or $models[0].model_version -cne $ModelVersion) {
+                throw "Capacités V1 inattendues pour la sonde $Model CPU."
+            }
+            if ($infer.version -ne 1 -or $infer.id -cne 'infer' -or $infer.result.model_version -cne $ModelVersion -or
+                $items.Count -ne 1 -or $items[0].item_id -cne 'blank' -or !$items[0].output) {
+                throw "Résultat V1 inattendu pour la sonde $Model CPU."
+            }
+            $items[0].output
         }
-        if ($infer.version -ne 1 -or $infer.id -cne 'infer' -or $infer.result.model_version -cne '2023mar' -or
-            $items.Count -ne 1 -or $items[0].item_id -cne 'blank' -or
-            $items[0].output.faces -isnot [array] -or $items[0].output.faces.Count -ne 0) {
+        $detection = Invoke-FacePreview 'yunet' '2023mar'
+        if ($detection.faces -isnot [array] -or $detection.faces.Count -ne 0) {
             throw 'Résultat V1 inattendu pour le JPEG synthétique sans visage.'
         }
         'OK : le worker YuNet CPU traite un JPEG synthétique sur stdin avec un PATH vide.'
+        if (Test-Path -LiteralPath (Join-Path $root 'sface/model.onnx') -PathType Leaf) {
+            $regions = '{"blank":[[0.35,0.38],[0.65,0.38],[0.50,0.53],[0.39,0.68],[0.61,0.68]]}' + "`n"
+            $encoding = Invoke-FacePreview 'sface' '2021dec' $regions
+            $vector = $encoding.embedding
+            if ($vector -isnot [array] -or $vector.Count -ne 128 -or
+                @($vector | Where-Object { $_ -isnot [double] -or ![double]::IsFinite($_) }).Count -or
+                !@($vector | Where-Object { $_ -ne 0 }).Count) {
+                throw 'Vecteur SFace inattendu pour les repères synthétiques.'
+            }
+            'OK : le worker SFace CPU renvoie un vecteur de 128 valeurs finies sur stdin avec un PATH vide.'
+        }
     }
 } finally {
     if ($temp -and (Test-Path -LiteralPath $temp)) { Remove-Item -LiteralPath $temp -Recurse -Force }
