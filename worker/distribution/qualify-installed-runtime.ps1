@@ -27,15 +27,51 @@ if ($CleanWindowsSnapshot) {
     if (!$ExpectedInstallerSha256) {
         throw 'Fournir le SHA-256 relevé à la construction pour la recette sur poste vierge.'
     }
-    # Contrôler le PATH de la session avant de lancer les sondes au PATH isolé.
+    # Contrôler la session avant de lancer les sondes au PATH isolé.
     $names = 'python.exe', 'python3.exe', 'py.exe'
     $pythonCommands = Get-Command -Name $names -CommandType Application -All -ErrorAction SilentlyContinue
-    if ($pythonCommands) {
-        $paths = ($pythonCommands | Select-Object -ExpandProperty Source -Unique) -join ', '
-        throw "Python ou alias détecté dans le PATH de la session de recette : $paths"
+    $paths = @($pythonCommands | Select-Object -ExpandProperty Source -Unique)
+    if ($paths.Count) {
+        throw "Python ou alias détecté dans le PATH de la session de recette : $($paths -join ', ')"
+    }
+
+    # Les distributions enregistrées selon PEP 514 peuvent être absentes du PATH.
+    $registrations = foreach ($hive in 'CurrentUser', 'LocalMachine') {
+        $views = if ($hive -eq 'LocalMachine') { 'Registry64', 'Registry32' } else { 'Registry64' }
+        foreach ($view in $views) {
+            $baseKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
+            try {
+                $pythonKey = $baseKey.OpenSubKey('Software\Python')
+                if (!$pythonKey) { continue }
+                try {
+                    foreach ($company in $pythonKey.GetSubKeyNames() | Where-Object { $_ -ne 'PyLauncher' }) {
+                        $companyKey = $pythonKey.OpenSubKey($company)
+                        if (!$companyKey) { continue }
+                        try {
+                            foreach ($tag in $companyKey.GetSubKeyNames()) {
+                                $installKey = $companyKey.OpenSubKey("$tag\InstallPath")
+                                if ($installKey) {
+                                    $installKey.Dispose()
+                                    "$hive/$view/Software/Python/$company/$tag"
+                                }
+                            }
+                        } finally {
+                            $companyKey.Dispose()
+                        }
+                    }
+                } finally {
+                    $pythonKey.Dispose()
+                }
+            } finally {
+                $baseKey.Dispose()
+            }
+        }
+    }
+    if ($registrations) {
+        throw "Installation Python enregistrée dans Windows : $($registrations -join ', ')"
     }
     Write-Host "Instantané Windows déclaré par l'opérateur : $CleanWindowsSnapshot."
-    Write-Host 'Aucune commande python.exe, python3.exe ou py.exe visible dans le PATH de la session.'
+    Write-Host 'Aucune commande python.exe, python3.exe ou py.exe dans le PATH et aucune installation Python enregistrée (PEP 514).'
 } else {
     Write-Host 'Recette locale avec environnement du worker isolé.'
 }
