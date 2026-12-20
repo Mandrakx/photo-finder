@@ -147,18 +147,25 @@ test("VC-01 dans Chromium sans fenêtre", {
         assert.deepEqual(await photoState(), before, `${mode} : le clic extérieur conserve le cadrage`);
       }
 
-      // Rejoue la remise de l’événement à la zone plutôt qu’à l’image en plein écran.
+      // Rejoue un clic central remis à un conteneur plutôt qu’à l’image.
       const [x, y] = points.at(-1);
-      const handled = await stage.evaluate((element, [clientX, clientY]) => !element.dispatchEvent(
-        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX, clientY }),
-      ), [x, y]);
-      assert.equal(handled, true, `${mode} doit traiter le clic reçu par la zone au-dessus de l’image`);
-      await menu.waitFor();
-      await page.keyboard.press("Escape");
-      await menu.waitFor({ state: "hidden" });
-      assert.equal(await isFocused(stage), true);
-      assert.equal(await image.isVisible(), true);
-      assert.deepEqual(await photoState(), before, `${mode} : Échap conserve le cadrage`);
+      for (const target of [stage, page.locator(".viewer-layout")]) {
+        const handled = await target.evaluate((element, [clientX, clientY]) => !element.dispatchEvent(
+          new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX, clientY }),
+        ), [x, y]);
+        assert.equal(handled, true, `${mode} : le conteneur doit traiter le clic central sur la photo`);
+        await menu.waitFor();
+        await page.keyboard.press("Escape");
+        await menu.waitFor({ state: "hidden" });
+        assert.equal(await isFocused(stage), true);
+        assert.deepEqual(await photoState(), before, `${mode} : Échap conserve le cadrage`);
+      }
+
+      const handledOutside = await page.locator(".viewer-layout").evaluate(element => !element.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 2, clientY: 2 }),
+      ));
+      assert.equal(handledOutside, false, `${mode} : le conteneur doit laisser passer le clic hors photo`);
+      assert.equal(await menu.count(), 0);
 
       // Laisser Chromium traduire le raccourci en contextmenu sans livrer le keydown à React.
       for (const shortcut of ["ContextMenu", "Shift+F10"]) {

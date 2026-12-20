@@ -1,5 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { viewerImage, viewerPan } from '../viewer-image';
 import type { LoadPhotoImage } from '../photo-image-loader';
 import type { FaceBounds, FaceDetection, FaceDetections, FacePersonChoice, PersonOption } from '../face-detection';
@@ -482,6 +482,37 @@ function ViewerContents({
     return true;
   }
 
+  function openPhotoContextMenu(event: MouseEvent<HTMLDivElement>) {
+    const frame = stage.current;
+    const photoImage = image.current;
+    if (event.defaultPrevented || !frame || !photoImage) return;
+
+    const face = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.viewer-face-region') : null;
+    const trigger = face ?? frame;
+    // Chromium can deliver Menu or Shift+F10 as a contextmenu with no changed button.
+    if (event.button === -1 && document.activeElement === trigger &&
+      (face || event.target === frame)) {
+      if (openContextMenuAtTrigger(trigger)) event.preventDefault();
+      return;
+    }
+
+    if (event.target !== photoImage && !face) {
+      // Check the visible photo when the host delivers a right click to a container.
+      if (event.button !== 2 || !photoImage.naturalWidth ||
+        (event.target !== frame && event.target !== event.currentTarget)) return;
+      const { clientX, clientY } = event;
+      const photoBounds = photoImage.getBoundingClientRect();
+      const frameBounds = frame.getBoundingClientRect();
+      if (clientX < Math.max(photoBounds.left, frameBounds.left) ||
+        clientX >= Math.min(photoBounds.right, frameBounds.right) ||
+        clientY < Math.max(photoBounds.top, frameBounds.top) ||
+        clientY >= Math.min(photoBounds.bottom, frameBounds.bottom)) return;
+    }
+
+    event.preventDefault();
+    setContextMenu({ x: event.clientX, y: event.clientY, trigger });
+  }
+
   function guardContextMenuKeys(event: KeyboardEvent) {
     if (!contextMenu || !source) return;
     if (event.target instanceof Element && event.target.closest('.viewer-context-menu')) return;
@@ -511,7 +542,7 @@ function ViewerContents({
 
   return (
     <div className="viewer-layout" data-panel={panel !== null}
-      onKeyDownCapture={guardContextMenuKeys} onKeyDown={useShortcut}>
+      onContextMenu={openPhotoContextMenu} onKeyDownCapture={guardContextMenuKeys} onKeyDown={useShortcut}>
       <header className="viewer-toolbar">
         <h2 id="viewer-title" className="min-w-0 break-words text-lg font-semibold">{photo.title}</h2>
         <div className="viewer-toolbar-actions">
@@ -545,31 +576,6 @@ function ViewerContents({
         tabIndex={source ? 0 : undefined}
         data-drawing={drawing}
         data-pannable={!drawing && zoom > 1 && source !== null}
-        onContextMenu={(event) => {
-          const face = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.viewer-face-region') : null;
-          const trigger = face ?? event.currentTarget;
-          // Chromium can deliver Menu or Shift+F10 as a contextmenu with no changed button.
-          if (event.button === -1 && document.activeElement === trigger &&
-            (face || event.target === trigger)) {
-            if (openContextMenuAtTrigger(trigger)) event.preventDefault();
-            return;
-          }
-          if (event.target !== image.current && !face) {
-            const photoImage = image.current;
-            if (event.target !== event.currentTarget || !photoImage?.naturalWidth) return;
-
-            // A context event delivered to the stage still belongs to the photo inside its visible bounds.
-            const { clientX, clientY } = event;
-            const photoBounds = photoImage.getBoundingClientRect();
-            const stageBounds = event.currentTarget.getBoundingClientRect();
-            if (clientX < Math.max(photoBounds.left, stageBounds.left) ||
-              clientX >= Math.min(photoBounds.right, stageBounds.right) ||
-              clientY < Math.max(photoBounds.top, stageBounds.top) ||
-              clientY >= Math.min(photoBounds.bottom, stageBounds.bottom)) return;
-          }
-          event.preventDefault();
-          setContextMenu({ x: event.clientX, y: event.clientY, trigger });
-        }}
         onKeyDown={(event) => {
           if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
           const trigger = event.target instanceof HTMLButtonElement ? event.target : event.currentTarget;
