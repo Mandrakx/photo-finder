@@ -172,35 +172,51 @@ impl CatalogWriter {
                 let (weights, alignment) = generation.split_once('/')?;
                 (alignment == crate::ARCFACE_ALIGNMENT).then_some((detector, weights, alignment))
             });
-            let (detector, weights, alignment) = arcface.unwrap_or(("", "", ""));
-            let embeddings = "WITH compatible(face_id,vector) AS NOT MATERIALIZED (
-                SELECT face_id,vector FROM face_embeddings WHERE generation=?2 AND ?2=?3
-                UNION ALL
-                SELECT e.face_id,e.vector FROM arcface_embeddings e
-                JOIN visible_face_regions r USING(face_id)
-                WHERE r.model_id='scrfd' AND r.model_version=?4
-                  AND lower(hex(e.weights_sha256))=?5 AND e.alignment_version=?6
-            )";
-            let reference = tx.query_row(
-                &format!("{embeddings}
-                 SELECT r.photo_id,e.vector FROM visible_face_regions r
-                 JOIN confirmed_face_people USING(face_id)
-                 JOIN compatible e USING(face_id) WHERE r.face_id=?1"),
-                (&job.spec.target_id, configuration, crate::SFACE_GENERATION, detector, weights, alignment),
-                |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?)),
-            ).optional()?;
+            let read_reference = |r: &Row<'_>| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?));
+            let reference = match arcface {
+                Some((detector, weights, alignment)) => tx.query_row(
+                    "SELECT r.photo_id,e.vector FROM visible_face_regions r
+                     JOIN confirmed_face_people USING(face_id)
+                     JOIN arcface_embeddings e USING(face_id)
+                     WHERE r.face_id=?1 AND r.model_id='scrfd' AND r.model_version=?2
+                       AND lower(hex(e.weights_sha256))=?3 AND e.alignment_version=?4",
+                    (&job.spec.target_id, detector, weights, alignment),
+                    read_reference,
+                ),
+                None => tx.query_row(
+                    "SELECT r.photo_id,e.vector FROM visible_face_regions r
+                     JOIN confirmed_face_people USING(face_id)
+                     JOIN face_embeddings e USING(face_id)
+                     WHERE r.face_id=?1 AND e.generation=?2 AND e.generation=?3",
+                    (&job.spec.target_id, configuration, crate::SFACE_GENERATION),
+                    read_reference,
+                ),
+            }.optional()?;
             if let Some((photo, vector)) = reference {
-                let added = tx.execute(
-                    &format!("{embeddings}
-                     INSERT INTO face_match_scores(job_id,face_id,score)
-                     SELECT ?1,r.face_id,sface_cosine(?7,e.vector)
-                     FROM visible_face_regions r JOIN compatible e USING(face_id)
-                     WHERE r.photo_id<>?8
-                       AND NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)
-                       AND NOT EXISTS (SELECT 1 FROM face_match_scores s WHERE s.job_id=?1 AND s.face_id=r.face_id)
-                     ORDER BY e.face_id LIMIT 128"),
-                    (id, configuration, crate::SFACE_GENERATION, detector, weights, alignment, vector, photo),
-                )?;
+                let added = match arcface {
+                    Some((detector, weights, alignment)) => tx.execute(
+                        "INSERT INTO face_match_scores(job_id,face_id,score)
+                         SELECT ?1,r.face_id,sface_cosine(?2,e.vector)
+                         FROM visible_face_regions r JOIN arcface_embeddings e USING(face_id)
+                         WHERE r.model_id='scrfd' AND r.model_version=?3
+                           AND lower(hex(e.weights_sha256))=?4 AND e.alignment_version=?5
+                           AND r.photo_id<>?6
+                           AND NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)
+                           AND NOT EXISTS (SELECT 1 FROM face_match_scores s WHERE s.job_id=?1 AND s.face_id=r.face_id)
+                         ORDER BY e.face_id LIMIT 128",
+                        (id, vector, detector, weights, alignment, photo),
+                    ),
+                    None => tx.execute(
+                        "INSERT INTO face_match_scores(job_id,face_id,score)
+                         SELECT ?1,r.face_id,sface_cosine(?2,e.vector)
+                         FROM visible_face_regions r JOIN face_embeddings e USING(face_id)
+                         WHERE e.generation=?3 AND r.photo_id<>?4
+                           AND NOT EXISTS (SELECT 1 FROM confirmed_face_people c WHERE c.face_id=r.face_id)
+                           AND NOT EXISTS (SELECT 1 FROM face_match_scores s WHERE s.job_id=?1 AND s.face_id=r.face_id)
+                         ORDER BY e.face_id LIMIT 128",
+                        (id, vector, crate::SFACE_GENERATION, photo),
+                    ),
+                }?;
                 tx.execute(
                     "UPDATE background_jobs SET sequence=sequence+1, completed=completed+?2,
                      state=CASE WHEN ?2=128 THEN 'queued' ELSE 'completed' END,
