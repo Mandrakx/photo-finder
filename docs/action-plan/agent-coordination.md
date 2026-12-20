@@ -10,6 +10,10 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U07.3 | A0 | `b8f9202` | Aucun chemin réservé | — | Revue des prérequis | BLOCKED · U06 ouverte (FAC-013). Aucune proposition ni worktree U07.3. |
+| U11.2 | A0 | `b8f9202` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | Vague A0 | Revue | BLOCKED · `f6d54fb` conservé. Permission refusée sur `.git/index.lock`. Réservation libérée. |
+| U11.4 | A0 | `b8f9202` | `worker/distribution` | Vague A0 | Revue | REVIEW · `8ceb368` intégré. Release et recette CPU réussies. Instantané Windows sans Python requis. Worktree conservé, réservation libérée. |
+| U11.21 | A0 | `b8f9202` | `crates/indexer/src/resume.rs`, `crates/indexer/tests/{resume,batches}.rs` | Vague A0 | Revue | REVIEW · `1a0eb5d` intégré. Reprise synthétique sans rejeu et HEIC réussis. Raccordement Tauri requis. Worktree conservé, réservation libérée. |
 | U06.3 | A0 | `98cc440` | `.worktrees/u06.10`, `task/u06.3` · `crates/catalog/src/{jobs.rs,lib.rs,connections/tests.rs}`, `src-tauri/src/library/image_analysis.rs`, plan et registre | 2026-12-20 02:47 UTC | 10 000 | REVIEW · `6cf5a97`, `50acdaf` intégrés. Références et scores ArcFace validés. Reprendre les divergences au rescan et les propositions calibrées. Worktree conservé, réservation libérée. |
 | U11.2 | A0 | `98cc440` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | Vague A0 | Préparation de la vague | REVIEW · `25f3c7f` intégré. Chromium validé. Cadrage WebView2 après Échap en plein écran à reprendre. Worktree conservé, réservation libérée. |
 | U11.4 | A0 | `98cc440` | `worker/distribution` | Vague A0 | Préparation de la vague | REVIEW · `2cdce67` intégré. Paquet, transport et stabilité des fichiers installés vérifiés. Instantané sans Python requis. Worktree conservé, réservation libérée. |
