@@ -157,16 +157,25 @@ function ViewerContextMenu({ x, y, onClose }: { x: number; y: number; onClose: (
       onClose();
     }
 
+    function closeOnEscape(event: globalThis.KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      cancelMenu(event);
+    }
+
     function closeAfterFullscreenExit(event: Event) {
       if (event.target === fullscreen && document.fullscreenElement !== fullscreen) onClose();
     }
 
+    // Escape belongs to the open menu even if the host moves focus outside it.
+    document.addEventListener('keydown', closeOnEscape, true);
     // The host can cancel the dialog or leave fullscreen without a page keydown.
     dialog?.addEventListener('cancel', cancelMenu, true);
     if (fullscreen?.contains(element)) {
       document.addEventListener('fullscreenchange', closeAfterFullscreenExit, true);
     }
     return () => {
+      document.removeEventListener('keydown', closeOnEscape, true);
       dialog?.removeEventListener('cancel', cancelMenu, true);
       document.removeEventListener('fullscreenchange', closeAfterFullscreenExit, true);
     };
@@ -174,8 +183,7 @@ function ViewerContextMenu({ x, y, onClose }: { x: number; y: number; onClose: (
 
   function useMenuKey(event: KeyboardEvent<HTMLDivElement>) {
     event.stopPropagation();
-    if (event.key === 'Tab' || event.key === 'Escape') {
-      if (event.key === 'Escape') event.preventDefault();
+    if (event.key === 'Tab') {
       onClose();
       return;
     }

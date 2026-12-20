@@ -88,6 +88,13 @@ test("VC-01 dans Chromium sans fenêtre", {
     await image.evaluate(element => element.decode());
     const fullscreen = page.getByRole("button", { name: "Plein écran", exact: true });
     const isFocused = (locator) => locator.evaluate(element => element === document.activeElement);
+    const photoState = () => image.evaluate(element => ({
+      source: element.currentSrc,
+      transform: getComputedStyle(element).transform,
+      rect: element.getBoundingClientRect().toJSON(),
+      viewport: [innerWidth, innerHeight],
+      fullscreen: document.fullscreenElement?.classList.contains("viewer-screen") ?? false,
+    }));
 
     const frame = await stage.boundingBox();
     const background = { x: Math.ceil(frame.x) + 1, y: Math.round(frame.y + frame.height / 2) };
@@ -107,6 +114,7 @@ test("VC-01 dans Chromium sans fenêtre", {
       await page.keyboard.press("Shift+ArrowDown");
       const transform = await image.evaluate(element => element.style.transform);
       assert.match(transform, /^translate\(-\d+px, -\d+px\) scale\(2\)$/);
+      const before = await photoState();
       const { points, width, height } = await image.evaluate(element => {
         const bounds = element.getBoundingClientRect();
         const frame = element.parentElement.getBoundingClientRect();
@@ -136,7 +144,7 @@ test("VC-01 dans Chromium sans fenêtre", {
         await page.mouse.click(2, 2);
         await menu.waitFor({ state: "hidden" });
         assert.equal(await isFocused(stage), true);
-        assert.equal(await image.evaluate(element => element.style.transform), transform);
+        assert.deepEqual(await photoState(), before, `${mode} : le clic extérieur conserve le cadrage`);
       }
 
       // Rejoue la remise de l’événement à la zone plutôt qu’à l’image en plein écran.
@@ -150,14 +158,24 @@ test("VC-01 dans Chromium sans fenêtre", {
       await menu.waitFor({ state: "hidden" });
       assert.equal(await isFocused(stage), true);
       assert.equal(await image.isVisible(), true);
-      assert.equal(await image.evaluate(element => element.style.transform), transform);
+      assert.deepEqual(await photoState(), before, `${mode} : Échap conserve le cadrage`);
 
       await page.keyboard.press("Shift+F10");
       await menu.waitFor();
       await page.keyboard.press("Escape");
       await menu.waitFor({ state: "hidden" });
       assert.equal(await isFocused(stage), true);
-      assert.equal(await image.evaluate(element => element.style.transform), transform);
+      assert.deepEqual(await photoState(), before, `${mode} : Maj+F10 puis Échap conserve le cadrage`);
+
+      await page.keyboard.press("ContextMenu");
+      await menu.waitFor();
+      // Rejoue une remise du clavier à la zone photo après une perte de focus du menu.
+      await stage.focus();
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "hidden" });
+      assert.equal(await dialog.isVisible(), true);
+      assert.equal(await isFocused(stage), true);
+      assert.deepEqual(await photoState(), before, `${mode} : Échap ferme le menu malgré le changement de focus`);
       if (mode === "fenêtré") await page.keyboard.press("0");
       else assert.equal(await page.evaluate(() => document.fullscreenElement?.classList.contains("viewer-screen")), true);
     }
@@ -182,11 +200,18 @@ test("VC-01 dans Chromium sans fenêtre", {
     await page.keyboard.press("Shift+F10");
     await menu.waitFor();
     // Une sortie gérée par l’hôte peut se produire sans événement clavier dans la page.
+    const beforeHostExit = await photoState();
     await page.evaluate(() => document.exitFullscreen());
     await menu.waitFor({ state: "hidden" });
     assert.equal(await dialog.isVisible(), true);
     assert.equal(await isFocused(stage), true);
     assert.equal(await image.evaluate(element => element.style.transform), transform);
+    const afterHostExit = await photoState();
+    assert.equal(beforeHostExit.fullscreen, true);
+    assert.equal(afterHostExit.fullscreen, false);
+    assert.equal(afterHostExit.source, beforeHostExit.source);
+    assert.equal(afterHostExit.transform, beforeHostExit.transform);
+    assert.equal(await page.getByRole("button", { name: /^Zoom 200 %/ }).isVisible(), true);
 
     await page.keyboard.press("ContextMenu");
     await menu.waitFor();
