@@ -42,7 +42,7 @@ def evaluate(views, thresholds):
             categories[category]["true_positives"] += 1
         for category in predicted - expected:
             categories[category]["false_positives"] += 1
-        for category in expected - predicted:
+        for category in (expected & thresholds.keys()) - predicted:
             categories[category]["omissions"] += 1
         abstentions += not predicted
         negative_views_with_labels += bool(predicted) and not expected

@@ -61,6 +61,18 @@ def test_formulation_selection_and_thresholds_use_calibration_only():
     }
 
 
+def test_evaluate_limits_omissions_to_qualified_categories():
+    views = {
+        "other-scene": {"expected": ["forest"], "cosines": {"beach": 0.21}},
+        "mixed-scene": {"expected": ["beach", "mountain"], "cosines": {"beach": 0.19}},
+        "negative-control": {"expected": [], "cosines": {"beach": 0.19}},
+    }
+    assert evaluate(views, {"beach": 0.20})["metrics"] == {
+        "true_positives": 0, "false_positives": 1, "omissions": 1,
+        "abstentions": 2, "negative_views_with_labels": 0,
+    }
+
+
 def test_archived_vis06_selection_and_holdout_are_reproducible():
     report = json.loads(REFERENCE.read_text(encoding="utf-8"))["u07_4"]
     categories = [scene["id"] for scene in report["scenes"]]
