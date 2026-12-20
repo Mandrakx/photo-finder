@@ -15,6 +15,8 @@ pub use batches::{
     photo_batches, AnalysisSpec, PhotoBatch, PhotoInput, PhotoResult, PhotoRevision,
     MAX_PHOTOS_PER_BATCH,
 };
+#[cfg(windows)]
+pub(crate) use faces::FaceEmbedding;
 pub(crate) use faces::FaceEngine;
 pub use faces::{FaceDetections, ViewerFaceDetections, FACES};
 pub use objects::{ObjectRegions, OBJECTS};
@@ -215,31 +217,6 @@ pub(crate) fn has_sface_runtime() -> bool {
         root.join("sface/model.onnx").is_file()
             && root.join("worker/faces/stdio_encoder.py").is_file()
     })
-}
-
-#[cfg(windows)]
-pub(crate) fn encode_sface_region(
-    preview: Vec<u8>,
-    region: &photo_finder_catalog::PendingFaceRegion,
-) -> Result<[f32; 128], PublicError> {
-    let output = encode_region(preview, region, "--sface-preview", "sface", "2021dec")?;
-    embedding_values(output)
-}
-
-#[cfg(windows)]
-pub(crate) fn encode_arcface_region(
-    preview: Vec<u8>,
-    region: &photo_finder_catalog::PendingFaceRegion,
-    weights: &str,
-) -> Result<[f32; 512], PublicError> {
-    let output = encode_region(preview, region, "--arcface-preview", "arcface", weights)?;
-    if output.get("weights_sha256").and_then(|v| v.as_str()) != Some(weights)
-        || output.get("alignment_version").and_then(|v| v.as_str())
-            != Some(photo_finder_catalog::ARCFACE_ALIGNMENT)
-    {
-        return Err(PublicError::from_code("VERSION_MISMATCH"));
-    }
-    embedding_values(output)
 }
 
 #[cfg(windows)]

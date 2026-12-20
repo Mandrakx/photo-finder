@@ -342,7 +342,7 @@ impl Library {
         let file = &location.file;
         let engine = worker::FaceEngine::from_profile(&self.profile)?;
         let spec = engine.detector()?;
-        let analysis = self.face_analysis_for(&location, spec)?;
+        let analysis = self.face_analysis_for(&location, &engine)?;
         let changes = analysis_changes(file, &analysis, engine.arcface_weights());
         self.publish_analysis_changes(&changes)?;
         if let Some(wake) = &self.face_import_wake {
@@ -355,14 +355,11 @@ impl Library {
     fn face_analysis_for(
         &self,
         location: &GalleryOriginal,
-        spec: worker::AnalysisSpec<'_>,
+        engine: &worker::FaceEngine,
     ) -> Result<Analysis, PublicError> {
-        match self.stored_image_analysis(&location.file, spec)? {
+        match self.stored_image_analysis(&location.file, engine.detector()?)? {
             Some(stored) => Ok(stored),
-            None => self
-                .infer_image(location, spec)?
-                .into_face_analysis()
-                .map_err(worker::preview_worker_error),
+            None => engine.detect(photo_revision(&location.file), self.analysis_preview(location)?),
         }
     }
 
@@ -638,7 +635,11 @@ impl Library {
             let Some(region) = regions.first() else {
                 return Ok(None);
             };
-            let vector = worker::encode_sface_region(self.analysis_preview(item)?, region)?;
+            let worker::FaceEmbedding::Sface(vector) =
+                worker::FaceEngine::Opencv.embed(self.analysis_preview(item)?, region)?
+            else {
+                return Err(internal());
+            };
             Ok(Some((region.face_id.clone(), vector, regions.len())))
         })();
         let checkpoint = running.checkpoint;
@@ -745,8 +746,15 @@ impl Library {
             else {
                 return Ok(None);
             };
-            let vector =
-                worker::encode_arcface_region(self.analysis_preview(item)?, &region, weights)?;
+            let engine = worker::FaceEngine::Insightface {
+                scrfd_sha256: detector.to_owned(),
+                arcface_sha256: Some(weights.to_owned()),
+            };
+            let worker::FaceEmbedding::Arcface(vector) =
+                engine.embed(self.analysis_preview(item)?, &region)?
+            else {
+                return Err(internal());
+            };
             Ok(Some((face_id, detector, digest, vector)))
         })();
         let checkpoint = JobCheckpoint {
@@ -830,9 +838,11 @@ impl Library {
                     }
                     (self.object_analysis_for(item)?, None)
                 } else {
-                    let (spec, weights) =
-                        worker::FaceEngine::queued_detector(&running.spec.configuration)?;
-                    (self.face_analysis_for(item, spec)?, weights)
+                    let engine = worker::FaceEngine::queued_detector(&running.spec.configuration)?;
+                    (
+                        self.face_analysis_for(item, &engine)?,
+                        engine.arcface_weights().map(str::to_owned),
+                    )
                 };
                 Ok((&item.file, analysis, weights))
             });
@@ -846,7 +856,7 @@ impl Library {
                         total: Some(1),
                         ..running.checkpoint
                     },
-                    &analysis_changes(file, &analysis, weights),
+                    &analysis_changes(file, &analysis, weights.as_deref()),
                 );
                 if !published.as_ref().is_err_and(|error| {
                     matches!(
@@ -940,17 +950,7 @@ impl Library {
         spec: worker::AnalysisSpec<'a>,
     ) -> Result<worker::PhotoResult<'a>, PublicError> {
         let preview = self.analysis_preview(location)?;
-        let file = &location.file;
-        worker::infer_preview(
-            worker::PhotoRevision {
-                file_id: &file.file_id,
-                photo_id: &file.photo_id,
-                file_revision: file.revision,
-                content_id: &file.content_id,
-            },
-            spec,
-            preview,
-        )
+        worker::infer_preview(photo_revision(&location.file), spec, preview)
     }
 
     fn analysis_preview(&self, location: &GalleryOriginal) -> Result<Vec<u8>, PublicError> {
@@ -1003,6 +1003,15 @@ impl Library {
             .map_err(|_| internal())?
             .analysis_for_content(&file.content_id, spec.kind, spec.model, spec.model_version)
             .map_err(|_| internal())
+    }
+}
+
+fn photo_revision(file: &FileLocation) -> worker::PhotoRevision<'_> {
+    worker::PhotoRevision {
+        file_id: &file.file_id,
+        photo_id: &file.photo_id,
+        file_revision: file.revision,
+        content_id: &file.content_id,
     }
 }
 

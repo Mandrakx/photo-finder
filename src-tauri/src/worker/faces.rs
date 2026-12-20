@@ -20,7 +20,55 @@ pub(crate) enum FaceEngine {
     },
 }
 
+#[cfg(windows)]
+pub(crate) enum FaceEmbedding {
+    Sface([f32; 128]),
+    Arcface(Box<[f32; 512]>),
+}
+
 impl FaceEngine {
+    #[cfg(windows)]
+    pub(crate) fn detect(
+        &self,
+        revision: super::PhotoRevision<'_>,
+        preview: Vec<u8>,
+    ) -> Result<Analysis, crate::PublicError> {
+        super::infer_preview(revision, self.detector()?, preview)?
+            .into_face_analysis()
+            .map_err(super::preview_worker_error)
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn embed(
+        &self,
+        preview: Vec<u8>,
+        region: &photo_finder_catalog::PendingFaceRegion,
+    ) -> Result<FaceEmbedding, crate::PublicError> {
+        match self {
+            Self::Opencv => {
+                let output =
+                    super::encode_region(preview, region, "--sface-preview", "sface", "2021dec")?;
+                super::embedding_values(output).map(FaceEmbedding::Sface)
+            }
+            Self::Insightface {
+                arcface_sha256: Some(weights),
+                ..
+            } => {
+                let output =
+                    super::encode_region(preview, region, "--arcface-preview", "arcface", weights)?;
+                if output.get("weights_sha256").and_then(|v| v.as_str()) != Some(weights)
+                    || output.get("alignment_version").and_then(|v| v.as_str())
+                        != Some(photo_finder_catalog::ARCFACE_ALIGNMENT)
+                {
+                    return Err(crate::PublicError::from_code("VERSION_MISMATCH"));
+                }
+                super::embedding_values(output)
+                    .map(|values| FaceEmbedding::Arcface(Box::new(values)))
+            }
+            Self::Insightface { .. } => Err(crate::PublicError::from_code("VERSION_MISMATCH")),
+        }
+    }
+
     pub(crate) fn from_profile(profile: &std::path::Path) -> Result<Self, crate::PublicError> {
         match std::fs::read(profile.join("face-engine.json")) {
             Ok(bytes) => serde_json::from_slice(&bytes)
@@ -30,9 +78,7 @@ impl FaceEngine {
         }
     }
 
-    pub(crate) fn queued_detector(
-        configuration: &str,
-    ) -> Result<(AnalysisSpec<'_>, Option<&str>), crate::PublicError> {
+    pub(crate) fn queued_detector(configuration: &str) -> Result<Self, crate::PublicError> {
         let mut fields = configuration.splitn(4, '/');
         let mismatch = || crate::PublicError::from_code("VERSION_MISMATCH");
         let model = fields.next().ok_or_else(mismatch)?;
@@ -54,14 +100,14 @@ impl FaceEngine {
                     .ok_or_else(mismatch)
             })
             .transpose()?;
-        Ok((
-            AnalysisSpec {
-                model,
-                model_version: version,
-                ..FACES
-            },
-            weights,
-        ))
+        Ok(if model == FACES.model {
+            Self::Opencv
+        } else {
+            Self::Insightface {
+                scrfd_sha256: version.to_owned(),
+                arcface_sha256: weights.map(str::to_owned),
+            }
+        })
     }
 
     pub(crate) fn arcface_weights(&self) -> Option<&str> {

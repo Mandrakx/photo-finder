@@ -25,7 +25,8 @@ Section
     Abort "Impossible de préparer les droits du moteur facial."
 extract:
     ClearErrors
-    File /r "${RELEASE}\worker-runtime\*"
+    ; Exclure les poids et adaptateurs InsightFace ajoutés aux runtimes de recherche.
+    File /r /x arcface /x scrfd /x stdio_arcface.* /x stdio_scrfd.* "${RELEASE}\worker-runtime\*"
     IfErrors extraction_failed
     Goto done
 extraction_failed:
