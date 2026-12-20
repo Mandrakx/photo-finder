@@ -1064,7 +1064,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Prérequis — [FAC-006](#fac-006), [FAC-011](#fac-011)
   - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Trois modes : nouvelles photos, rescanner le périmètre choisi, rapprocher sans redétecter. Une action reconstruit les références depuis les visages confirmés. Aucun mode n’efface une identité confirmée, un rejet ni une zone manuelle.
-  - Preuve — À renseigner.
+  - Preuve partielle — U06.3 dans le [plan d’action unique](plan-action-unique.md). Sur `cbbae08`, les quatre actions ont une entrée dans l’application. Le rescan vérifie les cadres d’une sélection déjà analysée et signale les divergences. Le rapprochement et la reconstruction sont qualifiés avec SFace. Restent la réconciliation des cadres divergents et les références ArcFace.
 
 <a id="lot-obj"></a>
 

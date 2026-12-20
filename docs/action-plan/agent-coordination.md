@@ -10,6 +10,10 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U06.3 | A0 | `5f36360` | `.worktrees/u06.10`, `task/u06.3` · jobs catalogue, traitements faciaux Tauri, écran Personnes, recettes et suivi | 2026-12-20 02:05 UTC | 10 000 | REVIEW · `d6d5fc9`, `783ef3f`, `cbbae08` intégrés. Quatre actions exposées, divergences de cadres et références ArcFace en attente. Réservation libérée. |
+| U11.2 | A0 | `5f36360` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 02:05 UTC | 5 000 | REVIEW · `c093924` intégré. Chromium validé, clic central WebView2 à reprendre. Worktree conservé, réservation libérée. |
+| U11.4 | A0 | `5f36360` | `worker/distribution` | 2026-12-20 02:05 UTC | 5 000 | REVIEW · `e3b5145` intégré. Paquet et recette locale validés, instantané sans Python en attente. Worktree conservé, réservation libérée. |
+| U11.21 | A0 | `5f36360` | `crates/indexer/src/resume.rs`, `crates/indexer/tests/{resume,batches}.rs` | 2026-12-20 02:05 UTC | 5 000 | REVIEW · `4d32d5b` intégré. Recette synthétique validée. Raccordement Tauri et redémarrage WebView2 en attente. Worktree conservé, réservation libérée. |
 | FAC-011 | A0 | `0a29b5c` | `.worktrees/fac-003`, branche `task/fac-011` · moteur facial Tauri, NSIS et suivi A0 · copies U06.2 | 2026-12-20 01:45 UTC | 12 000 | DONE · `ff7de00`, suite Rust, recettes natives YuNet/SFace/SCRFD/ArcFace, bascule WebView2 et exclusion NSIS validées. Réservation libérée. |
 | U11.2 | A0 | `0a29b5c` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 01:45 UTC | 5 000 | REVIEW · `71da890` intégré. Chromium validé. En plein écran WebView2, la géométrie change après Échap. Worktree conservé, réservation libérée. |
 | U11.4 | A0 | `0a29b5c` | `worker/distribution` | 2026-12-20 01:45 UTC | 5 000 | REVIEW · `e6aae84` conservé. Recouvrement de la réservation avec `photo-finder.nsi` modifié dans FAC-011. Worktree conservé, réservation libérée. |
