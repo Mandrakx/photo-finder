@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| FAC-005 | A0 | `7205fb6` | `.worktrees/fac-003`, branche `task/fac-005` · plan V1 et registre · vecteurs U04-C en lecture | 2026-12-20 00:49 UTC | 10 000 | DONE · reconstruction/relecture, mesure des 60 000 photos et suite catalogue validées. Réservation libérée. |
 | FAC-004 | A0 | `c3bc932` | `.worktrees/fac-003`, branche `task/fac-004` · fiche V1, compteur et registre · copie U04 en lecture | 2026-12-20 00:47 UTC | 6 000 | DONE · suite intégrée et les deux recettes SFace natives réussies sur la base. Réservation libérée. |
 | U11.2 | A0 | `c3bc932` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 00:47 UTC | partagés | REVIEW · `6c035b8` intégré. Chromium validé, changement de rectangle WebView2 après Échap en plein écran reproduit. Worktree conservé, réservation libérée. |
 | U11.4 | A0 | `c3bc932` | `worker/distribution` | 2026-12-20 00:47 UTC | partagés | REVIEW · `c0f83fe` intégré. Paquet et runtime local validés. Rejeu sur instantané Windows sans Python en attente. Worktree conservé, réservation libérée. |

@@ -153,7 +153,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Infrastructure IA](#lot-ai) | A3 | 10 / 11 | 91 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 5 / 12 | 42 % |
-| [Visages](#lot-fac) | A5 | 4 / 13 | 31 % |
+| [Visages](#lot-fac) | A5 | 5 / 13 | 38 % |
 | [Objets et scènes](#lot-obj) | A6 | 4 / 8 | 50 % |
 | [Géographie](#lot-geo) | A7 | 4 / 10 | 40 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
@@ -161,7 +161,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **89 / 161** | **55 %** |
+| **V1 uniquement** | A0 | **90 / 161** | **56 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -955,12 +955,14 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 ### FAC-005
 
-- [ ] **Indexer les empreintes faciales** · A5 · P0 · L · TODO
+- [x] **Indexer les empreintes faciales** · A5 · P0 · L · DONE
   - Prérequis — [FAC-004](#fac-004)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md), [REQ-AI-004](../requirements/09-ai-engine/model-upgrades.md) · [ADR-0028](../adr/0028-face-retrieval.md), [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Recharger un index facial dédié. Mesurer la recherche exacte par blocs sur vecteurs compatibles, filtres inclus. Tester la reconstruction et les résultats au-delà des vingt premiers. Évaluer USearch/HNSW si nécessaire pour les groupes ou la latence, avec rappel comparé à l’exact. Le chantier sémantique SRC-004 reste indépendant.
-  - Revue U06-AE — U04-N (`a5e4b1f`) retrouve les mêmes 22 propositions ordonnées après reconstruction de l’index SQLite et réouverture. Le témoin et le vecteur d’une ancienne génération sont exclus. La latence et la mémoire à l’échelle de la photothèque restent à mesurer.
-  - Mesure U06-AG (`1d1479d`) — 60 000 photos synthétiques, première proposition lue en 681 ms, 53 999 scores en 30,136 s, pic SQLite de 5 161 392 octets. Conditions et limites sous U06 dans le plan unique.
+  - Preuves sur main à `7205fb6` — FAC-004 validée en `2ee1177`. La recette U04-N (`a5e4b1f`) retrouve les mêmes 22 propositions ordonnées après reconstruction de l’index SQLite facial et réouverture. Le témoin et l’ancienne génération sont exclus. Rejeu réussi sur vecteurs synthétiques et sur les vecteurs des trois copies U04-C.
+  - Mesure U06-AG (`1d1479d`), rejouée sur main — 60 000 photos synthétiques, une référence, CPU local, profil debug, sans import concurrent. Première proposition lisible au catalogue en 1,033 s. Les 53 999 scores attendus sont vérifiés après 422 blocs, en 48,186 s. Pic SQLite de 5 175 936 octets. Les générations incompatibles et les cadres de la photo de référence sont exclus.
+  - Décision et reprise — Conserver l’exact pour la recherche individuelle. Mesurer le p95 à chaud et le rendu WebView dans la qualification applicative. Comparer rappel et coût d’USearch/HNSW à l’exact si le regroupement à grande échelle ou le p95 l’exige. FAC-006 peut reprendre. U06.3 garde sa propre recette après ses prérequis.
+  - Vérifications — Suite catalogue de 70 succès et 5 ignorés par défaut, puis les deux recettes ignorées applicables réussies. Journaux sous `target/plan-unique/controles` : `Integration-67c4af16-d519-4fc2-85cc-bc214ea6233f.log`, `Recette-75621ea6-2ef4-4cdd-99fb-c11d5bad3c1b.log` et `Recette-aaf86c26-2471-4ea6-919a-ffa7caee7939.log`. Produit déjà intégré. Les essais utilisent des profils locaux, des données synthétiques et des vecteurs de copies. Aucun original utilisé. Réservation libérée.
 
 ### FAC-006
 
