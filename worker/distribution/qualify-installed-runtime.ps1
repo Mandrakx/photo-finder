@@ -7,12 +7,16 @@ param(
     [string]$FaceProbe = (Join-Path $PSScriptRoot '../../src-tauri/tests/qualify-image-runtime.ps1'),
     [ValidatePattern('\A[0-9a-fA-F]{64}\z')][string]$ExpectedInstallerSha256,
     [ValidateNotNullOrWhiteSpace()][string]$CleanWindowsSnapshot,
-    [ValidateNotNullOrWhiteSpace()][string]$PackageManifest
+    [ValidateNotNullOrWhiteSpace()][string]$PackageManifest,
+    [switch]$RequireSFace
 )
 
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
     throw 'La recette du paquet exige Windows x64.'
+}
+if ($CleanWindowsSnapshot -and (!$ExpectedInstallerSha256 -or !$PackageManifest)) {
+    throw 'Fournir le SHA-256 et le manifeste relevés à la construction pour la recette sur poste vierge.'
 }
 $setup = Get-Item -LiteralPath $Installer
 $profile = Get-Item -LiteralPath $RecipeRoot
@@ -31,9 +35,6 @@ if ($PackageManifest) {
     }
 }
 if ($CleanWindowsSnapshot) {
-    if (!$ExpectedInstallerSha256) {
-        throw 'Fournir le SHA-256 relevé à la construction pour la recette sur poste vierge.'
-    }
     # Contrôler la session avant de lancer les sondes au PATH isolé.
     $names = 'python.exe', 'python3.exe', 'py.exe'
     $pythonCommands = Get-Command -Name $names -CommandType Application -All -ErrorAction SilentlyContinue
@@ -125,7 +126,7 @@ if ($PackageManifest) {
     }
     Write-Host "Manifeste vérifié pour $($actual.Count) fichiers installés."
 }
-& (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime -InPlace -FacePreview | Write-Host
+& (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime -InPlace -FacePreview -RequireSFace:$RequireSFace | Write-Host
 & $probe.FullName -AppExecutable $app -FacesOnly | Write-Host
 if ($PackageManifest) {
     $after = @(& "$PSScriptRoot/get-package-files.ps1" -Root $installed)
@@ -137,5 +138,5 @@ if ($PackageManifest) {
     }
     Write-Host "Les $($after.Count) fichiers installés sont restés identiques pendant les sondes."
 }
-Write-Host "Installation et démarrage qualifiés dans $installed."
+Write-Host "Installation et démarrage CPU du worker vérifiés dans $installed."
 Get-Item -LiteralPath $installed

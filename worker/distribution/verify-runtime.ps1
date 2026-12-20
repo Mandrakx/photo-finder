@@ -4,7 +4,8 @@
 param(
     [Parameter(Mandatory)][string]$Runtime,
     [switch]$InPlace,
-    [switch]$FacePreview
+    [switch]$FacePreview,
+    [switch]$RequireSFace
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,6 +20,8 @@ try {
     }
     $python = Join-Path $root 'python.exe'
     if (!(Test-Path -LiteralPath $python -PathType Leaf)) { throw "python.exe absent de $source" }
+    $hasSFace = Test-Path -LiteralPath (Join-Path $root 'sface/model.onnx') -PathType Leaf
+    if ($RequireSFace -and !$hasSFace) { throw "Poids SFace absents de $source." }
 
     function Invoke-Runtime([string[]]$Arguments, [byte[]]$InputBytes) {
         $start = [Diagnostics.ProcessStartInfo]::new($python)
@@ -76,7 +79,7 @@ if any(not Path(path).is_relative_to(root) for path in sys.path):
         throw 'Réponse de négociation V1 inattendue.'
     }
     'OK : CPython 3.12.10 AMD64 embarqué négocie V1 avec un PATH vide.'
-    if ($FacePreview) {
+    if ($FacePreview -or $RequireSFace) {
         $checkMediaFoundation = @'
 from ctypes import WinDLL
 
@@ -135,7 +138,7 @@ print(b64encode(preview.getvalue()).decode("ascii"))
             throw 'Résultat V1 inattendu pour le JPEG synthétique sans visage.'
         }
         'OK : le worker YuNet CPU traite un JPEG synthétique sur stdin avec un PATH vide.'
-        if (Test-Path -LiteralPath (Join-Path $root 'sface/model.onnx') -PathType Leaf) {
+        if ($hasSFace) {
             $regions = '{"blank":[[0.35,0.38],[0.65,0.38],[0.50,0.53],[0.39,0.68],[0.61,0.68]]}' + "`n"
             $encoding = Invoke-FacePreview 'sface' '2021dec' $regions
             $vector = $encoding.embedding
