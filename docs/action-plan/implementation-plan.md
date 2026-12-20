@@ -153,7 +153,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Infrastructure IA](#lot-ai) | A3 | 10 / 11 | 91 % |
 | [Interface](#lot-ui) | A8 | 9 / 10 | 90 % |
 | [Recherche](#lot-src) | A4 | 5 / 12 | 42 % |
-| [Visages](#lot-fac) | A5 | 6 / 13 | 46 % |
+| [Visages](#lot-fac) | A5 | 7 / 13 | 54 % |
 | [Objets et scènes](#lot-obj) | A6 | 4 / 8 | 50 % |
 | [Géographie](#lot-geo) | A7 | 4 / 10 | 40 % |
 | [Annotations](#lot-ann) | A9 | 8 / 8 | 100 % |
@@ -161,7 +161,7 @@ Depuis la photo sélectionnée dans la galerie, le panneau de détails propose �
 | [Validation](#lot-qa) | A10 | 1 / 14 | 7 % |
 | [Sauvegarde et distribution](#lot-dist) | A11 | 0 / 10 | 0 % |
 | [Localisation visuelle différée](#lot-v2-geo) | A7 | 0 / 6 | 0 % |
-| **V1 uniquement** | A0 | **91 / 161** | **56 %** |
+| **V1 uniquement** | A0 | **92 / 161** | **57 %** |
 | **V2 différée** | A7 | **0 / 6** | **0 %** |
 
 Cocher après revue du résultat et des critères liés. A0 renseigne la preuve (commit ou rapport) et recalcule chaque compteur sur les seules tâches DONE. Les prérequis sont cumulatifs. Le chemin du lot indique la zone de travail prévue, pas un dossier déjà créé. P0 désigne un prérequis ou un contrôle bloquant, P1 le reste de la V1, P2 la V2. M et L indiquent une charge relative moyenne ou forte.
@@ -1024,11 +1024,15 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
 
 **FIX-VIEWER-FACES** · DONE après U06.2 · La compilation Windows rétablit les droits de lecture et d’exécution du processus isolé sur le moteur réutilisé. Fermeture 0xc0000135 reproduite puis corrigée sur JPEG synthétique. Le test probe_yunet_viewer_on_installed_runtime valide la détection et la relecture sans modifier les sources. Les 11 tests actifs filtrés par face passent.
 
-- [ ] **Isoler le moteur de visages derrière une interface interchangeable** · A5 · P1 · M · TODO
+- [x] **Isoler le moteur de visages derrière une interface interchangeable** · A5 · P1 · M · DONE
   - Prérequis — [FAC-002](#fac-002)
   - Références — [REQ-FAC-002](../requirements/04-face-recognition/face-embeddings.md) · [ADR-0008](../adr/0008-face-recognition.md), [ADR-0016](../adr/0016-model-versioning.md)
   - Résultat attendu — `detect` et `embed` sont appelés via une interface unique. Les moteurs `opencv` (YuNet et SFace, défaut) et `insightface` (usage non commercial) se choisissent par configuration. Chaque empreinte porte son moteur et sa version. Un changement de moteur relance le calcul sans perdre noms, séparations, exclusions ni zones manuelles. Le moteur `insightface` est exclu des distributions commerciales.
-  - Preuve U06.2 — Sous WebView2 sur copies annotées, SCRFD et ArcFace avec les poids entraînés `buffalo_l` publient deux cadres et deux vecteurs versionnés de 512 composantes. Les redémarrages SCRFD, OpenCV puis SCRFD conservent la confirmation, l’exclusion et la géométrie du cadre manuel. Le prérequis FAC-002 reste ouvert. [Recette et reprise sous U06](plan-action-unique.md).
+  - Livraison A0 — `ff7de00` réunit `detect` et `embed` dans `FaceEngine`. Le profil choisit YuNet/SFace ou SCRFD/ArcFace et les travaux en file conservent leur génération. Les nouvelles analyses emploient la génération sélectionnée, avec réutilisation des données compatibles déjà calculées. Les poids et adaptateurs InsightFace sont exclus du paquet NSIS. FAC-002 est DONE depuis `93221aa`.
+  - Contrôles sur main — 284 tests Rust réussis, 60 ignorés par défaut. La suite couvre la séparation explicite après regroupement et réouverture. Cinq tests natifs ignorés passent sur runtime synthétique, dont le changement de profil pendant un travail et la sonde YuNet. Deux tests SFace ignorés vérifient l’encodage par lots et la reprise sur une copie de groupe. Journaux `Integration-037598b0-b5c9-40ba-89b5-a11fdb8a23e3.log`, `Recette-2873a61c-e62a-416c-ac90-87eb8e6d85a7.log` et `Recette-c5618f6c-21da-4a38-9f7e-a3d4b470b6ce.log` sous `target/plan-unique/controles`.
+  - Recettes sur main — Build Vite réussi (`Integration-d4f0ec64-b907-4abc-b50b-c458ec9c4a84.log`). WebView2 avec `buffalo_l` publie deux vecteurs ArcFace de 512 composantes et relit les confirmations, l’exclusion, le cadre manuel et sa géométrie après les bascules SCRFD → OpenCV → SCRFD (`Recette-0163338b-7c80-42de-bf1e-1aeabbde5f7e.log`). Le paquet NSIS synthétique livre YuNet et SFace et exclut les poids et adaptateurs InsightFace, y compris le bytecode témoin (`Recette-1dd4f81f-aaa1-4104-b900-29f0b9101652.log`). Les premiers lancements natifs déclenchés dans le bac à sable ont échoué sur les permissions. Les rejeux Windows autorisés réussissent. Manifestes photo identiques, aucun original utilisé.
+  - Fichiers et reprise — `src-tauri/src/worker.rs`, `src-tauri/src/worker/faces.rs`, `src-tauri/src/library/image_analysis.rs`, `worker/distribution/photo-finder.nsi` et suivi A0. La bascule entraînée a été vérifiée sur un seul montage annoté et la séparation dans la suite catalogue. Les modes de réanalyse et la reconstruction des références relèvent de la session U06.3. Réservation libérée.
+  - Preuve U06.2 — Sous WebView2 sur copies annotées, SCRFD et ArcFace avec les poids entraînés `buffalo_l` publient deux cadres et deux vecteurs versionnés de 512 composantes. Les redémarrages SCRFD, OpenCV puis SCRFD conservent la confirmation, l’exclusion et la géométrie du cadre manuel. FAC-002 était ouverte lors de cette recette. [Recette et reprise sous U06](plan-action-unique.md).
   - Preuve partielle U06.1 — L’import et le rattrapage des cadres SCRFD visibles programment un travail par cadre et génération ArcFace. Sur graphes synthétiques, les rejeux conservent les mêmes travaux et les vecteurs paraissent dans la génération mise en file après bascule et réouverture. [Recettes et limites sous U06](plan-action-unique.md).
   - Preuve partielle U06-AX — L’analyse interactive SCRFD programme un travail ArcFace par cadre visible si le profil fournit aussi le SHA-256 ArcFace. La recette Windows publie deux vecteurs versionnés malgré une bascule et un redémarrage entre travaux. [Recette et reprise sous U06](plan-action-unique.md).
   - Preuve partielle U06-AW — La file des imports et la demande explicite partagent le travail du détecteur configuré. Après réouverture, le consommateur publie les zones sous la génération enregistrée à la mise en file. [Recette sous U06](plan-action-unique.md).

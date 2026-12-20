@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| FAC-011 | A0 | `0a29b5c` | `.worktrees/fac-003`, branche `task/fac-011` · moteur facial Tauri, NSIS et suivi A0 · copies U06.2 | 2026-12-20 01:45 UTC | 12 000 | DONE · `ff7de00`, suite Rust, recettes natives YuNet/SFace/SCRFD/ArcFace, bascule WebView2 et exclusion NSIS validées. Réservation libérée. |
 | FAC-006 | A0 | `e006180` | `.worktrees/fac-003`, branche `task/fac-006` · preuve catalogue, plan et registre · copies et vecteurs U04/U05 en lecture | 2026-12-20 01:15 UTC | 10 000 | DONE · `d292c09`, propositions et groupes validés. Rejeu WebView2 partiel, parcours complet documenté dans U04-M/N. Réservation libérée. |
 | U11.2 | A0 | `e006180` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 01:15 UTC | 5 000 | REVIEW · `9563b32` intégré. Chromium et build validés. Sonde DOM WebView2 indisponible. Worktree conservé, réservation libérée. |
 | U11.4 | A0 | `e006180` | `worker/distribution` | 2026-12-20 01:15 UTC | 5 000 | REVIEW · `0c9e3b1` intégré. Paquet local, Media Foundation et YuNet validés. Instantané Windows sans Python, galerie et matériel à qualifier. Worktree conservé, réservation libérée. |
