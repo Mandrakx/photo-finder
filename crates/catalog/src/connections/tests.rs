@@ -2238,22 +2238,16 @@ fn check_published_regions(model: &str, version: &str) {
     )
     .unwrap();
     let mut reader = CatalogReader::configure(reopened).unwrap();
-    let stored = reader
-        .gallery_primary_face_analysis("copy", model, version)
-        .unwrap()
-        .unwrap();
+    let stored = reader.gallery_primary_face_analysis("copy", model, version).unwrap().unwrap();
     assert_eq!(stored.faces[0].face_id, copied[0].0);
     if model == "scrfd" {
-        let vector: Vec<u8> = reader
-            .snapshot(|db| {
-                db.query_row(
-                    "SELECT vector FROM arcface_embeddings WHERE face_id=?1 AND weights_sha256=?2
+        let vector: Vec<u8> = reader.snapshot(|db| {
+            db.query_row(
+                "SELECT vector FROM arcface_embeddings WHERE face_id=?1 AND weights_sha256=?2
                  AND alignment_version='align-v1'",
-                    (&initial[0].0, &[7u8; 32]),
-                    |row| row.get(0),
-                )
-            })
-            .unwrap();
+                (&initial[0].0, &[7u8; 32]), |row| row.get(0),
+            )
+        }).unwrap();
         assert_eq!(vector, 1f32.to_le_bytes().repeat(512));
     }
     assert_eq!(regions(&mut reader, &copy.file_id, 1), copied);
@@ -3104,36 +3098,17 @@ fn one_historical_mask_can_only_be_applied_once_per_generation() {
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
     let root = registry.writable_root(&directory).unwrap();
     let (mut writer, mut reader) = open_test_catalog(&directory, &root);
-    seed_group_faces(
-        &mut writer,
-        &[("left", "group", None), ("right", "group", None)],
-        None,
-    );
-    writer
-        .write(|tx| {
-            tx.execute(
-                "INSERT INTO face_regions VALUES
-         ('old','group','group',1,'group','yunet','prior',0,0.1,0.2,0.8,0.4,0.9)",
-                [],
-            )
-        })
-        .unwrap();
+    seed_group_faces(&mut writer, &[("left", "group", None), ("right", "group", None)], None);
+    writer.write(|tx| tx.execute(
+        "INSERT INTO face_regions VALUES
+         ('old','group','group',1,'group','yunet','prior',0,0.1,0.2,0.8,0.4,0.9)", [],
+    )).unwrap();
     assert!(writer.hide_unconfirmed_face("group", "old").unwrap());
-    assert!(writer
-        .hide_face_with_prior_mask("group", "right", Some("old"))
-        .unwrap());
-    assert!(!writer
-        .hide_face_with_prior_mask("group", "left", Some("old"))
-        .unwrap());
-    let remaining: String = reader
-        .snapshot(|db| {
-            db.query_row(
-                "SELECT face_id FROM visible_face_regions WHERE photo_id='group'",
-                [],
-                |row| row.get(0),
-            )
-        })
-        .unwrap();
+    assert!(writer.hide_face_with_prior_mask("group", "right", Some("old")).unwrap());
+    assert!(!writer.hide_face_with_prior_mask("group", "left", Some("old")).unwrap());
+    let remaining: String = reader.snapshot(|db| db.query_row(
+        "SELECT face_id FROM visible_face_regions WHERE photo_id='group'", [], |row| row.get(0),
+    )).unwrap();
     assert_eq!(remaining, "left");
 }
 
@@ -3216,10 +3191,7 @@ fn returning_to_a_reviewed_detector_preserves_the_mask_and_confirmed_neighbor() 
         assert_eq!(prior.person.display_name, "Camille");
         assert_eq!(prior.model_id, "yunet");
         assert_eq!(prior.model_version, "2023mar");
-        assert!(stored
-            .faces
-            .iter()
-            .all(|face| face.confirmed_person.is_none()));
+        assert!(stored.faces.iter().all(|face| face.confirmed_person.is_none()));
         assert!(stored.prior_masks.is_empty());
         assert!(stored.faces[0].hidden);
     }

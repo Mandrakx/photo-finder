@@ -3298,7 +3298,7 @@ fn configured_scrfd_import_and_cache_queue_arcface_once() {
         switch_to_opencv();
         drop(lib);
 
-        let lib = Library::open(&f.profile).unwrap();
+        let lib = Library::open_for_gallery(&f.profile, wake.clone(), |_| {}).unwrap();
         run_one(&lib, "faces");
         if cached {
             assert!(jobs(&lib, "arcface").is_empty());

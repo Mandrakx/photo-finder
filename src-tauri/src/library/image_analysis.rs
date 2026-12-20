@@ -359,10 +359,7 @@ impl Library {
     ) -> Result<Analysis, PublicError> {
         match self.stored_image_analysis(&location.file, engine.detector()?)? {
             Some(stored) => Ok(stored),
-            None => engine.detect(
-                photo_revision(&location.file),
-                self.analysis_preview(location)?,
-            ),
+            None => engine.detect(photo_revision(&location.file), self.analysis_preview(location)?),
         }
     }
 
