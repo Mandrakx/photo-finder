@@ -1065,6 +1065,7 @@ A5 · `crates/faces/ et worker/faces/` · [Tableau de bord](#tableau-de-bord)
   - Références — [REQ-FAC-003](../requirements/04-face-recognition/face-clustering.md) · [ADR-0008](../adr/0008-face-recognition.md)
   - Résultat attendu — Trois modes : nouvelles photos, rescanner le périmètre choisi, rapprocher sans redétecter. Une action reconstruit les références depuis les visages confirmés. Aucun mode n’efface une identité confirmée, un rejet ni une zone manuelle.
   - Preuve partielle — U06.3 dans le [plan d’action unique](plan-action-unique.md). Sur `cbbae08`, les quatre actions ont une entrée dans l’application. Le rescan vérifie les cadres d’une sélection déjà analysée et signale les divergences. Le rapprochement et la reconstruction sont qualifiés avec SFace. Restent la réconciliation des cadres divergents et les références ArcFace.
+  - Revue A0 — `75af13f` ajoute le rescan d’une photo sélectionnée dépourvue d’analyse pour le moteur actif. La recette SCRFD valide le témoin hors sélection, la confirmation et le masquage après réouverture. Le rejeu des quatre commandes sous WebView2 et la persistance catalogue des décisions confirment la preuve SFace. La réconciliation des divergences et les références ArcFace restent à qualifier. [Journaux U06.3](plan-action-unique.md).
 
 <a id="lot-obj"></a>
 

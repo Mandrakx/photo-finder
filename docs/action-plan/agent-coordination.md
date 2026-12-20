@@ -10,7 +10,10 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
-| U06.3 | A0 | `97035bd` | `.worktrees/u06.10`, `task/u06.3` · image_analysis.rs, library_tests.rs et suivi | 2026-12-20 02:35 UTC | 10 000 | IN_PROGRESS · FAC-006 et FAC-011 validées, profil isolé. |
+| U06.3 | A0 | `97035bd` | `.worktrees/u06.10`, `task/u06.3` · image_analysis.rs, library_tests.rs et suivi | 2026-12-20 02:35 UTC | 10 000 | REVIEW · `75af13f` intégré. Rescan initial, suite Rust et recettes natives validés. Divergences et références ArcFace à reprendre. Réservation libérée. |
+| U11.2 | A0 | `97035bd` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 02:35 UTC | 5 000 | REVIEW · `8348c71` intégré. Chromium et clic droit en fenêtre WebView2 validés. Cadrage après Échap en plein écran à reprendre. Worktree conservé, réservation libérée. |
+| U11.4 | A0 | `97035bd` | `worker/distribution` | 2026-12-20 02:35 UTC | 5 000 | REVIEW · `51a9d41` intégré. Paquet, sondes et transport Rust vérifiés. Instantané sans Python requis. Worktree conservé, réservation libérée. |
+| U11.21 | A0 | `97035bd` | `crates/indexer/src/resume.rs`, `crates/indexer/tests/{resume,batches}.rs` | 2026-12-20 02:35 UTC | 5 000 | REVIEW · `94fe4d7` intégré. Reprise synthétique validée. Raccordement Tauri et recette WebView2 à faire. Worktree conservé, réservation libérée. |
 | U06.3 | A0 | `5f36360` | `.worktrees/u06.10`, `task/u06.3` · jobs catalogue, traitements faciaux Tauri, écran Personnes, recettes et suivi | 2026-12-20 02:05 UTC | 10 000 | REVIEW · `d6d5fc9`, `783ef3f`, `cbbae08` intégrés. Quatre actions exposées, divergences de cadres et références ArcFace en attente. Réservation libérée. |
 | U11.2 | A0 | `5f36360` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 02:05 UTC | 5 000 | REVIEW · `c093924` intégré. Chromium validé, clic central WebView2 à reprendre. Worktree conservé, réservation libérée. |
 | U11.4 | A0 | `5f36360` | `worker/distribution` | 2026-12-20 02:05 UTC | 5 000 | REVIEW · `e3b5145` intégré. Paquet et recette locale validés, instantané sans Python en attente. Worktree conservé, réservation libérée. |
