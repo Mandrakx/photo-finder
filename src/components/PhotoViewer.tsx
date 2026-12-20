@@ -127,7 +127,12 @@ const contextMenuActions = [
   'Identifier un objet',
 ];
 
-function ViewerContextMenu({ x, y, onClose }: { x: number; y: number; onClose: () => void }) {
+function ViewerContextMenu({ x, y, onClose, onEscape }: {
+  x: number;
+  y: number;
+  onClose: () => void;
+  onEscape: () => void;
+}) {
   const menu = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -160,6 +165,7 @@ function ViewerContextMenu({ x, y, onClose }: { x: number; y: number; onClose: (
     function closeOnEscape(event: globalThis.KeyboardEvent) {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
+      onEscape();
       cancelMenu(event);
     }
 
@@ -179,7 +185,7 @@ function ViewerContextMenu({ x, y, onClose }: { x: number; y: number; onClose: (
       dialog?.removeEventListener('cancel', cancelMenu, true);
       document.removeEventListener('fullscreenchange', closeAfterFullscreenExit, true);
     };
-  }, [onClose]);
+  }, [onClose, onEscape]);
 
   function useMenuKey(event: KeyboardEvent<HTMLDivElement>) {
     event.stopPropagation();
@@ -225,13 +231,14 @@ function ViewerContextMenu({ x, y, onClose }: { x: number; y: number; onClose: (
 
 function ViewerContents({
   photo, initialFaceId, index, count, loadThumbnail, loadPreview, onStep, onClose, fullscreen, onFullscreen, fullscreenError,
-  panel, onTogglePanel, personalKeywords, personalText, objectDetection, faceDetection,
+  panel, onTogglePanel, onMenuEscape, personalKeywords, personalText, objectDetection, faceDetection,
 }: ViewerProps & {
   panel: ViewerPanel | null;
   onTogglePanel: (panel: ViewerPanel) => void;
   fullscreen: boolean;
   onFullscreen: () => void;
   fullscreenError: boolean;
+  onMenuEscape: () => void;
 }) {
   const [zoomIndex, setZoomIndex] = useState(0);
   const [offset, setOffset] = useState(centered);
@@ -788,7 +795,7 @@ function ViewerContents({
         </p>
       </div>
       {source && contextMenu && (
-        <ViewerContextMenu x={contextMenu.x} y={contextMenu.y} onClose={closeContextMenu} />
+        <ViewerContextMenu x={contextMenu.x} y={contextMenu.y} onClose={closeContextMenu} onEscape={onMenuEscape} />
       )}
     </div>
   );
@@ -812,6 +819,7 @@ export function PhotoViewer(props: ViewerProps) {
   }, [props.photo.id]);
   const dialog = useRef<HTMLDialogElement>(null);
   const screen = useRef<HTMLDivElement>(null);
+  const menuEscapeHeld = useRef(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
   const [panel, setPanel] = useState<ViewerPanel | null>(props.initialFaceId ? 'faces' : null);
@@ -828,6 +836,21 @@ export function PhotoViewer(props: ViewerProps) {
     const onFullscreenChange = () => setFullscreen(document.fullscreenElement === element);
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    function releaseMenuEscape() {
+      menuEscapeHeld.current = false;
+    }
+    function onKeyUp(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') releaseMenuEscape();
+    }
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', releaseMenuEscape);
+    return () => {
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('blur', releaseMenuEscape);
+    };
   }, []);
 
   function dismiss() {
@@ -858,7 +881,8 @@ export function PhotoViewer(props: ViewerProps) {
       onCancel={(event) => {
         if (event.defaultPrevented) return;
         event.preventDefault();
-        dismiss();
+        // The host can also cancel the dialog after Escape has closed the menu.
+        if (!menuEscapeHeld.current) dismiss();
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
@@ -876,6 +900,7 @@ export function PhotoViewer(props: ViewerProps) {
           fullscreen={fullscreen}
           onFullscreen={toggleFullscreen}
           fullscreenError={fullscreenError}
+          onMenuEscape={() => { menuEscapeHeld.current = true; }}
           panel={available}
           onTogglePanel={(next) => setPanel((current) => current === next ? null : next)}
         />

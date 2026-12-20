@@ -170,6 +170,10 @@ test("VC-01 dans Chromium sans fenêtre", {
         await page.keyboard.down("Escape");
         assert.equal(await dialog.isVisible(), true, `${mode} : maintenir Échap ne ferme que le menu`);
         assert.deepEqual(await photoState(), before, `${mode} : la répétition d’Échap conserve le cadrage`);
+        // Le dialogue peut aussi recevoir une demande d’annulation pendant le même appui.
+        await dialog.evaluate(element => element.requestClose());
+        assert.equal(await dialog.isVisible(), true, `${mode} : l’annulation du même appui ne ferme que le menu`);
+        assert.deepEqual(await photoState(), before, `${mode} : l’annulation du même appui conserve le cadrage`);
       } finally {
         await page.keyboard.up("Escape");
       }
@@ -311,7 +315,12 @@ test("VC-01 dans Chromium sans fenêtre", {
     await page.evaluate(() => window.renderViewerFixture(1));
     await menu.waitFor({ state: "hidden" });
     await page.getByRole("img", { name: "Photo synthétique B" }).waitFor();
+    await stage.focus();
+    await page.keyboard.press("ContextMenu");
+    await menu.waitFor();
     await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    await dialog.evaluate(element => element.requestClose());
     await dialog.waitFor({ state: "hidden" });
   } finally {
     await context?.close();
