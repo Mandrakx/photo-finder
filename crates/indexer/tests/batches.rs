@@ -1,4 +1,3 @@
-use std::cell::Cell;
 use std::{fs, io, path::PathBuf};
 
 use photo_finder_indexer::{process_in_batches, ResumePoint};
@@ -14,21 +13,22 @@ fn dir(name: &str) -> PathBuf {
 }
 
 #[test]
-fn pause_finishes_current_batch_and_resumes_without_replay() {
+fn persisted_pause_finishes_current_batch_and_resumes_without_replay() {
     let d = dir("pause");
+    // Simule la décision persistante de l'ordonnanceur, distincte du point de reprise.
+    let pause = d.join("paused");
     let items: Vec<u32> = (0..10).collect(); // lots de 3 : 4 lots
     let mut seen: Vec<u32> = Vec::new();
 
     let mut point = ResumePoint::try_open(&d, "job").unwrap();
-    let paused = Cell::new(false);
     let n = process_in_batches(
         &items,
         3,
         &mut point,
-        || paused.get(),
+        || pause.try_exists().unwrap(),
         |batch| {
             if batch[0] == 3 {
-                paused.set(true);
+                fs::write(&pause, b"paused").unwrap();
             }
             seen.extend_from_slice(batch);
             Ok(())
@@ -37,6 +37,7 @@ fn pause_finishes_current_batch_and_resumes_without_replay() {
     .unwrap();
     assert_eq!(n, 2);
     assert_eq!(seen, vec![0, 1, 2, 3, 4, 5]);
+    drop(point);
 
     let mut point = ResumePoint::try_open(&d, "job").unwrap();
     assert_eq!(point.next_batch(), 2);
@@ -45,7 +46,7 @@ fn pause_finishes_current_batch_and_resumes_without_replay() {
             &items,
             3,
             &mut point,
-            || true,
+            || pause.try_exists().unwrap(),
             |_| panic!("Lot lancé en pause")
         )
         .unwrap(),
@@ -53,12 +54,12 @@ fn pause_finishes_current_batch_and_resumes_without_replay() {
     );
     assert_eq!(ResumePoint::try_open(&d, "job").unwrap().next_batch(), 2);
 
-    paused.set(false);
+    fs::remove_file(&pause).unwrap();
     let n = process_in_batches(
         &items,
         3,
         &mut point,
-        || paused.get(),
+        || pause.try_exists().unwrap(),
         |b| {
             assert!(b[0] >= 6, "lot rejoué : {b:?}");
             seen.extend_from_slice(b);
@@ -69,7 +70,7 @@ fn pause_finishes_current_batch_and_resumes_without_replay() {
     assert_eq!(n, 2);
     assert_eq!(seen, items);
 
-    let mut point = ResumePoint::open(&d, "job");
+    let mut point = ResumePoint::try_open(&d, "job").unwrap();
     assert_eq!(point.next_batch(), 4);
     assert_eq!(
         process_in_batches(&items, 3, &mut point, || false, |_| panic!("Lot rejoué")).unwrap(),
