@@ -8,7 +8,7 @@ use image::{DynamicImage, ExtendedColorType, GrayImage, ImageEncoder, ImageForma
 use photo_finder_catalog::{DerivedDatabase, RebuildOutcome};
 use photo_finder_indexer::decode::DecodeError;
 use photo_finder_indexer::phash::{
-    dhash, hamming_distance, PerceptualHash, CANDIDATE_MAX_DISTANCE,
+    dhash, hamming_distance, PerceptualHash, CANDIDATE_MAX_DISTANCE, DHASH_ALGORITHM_VERSION,
 };
 use photo_finder_indexer::PhotoFormat;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
@@ -90,6 +90,20 @@ fn identical_images_have_distance_zero() {
 }
 
 #[test]
+fn fingerprint_bytes_follow_display_row_order() {
+    let rows = [0x81u8, 0x42, 0x24, 0x18, 0x00, 0xff, 0x56, 0xa9];
+    let image = DynamicImage::ImageLuma8(GrayImage::from_fn(9, 8, |x, y| {
+        let increases = (u16::from(rows[y as usize]) >> (8 - x)).count_ones();
+        Luma([increases as u8])
+    }));
+
+    assert_eq!(
+        PerceptualHash::from_decode(Some(Ok(&image))).fingerprint_bytes(),
+        Some(rows)
+    );
+}
+
+#[test]
 fn resized_and_jpeg_copies_stay_within_threshold() {
     let reference = jpeg(&scene(0), 95, 1);
     let decoded = image::load_from_memory_with_format(&reference, ImageFormat::Jpeg).unwrap();
@@ -153,6 +167,8 @@ fn decode_failure_is_not_absence() {
     );
     assert_eq!(absent, PerceptualHash::Absent);
     assert_ne!(failed, absent);
+    assert_eq!(failed.fingerprint_bytes(), None);
+    assert_eq!(absent.fingerprint_bytes(), None);
     assert_eq!(
         PerceptualHash::from_decode(Some(Ok(&image))),
         PerceptualHash::Computed(dhash(&image))
@@ -266,9 +282,9 @@ fn derived_storage_rebuilds_computed_hashes_and_has_no_row_for_other_states() {
         .map(|(name, _, _)| fs::metadata(fixtures.join(name)).unwrap());
 
     let database = DerivedDatabase::PerceptualHashes;
-    let version = "dhash64-u11.23-recette";
-    let previous_version = "dhash64-u11.23-temoin";
-    let previous_bytes = [0xA5; 8];
+    let version = DHASH_ALGORITHM_VERSION;
+    let other_version = "dhash64-u11.23-temoin";
+    let other_bytes = [0xA5; 8];
     let profile = recipe_profile();
     let registry = RootRegistry::new(&[&profile], &[&fixtures]).unwrap();
     let root = registry.application_root(&profile).unwrap();
@@ -289,15 +305,21 @@ fn derived_storage_rebuilds_computed_hashes_and_has_no_row_for_other_states() {
                             hash_source(&fixtures, name, PhotoFormat::Png)
                         };
                         assert_eq!(actual, *expected, "{name}");
-                        if let PerceptualHash::Computed(hash) = actual {
-                            rows.insert_fingerprint(content_id, version, &hash.to_be_bytes())?;
-                            rows.insert_fingerprint(content_id, previous_version, &previous_bytes)?;
+                        if let Some(bytes) = actual.fingerprint_bytes() {
+                            rows.insert_fingerprint(content_id, version, &bytes)?;
+                            rows.insert_fingerprint(content_id, other_version, &other_bytes)?;
                         }
                     }
                     Ok(())
                 })
                 .unwrap(),
             RebuildOutcome::Published
+        );
+        assert_eq!(
+            database
+                .rebuild_missing(&root, |_| panic!("le fichier dérivé existe déjà"))
+                .unwrap(),
+            RebuildOutcome::AlreadyAvailable
         );
 
         let mut reader =
@@ -311,11 +333,11 @@ fn derived_storage_rebuilds_computed_hashes_and_has_no_row_for_other_states() {
             .unwrap();
         for ((name, _, expected), content_id) in samples.iter().zip(&content_ids) {
             // Le schéma actuel ne stocke que les empreintes calculées.
-            let (current, previous) = match expected {
-                PerceptualHash::Computed(hash) => (Some(hash.to_be_bytes()), Some(previous_bytes)),
+            let (current, other) = match expected {
+                PerceptualHash::Computed(hash) => (Some(hash.to_be_bytes()), Some(other_bytes)),
                 PerceptualHash::DecodeFailed(_) | PerceptualHash::Absent => (None, None),
             };
-            for (version, expected_bytes) in [(version, current), (previous_version, previous)] {
+            for (version, expected_bytes) in [(version, current), (other_version, other)] {
                 let stored: Option<Vec<u8>> = lookup
                     .query_row([content_id.as_str(), version], |row| row.get(0))
                     .optional()

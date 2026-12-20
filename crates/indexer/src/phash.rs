@@ -9,6 +9,10 @@ use source_access::SourceRef;
 use crate::decode::{decode_original, DecodeError};
 use crate::PhotoFormat;
 
+/// Version à utiliser avec les huit octets de `PerceptualHash::fingerprint_bytes`.
+/// Changer de version si le calcul ou l’encodage change.
+pub const DHASH_ALGORITHM_VERSION: &str = "dhash64-v1";
+
 /// Distance de Hamming au plus égale à ce seuil : candidat proche doublon.
 /// Provisoire : à mesurer sur un corpus autorisé (ADR-0021).
 pub const CANDIDATE_MAX_DISTANCE: u32 = 10;
@@ -38,6 +42,16 @@ impl PerceptualHash {
             None => Self::Absent,
             Some(Err(error)) => Self::DecodeFailed(error),
             Some(Ok(image)) => Self::Computed(dhash(image)),
+        }
+    }
+
+    /// Encode une empreinte calculée en huit octets, poids fort en premier.
+    /// La base dérivée actuelle ne reçoit une ligne que pour `Computed`.
+    /// Le résultat du calcul conserve séparément l’échec et l’absence.
+    pub fn fingerprint_bytes(self) -> Option<[u8; 8]> {
+        match self {
+            Self::Computed(hash) => Some(hash.to_be_bytes()),
+            Self::DecodeFailed(_) | Self::Absent => None,
         }
     }
 }
