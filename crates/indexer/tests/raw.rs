@@ -91,9 +91,15 @@ fn picks_the_largest_embedded_preview() {
     let comment = [0xff, 0xfe, 0x04, 0x02].into_iter().chain([b' '; 1024]);
     small.splice(2..2, comment);
     assert!(small.len() > large.len());
-    let file = open(&[("a.nef", &raw(&small, Some(&large)))], "a.nef");
-    let image = decode_original(&file, PhotoFormat::Nef).unwrap();
-    assert_eq!((image.width(), image.height()), (32, 16));
+    for sub_ifd_type in [4u16, 13] {
+        let mut bytes = raw(&small, Some(&large));
+        // Type de la première entrée d’IFD0 (SubIFDs) : LONG ou IFD.
+        let type_offset = 8 + 2 + 2;
+        bytes[type_offset..type_offset + 2].copy_from_slice(&sub_ifd_type.to_le_bytes());
+        let file = open(&[("a.nef", &bytes)], "a.nef");
+        let image = decode_original(&file, PhotoFormat::Nef).unwrap();
+        assert_eq!((image.width(), image.height()), (32, 16), "{sub_ifd_type}");
+    }
 }
 
 #[test]
@@ -154,6 +160,11 @@ fn reports_unsupported_without_preview_or_with_foreign_bytes() {
         };
         assert_eq!(
             thumbnail_original(&file, format, fingerprint),
+            Err(DecodeError::Unsupported),
+            "{name}"
+        );
+        assert_eq!(
+            render_original(&file, format, fingerprint, DisplaySize::Preview),
             Err(DecodeError::Unsupported),
             "{name}"
         );

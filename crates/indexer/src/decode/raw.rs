@@ -153,7 +153,7 @@ impl<'a> Tiff<'a> {
         })
     }
 
-    /// Valeurs SHORT/LONG d’une entrée, plafonnées à 16.
+    /// Valeurs SHORT/LONG ou pointeurs SubIFDs, plafonnés à 16.
     fn values(&self, entry: usize) -> Vec<u32> {
         let (Some(kind), Some(count)) = (self.u16(entry + 2), self.u32(entry + 4)) else {
             return Vec::new();
@@ -161,6 +161,7 @@ impl<'a> Tiff<'a> {
         let size = match kind {
             3 => 2,
             4 => 4,
+            13 if self.u16(entry) == Some(0x014a) => 4, // Type IFD des pointeurs SubIFDs.
             _ => return Vec::new(),
         };
         let count = (count as usize).min(16);
