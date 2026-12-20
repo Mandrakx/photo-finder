@@ -50,12 +50,16 @@ fn decode_preview(bytes: &[u8]) -> Result<DynamicImage, DecodeError> {
     let mut error = DecodeError::Unsupported;
     let mut previews: Vec<_> = embedded_jpegs(bytes)
         .into_iter()
-        .filter_map(|jpeg| {
-            if !complete_jpeg(jpeg) {
-                // Une bande TIFF peut contenir des pixels RAW sans aperçu JPEG.
-                if jpeg.starts_with(&[0xff, 0xd8]) {
-                    error = DecodeError::InvalidImage;
+        .filter_map(|candidate| {
+            let jpeg = match candidate {
+                Ok(jpeg) => jpeg,
+                Err(cause) => {
+                    error = cause;
+                    return None;
                 }
+            };
+            if !complete_jpeg(jpeg) {
+                error = DecodeError::InvalidImage;
                 return None;
             }
             match JpegDecoder::new(Cursor::new(jpeg)) {
@@ -84,13 +88,13 @@ fn decode_preview(bytes: &[u8]) -> Result<DynamicImage, DecodeError> {
     Err(error)
 }
 
-fn embedded_jpegs(bytes: &[u8]) -> Vec<&[u8]> {
-    let mut found: Vec<&[u8]> = Vec::new();
+fn embedded_jpegs(bytes: &[u8]) -> Vec<Result<&[u8], DecodeError>> {
+    let mut found = Vec::new();
     if bytes.starts_with(b"FUJIFILMCCD-RAW") {
         // RAF : décalage et taille du JPEG en gros-boutiste aux octets 84 et 88.
         let word = |at: usize| Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
         if let (Some(start), Some(len)) = (word(84), word(88)) {
-            found.extend(slice(bytes, start, len));
+            found.extend(embedded_jpeg(bytes, start, len));
         }
     } else if let Some(tiff) = Tiff::new(bytes) {
         let mut queue: Vec<_> = tiff.u32(4).into_iter().collect();
@@ -104,9 +108,13 @@ fn embedded_jpegs(bytes: &[u8]) -> Vec<&[u8]> {
     found
 }
 
-fn slice(bytes: &[u8], start: u32, len: u32) -> Option<&[u8]> {
-    let start = start as usize;
-    bytes.get(start..start.checked_add(len as usize)?)
+fn embedded_jpeg(bytes: &[u8], start: u32, len: u32) -> Option<Result<&[u8], DecodeError>> {
+    let tail = bytes.get(start as usize..)?;
+    // Une bande TIFF peut contenir des pixels RAW sans aperçu JPEG.
+    if len < 2 || !tail.starts_with(&[0xff, 0xd8]) {
+        return None;
+    }
+    Some(tail.get(..len as usize).ok_or(DecodeError::InvalidImage))
 }
 
 struct Tiff<'a> {
@@ -173,7 +181,12 @@ impl<'a> Tiff<'a> {
             .collect()
     }
 
-    fn ifd<'b>(&'b self, offset: u32, queue: &mut Vec<u32>, found: &mut Vec<&'a [u8]>) {
+    fn ifd(
+        &self,
+        offset: u32,
+        queue: &mut Vec<u32>,
+        found: &mut Vec<Result<&'a [u8], DecodeError>>,
+    ) {
         let base = offset as usize;
         let Some(n) = self.u16(base) else { return };
         let (mut jpeg_at, mut jpeg_len, mut strip_at, mut strip_len) = (None, None, None, None);
@@ -190,8 +203,8 @@ impl<'a> Tiff<'a> {
             }
         }
         for (at, len) in [(jpeg_at, jpeg_len), (strip_at, strip_len)] {
-            if let Some(data) = at.zip(len).and_then(|(a, l)| slice(self.bytes, a, l)) {
-                found.push(data);
+            if let Some((at, len)) = at.zip(len) {
+                found.extend(embedded_jpeg(self.bytes, at, len));
             }
         }
         // IFD suivant (IFD1 : miniature).
@@ -233,13 +246,11 @@ mod tests {
     #[test]
     fn insufficient_or_missing_preview_uses_raw_decoding() {
         let raf = synthetic_raf();
-        let mut truncated = raf[..raf.len() - 2].to_vec();
-        let jpeg_len = (truncated.len() - 92) as u32;
-        truncated[88..92].copy_from_slice(&jpeg_len.to_be_bytes());
+        let truncated = &raf[..raf.len() - 2];
         let cr3 = b"\0\0\0\x10ftypcrx \0\0\0\0";
         for (raw, format) in [
             (raf.as_slice(), PhotoFormat::Raf),
-            (truncated.as_slice(), PhotoFormat::Raf),
+            (truncated, PhotoFormat::Raf),
             (cr3.as_slice(), PhotoFormat::Cr3),
         ] {
             let image = decode_with_fallback(raw, format, Some(64), |bytes, kind, edge| {

@@ -209,12 +209,28 @@ fn source_stays_byte_identical() {
 
 #[test]
 fn incomplete_embedded_jpeg_is_reported_when_raw_decoding_is_unavailable() {
-    let mut broken = jpeg(32, 16);
-    broken.truncate(broken.len() - 2);
-    let bytes = raw(&broken, None);
-    let file = open(&[("broken.nef", &bytes)], "broken.nef");
-    assert_eq!(
-        decode_original(&file, PhotoFormat::Nef).unwrap_err(),
-        DecodeError::InvalidImage
-    );
+    let jpeg = jpeg(32, 16);
+    let missing_eoi = raw(&jpeg[..jpeg.len() - 2], None);
+    let mut truncated_container = raw(&jpeg, None);
+    truncated_container.truncate(truncated_container.len() - 2);
+    for (name, bytes) in [
+        ("missing-eoi.nef", missing_eoi),
+        ("truncated-container.nef", truncated_container),
+    ] {
+        let file = open(&[(name, &bytes)], name);
+        assert_eq!(
+            decode_original(&file, PhotoFormat::Nef).unwrap_err(),
+            DecodeError::InvalidImage,
+            "{name}"
+        );
+        let fingerprint = ExactFingerprint {
+            byte_size: bytes.len() as u64,
+            blake3: *blake3::hash(&bytes).as_bytes(),
+        };
+        assert_eq!(
+            thumbnail_original(&file, PhotoFormat::Nef, fingerprint),
+            Err(DecodeError::InvalidImage),
+            "{name}"
+        );
+    }
 }
