@@ -17,11 +17,13 @@ struct Stored {
 }
 
 #[derive(Debug)]
-/// Point de reprise d’un seul travail actif dans un profil applicatif.
+/// Point de reprise d’un seul travail dans le répertoire applicatif fourni.
 ///
-/// L’appelant sérialise les traitements et écritures pour ce profil. Pour un
-/// même identifiant de travail, l’ordre des éléments et la taille des lots
-/// doivent rester stables entre deux ouvertures.
+/// L’identifiant est stocké dans le point de reprise, mais le nom du fichier
+/// est fixe. Utiliser un sous-répertoire distinct par travail si plusieurs
+/// travaux doivent rester reprenables. L’appelant sérialise les traitements
+/// et écritures dans chaque répertoire. Pour un même travail, l’ordre des
+/// éléments et la taille des lots doivent rester stables entre deux ouvertures.
 pub struct ResumePoint {
     path: PathBuf,
     job_id: String,

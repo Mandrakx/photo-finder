@@ -91,6 +91,87 @@ fn persisted_pause_finishes_current_batch_and_resumes_without_replay() {
 }
 
 #[test]
+fn paused_import_keeps_its_checkpoint_while_another_import_completes() {
+    let profile = dir("independent-imports");
+    let first = profile.join("first-job");
+    let second = profile.join("second-job");
+    fs::create_dir(&first).unwrap();
+    fs::create_dir(&second).unwrap();
+    let pause = first.join("paused");
+    let mut first_job = ResumePoint::try_open(&first, "first").unwrap();
+    assert_eq!(
+        first_job
+            .process_batches(
+                &[1, 2, 3],
+                2,
+                || pause.try_exists(),
+                |batch| {
+                    assert_eq!(batch, [1, 2]);
+                    fs::write(&pause, b"paused")
+                }
+            )
+            .unwrap(),
+        1
+    );
+    drop(first_job);
+
+    let mut second_job = ResumePoint::try_open(&second, "second").unwrap();
+    assert_eq!(second_job.next_batch(), 0);
+    assert_eq!(
+        second_job
+            .process_batches(
+                &[4, 5],
+                2,
+                || Ok(false),
+                |batch| {
+                    assert_eq!(batch, [4, 5]);
+                    Ok(())
+                }
+            )
+            .unwrap(),
+        1
+    );
+    drop(second_job);
+
+    let mut first_job = ResumePoint::try_open(&first, "first").unwrap();
+    assert_eq!(first_job.validated_items(3, 2).unwrap(), 2);
+    assert_eq!(
+        first_job
+            .process_batches(
+                &[1, 2, 3],
+                2,
+                || pause.try_exists(),
+                |_| { panic!("Le premier import est toujours en pause") }
+            )
+            .unwrap(),
+        0
+    );
+    fs::remove_file(&pause).unwrap();
+    assert_eq!(
+        first_job
+            .process_batches_with_progress(
+                &[1, 2, 3],
+                2,
+                || pause.try_exists(),
+                |batch| {
+                    assert_eq!(batch, [3]);
+                    Ok(())
+                },
+                |validated| {
+                    let reopened = ResumePoint::try_open(&first, "first")?;
+                    assert_eq!(reopened.next_batch(), validated);
+                    assert_eq!(reopened.validated_items(3, 2)?, 3);
+                    Ok(())
+                },
+            )
+            .unwrap(),
+        1
+    );
+    let reopened = ResumePoint::try_open(&second, "second").unwrap();
+    assert_eq!(reopened.validated_items(2, 2).unwrap(), 2);
+}
+
+#[test]
 fn unavailable_pause_state_blocks_next_batch_until_reopened() {
     let d = dir("pause-read-error");
     let items = [0, 1, 2, 3, 4];
