@@ -73,6 +73,22 @@ if any(not Path(path).is_relative_to(root) for path in sys.path):
     }
     'OK : CPython 3.12.10 embarqué négocie V1 avec un PATH vide.'
     if ($FacePreview) {
+        $checkMediaFoundation = @'
+from ctypes import WinDLL
+
+# These are native imports of the pinned Windows OpenCV wheel.
+for library in ("mfplat.dll", "mf.dll", "mfreadwrite.dll"):
+    try:
+        WinDLL(library, winmode=0x800)  # LOAD_LIBRARY_SEARCH_SYSTEM32
+    except OSError as error:
+        raise SystemExit(
+            f"Media Foundation indisponible pour OpenCV ({library}): {error} "
+            "Sur Windows N, installer le Media Feature Pack et redemarrer."
+        )
+'@
+        Invoke-Runtime @('-I', '-B', '-S', '-X', 'utf8', '-c', $checkMediaFoundation) $null | Out-Null
+        'OK : les bibliothèques Media Foundation requises par OpenCV sont chargeables.'
+
         $makePreview = @'
 from base64 import b64encode
 from io import BytesIO

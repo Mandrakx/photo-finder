@@ -74,12 +74,14 @@ if ($FaceAssets) {
     }
     $yunet = New-Item -ItemType Directory -Path (Join-Path $runtime 'yunet')
     Copy-Item -LiteralPath (Join-Path $FaceAssets 'model.onnx') -Destination $yunet.FullName
-    & (Join-Path $repo.FullName 'src-tauri/tests/qualify-image-runtime.ps1') -RuntimeRoot $runtime -FacesOnly | Write-Host
 }
 
 & (Join-Path $PSScriptRoot 'grant-worker-read.ps1') -Runtime $runtime
 # Qualifier une copie déplacée avant de publier le runtime.
 & (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime -FacePreview:([bool]$FaceAssets) | Write-Host
+if ($FaceAssets) {
+    & (Join-Path $repo.FullName 'src-tauri/tests/qualify-image-runtime.ps1') -RuntimeRoot $runtime -FacesOnly | Write-Host
+}
 if ($CargoProfileDirectory) {
     $destination = Join-Path $target 'worker-runtime'
     [IO.Directory]::Move($runtime, $destination)
