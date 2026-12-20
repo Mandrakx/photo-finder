@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use image::codecs::jpeg::JpegEncoder;
@@ -12,6 +13,8 @@ use photo_finder_indexer::{ExactFingerprint, PhotoFormat};
 use source_access::{create_output, RootRegistry, SourceRef};
 
 fn fixture(files: &[(&str, &[u8])]) -> PathBuf {
+    static NEXT_FIXTURE: AtomicUsize = AtomicUsize::new(0);
+
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let target = manifest.join("target");
     let setup = RootRegistry::new(&[], &[]).unwrap();
@@ -26,7 +29,8 @@ fn fixture(files: &[(&str, &[u8])]) -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let source = target.join(format!("idx-008-{}-{nonce}", std::process::id()));
+    let sequence = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
+    let source = target.join(format!("idx-008-{}-{nonce}-{sequence}", std::process::id()));
     fs::create_dir(&source).unwrap();
     let root = setup.writable_root(&source).unwrap();
     for (name, bytes) in files {
