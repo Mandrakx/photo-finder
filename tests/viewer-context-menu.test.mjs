@@ -162,10 +162,17 @@ test("VC-01 dans Chromium sans fenêtre", {
 
       await page.keyboard.press("Shift+F10");
       await menu.waitFor();
-      await page.keyboard.press("Escape");
-      await menu.waitFor({ state: "hidden" });
-      assert.equal(await isFocused(stage), true);
-      assert.deepEqual(await photoState(), before, `${mode} : Maj+F10 puis Échap conserve le cadrage`);
+      await page.keyboard.down("Escape");
+      try {
+        await menu.waitFor({ state: "hidden" });
+        assert.equal(await isFocused(stage), true);
+        assert.deepEqual(await photoState(), before, `${mode} : Maj+F10 puis Échap conserve le cadrage`);
+        await page.keyboard.down("Escape");
+        assert.equal(await dialog.isVisible(), true, `${mode} : maintenir Échap ne ferme que le menu`);
+        assert.deepEqual(await photoState(), before, `${mode} : la répétition d’Échap conserve le cadrage`);
+      } finally {
+        await page.keyboard.up("Escape");
+      }
 
       await page.keyboard.press("ContextMenu");
       await menu.waitFor();

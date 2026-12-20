@@ -863,7 +863,8 @@ export function PhotoViewer(props: ViewerProps) {
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
-          dismiss();
+          // A held Escape can repeat here after its first keydown closed the menu.
+          if (!event.repeat) dismiss();
         }
       }}
     >
