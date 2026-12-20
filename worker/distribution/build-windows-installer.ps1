@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $release = (Get-Item -LiteralPath $ReleaseDirectory).FullName
 $app = Join-Path $release 'photo-finder.exe'
 & "$PSScriptRoot/../../src-tauri/tests/qualify-image-runtime.ps1" -AppExecutable $app -FacesOnly
-& "$PSScriptRoot/verify-runtime.ps1" -Runtime (Join-Path $release 'worker-runtime')
+& "$PSScriptRoot/verify-runtime.ps1" -Runtime (Join-Path $release 'worker-runtime') -FacePreview
 
 if (!$MakeNsis) {
     $compiler = Get-Command makensis.exe -CommandType Application -ErrorAction SilentlyContinue

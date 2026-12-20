@@ -79,7 +79,7 @@ if ($FaceAssets) {
 
 & (Join-Path $PSScriptRoot 'grant-worker-read.ps1') -Runtime $runtime
 # Qualifier une copie déplacée avant de publier le runtime.
-& (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime | Write-Host
+& (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime -FacePreview:([bool]$FaceAssets) | Write-Host
 if ($CargoProfileDirectory) {
     $destination = Join-Path $target 'worker-runtime'
     [IO.Directory]::Move($runtime, $destination)

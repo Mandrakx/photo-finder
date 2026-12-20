@@ -3,7 +3,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Runtime,
-    [switch]$InPlace
+    [switch]$InPlace,
+    [switch]$FacePreview
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,7 +20,7 @@ try {
     $python = Join-Path $root 'python.exe'
     if (!(Test-Path -LiteralPath $python -PathType Leaf)) { throw "python.exe absent de $source" }
 
-    function Invoke-Runtime([string[]]$Arguments, [string]$Line) {
+    function Invoke-Runtime([string[]]$Arguments, [byte[]]$InputBytes) {
         $start = [Diagnostics.ProcessStartInfo]::new($python)
         $start.UseShellExecute = $false
         $start.CreateNoWindow = $true
@@ -35,8 +36,8 @@ try {
         try {
             $out = $process.StandardOutput.ReadToEndAsync()
             $err = $process.StandardError.ReadToEndAsync()
-            if ($Line) { $process.StandardInput.WriteLine($Line) }
-            $process.StandardInput.Close()
+            if ($InputBytes) { $process.StandardInput.BaseStream.Write($InputBytes) }
+            $process.StandardInput.BaseStream.Close()
             if (!$process.WaitForExit(15000)) {
                 $process.Kill()
                 $process.WaitForExit()
@@ -63,12 +64,52 @@ if any(not Path(path).is_relative_to(root) for path in sys.path):
 '@
     Invoke-Runtime @('-I', '-B', '-S', '-c', $probe) $null | Out-Null
     $code = "import sys,runpy;sys.path.insert(0,'worker');runpy.run_module('core',run_name='__main__')"
-    $reply = Invoke-Runtime @('-I', '-B', '-S', '-u', '-c', $code, '--stdio') '{"version":1,"id":"verify","method":"hello","params":{}}'
+    $workerArguments = @('-I', '-B', '-S', '-u', '-c', $code, '--stdio')
+    $helloFrame = '{"version":1,"id":"verify","method":"hello","params":{}}' + "`n"
+    $reply = Invoke-Runtime $workerArguments ([Text.Encoding]::UTF8.GetBytes($helloFrame))
     $hello = $reply | ConvertFrom-Json
     if ($hello.version -ne 1 -or $hello.id -cne 'verify' -or 1 -notin $hello.result.versions) {
         throw 'Réponse de négociation V1 inattendue.'
     }
     'OK : CPython 3.12.10 embarqué négocie V1 avec un PATH vide.'
+    if ($FacePreview) {
+        $makePreview = @'
+from base64 import b64encode
+from io import BytesIO
+from PIL import Image
+
+preview = BytesIO()
+Image.new("RGB", (160, 160)).save(preview, format="JPEG")
+print(b64encode(preview.getvalue()).decode("ascii"))
+'@
+        $encoded = Invoke-Runtime @('-I', '-B', '-S', '-c', $makePreview) $null
+        $jpeg = [Convert]::FromBase64String($encoded)
+        $token = [guid]::NewGuid().ToString()
+        $inferFrame = @"
+{"version":1,"id":"infer","method":"infer","params":{"model":"yunet","model_version":"2023mar","items":[{"item_id":"blank","input_ref":"$token"}]}}
+"@ + "`n"
+        # Le transport envoie les octets JPEG avant les trames JSON, sans chemin de fichier.
+        $payload = $jpeg + [Text.Encoding]::UTF8.GetBytes($helloFrame + $inferFrame)
+        $reply = Invoke-Runtime ($workerArguments + @('--yunet-preview', $token, "$($jpeg.Length)")) $payload
+        $frames = $reply.TrimEnd("`r", "`n") -split '\r?\n'
+        if ($frames.Count -ne 2) { throw 'Deux réponses V1 attendues pour la sonde YuNet.' }
+        $hello = $frames[0] | ConvertFrom-Json
+        $infer = $frames[1] | ConvertFrom-Json
+        $models = $hello.result.models
+        $devices = $hello.result.devices
+        $items = $infer.result.items
+        if ($hello.version -ne 1 -or $hello.id -cne 'verify' -or 1 -notin $hello.result.versions -or
+            $devices.Count -ne 1 -or $devices[0] -cne 'cpu' -or
+            $models.Count -ne 1 -or $models[0].model -cne 'yunet' -or $models[0].model_version -cne '2023mar') {
+            throw 'Capacités V1 inattendues pour la sonde YuNet CPU.'
+        }
+        if ($infer.version -ne 1 -or $infer.id -cne 'infer' -or $infer.result.model_version -cne '2023mar' -or
+            $items.Count -ne 1 -or $items[0].item_id -cne 'blank' -or
+            $items[0].output.faces -isnot [array] -or $items[0].output.faces.Count -ne 0) {
+            throw 'Résultat V1 inattendu pour le JPEG synthétique sans visage.'
+        }
+        'OK : le worker YuNet CPU traite un JPEG synthétique sur stdin avec un PATH vide.'
+    }
 } finally {
     if ($temp -and (Test-Path -LiteralPath $temp)) { Remove-Item -LiteralPath $temp -Recurse -Force }
 }

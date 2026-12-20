@@ -108,7 +108,7 @@ if (!(Test-Path -LiteralPath $app -PathType Leaf)) {
     throw "Binaire Photo Finder absent de $installed."
 }
 $runtime = Join-Path $installed 'worker-runtime'
-& (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime -InPlace | Write-Host
+& (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime -InPlace -FacePreview | Write-Host
 & $probe.FullName -AppExecutable $app -FacesOnly | Write-Host
 Write-Host "Installation et démarrage qualifiés dans $installed."
 Get-Item -LiteralPath $installed
