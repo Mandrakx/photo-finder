@@ -10,6 +10,9 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U11.21 | A0 | `830256d` | `crates/indexer/src/resume.rs`, `crates/indexer/tests/{resume,batches}.rs` | 2026-12-20 05:08 UTC | Revue de la vague | REVIEW · `c34c581` intégré en `8e58d07`. Reprise indexeur validée. Raccordement de l’import Tauri et recette après redémarrage ouverts. Worktree conservé, réservation libérée. |
+| U11.22 | A0 | `830256d` | `crates/indexer/src/decode.rs`, `crates/indexer/src/decode/raw.rs`, `crates/indexer/tests/{raw,decode}.rs` | 2026-12-20 05:08 UTC | Revue de la vague | REVIEW · `1088386` intégré en `4c001c5`. LibRaw et WebView2 à qualifier. Worktree conservé, réservation libérée. |
+| U11.23 | A0 | `830256d` | `crates/indexer/src/phash.rs`, `crates/indexer/tests/phash.rs` | 2026-12-20 05:08 UTC | Revue de la vague | REVIEW · `93f0797` intégré en `915c769`. Publication applicative et persistance des états à raccorder. Worktree conservé, réservation libérée. |
 | U11.21 | A0 | `5debb7a` | `crates/indexer/src/resume.rs`, `crates/indexer/tests/{resume,batches}.rs` | Session A0 | Revue de la vague | REVIEW · `59a5460` intégré en `824ce00`. Raccordement des imports Tauri et recette après redémarrage ouverts. Worktree conservé, réservation libérée. |
 | U11.22 | A0 | `5debb7a` | `crates/indexer/src/decode.rs`, `crates/indexer/src/decode/raw.rs`, `crates/indexer/tests/{raw,decode}.rs` | Session A0 | Revue de la vague | REVIEW · `7dcf5a3` intégré en `653b326`. LibRaw et WebView2 à qualifier. Worktree conservé, réservation libérée. |
 | U11.23 | A0 | `5debb7a` | `crates/indexer/src/phash.rs`, `crates/indexer/tests/phash.rs` | Session A0 | Revue de la vague | REVIEW · `f543297` intégré en `50804d1`. Stockage applicatif du résultat et des états à raccorder. Worktree conservé, réservation libérée. |
