@@ -32,21 +32,29 @@ fn scene(seed: u32) -> DynamicImage {
     }))
 }
 
-fn jpeg(image: &DynamicImage, quality: u8) -> Vec<u8> {
+fn jpeg(image: &DynamicImage, quality: u8, orientation: u8) -> Vec<u8> {
     let mut bytes = Vec::new();
-    JpegEncoder::new_with_quality(&mut bytes, quality)
-        .encode_image(&image.to_rgb8())
+    let mut encoder = JpegEncoder::new_with_quality(&mut bytes, quality);
+    encoder
+        .set_exif_metadata(exif_orientation(orientation))
         .unwrap();
+    encoder.encode_image(&image.to_rgb8()).unwrap();
     bytes
+}
+
+fn exif_orientation(orientation: u8) -> Vec<u8> {
+    // IFD TIFF little-endian avec un seul champ Orientation (0x0112).
+    let mut exif = *b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x01\0\0\0\0\0\0\0";
+    exif[18] = orientation;
+    exif.to_vec()
 }
 
 fn png_with_orientation(image: &DynamicImage, orientation: u8) -> Vec<u8> {
     let mut bytes = Vec::new();
     let mut encoder = PngEncoder::new(&mut bytes);
-    // IFD TIFF little-endian avec un seul champ Orientation (0x0112).
-    let mut exif = *b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x01\0\0\0\0\0\0\0";
-    exif[18] = orientation;
-    encoder.set_exif_metadata(exif.to_vec()).unwrap();
+    encoder
+        .set_exif_metadata(exif_orientation(orientation))
+        .unwrap();
     encoder
         .write_image(
             image.as_luma8().unwrap().as_raw(),
@@ -83,12 +91,12 @@ fn identical_images_have_distance_zero() {
 
 #[test]
 fn resized_and_jpeg_copies_stay_within_threshold() {
-    let reference = jpeg(&scene(0), 95);
+    let reference = jpeg(&scene(0), 95, 1);
     let decoded = image::load_from_memory_with_format(&reference, ImageFormat::Jpeg).unwrap();
     let half = DynamicImage::ImageLuma8(resize(&decoded.to_luma8(), 128, 96, FilterType::Triangle));
     let variants = [
         ("reference.jpg", reference, PhotoFormat::Jpeg),
-        ("recompresse.jpg", jpeg(&decoded, 70), PhotoFormat::Jpeg),
+        ("recompresse.jpg", jpeg(&decoded, 70, 1), PhotoFormat::Jpeg),
         (
             "moitie.png",
             png_with_orientation(&half, 1),
@@ -96,7 +104,12 @@ fn resized_and_jpeg_copies_stay_within_threshold() {
         ),
         (
             "moitie-recompressee.jpg",
-            jpeg(&half, 70),
+            jpeg(&half, 70, 1),
+            PhotoFormat::Jpeg,
+        ),
+        (
+            "moitie-recompressee-orientee.jpg",
+            jpeg(&half.rotate270(), 70, 6),
             PhotoFormat::Jpeg,
         ),
     ];
@@ -159,7 +172,7 @@ fn hashes_display_orientation_and_reports_truncated_jpeg() {
     assert_ne!(dhash(&rotated), expected);
     assert_ne!(dhash(&mirrored), expected);
 
-    let mut truncated = jpeg(&reference, 70);
+    let mut truncated = jpeg(&reference, 70, 1);
     truncated.truncate(truncated.len() - 2);
     let files = [
         (
@@ -214,37 +227,60 @@ fn hashes_display_orientation_and_reports_truncated_jpeg() {
 }
 
 #[test]
-fn computed_hash_round_trips_through_derived_storage() {
-    let profile = recipe_profile();
-    let root_registry = RootRegistry::new(&[&profile], &[]).unwrap();
-    let root = root_registry.application_root(&profile).unwrap();
-    let database = DerivedDatabase::PerceptualHashes;
-    let content_id = "scene-synthetique";
-    let version = "dhash64-u11.23-recette";
-    // Un BLOB de huit octets conserve les 64 bits, indépendamment du signe.
-    let fingerprint = dhash(&scene(0)).to_be_bytes();
-    assert_eq!(
-        database
-            .rebuild_missing(&root, |rows| {
-                rows.insert_fingerprint(content_id, version, &fingerprint)
-            })
-            .unwrap(),
-        RebuildOutcome::Published
-    );
+fn computed_hashes_survive_reopening_and_rebuilding_derived_storage() {
+    let fixtures = recipe_profile();
+    let scene = scene(0);
+    let flat = DynamicImage::ImageLuma8(GrayImage::from_pixel(32, 32, Luma([128])));
+    let samples = [
+        (
+            "scene.png",
+            png_with_orientation(&scene.rotate270(), 6),
+            dhash(&scene),
+        ),
+        ("uniforme.png", png_with_orientation(&flat, 1), 0),
+    ];
+    for (name, bytes, _) in &samples {
+        fs::write(fixtures.join(name), bytes).unwrap();
+    }
 
-    let mut reader = Connection::open_with_flags(
-        profile.join(database.file_name()),
-        OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )
-    .unwrap();
-    let snapshot = database.read_snapshot(&mut reader).unwrap();
-    let stored: Vec<u8> = snapshot
-        .query_row(
-            "SELECT fingerprint FROM perceptual_hashes
-             WHERE content_id = ?1 AND algorithm_version = ?2",
-            [content_id, version],
-            |row| row.get(0),
+    let database = DerivedDatabase::PerceptualHashes;
+    let version = "dhash64-u11.23-recette";
+    // Deux profils indépendants rejouent la reconstruction d’une base absente.
+    for profile in [recipe_profile(), recipe_profile()] {
+        let registry = RootRegistry::new(&[&profile], &[&fixtures]).unwrap();
+        let root = registry.application_root(&profile).unwrap();
+        assert_eq!(
+            database
+                .rebuild_missing(&root, |rows| {
+                    for (name, _, _) in &samples {
+                        let actual = hash_source(&fixtures, name, PhotoFormat::Png);
+                        let PerceptualHash::Computed(hash) = actual else {
+                            panic!("{name} : {actual:?}");
+                        };
+                        rows.insert_fingerprint(name, version, &hash.to_be_bytes())?;
+                    }
+                    Ok(())
+                })
+                .unwrap(),
+            RebuildOutcome::Published
+        );
+
+        let mut reader = Connection::open_with_flags(
+            profile.join(database.file_name()),
+            OpenFlags::SQLITE_OPEN_READ_ONLY,
         )
         .unwrap();
-    assert_eq!(stored, fingerprint);
+        let snapshot = database.read_snapshot(&mut reader).unwrap();
+        for (name, _, expected) in &samples {
+            let stored: Vec<u8> = snapshot
+                .query_row(
+                    "SELECT fingerprint FROM perceptual_hashes
+                     WHERE content_id = ?1 AND algorithm_version = ?2",
+                    [*name, version],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(stored, expected.to_be_bytes(), "{name}");
+        }
+    }
 }

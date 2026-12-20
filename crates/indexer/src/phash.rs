@@ -1,5 +1,6 @@
 //! Empreinte perceptuelle 64 bits (dHash) d’une image déjà décodée et orientée (ADR-0021).
-//! Calcul en mémoire uniquement : rien n’est stocké dans la base dérivée à ce jalon.
+//! Le calcul renvoie son état en mémoire. La publication des empreintes
+//! calculées et la persistance des échecs relèvent du flux d’indexation.
 
 use image::imageops::{resize, FilterType};
 use image::DynamicImage;
@@ -30,8 +31,8 @@ impl PerceptualHash {
         Self::from_decode(Some(decoded.as_ref().map_err(|error| *error)))
     }
 
-    /// Réutilise les pixels déjà orientés du décodeur. `None` signifie que
-    /// le décodage n'a pas été tenté.
+    /// Réutilise le résultat du décodage et ses pixels déjà orientés.
+    /// `None` représente l’absence d’une tentative de calcul perceptuel.
     pub fn from_decode(decoded: Option<Result<&DynamicImage, DecodeError>>) -> Self {
         match decoded {
             None => Self::Absent,
