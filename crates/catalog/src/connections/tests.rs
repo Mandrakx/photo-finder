@@ -2238,16 +2238,22 @@ fn check_published_regions(model: &str, version: &str) {
     )
     .unwrap();
     let mut reader = CatalogReader::configure(reopened).unwrap();
-    let stored = reader.gallery_primary_face_analysis("copy", model, version).unwrap().unwrap();
+    let stored = reader
+        .gallery_primary_face_analysis("copy", model, version)
+        .unwrap()
+        .unwrap();
     assert_eq!(stored.faces[0].face_id, copied[0].0);
     if model == "scrfd" {
-        let vector: Vec<u8> = reader.snapshot(|db| {
-            db.query_row(
-                "SELECT vector FROM arcface_embeddings WHERE face_id=?1 AND weights_sha256=?2
+        let vector: Vec<u8> = reader
+            .snapshot(|db| {
+                db.query_row(
+                    "SELECT vector FROM arcface_embeddings WHERE face_id=?1 AND weights_sha256=?2
                  AND alignment_version='align-v1'",
-                (&initial[0].0, &[7u8; 32]), |row| row.get(0),
-            )
-        }).unwrap();
+                    (&initial[0].0, &[7u8; 32]),
+                    |row| row.get(0),
+                )
+            })
+            .unwrap();
         assert_eq!(vector, 1f32.to_le_bytes().repeat(512));
     }
     assert_eq!(regions(&mut reader, &copy.file_id, 1), copied);
@@ -3098,17 +3104,36 @@ fn one_historical_mask_can_only_be_applied_once_per_generation() {
     let registry = RootRegistry::new(&[&directory], &[]).unwrap();
     let root = registry.writable_root(&directory).unwrap();
     let (mut writer, mut reader) = open_test_catalog(&directory, &root);
-    seed_group_faces(&mut writer, &[("left", "group", None), ("right", "group", None)], None);
-    writer.write(|tx| tx.execute(
-        "INSERT INTO face_regions VALUES
-         ('old','group','group',1,'group','yunet','prior',0,0.1,0.2,0.8,0.4,0.9)", [],
-    )).unwrap();
+    seed_group_faces(
+        &mut writer,
+        &[("left", "group", None), ("right", "group", None)],
+        None,
+    );
+    writer
+        .write(|tx| {
+            tx.execute(
+                "INSERT INTO face_regions VALUES
+         ('old','group','group',1,'group','yunet','prior',0,0.1,0.2,0.8,0.4,0.9)",
+                [],
+            )
+        })
+        .unwrap();
     assert!(writer.hide_unconfirmed_face("group", "old").unwrap());
-    assert!(writer.hide_face_with_prior_mask("group", "right", Some("old")).unwrap());
-    assert!(!writer.hide_face_with_prior_mask("group", "left", Some("old")).unwrap());
-    let remaining: String = reader.snapshot(|db| db.query_row(
-        "SELECT face_id FROM visible_face_regions WHERE photo_id='group'", [], |row| row.get(0),
-    )).unwrap();
+    assert!(writer
+        .hide_face_with_prior_mask("group", "right", Some("old"))
+        .unwrap());
+    assert!(!writer
+        .hide_face_with_prior_mask("group", "left", Some("old"))
+        .unwrap());
+    let remaining: String = reader
+        .snapshot(|db| {
+            db.query_row(
+                "SELECT face_id FROM visible_face_regions WHERE photo_id='group'",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
     assert_eq!(remaining, "left");
 }
 
@@ -3191,7 +3216,10 @@ fn returning_to_a_reviewed_detector_preserves_the_mask_and_confirmed_neighbor() 
         assert_eq!(prior.person.display_name, "Camille");
         assert_eq!(prior.model_id, "yunet");
         assert_eq!(prior.model_version, "2023mar");
-        assert!(stored.faces.iter().all(|face| face.confirmed_person.is_none()));
+        assert!(stored
+            .faces
+            .iter()
+            .all(|face| face.confirmed_person.is_none()));
         assert!(stored.prior_masks.is_empty());
         assert!(stored.faces[0].hidden);
     }
@@ -3371,6 +3399,111 @@ fn matching_resumes_at_the_next_unscored_portrait() {
         })
         .unwrap();
     assert_eq!(scored, 130);
+}
+
+#[test]
+fn face_matching_modes_preserve_decisions_after_reopen() {
+    let directory = test_directory();
+    let registry = RootRegistry::new(&[&directory], &[]).unwrap();
+    let root = registry.writable_root(&directory).unwrap();
+    let (mut writer, mut reader) = open_test_catalog(&directory, &root);
+    let vector = [1.0; 128];
+    seed_group_faces(
+        &mut writer,
+        &[
+            ("reference", "portrait", Some(vector)),
+            ("rejected", "group", Some(vector)),
+            ("candidate", "group", Some(vector)),
+        ],
+        Some("reference"),
+    );
+    let person = reader.person_options().unwrap().remove(0).person.person_id;
+    writer
+        .write(|tx| {
+            tx.execute(
+                "INSERT INTO rejected_face_people VALUES ('rejected',?1)",
+                [&person],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let manual = writer
+        .add_manual_face(
+            "portrait",
+            "portrait",
+            1,
+            &crate::FaceBounds {
+                x: 0.6,
+                y: 0.4,
+                width: 0.1,
+                height: 0.2,
+            },
+        )
+        .unwrap();
+    writer
+        .confirm_face_person("portrait", &manual, &person)
+        .unwrap();
+
+    let claim = |writer: &mut CatalogWriter, reader: &mut CatalogReader| {
+        let job = reader.next_encoded_face_match().unwrap().unwrap();
+        assert_eq!(job.spec.target_id, "reference");
+        writer
+            .checkpoint_job(
+                &job.spec.job_id,
+                job.sequence,
+                crate::JobCheckpoint {
+                    state: crate::JobState::Running,
+                    ..job.checkpoint
+                },
+                &[],
+            )
+            .unwrap()
+    };
+    let stale = claim(&mut writer, &mut reader);
+    assert_eq!(writer.rerun_face_matching().unwrap(), 1);
+    assert!(writer.advance_face_match(&stale).unwrap().is_none());
+    let matching = claim(&mut writer, &mut reader);
+    assert_eq!(matching.spec.job_id, stale.spec.job_id);
+    writer.advance_face_match(&matching).unwrap().unwrap();
+    assert!(reader.sface_candidate("candidate").unwrap().is_some());
+    assert!(reader.sface_candidate("rejected").unwrap().is_none());
+
+    assert_eq!(writer.rebuild_face_references().unwrap(), 1);
+    assert!(reader.sface_candidate("candidate").unwrap().is_none());
+    drop(reader);
+    drop(writer);
+    let path = directory.join("catalogue-synthetique.sqlite3");
+    let mut writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    )
+    .unwrap();
+    let rebuilt = claim(&mut writer, &mut reader);
+    assert_ne!(rebuilt.spec.job_id, matching.spec.job_id);
+    writer.advance_face_match(&rebuilt).unwrap().unwrap();
+    assert!(reader.sface_candidate("candidate").unwrap().is_some());
+    assert!(reader.sface_candidate("rejected").unwrap().is_none());
+    assert!(reader.unfinished_jobs(Some("faces")).unwrap().is_empty());
+    reader
+        .snapshot(|tx| {
+            assert_eq!(
+                tx.query_row(
+                    "SELECT count(*) FROM confirmed_face_people
+             WHERE person_id=?1 AND (face_id='reference' OR face_id=?2)",
+                    (&person, &manual),
+                    |r| r.get::<_, usize>(0),
+                )?,
+                2
+            );
+            assert!(tx.query_row(
+                "SELECT model_id='manual' AND x=0.6 AND y=0.4 AND width=0.1 AND height=0.2
+             FROM face_regions WHERE face_id=?1",
+                [&manual],
+                |r| r.get::<_, bool>(0),
+            )?);
+            Ok(())
+        })
+        .unwrap();
 }
 
 #[test]

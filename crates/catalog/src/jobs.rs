@@ -79,6 +79,44 @@ const JOB_SELECT: &str = "SELECT job_id, source_id, operation, target_id, target
     run_now_sequence IS sequence FROM main.background_jobs";
 
 impl CatalogWriter {
+    /// Recalcule les scores des références SFace existantes, à partir du catalogue.
+    pub fn rerun_face_matching(&mut self) -> Result<usize> {
+        self.write(|tx| {
+            tx.execute(
+                "DELETE FROM main.face_match_scores WHERE job_id IN
+                 (SELECT job_id FROM main.background_jobs WHERE operation='face-match' AND configuration=?1)",
+                [crate::SFACE_GENERATION],
+            )?;
+            tx.execute(
+                "UPDATE main.background_jobs SET state='queued', sequence=sequence+1,
+                 completed=0, failed=0, total=NULL
+                 WHERE operation='face-match' AND configuration=?1",
+                [crate::SFACE_GENERATION],
+            )
+        })
+    }
+
+    /// Reconstruit les travaux SFace depuis les seules confirmations visibles.
+    pub fn rebuild_face_references(&mut self) -> Result<usize> {
+        self.write(|tx| {
+            tx.execute(
+                "DELETE FROM main.background_jobs WHERE operation='face-match' AND configuration=?1",
+                [crate::SFACE_GENERATION],
+            )?;
+            tx.execute(
+                "INSERT INTO main.background_jobs
+                 (job_id, source_id, operation, target_id, target_revision, configuration)
+                 SELECT lower(hex(randomblob(16))), f.source_id, 'face-match', r.face_id,
+                        p.annotation_revision, ?1
+                 FROM visible_face_regions r
+                 JOIN confirmed_face_people USING(face_id)
+                 JOIN main.files f ON f.file_id=r.file_id
+                 JOIN main.photos p ON p.photo_id=r.photo_id
+                 WHERE r.model_id='yunet'",
+                [crate::SFACE_GENERATION],
+            )
+        })
+    }
     /// Calcule au plus 128 scores et valide le point de reprise dans la même transaction.
     pub fn advance_face_match(&mut self, running: &StoredJob) -> Result<Option<StoredJob>> {
         self.write(|tx| {

@@ -359,7 +359,10 @@ impl Library {
     ) -> Result<Analysis, PublicError> {
         match self.stored_image_analysis(&location.file, engine.detector()?)? {
             Some(stored) => Ok(stored),
-            None => engine.detect(photo_revision(&location.file), self.analysis_preview(location)?),
+            None => engine.detect(
+                photo_revision(&location.file),
+                self.analysis_preview(location)?,
+            ),
         }
     }
 
@@ -375,6 +378,30 @@ impl Library {
             *active = Some(BackgroundPolicy::from_profile(&self.profile)?);
         }
         Ok(read(active.as_mut().unwrap()))
+    }
+
+    pub fn analyze_new_faces(&self) -> io::Result<()> {
+        self.enqueue_imported_face_jobs(self.face_action_wake()?)
+    }
+
+    pub fn rerun_face_matching(&self) -> io::Result<usize> {
+        let wake = self.face_action_wake()?;
+        let queued = self.write_background_jobs(CatalogWriter::rerun_face_matching)?;
+        wake.notify();
+        Ok(queued)
+    }
+
+    fn face_action_wake(&self) -> io::Result<&BackgroundWake> {
+        self.face_import_wake
+            .as_ref()
+            .ok_or_else(|| io::Error::other("Traitement des visages indisponible."))
+    }
+
+    pub fn rebuild_face_references(&self) -> io::Result<usize> {
+        let wake = self.face_action_wake()?;
+        let queued = self.write_background_jobs(CatalogWriter::rebuild_face_references)?;
+        wake.notify();
+        Ok(queued)
     }
 
     pub fn face_schedule_wait(

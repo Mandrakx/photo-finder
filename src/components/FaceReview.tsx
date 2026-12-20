@@ -159,6 +159,19 @@ export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRe
   const [index, setIndex] = useState<number | null>(null);
   const [people, setPeople] = useState<PersonOption[] | null>();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [analysis, setAnalysis] = useState({ pending: false, message: '' });
+
+  async function runAnalysis(command: string, message: string) {
+    setAnalysis({ pending: true, message: '' });
+    try {
+      await invoke(command);
+      setAnalysis({ pending: false, message });
+      setRevision(value => value + 1);
+    } catch {
+      setAnalysis({ pending: false, message: 'Traitement des visages indisponible.' });
+    }
+  }
+
   const viewing = index !== null;
   useEffect(() => {
     if (viewing) return;
@@ -209,6 +222,21 @@ export function FaceReview({ faceDetection, loadPreview, loadThumbnail, importRe
     <div className="grid gap-4">
       <section aria-labelledby="known-people-title" className="grid gap-2">
         <h2 id="known-people-title" className="text-lg font-semibold">Personnes connues</h2>
+        <div className="flex flex-wrap gap-2">
+          <ActionButton disabled={analysis.pending} onClick={() =>
+            void runAnalysis('analyze_new_faces', 'Vérification des photos sans analyse terminée.')}>
+            Analyser les nouvelles photos
+          </ActionButton>
+          <ActionButton disabled={analysis.pending} onClick={() =>
+            void runAnalysis('rerun_face_matching', 'Demande de rapprochement SFace enregistrée.')}>
+            Rapprocher sans redétecter (SFace)
+          </ActionButton>
+          <ActionButton disabled={analysis.pending} onClick={() =>
+            void runAnalysis('rebuild_face_references', 'Demande de reconstruction des références SFace enregistrée.')}>
+            Reconstruire les références SFace
+          </ActionButton>
+        </div>
+        {analysis.message && <p role="status">{analysis.message}</p>}
         {people === undefined ? <p role="status">Chargement des personnes…</p>
           : people === null ? <p role="status">Liste des personnes indisponible.</p>
           : !people.length ? <p>Aucune personne nommée.</p>

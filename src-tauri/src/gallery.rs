@@ -630,6 +630,21 @@ pub(crate) async fn analyze_photo_faces(
 }
 
 #[tauri::command]
+pub(crate) async fn analyze_new_faces(window: WebviewWindow) -> Result<(), PublicError> {
+    with_library(window, |library| library.analyze_new_faces().map_err(io_error)).await
+}
+
+#[tauri::command]
+pub(crate) async fn rerun_face_matching(window: WebviewWindow) -> Result<usize, PublicError> {
+    with_library(window, |library| library.rerun_face_matching().map_err(io_error)).await
+}
+
+#[tauri::command]
+pub(crate) async fn rebuild_face_references(window: WebviewWindow) -> Result<usize, PublicError> {
+    with_library(window, |library| library.rebuild_face_references().map_err(io_error)).await
+}
+
+#[tauri::command]
 pub(crate) async fn unknown_face_groups(
     window: WebviewWindow,
 ) -> Result<Option<Vec<Vec<photo_finder_catalog::FaceGroupMember>>>, PublicError> {

@@ -3303,7 +3303,7 @@ fn configured_scrfd_import_and_cache_queue_arcface_once() {
         if cached {
             assert!(jobs(&lib, "arcface").is_empty());
             configure(Some(ARCFACE));
-            lib.enqueue_imported_face_jobs(&wake).unwrap();
+            lib.analyze_new_faces().unwrap();
         }
         let queued = jobs(&lib, "arcface");
         assert_eq!(queued.len(), 2);
