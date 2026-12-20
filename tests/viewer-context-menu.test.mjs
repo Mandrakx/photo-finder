@@ -194,16 +194,20 @@ test("VC-01 dans Chromium sans fenêtre", {
       assert.equal(await menu.count(), 0);
 
       await next.focus();
-      assert.equal(await sendKeyboardContextMenu(layout), false, `${mode} : le raccourci hors photo reste disponible`);
+      for (const target of [layout, image]) {
+        assert.equal(await sendKeyboardContextMenu(target), false, `${mode} : le raccourci hors photo reste disponible`);
+      }
       assert.equal(await menu.count(), 0);
-      await stage.focus();
-      assert.equal(await sendKeyboardContextMenu(layout), true, `${mode} : le conteneur relaie le raccourci de la photo`);
-      await menu.waitFor();
-      assert.equal(await isFocused(menu.getByRole("menuitem").first()), true);
-      await page.keyboard.press("Escape");
-      await menu.waitFor({ state: "hidden" });
-      assert.equal(await isFocused(stage), true);
-      assert.deepEqual(await photoState(), before, `${mode} : le raccourci relayé conserve le cadrage`);
+      for (const target of [layout, image]) {
+        await stage.focus();
+        assert.equal(await sendKeyboardContextMenu(target), true, `${mode} : le raccourci est relayé à la photo active`);
+        await menu.waitFor();
+        assert.equal(await isFocused(menu.getByRole("menuitem").first()), true);
+        await page.keyboard.press("Escape");
+        await menu.waitFor({ state: "hidden" });
+        assert.equal(await isFocused(stage), true);
+        assert.deepEqual(await photoState(), before, `${mode} : le raccourci relayé conserve le cadrage`);
+      }
 
       // Laisser Chromium traduire le raccourci en contextmenu sans livrer le keydown à React.
       for (const shortcut of ["ContextMenu", "Shift+F10"]) {
@@ -341,6 +345,14 @@ test("VC-01 dans Chromium sans fenêtre", {
       { button: "right" },
     );
     await menu.waitFor();
+    const regularBox = await menu.boundingBox();
+    await page.evaluate(() => { document.documentElement.style.fontSize = "24px"; });
+    await page.waitForFunction(({ width, height }) => {
+      const bounds = document.querySelector('[role="menu"]').getBoundingClientRect();
+      return bounds.width > width && bounds.height > height &&
+        bounds.left >= 8 && bounds.top >= 8 && bounds.right <= innerWidth - 8 && bounds.bottom <= innerHeight - 8;
+    }, regularBox, { timeout: 2_000 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
     await page.setViewportSize({ width: 350, height: 360 });
     await page.waitForFunction(() => {
       const bounds = document.querySelector('[role="menu"]').getBoundingClientRect();
@@ -349,6 +361,24 @@ test("VC-01 dans Chromium sans fenêtre", {
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
     assert.equal(await image.evaluate(element => element.style.transform), transform);
+    await page.setViewportSize({ width: 520, height: 540 });
+
+    await page.setViewportSize({ width: 520, height: 140 });
+    await stage.focus();
+    await layout.evaluate(element => { element.scrollTop = 0; });
+    assert.equal(await layout.evaluate(element => element.scrollHeight > element.clientHeight), true);
+    const beforeShortMenu = await photoState();
+    await page.keyboard.press("Shift+F10");
+    await menu.waitFor();
+    const shortBox = await menu.boundingBox();
+    assert.ok(shortBox.y >= 8 && shortBox.y + shortBox.height <= 132);
+    await page.keyboard.press("End");
+    assert.equal(await isFocused(items.last()), true);
+    assert.ok(await menu.evaluate(element => element.scrollTop > 0), "Le menu défile jusqu’à la dernière entrée.");
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(await isFocused(stage), true);
+    assert.deepEqual(await photoState(), beforeShortMenu);
     await page.setViewportSize({ width: 520, height: 540 });
 
     await page.getByRole("button", { name: "Visages", exact: true }).click();

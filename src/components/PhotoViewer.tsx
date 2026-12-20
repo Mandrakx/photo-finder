@@ -138,18 +138,22 @@ function ViewerContextMenu({ x, y, onClose, onEscape }: {
   useLayoutEffect(() => {
     const element = menu.current;
     if (!element) return;
-    function placeMenu() {
-      if (!element) return;
+    const placeMenu = () => {
       const { width, height } = element.getBoundingClientRect();
       const margin = 8;
       element.style.left = `${Math.max(margin, Math.min(x, window.innerWidth - width - margin))}px`;
       element.style.top = `${Math.max(margin, Math.min(y, window.innerHeight - height - margin))}px`;
-    }
+    };
 
     placeMenu();
     element.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    const menuSize = new ResizeObserver(placeMenu);
+    menuSize.observe(element);
     window.addEventListener('resize', placeMenu);
-    return () => window.removeEventListener('resize', placeMenu);
+    return () => {
+      menuSize.disconnect();
+      window.removeEventListener('resize', placeMenu);
+    };
   }, [x, y]);
 
   useLayoutEffect(() => {
@@ -511,7 +515,7 @@ function ViewerContents({
     const trigger = face ?? frame;
     // Chromium can deliver Menu or Shift+F10 as a contextmenu with no changed button.
     if (event.button === -1) {
-      if (!face && event.target !== frame && event.target !== event.currentTarget) return;
+      if (!face && event.target !== photoImage && event.target !== frame && event.target !== event.currentTarget) return;
       const focused = document.activeElement;
       if (!(focused instanceof HTMLElement)) return;
       const focusedFace = focused instanceof HTMLButtonElement && frame.contains(focused) &&
