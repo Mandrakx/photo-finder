@@ -615,3 +615,17 @@ Avec le runtime embarqué SRC-001-AZ et la commande U07.4 ci-dessus, remplacer
 `--vis06` par `--obj005` pour le lot de 52 copies puis par `--obj005-confirm`
 pour le lot de 44 copies. Les recettes vérifient les empreintes des copies et
 le manifeste avant et après lecture. Aucun original de photothèque utilisé.
+
+## OBJ-005-E · Rivage et relief lointain
+
+Le [diagnostic CPU](diagnose_scene_confusions.py) réutilise les 52 copies OBJ-005-D pour déterminer tous les seuils, puis vérifie les profils sur les 44 copies de confirmation déjà utilisées. Les profils comparent la moyenne U07.4 à deux paires de formulations ciblant le rivage et le relief visible à l’horizon. « Jardin » conserve les mêmes formulations. Les résultats portent sur trois catégories et documentent les confusions avant une qualification sur des vues inédites.
+
+| Profil | Seuil plage / montagne / jardin | Vrais positifs | Faux positifs | Omissions | Abstentions |
+|---|---|---:|---:|---:|---:|
+| Moyenne U07.4 | 0,05 / 0,09 / 0,05 | 17 | 7 | 11 | 20 |
+| Premier plan et arrière-plan | 0,04 / 0,11 / 0,05 | 14 | 8 | 14 | 22 |
+| Vagues, crêtes et pentes visibles | 0,05 / 0,10 / 0,05 | 17 | 7 | 11 | 20 |
+
+Les deux vues d’Haukland reçoivent uniquement « plage » avec les trois profils. La dernière variante fait monter leurs cosinus « montagne » de 0,0758 et 0,0819 à 0,0941 et 0,0988. Tous deux restent sous le seuil 0,10. Les trois mêmes témoins continuent à recevoir « plage ». Le profil premier plan et arrière-plan ajoute un faux positif « plage » sur une vue de montagne. A0 écarte les deux variantes pour l’activation. Desserrer le seuil « montagne » sans nouveau corpus ne permettrait pas de qualifier l’abstention. Reprendre sur plusieurs sites côtiers distincts, avec des témoins couvrant mer au large, rives de lac et rivages sans plage, et des annotations sur la place du relief dans le cadre.
+
+Pour reproduire, utiliser la commande CPU SRC-001-AZ ci-dessus avec `semantic.diagnose_scene_confusions` et les dossiers des 52 puis des 44 copies OBJ-005-D en arguments. Le script recalcule les seuils avant d’encoder les 44 copies et vérifie avant et après lecture les noms, tailles, dates et SHA-256. Les deux sorties de recette sont identiques. Aucun original de photothèque utilisé.

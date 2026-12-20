@@ -10,6 +10,7 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| OBJ-005-E | A0 | `d4b15c8` | `.worktrees/obj-005` · `worker/semantic`, plan et registre · copies de qualification CPU | 2026-12-20 03:54 UTC | 8 000 | REVIEW · SRC-002 livré. Diagnostic intégré en `b98a372` et rejoué sur main. Formulations écartées, OBJ-005 reste TODO. Réservation libérée, aucun jeton GPU. |
 | OBJ-005 | A0 | `432cc6f` | `.worktrees/obj-005` · `worker/semantic`, plan et registre | 2026-12-20 03:10 UTC | 8 000 | REVIEW · Seuils écartés après deux mesures sur copies isolées. OBJ-005 reste TODO. Réservation libérée. |
 | U11.2 | A0 | `b8f9202` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 03:14 UTC | Revue | REVIEW · `f29004c` intégré. Chromium validé. Consulter la recette WebView2 dans U11.2. Worktree conservé, réservation libérée. |
 | U07.3 | A0 | `b8f9202` | Aucun chemin réservé | — | Revue des prérequis | BLOCKED · U06 ouverte (FAC-013). Aucune proposition ni worktree U07.3. |
