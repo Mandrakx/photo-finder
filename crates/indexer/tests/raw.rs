@@ -110,6 +110,23 @@ fn falls_back_to_the_only_preview() {
 }
 
 #[test]
+fn repeated_ifd_does_not_hide_the_larger_preview() {
+    let (small, large) = (jpeg(8, 4), jpeg(640, 320));
+    let mut bytes = raw(&small, Some(&large));
+    // L’IFD suivant revient à l’IFD0. Le SubIFD contient toujours un aperçu valide.
+    let next_ifd = 8 + 2 + 3 * 12;
+    bytes[next_ifd..next_ifd + 4].copy_from_slice(&8u32.to_le_bytes());
+    let file = open(&[("repeated-ifd.nef", &bytes)], "repeated-ifd.nef");
+    let fingerprint = ExactFingerprint {
+        byte_size: bytes.len() as u64,
+        blake3: *blake3::hash(&bytes).as_bytes(),
+    };
+    let rendered = thumbnail_original(&file, PhotoFormat::Nef, fingerprint).unwrap();
+    let image = image::load_from_memory_with_format(&rendered, image::ImageFormat::Jpeg).unwrap();
+    assert_eq!((image.width(), image.height()), (320, 160));
+}
+
+#[test]
 fn rendered_preview_keeps_small_jpeg_when_raw_decoding_is_unavailable() {
     let bytes = raw(&jpeg(32, 16), None);
     let file = open(&[("a.dng", &bytes)], "a.dng");

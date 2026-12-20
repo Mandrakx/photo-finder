@@ -1,5 +1,6 @@
 //! Décodage RAW à partir des octets déjà lus.
 use std::cmp::Reverse;
+use std::collections::HashSet;
 use std::io::Cursor;
 
 use image::codecs::jpeg::JpegDecoder;
@@ -98,9 +99,11 @@ fn embedded_jpegs(bytes: &[u8]) -> Vec<Result<&[u8], DecodeError>> {
         }
     } else if let Some(tiff) = Tiff::new(bytes) {
         let mut queue: Vec<_> = tiff.u32(4).into_iter().collect();
-        for _ in 0..MAX_IFDS {
+        let mut visited = HashSet::new();
+        // Une référence répétée ne doit pas épuiser le budget avant les autres aperçus.
+        while visited.len() < MAX_IFDS {
             let Some(offset) = queue.pop() else { break };
-            if offset != 0 {
+            if offset != 0 && visited.insert(offset) {
                 tiff.ifd(offset, &mut queue, &mut found);
             }
         }
