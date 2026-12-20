@@ -10,6 +10,9 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U11.4 | A0 | `ea5e27b` | `worker/distribution` | Session A0 | Revue de la vague | BLOCKED · `22719dc` conservé après refus de `.git/index.lock`. CPU validé, Windows x64 sans Python requis. Worktree conservé, réservation libérée. |
+| U11.21 | A0 | `ea5e27b` | `crates/indexer/src/resume.rs`, `crates/indexer/tests/{resume,batches}.rs` | Session A0 | Revue de la vague | REVIEW · `f942c42` intégré. Tauri et recette après redémarrage ouverts. Worktree conservé, réservation libérée. |
+| U11.22 | A0 | `ea5e27b` | `crates/indexer/src/decode.rs`, `crates/indexer/src/decode/raw.rs`, `crates/indexer/tests/{raw,decode}.rs` | Session A0 | Revue de la vague | REVIEW · `aab6f97` intégré. LibRaw et WebView2 à qualifier. Worktree conservé, réservation libérée. |
 | U11.2 | A0 | `dc7e162` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | Session A0 | Revue de la vague | BLOCKED · `3da146f` conservé après refus de `.git/index.lock`. Chromium validé, échec WebView2 confirmé. Réservation libérée. |
 | U11.4 | A0 | `dc7e162` | `worker/distribution` | Session A0 | Revue de la vague | REVIEW · `eee4144` intégré. Paquet, CPU et transport Rust validés, instantané Windows sans Python requis. Worktree conservé, réservation libérée. |
 | U11.21 | A0 | `dc7e162` | `crates/indexer/src/resume.rs`, `crates/indexer/tests/{resume,batches}.rs` | Session A0 | Revue de la vague | REVIEW · `65e50e6` intégré. Reprise synthétique validée, raccordement Tauri requis. Worktree conservé, réservation libérée. |
