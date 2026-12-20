@@ -3,13 +3,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$ReleaseDirectory,
-    [string]$MakeNsis
+    [string]$MakeNsis,
+    [switch]$RequireSFace
 )
 
 $ErrorActionPreference = 'Stop'
 $release = (Get-Item -LiteralPath $ReleaseDirectory).FullName
 $app = Join-Path $release 'photo-finder.exe'
-& "$PSScriptRoot/verify-runtime.ps1" -Runtime (Join-Path $release 'worker-runtime') -FacePreview
+& "$PSScriptRoot/verify-runtime.ps1" -Runtime (Join-Path $release 'worker-runtime') -FacePreview -RequireSFace:$RequireSFace
 & "$PSScriptRoot/../../src-tauri/tests/qualify-image-runtime.ps1" -AppExecutable $app -FacesOnly
 
 if (!$MakeNsis) {

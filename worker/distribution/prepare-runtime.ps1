@@ -1,16 +1,22 @@
 #requires -Version 7.4
-# -FaceAssets ajoute le modèle YuNet (model.onnx) et les trois wheels Windows
-# épinglées ci-dessous depuis un dossier d'entrées local. Préparation hors ligne.
+# -FaceAssets ajoute YuNet, les wheels Windows épinglées et SFace si présent.
+# -RequireSFace rend les poids SFace et la sonde d'encodage obligatoires.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Archive,
     [string]$FaceAssets,
-    [string]$CargoProfileDirectory
+    [string]$CargoProfileDirectory,
+    [switch]$RequireSFace
 )
 
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
     throw 'La qualification du runtime exige Windows x64.'
+}
+$sfaceAsset = if ($FaceAssets) { Join-Path $FaceAssets 'sface.onnx' }
+$hasSFace = $sfaceAsset -and (Test-Path -LiteralPath $sfaceAsset -PathType Leaf)
+if ($RequireSFace -and !$hasSFace) {
+    throw 'Poids SFace absents des entrées. Fournir -FaceAssets avec sface.onnx.'
 }
 $repo = (Get-Item -LiteralPath $PSScriptRoot).Parent.Parent
 $target = Join-Path $repo.FullName 'target'
@@ -63,8 +69,7 @@ if ($FaceAssets) {
     Copy-Item -LiteralPath (Join-Path $repo.FullName 'worker/faces/stdio_detector.py') -Destination $faces.FullName
     Copy-Item -LiteralPath (Join-Path $repo.FullName 'worker/faces/stdio_encoder.py') -Destination $faces.FullName
     # Les entrées historiques de détection peuvent être préparées sans SFace.
-    $sfaceAsset = Join-Path $FaceAssets 'sface.onnx'
-    if (Test-Path -LiteralPath $sfaceAsset -PathType Leaf) {
+    if ($hasSFace) {
         $sface = New-Item -ItemType Directory -Path (Join-Path $runtime 'sface')
         $weights = Join-Path $sface.FullName 'model.onnx'
         Copy-Item -LiteralPath $sfaceAsset -Destination $weights
@@ -78,7 +83,7 @@ if ($FaceAssets) {
 
 & (Join-Path $PSScriptRoot 'grant-worker-read.ps1') -Runtime $runtime
 # Qualifier une copie déplacée avant de publier le runtime.
-& (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime -FacePreview:([bool]$FaceAssets) | Write-Host
+& (Join-Path $PSScriptRoot 'verify-runtime.ps1') -Runtime $runtime -FacePreview:([bool]$FaceAssets) -RequireSFace:$RequireSFace | Write-Host
 if ($FaceAssets) {
     & (Join-Path $repo.FullName 'src-tauri/tests/qualify-image-runtime.ps1') -RuntimeRoot $runtime -FacesOnly | Write-Host
 }
