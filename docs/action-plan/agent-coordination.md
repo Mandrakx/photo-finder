@@ -10,6 +10,9 @@ A0 choisit une tâche TODO dont les prérequis sont DONE. Il renseigne le regist
 
 | Tâche | Agent | Base Git | Chemins réservés | Échéance UTC | Budget tokens | État |
 |---|---|---|---|---|---:|---|
+| U11.2 | A0 | `d4b15c8` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | Vague A0 | Revue | REVIEW · `a8ebf9d` intégré sur main. Chromium validé, échec WebView2 reproduit. Worktree conservé, réservation libérée. |
+| U11.4 | A0 | `d4b15c8` | `worker/distribution` | Vague A0 | Revue | REVIEW · `f38d29a` intégré sur main. Paquet et CPU qualifiés, instantané Windows sans Python requis. Worktree conservé, réservation libérée. |
+| U11.21 | A0 | `d4b15c8` | `crates/indexer/src/resume.rs`, `crates/indexer/tests/{resume,batches}.rs` | Vague A0 | Revue | REVIEW · `56d2864` intégré sur main. Reprise synthétique de deux imports validée, raccordement Tauri requis. Worktree conservé, réservation libérée. |
 | OBJ-005-E | A0 | `d4b15c8` | `.worktrees/obj-005` · `worker/semantic`, plan et registre · copies de qualification CPU | 2026-12-20 03:54 UTC | 8 000 | REVIEW · SRC-002 livré. Diagnostic intégré en `b98a372` et rejoué sur main. Formulations écartées, OBJ-005 reste TODO. Réservation libérée, aucun jeton GPU. |
 | OBJ-005 | A0 | `432cc6f` | `.worktrees/obj-005` · `worker/semantic`, plan et registre | 2026-12-20 03:10 UTC | 8 000 | REVIEW · Seuils écartés après deux mesures sur copies isolées. OBJ-005 reste TODO. Réservation libérée. |
 | U11.2 | A0 | `b8f9202` | `src/components/PhotoViewer.tsx`, `src/index.css`, `tests/viewer-context-menu.test.mjs` | 2026-12-20 03:14 UTC | Revue | REVIEW · `f29004c` intégré. Chromium validé. Consulter la recette WebView2 dans U11.2. Worktree conservé, réservation libérée. |
