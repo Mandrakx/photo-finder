@@ -2877,6 +2877,17 @@ fn check_sface_album(reference: &[f32; 128], same: &[f32; 128], unknown: &[f32; 
         .unwrap();
     assert_eq!(review_faces(&mut reader), expected[..21]);
     assert_eq!(reader.sface_candidate("same").unwrap(), None);
+
+    drop(reader);
+    drop(writer);
+    let mut writer = CatalogWriter::configure(Connection::open(&path).unwrap()).unwrap();
+    let mut reader = CatalogReader::configure(
+        Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(review_faces(&mut reader), expected[..21]);
+    assert_eq!(reader.sface_candidate("same").unwrap(), None);
+
     writer
         .write(|tx| {
             tx.execute("DELETE FROM rejected_face_people WHERE face_id='same'", [])?;
