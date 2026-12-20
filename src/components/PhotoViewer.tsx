@@ -154,12 +154,35 @@ function ViewerContextMenu({ x, y, onClose, onEscape }: {
 
   useLayoutEffect(() => {
     const element = menu.current;
-    const dialog = element?.closest('dialog');
+    if (!element) return;
+    const dialog = element.closest('dialog');
     const fullscreen = document.fullscreenElement;
+
+    const isOutsideMenu = (event: Event) => !event.composedPath().includes(element);
 
     function cancelMenu(event: Event) {
       event.preventDefault();
       onClose();
+    }
+
+    function preventOutsidePointerDown(event: PointerEvent) {
+      // The host can deliver a pointer event directly to the photo or toolbar.
+      const outside = isOutsideMenu(event);
+      if (!outside && event.target !== element) return;
+      if (outside) event.stopPropagation();
+      event.preventDefault();
+    }
+
+    function closeOnOutsideClick(event: Event) {
+      if (!isOutsideMenu(event)) return;
+      event.stopPropagation();
+      cancelMenu(event);
+    }
+
+    function handleContextMenu(event: Event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (isOutsideMenu(event)) onClose();
     }
 
     function closeOnEscape(event: globalThis.KeyboardEvent) {
@@ -175,6 +198,9 @@ function ViewerContextMenu({ x, y, onClose, onEscape }: {
 
     // Escape belongs to the open menu even if the host moves focus outside it.
     document.addEventListener('keydown', closeOnEscape, true);
+    document.addEventListener('pointerdown', preventOutsidePointerDown, true);
+    document.addEventListener('click', closeOnOutsideClick, true);
+    document.addEventListener('contextmenu', handleContextMenu, true);
     // The host can cancel the dialog or leave fullscreen without a page keydown.
     dialog?.addEventListener('cancel', cancelMenu, true);
     if (fullscreen?.contains(element)) {
@@ -182,6 +208,9 @@ function ViewerContextMenu({ x, y, onClose, onEscape }: {
     }
     return () => {
       document.removeEventListener('keydown', closeOnEscape, true);
+      document.removeEventListener('pointerdown', preventOutsidePointerDown, true);
+      document.removeEventListener('click', closeOnOutsideClick, true);
+      document.removeEventListener('contextmenu', handleContextMenu, true);
       dialog?.removeEventListener('cancel', cancelMenu, true);
       document.removeEventListener('fullscreenchange', closeAfterFullscreenExit, true);
     };
@@ -208,16 +237,7 @@ function ViewerContextMenu({ x, y, onClose, onEscape }: {
   }
 
   return (
-    <div className="viewer-context-layer"
-      onPointerDown={(event) => {
-        // Keep focus on the active item when clicking the backdrop or the menu frame.
-        if (event.target === event.currentTarget || event.target === menu.current) event.preventDefault();
-      }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        if (event.target === event.currentTarget) onClose();
-      }}>
+    <div className="viewer-context-layer">
       <div ref={menu} className="viewer-context-menu" role="menu" aria-label="Actions sur la photo" onKeyDown={useMenuKey}>
         {contextMenuActions.map((label, index) => (
           <button key={label} type="button" role="menuitem" aria-disabled="true" tabIndex={-1}>

@@ -11,11 +11,11 @@ const playwrightModule = process.env.PHOTO_FINDER_TEST_PLAYWRIGHT;
 // Bundled into a local page so the test runs the real component and styles without Tauri.
 function mountViewer({ createRoot, createElement, flushSync, PhotoViewer }) {
   const root = createRoot(document.querySelector("main"));
-  const image = "data:image/svg+xml," + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><rect width="800" height="800" fill="teal"/></svg>',
+  const image = (color) => "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><rect width="800" height="800" fill="${color}"/></svg>`,
   );
   const photos = ["Photo synthétique A", "Photo synthétique B"].map((title, index) => ({
-    id: String(index), title, availability: "available", previewUrl: image,
+    id: String(index), title, availability: "available", previewUrl: image(index === 0 ? "teal" : "steelblue"),
   }));
   const faceDetection = {
     read: async () => ({
@@ -115,6 +115,25 @@ test("VC-01 dans Chromium sans fenêtre", {
       const transform = await image.evaluate(element => element.style.transform);
       assert.match(transform, /^translate\(-\d+px, -\d+px\) scale\(2\)$/);
       const before = await photoState();
+      const next = page.getByRole("button", { name: "Suivante" });
+      for (const type of ["click", "contextmenu"]) {
+        await page.keyboard.press("Shift+F10");
+        await menu.waitFor();
+        // Simule un clic remis directement à un contrôle derrière le menu.
+        const handled = await next.evaluate((element, type) => {
+          const button = type === "click" ? 0 : 2;
+          const options = { bubbles: true, cancelable: true, button };
+          return [
+            !element.dispatchEvent(new PointerEvent("pointerdown", options)),
+            !element.dispatchEvent(new MouseEvent(type, options)),
+          ];
+        }, type);
+        assert.deepEqual(handled, [true, true], `${mode} : ${type} extérieur doit être consommé`);
+        await menu.waitFor({ state: "hidden" });
+        assert.equal(await isFocused(stage), true);
+        assert.deepEqual(await photoState(), before, `${mode} : ${type} extérieur conserve le cadrage`);
+      }
+
       const { points, width, height } = await image.evaluate(element => {
         const bounds = element.getBoundingClientRect();
         const frame = element.parentElement.getBoundingClientRect();
